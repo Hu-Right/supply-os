@@ -22,6 +22,11 @@ export interface NoticeBasicInfoLabels {
   industry: string;
   budget: string;
   sourcePlatform: string;
+  /** 交付与商务条款（迁移 091/092 新列；有值才出对应行）。公开页不传，故为可选 */
+  incoterm?: string;
+  deliveryDays?: string;
+  contractDays?: string;
+  paymentTerms?: string;
 }
 
 export interface NoticeBasicInfoCardProps {
@@ -40,6 +45,14 @@ export interface NoticeBasicInfoCardProps {
   budgetPlaceholder: string;
   /** VIP 字段：只有解锁后才有值；为空则整行不渲染 */
   platform?: string | null;
+  /** 贸易术语（如 DDP 内罗毕，Incoterms 2020）；解锁后才有值 */
+  incoterm?: string | null;
+  /** 交付期（已格式化，如「30 天」）；解锁后才有值 */
+  deliveryDays?: string | null;
+  /** 合同工期（已格式化，如「730 天」）；解锁后才有值 */
+  contractDays?: string | null;
+  /** 付款条件（可能较长，独占一行跨三列）；解锁后才有值 */
+  paymentTerms?: string | null;
 }
 
 const TH =
@@ -69,9 +82,22 @@ export function NoticeBasicInfoCard({
   budget,
   budgetPlaceholder,
   platform,
+  incoterm,
+  deliveryDays,
+  contractDays,
+  paymentTerms,
 }: NoticeBasicInfoCardProps) {
   const hasIndustry = !!industry;
   const hasBudget = !!budget;
+  // 交付与商务三字段两两成行；付款条件文字长，独占一行跨三列
+  const commercialCells: Array<{ label: string; value: string }> = [];
+  if (incoterm) commercialCells.push({ label: labels.incoterm ?? "", value: incoterm });
+  if (deliveryDays) commercialCells.push({ label: labels.deliveryDays ?? "", value: deliveryDays });
+  if (contractDays) commercialCells.push({ label: labels.contractDays ?? "", value: contractDays });
+  const commercialRows: Array<Array<{ label: string; value: string }>> = [];
+  for (let i = 0; i < commercialCells.length; i += 2) {
+    commercialRows.push(commercialCells.slice(i, i + 2));
+  }
   return (
     <section className="border border-slate-200 bg-white">
       <NoticeSectionHeader title={labels.title} />
@@ -121,6 +147,35 @@ export function NoticeBasicInfoCard({
               </td>
             </tr>
           )}
+          {/* 交付与商务条款（迁移 091/092）：有值才出对应行，与其余字段同一条"缺失不占位"规则 */}
+          {commercialRows.map((row, idx) => (
+            <tr key={`commercial-${idx}`} className="border-b border-slate-100">
+              <th scope="row" className={TH}>
+                {row[0].label}
+              </th>
+              <td className="px-3 py-2 font-bold text-slate-800">{row[0].value}</td>
+              {row[1] ? (
+                <>
+                  <th scope="row" className={TH_MID}>
+                    {row[1].label}
+                  </th>
+                  <td className="px-3 py-2 font-bold text-slate-800">{row[1].value}</td>
+                </>
+              ) : (
+                <td colSpan={2} className="px-3 py-2" />
+              )}
+            </tr>
+          ))}
+          {paymentTerms ? (
+            <tr className="border-b border-slate-100">
+              <th scope="row" className={TH}>
+                {labels.paymentTerms ?? ""}
+              </th>
+              <td colSpan={3} className="whitespace-pre-line break-words px-3 py-2 text-slate-700">
+                {paymentTerms}
+              </td>
+            </tr>
+          ) : null}
           {platform ? (
             <tr className="border-t border-slate-100">
               <th scope="row" className={TH}>

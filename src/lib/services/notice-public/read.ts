@@ -12,7 +12,8 @@ export async function findPublicDetail(pool: Pool, noticePk: number): Promise<Ro
             p.buyer_name, p.buyer_name_cn, p.estimated_value, p.currency_code,
             p.contacts, p.attachments, p.external_links, p.registration_level,
             p.beneficiary_countries, p.supplier_conditions, p.eligibility, p.technical_hurdles,
-            p.updated_at, p.is_opportunity, p.timezone_source
+            p.updated_at, p.is_opportunity, p.timezone_source,
+            p.incoterm, p.payment_terms, p.delivery_days_required, p.contract_duration_days, p.timeline
        FROM notice_public p
       WHERE p.notice_pk = ? LIMIT 1`,
     [noticePk],

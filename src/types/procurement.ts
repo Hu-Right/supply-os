@@ -78,6 +78,16 @@ export interface NoticeDetailFields {
   deadlineTimezone?: string | null;
   descriptionOther?: string;
   originalDescription?: string;
+  /** 贸易术语原文（EXW/FOB/CIF/DDP，也可能是「见标书文档」等自由文本）——解锁详情级 */
+  incoterm?: string | null;
+  /** 付款方式原文（如「30% 预付 + 70% 见提单」）——解锁详情级 */
+  paymentTerms?: string | null;
+  /** 交付期（天）：合同生效→交付——解锁详情级 */
+  deliveryDaysRequired?: number | null;
+  /** 合同工期/服务期（天）——解锁详情级 */
+  contractDurationDays?: number | null;
+  /** 次要时间点（UTC 秒）：{questionsDeadline?, siteVisit?, award?, deliveryRaw?}——解锁详情级 */
+  timeline?: Record<string, unknown> | null;
 }
 
 /** 公告资格要求项（对应 notice_requirement_items 一行） */

@@ -886,6 +886,29 @@ export async function syncNoticeTitleCn(pool: Pool, noticePk: number, titleCn: s
 }
 
 /**
+ * 写服务表英文整理字段（N1：notice_public 唯一写入者仍是本模块）。
+ *
+ * 只补空不覆盖：已经有英文（原文的英文译文）的公告保持原值，
+ * 避免把「源站原文的英文」冲成「平台整理结果的英文」。
+ * @param titleEn 英文标题（可空）
+ * @param descEn 英文正文（可空）
+ */
+export async function updatePublicEnglish(
+  pool: Pool,
+  noticePk: number,
+  titleEn: string | null,
+  descEn: string | null,
+): Promise<void> {
+  await pool.execute(
+    `UPDATE notice_public
+        SET title_en = COALESCE(NULLIF(title_en, ''), ?),
+            description_en = COALESCE(NULLIF(description_en, ''), ?)
+      WHERE notice_pk = ?`,
+    [titleEn, descEn, noticePk],
+  );
+}
+
+/**
  * 英文译文 + 品目骨架路径回填（宽表退役 Phase 1）。
  *
  * 服务表唯一写入者仍是本模块（N1）；脚本只做数据搬运与调用。
