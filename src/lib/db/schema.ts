@@ -89,6 +89,8 @@ import { migration as diagnosisSchemaVersionV3Migration } from "./migrations/088
 import { migration as noticePublicWideRetireColumnsMigration } from "./migrations/089-notice-public-wide-retire-columns";
 import { migration as noticePublicColumnOrderMigration } from "./migrations/090-notice-public-column-order";
 import { migration as noticeTimeFieldsMigration } from "./migrations/091-notice-time-fields";
+import { migration as noticePublicCommercialFieldsMigration } from "./migrations/092-notice-public-commercial-fields";
+import { migration as noticeItemsSpecsMigration } from "./migrations/093-notice-items-specs";
 import { migration as projectSourcingFieldsMigration } from "./migrations/082-project-sourcing-fields";
 import { migration as marketScopeMigration } from "./migrations/083-market-scope";
 import { migration as diagnosisProjectRecordMigration } from "./migrations/084-diagnosis-project-record";
@@ -188,6 +190,8 @@ export const ALL_MIGRATIONS: Migration[] = [
   noticePublicWideRetireColumnsMigration,
   noticePublicColumnOrderMigration,
   noticeTimeFieldsMigration,
+  noticePublicCommercialFieldsMigration,
+  noticeItemsSpecsMigration,
 ];
 
 /**

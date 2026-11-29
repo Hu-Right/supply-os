@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 152 张，导出 141 张，排除 11 张。
+--           源库共 153 张，导出 141 张，排除 12 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -1170,6 +1170,9 @@ CREATE TABLE `notice_items` (
   `prompt_version` varchar(64) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `specs` json DEFAULT NULL COMMENT '规格键值：{"参数名":"参数值"}；由抽取链路写入',
+  `specs_confidence` decimal(3,2) DEFAULT NULL COMMENT '规格抽取置信度 0~1；<0.6 前端标待核验',
+  `spec_template_code` varchar(16) DEFAULT NULL COMMENT '使用的属性模板/族码，便于回溯抽取口径',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_notice_lot_line` (`notice_pk`,`lot_no`,`line_no`),
   KEY `idx_notice` (`notice_pk`),
@@ -1199,12 +1202,18 @@ CREATE TABLE `notice_public` (
   `platform_name` varchar(100) DEFAULT NULL COMMENT '发布平台规范名（platform 别名归一后）',
   `published_ts` bigint DEFAULT NULL COMMENT '发布时间 epoch 秒（UTC）',
   `deadline_ts` bigint DEFAULT NULL COMMENT '截止时间 epoch 秒，仅 deadline_state=known 时有值',
+  `deadline_sec` bigint DEFAULT NULL COMMENT '投标截止归一为 UTC 秒（构建器写入 + 历史回填；不手写）',
   `deadline_state` varchar(20) DEFAULT NULL COMMENT '截止语义状态：known/unknown/placeholder/typo_suspect 等',
   `deadline_type` varchar(20) DEFAULT NULL,
   `deadline_timezone` varchar(64) DEFAULT NULL COMMENT '截止时间时区令牌（服务表投影：仅 GMT±HH:MM / UTC / IANA Area/City，禁止自由文本；无令牌为 NULL）',
   `timezone_source` varchar(20) DEFAULT NULL COMMENT '时区来源（notice_deadline.timezone_source 冗余副本）：explicit / assumed_utc / date / NULL；决定展示是否 +8、是否只出日期',
+  `delivery_days_required` int DEFAULT NULL COMMENT '交付期（天）：合同生效→交付；由附件/正文抽得，用于时间可行性判定',
+  `contract_duration_days` int DEFAULT NULL COMMENT '合同工期/服务期（天）：框架协议、运维类标的核心约束',
+  `timeline` json DEFAULT NULL COMMENT '次要时间点（UTC 秒）：{"questionsDeadline","siteVisit","award","deliveryRaw"}；缺键即无该节点',
   `estimated_value` decimal(20,2) DEFAULT NULL COMMENT '预算金额（归一数值）',
   `currency_code` char(3) DEFAULT NULL COMMENT '币种 ISO4217 码',
+  `incoterm` varchar(255) DEFAULT NULL COMMENT '贸易术语原文（商机表 incoterms 搬来；可能是「见标书文档」等自由文本）',
+  `payment_terms` varchar(255) DEFAULT NULL COMMENT '付款方式原文（来源 bid_notices.payment_terms）',
   `attachments` json DEFAULT NULL COMMENT '附件列表（旁表 attachment_text 优先，回退 documents/procurement_files）',
   `has_attachments` tinyint(1) GENERATED ALWAYS AS ((coalesce(json_length(`attachments`),0) > 0)) VIRTUAL COMMENT '是否有可下载附件（虚拟生成列，由 attachments 自动计算；规模条/检索过滤用）',
   `contacts` json DEFAULT NULL COMMENT '联系方式数组（归一，正则抽取，需按可信度使用）',
@@ -1218,11 +1227,8 @@ CREATE TABLE `notice_public` (
   `is_opportunity` tinyint NOT NULL DEFAULT '0' COMMENT '是否已成商机：1=is_featured 或关联合格/在架/过审商机；0 否',
   `share_summary` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（中文，≤90 字，构建期生成；空则读侧回退标题）',
   `share_summary_en` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（英文，≤180 字符，构建期生成；空则读侧回退标题）',
+  `extract_status` varchar(20) NOT NULL DEFAULT 'none' COMMENT 'none/partial/done —— 抽取状态；写入职责在抽取链路，构建器不覆盖',
   `updated_at` bigint DEFAULT NULL COMMENT '行刷新水位 epoch 秒（增量 reconcile 依据）',
-  `delivery_days_required` int DEFAULT NULL COMMENT '交付期（天）：合同生效→交付；由附件/正文抽得，用于时间可行性判定',
-  `contract_duration_days` int DEFAULT NULL COMMENT '合同工期/服务期（天）：框架协议、运维类标的核心约束',
-  `timeline` json DEFAULT NULL COMMENT '次要时间点（UTC 秒）：{"questionsDeadline","siteVisit","award","deliveryRaw"}；缺键即无该节点',
-  `deadline_sec` bigint DEFAULT NULL COMMENT '投标截止归一为 UTC 秒（构建器写入 + 历史回填；不手写）',
   PRIMARY KEY (`notice_pk`),
   UNIQUE KEY `uq_notice_id` (`notice_id`),
   KEY `idx_deadline` (`deadline_ts`),
