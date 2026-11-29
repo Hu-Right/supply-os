@@ -220,9 +220,7 @@ export function buildScoreUserPrompt(
   parts.push(line("国家/地区", notice.country));
   parts.push(line("预算金额", notice.estimated_value));
   parts.push(line("截止时间", notice.deadline));
-  parts.push(line("资格要求", notice.eligibility));
-  parts.push(line("技术门槛", notice.technical_hurdles));
-  parts.push(line("供应商条件", notice.supplier_conditions));
+  parts.push(line("资格/技术要求", notice.requirements_text));
 
   if (supplier && String(supplier.company || "").trim()) {
     parts.push(perspective === "self" ? "\n## 我的企业画像" : "\n## 候选供应商画像");

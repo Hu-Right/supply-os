@@ -24,6 +24,9 @@ vi.mock("@/lib/services/ai-summary/doc-extractor", () => ({
 vi.mock("@/lib/services/ai/shared/llm-credentials", () => ({
   resolveLlmCredentials: resolveCreds,
 }));
+vi.mock("@/lib/services/notice-public/requirements", () => ({
+  loadNoticeRequirements: vi.fn(async () => []),
+}));
 vi.mock("@/lib/services/ai-summary/prompt", () => ({
   SYSTEM_PROMPT: "sys",
   buildUserPrompt: vi.fn(() => "user"),

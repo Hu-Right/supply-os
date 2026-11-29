@@ -53,9 +53,7 @@ export interface NoticePromptFields {
   estimated_value?: string;
   description?: string;
   description_cn?: string;
-  eligibility?: string;
-  technical_hurdles?: string;
-  supplier_conditions?: string;
+  requirements_text?: string;
   /** 附件文本摘要（前 2 个附件提取结果拼接） */
   attachments_text?: string;
   [key: string]: unknown;
@@ -93,9 +91,7 @@ export function buildUserPrompt(
   parts.push(line("国家/地区", notice.country));
   parts.push(line("截止时间", notice.deadline));
   parts.push(line("预算金额", notice.estimated_value));
-  parts.push(line("资格要求", notice.eligibility));
-  parts.push(line("技术门槛", notice.technical_hurdles));
-  parts.push(line("供应商条件", notice.supplier_conditions));
+  parts.push(line("资格/技术要求", notice.requirements_text));
   parts.push(`- 公告描述：\n${desc || "（无）"}`);
 
   // 附件内容摘要

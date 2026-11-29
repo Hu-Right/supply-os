@@ -16,6 +16,7 @@ import {
 } from "./errors";
 import { resolveLlmCredentials } from "../ai/shared/llm-credentials";
 import { fetchSupplierProfile } from "../ai/shared/supplier-profile";
+import { loadNoticeRequirements } from "../notice-public/requirements";
 
 export interface AiSummaryResult {
   coreDeliverables: string;
@@ -41,26 +42,25 @@ async function fetchNoticeForPrompt(pool: Pool, noticeId: number): Promise<RowDa
   return (rows as RowDataPacket[])[0] ?? null;
 }
 
-/** 服务表补充字段：资格/拆解文本与中文正文由构建器从商机投影，展示侧只读 notice_public */
-async function enrichFromNoticePublic(pool: Pool, noticeId: number, notice: RowDataPacket) {
+/** 服务表补充字段：中文正文/采购方；资格条件改读 notice_requirement_items */
+async function enrichFromNoticePublic(pool: Pool, noticeId: number, notice: RowDataPacket): Promise<RowDataPacket> {
   const [rows] = await pool.query(
-    `SELECT p.eligibility, p.technical_hurdles, p.supplier_conditions,
-            p.description_cn, p.buyer_name AS agency_full
+    `SELECT p.description_cn, p.buyer_name AS agency_full
      FROM notice_public p
      WHERE p.notice_pk = ?
      LIMIT 1`,
     [noticeId],
   );
   const pub = (rows as RowDataPacket[])[0];
-  if (!pub) return notice;
+  const requirements = await loadNoticeRequirements(pool, noticeId);
+  const requirementsText = requirements.map((r) => r.title).join("\n");
+  if (!pub) return { ...notice, requirements_text: requirementsText } as RowDataPacket;
   return {
     ...notice,
-    eligibility: pub.eligibility || "",
-    technical_hurdles: pub.technical_hurdles || "",
-    supplier_conditions: pub.supplier_conditions || "",
     description_cn: pub.description_cn || "",
     agency_full: pub.agency_full || notice.agency_full || "",
-  };
+    requirements_text: requirementsText,
+  } as RowDataPacket;
 }
 
 function toResult(cached: RowDataPacket | null, cachedFlag: boolean, model: string, inputTokens: number | null, outputTokens: number | null): AiSummaryResult {

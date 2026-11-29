@@ -15,9 +15,7 @@ import { backboneNodeLevel } from "../commodity/backbone-path";
 export interface PreFilterNotice {
   title?: unknown;
   description?: unknown;
-  eligibility?: unknown;
-  technical_hurdles?: unknown;
-  supplier_conditions?: unknown;
+  requirements_text?: unknown;
 }
 
 /** 粗筛所需的供应商画像字段（全部可选，兼容 repo 层的宽行类型 Record<string, unknown>） */
@@ -60,9 +58,7 @@ export function buildNoticeCorpus(notice: PreFilterNotice): string {
   return [
     notice.title,
     notice.description,
-    notice.eligibility,
-    notice.technical_hurdles,
-    notice.supplier_conditions,
+    notice.requirements_text,
   ]
     .map((v) => String(v ?? ""))
     .join("\n")

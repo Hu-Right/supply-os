@@ -7,6 +7,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { WIDE_LIMITS } from "@/lib/utils/notice-field-limits";
+import { loadNoticeRequirements } from "@/lib/services/notice-public/requirements";
 
 /** 公告上下文（description 截断 2000 字，供匹配粗筛做词项匹配，不直接进 LLM prompt） */
 export interface NoticeContext {
@@ -17,9 +18,8 @@ export interface NoticeContext {
   deadline: unknown;
   estimated_value: unknown;
   description: string | null;
-  eligibility: string;
-  technical_hurdles: string;
-  supplier_conditions: string;
+  /** 结构化资格/技术要求（notice_requirement_items 最新版本），供 AI prompt 使用 */
+  requirements_text: string;
 }
 
 export async function fetchNoticeContext(pool: Pool, noticeId: number): Promise<NoticeContext | null> {
@@ -32,20 +32,10 @@ export async function fetchNoticeContext(pool: Pool, noticeId: number): Promise<
   const base = (rows as RowDataPacket[])[0];
   if (!base) return null;
 
-  // 资格条件：构建器已把商机的拆解文本投影进服务表（notice-public/build.ts），
-  // 展示侧只读 notice_public，不再回查商机表（商机是上游，public 才是门户读源）。
-  const [pubRows] = await pool.query(
-    `SELECT p.eligibility, p.technical_hurdles, p.supplier_conditions
-     FROM notice_public p
-     WHERE p.notice_pk = ?
-     LIMIT 1`,
-    [noticeId],
-  );
-  const pub = (pubRows as RowDataPacket[])[0];
+  // 资格条件唯一口径：notice_requirement_items 最新版本（旧三列已退役）。
+  const requirements = await loadNoticeRequirements(pool, noticeId);
   return {
     ...(base as Record<string, unknown>),
-    eligibility: String(pub?.eligibility || ""),
-    technical_hurdles: String(pub?.technical_hurdles || ""),
-    supplier_conditions: String(pub?.supplier_conditions || ""),
+    requirements_text: requirements.map((r) => r.title).join("\n"),
   } as NoticeContext;
 }

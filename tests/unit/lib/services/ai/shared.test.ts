@@ -13,30 +13,37 @@ vi.mock("@/lib/repos/llm-config.repo", () => ({
   },
 }));
 
+vi.mock("@/lib/services/notice-public/requirements", () => ({
+  loadNoticeRequirements: vi.fn(),
+}));
+
 vi.mock("@/lib/services/ai-summary/crypto", () => ({ decryptApiKey: vi.fn(() => "plain-key") }));
 
-import { decryptApiKey } from "@/lib/services/ai-summary/crypto";
 import { fetchNoticeContext } from "@/lib/services/ai/shared/notice-context";
 import { resolveLlmCredentials } from "@/lib/services/ai/shared/llm-credentials";
+import { loadNoticeRequirements } from "@/lib/services/notice-public/requirements";
+import { decryptApiKey } from "@/lib/services/ai-summary/crypto";
 
+const loadReqsMock = vi.mocked(loadNoticeRequirements);
 const decryptMock = vi.mocked(decryptApiKey);
 
 beforeEach(() => {
   vi.clearAllMocks();
   findActiveByUser.mockResolvedValue({ base_url: "https://x", api_key: "enc", model: "m" });
+  loadReqsMock.mockResolvedValue([]);
 });
 
 describe("fetchNoticeContext", () => {
-  it("公告存在 → 合并机会表资格条件", async () => {
+  it("公告存在 → 合并结构化资格要求", async () => {
     const pool = {
       query: vi.fn()
-        .mockResolvedValueOnce([[{ id: 1, title: "T", notice_type: "RFQ", country: "CN", deadline: 0, estimated_value: 0 }]])
-        .mockResolvedValueOnce([[{ eligibility: "E", technical_hurdles: "TH", supplier_conditions: "SC" }]]),
+        .mockResolvedValueOnce([[{ id: 1, title: "T", notice_type: "RFQ", country: "CN", deadline: 0, estimated_value: 0 }]]),
     } as any;
+    loadReqsMock.mockResolvedValue([
+      { seq: 1, type: "certification", importance: "mandatory", title: "具备 ISO9001", confidence: 0.9 },
+    ]);
     const ctx = await fetchNoticeContext(pool, 1);
-    expect(ctx?.eligibility).toBe("E");
-    expect(ctx?.technical_hurdles).toBe("TH");
-    expect(ctx?.supplier_conditions).toBe("SC");
+    expect(ctx?.requirements_text).toBe("具备 ISO9001");
     expect(ctx?.title).toBe("T");
   });
 
@@ -45,15 +52,12 @@ describe("fetchNoticeContext", () => {
     await expect(fetchNoticeContext(pool, 1)).resolves.toBeNull();
   });
 
-  it("机会表无记录 → 资格条件为空串", async () => {
+  it("未抽取 → 资格要求为空串", async () => {
     const pool = {
-      query: vi.fn()
-        .mockResolvedValueOnce([[{ id: 1, title: "T" }]])
-        .mockResolvedValueOnce([[]]),
+      query: vi.fn().mockResolvedValueOnce([[{ id: 1, title: "T" }]]),
     } as any;
     const ctx = await fetchNoticeContext(pool, 1);
-    expect(ctx?.eligibility).toBe("");
-    expect(ctx?.supplier_conditions).toBe("");
+    expect(ctx?.requirements_text).toBe("");
   });
 });
 

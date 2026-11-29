@@ -45,13 +45,13 @@ describe("buildNoticeCorpus", () => {
     const corpus = buildNoticeCorpus({
       title: "LED Display Procurement",
       description: "Supply of LED screens",
-      eligibility: "ISO9001 required",
+      requirements_text: "ISO9001 required",
     });
-    expect(corpus).toBe("led display procurement\nsupply of led screens\niso9001 required\n\n");
+    expect(corpus).toBe("led display procurement\nsupply of led screens\niso9001 required");
   });
 
   it("字段缺失时按空串处理不报错", () => {
-    expect(buildNoticeCorpus({})).toBe("\n\n\n\n");
+    expect(buildNoticeCorpus({})).toBe("\n\n");
   });
 });
 
