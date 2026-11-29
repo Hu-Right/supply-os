@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, apiBlob, apiCached, clearApiCache, getCachedData, setCachedData, setAuthTokens } from "@/core/http/api-client";
+import { onAppEvent } from "@/core/events";
 
 vi.mock("@/core/perf", () => ({ recordApiMetric: vi.fn() }));
 
@@ -163,5 +164,60 @@ describe("apiCached 强制刷新与请求隔离", () => {
       { status: "fulfilled", value: { version: 2 } },
     ]);
     expect(fetchMock.mock.calls[1]?.[1]?.signal).toBe(controller.signal);
+  });
+});
+
+/**
+ * 2026-11-29 线上事故回归：会话已死时必须清凭据。
+ *
+ * 旧行为：刷新成功后重试仍 401，只要响应带业务 code（requireUserKey 的 40042 恒带）
+ * 就直接抛错，clearAuthTokens / unauthorized 分支永远走不到。结果是 localStorage
+ * 里的凭据与用户快照都留着——页面显示「昵称 · 等级」、铃铛 60s 轮询各 401 一遍、
+ * 公告详情页兜底成「公告不存在或已下线」，浏览器端无法自愈。
+ */
+describe("401 会话已死的收尾", () => {
+  it("刷新成功但重试仍 401：清凭据并广播登出，不留僵尸会话", async () => {
+    const unauthorized = vi.fn();
+    const off = onAppEvent("supply-os:unauthorized", unauthorized);
+    try {
+      setAuthTokens("expired-access", "stale-refresh");
+      fetchMock
+        // ① 原请求：access 过期
+        .mockResolvedValueOnce(Response.json({ code: 40042, message: "请先登录" }, { status: 401 }))
+        // ② refresh 成功（换了新 token）
+        .mockResolvedValueOnce(
+          Response.json({ success: true, token: "fresh-access", refreshToken: "fresh-refresh" }),
+        )
+        // ③ 重试仍 401：密钥轮换 / 账号禁用 / 多实例密钥不一致
+        .mockResolvedValueOnce(Response.json({ code: 40042, message: "请先登录" }, { status: 401 }));
+
+      await expect(api("/api/notifications?page_size=5")).rejects.toMatchObject({
+        status: 401,
+        message: "请先登录",
+      });
+
+      expect(window.localStorage.getItem("supply_os_auth_token")).toBeNull();
+      expect(window.localStorage.getItem("supply_os_refresh_token")).toBeNull();
+      expect(unauthorized).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+    }
+  });
+
+  it("其他标签页清掉凭据（storage 事件 newValue=null）时，本页同步广播登出", () => {
+    const unauthorized = vi.fn();
+    const off = onAppEvent("supply-os:unauthorized", unauthorized);
+    try {
+      window.localStorage.setItem("supply_os_auth_token", "some-token");
+      window.dispatchEvent(new StorageEvent("storage", { key: "supply_os_auth_token", newValue: null }));
+      expect(unauthorized).toHaveBeenCalledTimes(1);
+
+      // 写入新值（正常的跨页刷新同步）不应触发登出
+      window.dispatchEvent(new StorageEvent("storage", { key: "supply_os_auth_token", newValue: "rotated" }));
+      expect(unauthorized).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+      window.localStorage.removeItem("supply_os_auth_token");
+    }
   });
 });

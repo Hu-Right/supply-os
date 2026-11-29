@@ -58,13 +58,22 @@ export function getRefreshToken(): string | null {
 // ── 跨标签页 Token 同步 ──
 // 当其他标签页刷新 Token 并写入 localStorage 时，本标签页即时感知。
 // 配合服务端非严格轮换（refresh 路由不删除旧 token），彻底消除多标签页互踢。
+//
+// 反向同步（2026-11-29 线上事故）：其他标签页**删除**凭据（refresh 失败/主动登出）
+// 时本标签页必须同步清态。旧实现只处理 newValue 有值的情况，于是多开标签页时
+// 一边已掉线、另一边仍显示「昵称 · 等级」并继续轮询，每个受保护接口各 401 一遍，
+// 且浏览器端永远无法自愈。localStorage 同源共享，这里只需广播让 AuthContext 清内存态。
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e: StorageEvent) => {
-    if (e.key === AUTH_TOKEN_KEY && e.newValue) {
+    if (e.key !== AUTH_TOKEN_KEY) return;
+    if (e.newValue) {
       // localStorage 已由其他标签页更新，getAuthToken() 下次读取即返回新值
       // 此处无需额外操作，仅记录日志便于调试
       console.debug("[http] Access Token 已由其他标签页更新");
+      return;
     }
+    console.warn("[http] 凭据已由其他标签页清除，本页同步登出");
+    emitAppEvent("supply-os:unauthorized", { endpoint: "storage" });
   });
 }
 
@@ -300,14 +309,17 @@ export async function api<T>(
         body: hasBody ? serializedBody : undefined,
       });
       if (retryRes.ok) return retryRes.json();
-      // 刷新后仍然 401：若原始响应含业务 code，透传服务端消息（如权限不足）
+      // 刷新成功后仍然 401 = 会话已死（账号被禁用、JWT_SECRET 轮换、多实例密钥不一致）。
+      // 【2026-11-29 线上事故】旧实现在此只要响应带业务 code 就直接抛错——而
+      // requireUserKeyOrThrow 的 401 恒带 40042「请先登录」，于是
+      // clearAuthTokens / unauthorized 这两步永远走不到：localStorage 里的凭据与用户
+      // 快照都留着，页面继续显示已登录，铃铛每 60s 轮询一次各 401 一遍，
+      // 公告详情页 2s 后兜底成「公告不存在或已下线」，浏览器端无法自愈。
+      // 会话不可用时无论有没有业务 code 都必须清凭据。
       if (retryRes.status === 401) {
-        if (businessMessage) {
-          throw new ApiError(401, businessMessage);
-        }
         clearAuthTokens();
         emitAppEvent("supply-os:unauthorized", { endpoint });
-        throw new ApiError(401, "Unauthorized");
+        throw new ApiError(401, businessMessage ?? "Unauthorized");
       }
       const err = (await retryRes.json().catch(() => ({}))) as Record<string, unknown>;
       throw toApiError(retryRes.status, err, `Request failed: ${retryRes.status}`);

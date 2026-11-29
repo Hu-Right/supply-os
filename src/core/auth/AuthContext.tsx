@@ -88,6 +88,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 401 是 Token 过期的预期行为（如用户长时间未操作后返回），降级为 warn 避免日志误导
       if (err instanceof ApiError && err.status === 401) {
         console.warn("[auth] Access Token 已过期且刷新未成功，用户需重新登录");
+        // 必须清掉缓存身份（2026-11-29 线上事故）：AppHeader 直读 authUser 渲染
+        // 「昵称 · 等级」，这里只 warn 不清态就会留下「界面显示已登录、接口全 401」
+        // 的僵尸会话（铃铛 60s 轮询一次、详情页兜底成「公告不存在」）。
+        // 不主动弹登录框——游客态请求受保护接口同样是 401，弹窗交给页面按需触发。
+        authUserRef.current = null;
+        setAuthUser(null);
+        setIsVip(false);
+        window.localStorage.removeItem(AUTH_USER_KEY);
+        clearAuthTokens();
+        clearApiCache();
       } else {
         console.error("Error refreshing auth user:", err);
       }
