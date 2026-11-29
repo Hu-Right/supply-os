@@ -46,7 +46,6 @@ function isExpired(row: NoticeSeoRow): boolean {
   const ts = resolveNoticeDeadlineTs({
     state: row.deadline_state,
     effectiveTs: row.effective_ts,
-    fallbackSec: row.deadline_sec,
   });
   return ts !== null && ts <= Math.floor(Date.now() / 1000);
 }
@@ -67,7 +66,6 @@ interface NoticeSeoRow extends RowDataPacket {
   country_code: string | null;
   deadline: string | null;
   deadline_ts: number | null;
-  deadline_sec: number | null;
   deadline_state: string | null;
   deadline_type: string | null;
   effective_ts: number | null;
@@ -119,7 +117,6 @@ function formatDeadline(row: NoticeSeoRow): string {
   const ts = resolveNoticeDeadlineTs({
     state: row.deadline_state,
     effectiveTs: row.effective_ts,
-    fallbackSec: row.deadline_sec,
   });
   if (!ts) return UNPUBLISHED_LABEL;
   const d = new Date(ts * 1000);
@@ -249,7 +246,6 @@ export default async function NoticeSeoPage({ params }: PageProps) {
   const deadlineEpoch = resolveNoticeDeadlineTs({
     state: row.deadline_state,
     effectiveTs: row.effective_ts,
-    fallbackSec: row.deadline_sec,
   });
   const daysLeft = deadlineEpoch ? calendarDaysLeftCst(deadlineEpoch * 1000) : null;
   // 公告概况：公开面唯一的正文片段（300 字），句末截断避免硬切半句。

@@ -4,12 +4,10 @@
  * @module lib/db/migrations/092-notice-public-commercial-fields
  * @description 两件事一次做完（走「影子表 + RENAME」，与 090 同一套路）：
  *
- *              ① 补三列（各带明确消费方）：
+ *              ① 补两列（各带明确消费方）：
  *                 - `incoterm`      贸易术语原文（bid_opportunities.incoterms 搬来；值是自由文本，
  *                                   实测样本「见标书文档（通常为 DAP 目的地交付）」，故 255 宽）
  *                 - `payment_terms` 付款方式原文（来源 bid_notices.payment_terms）
- *                 - `extract_status` 抽取状态（none/partial/done）；写入职责在抽取链路，
- *                                   构建器只负责 INSERT 默认值、ODKU 不覆盖
  *              ② 重排列序，把落单的字段归位（不再一股脑堆表尾）：
  *                 主键 → 原文 → 译文 → 采购方 → 类型/国家/平台 → 时间（含 091 的四列）
  *                 → 金额/商业条款 → 附件/联系 → 资格 → 骨架/商机 → 分享 → 状态/水位
@@ -48,13 +46,12 @@ const TARGET_ORDER = [
   "attachments", "has_attachments", "contacts", "external_links",
   // 资格
   "registration_level", "beneficiary_countries",
-  "supplier_conditions", "eligibility", "technical_hurdles",
   // 骨架 / 商机
   "backbone_path", "is_opportunity",
   // 分享摘要
   "share_summary", "share_summary_en",
-  // 状态 / 刷新水位
-  "extract_status", "updated_at",
+  // 刷新水位
+  "updated_at",
 ] as const;
 
 /** 生成列：建表保留、拷贝排除 */
@@ -72,10 +69,6 @@ const NEW_COLUMNS: Array<[string, string]> = [
     "VARCHAR(255) NULL COMMENT '贸易术语原文（商机表 incoterms 搬来；可能是「见标书文档」等自由文本）'",
   ],
   ["payment_terms", "VARCHAR(255) NULL COMMENT '付款方式原文（来源 bid_notices.payment_terms）'"],
-  [
-    "extract_status",
-    "VARCHAR(20) NOT NULL DEFAULT 'none' COMMENT 'none/partial/done —— 抽取状态；写入职责在抽取链路，构建器不覆盖'",
-  ],
 ];
 
 export const migration: Migration = {

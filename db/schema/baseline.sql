@@ -1202,7 +1202,6 @@ CREATE TABLE `notice_public` (
   `platform_name` varchar(100) DEFAULT NULL COMMENT '发布平台规范名（platform 别名归一后）',
   `published_ts` bigint DEFAULT NULL COMMENT '发布时间 epoch 秒（UTC）',
   `deadline_ts` bigint DEFAULT NULL COMMENT '截止时间 epoch 秒，仅 deadline_state=known 时有值',
-  `deadline_sec` bigint DEFAULT NULL COMMENT '投标截止归一为 UTC 秒（构建器写入 + 历史回填；不手写）',
   `deadline_state` varchar(20) DEFAULT NULL COMMENT '截止语义状态：known/unknown/placeholder/typo_suspect 等',
   `deadline_type` varchar(20) DEFAULT NULL,
   `deadline_timezone` varchar(64) DEFAULT NULL COMMENT '截止时间时区令牌（服务表投影：仅 GMT±HH:MM / UTC / IANA Area/City，禁止自由文本；无令牌为 NULL）',
@@ -1220,14 +1219,10 @@ CREATE TABLE `notice_public` (
   `external_links` json DEFAULT NULL COMMENT '外部链接（已排除与附件重复项）',
   `registration_level` varchar(20) DEFAULT NULL COMMENT '注册层级：basic/level1..3/medium/high/standard/unknown',
   `beneficiary_countries` varchar(500) DEFAULT NULL COMMENT '受援国/受益国（原文列表）',
-  `supplier_conditions` longtext COMMENT '供应商投标条件（服务表优先，空则回退商机表）',
-  `eligibility` longtext COMMENT '资格要求（服务表优先，空则回退商机表）',
-  `technical_hurdles` longtext COMMENT '技术门槛（服务表优先，空则回退商机表）',
   `backbone_path` mediumtext COMMENT '品目骨架路径（UGT 节点码含祖先，逗号分隔；替代 notice_search.backbone_path）',
   `is_opportunity` tinyint NOT NULL DEFAULT '0' COMMENT '是否已成商机：1=is_featured 或关联合格/在架/过审商机；0 否',
   `share_summary` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（中文，≤90 字，构建期生成；空则读侧回退标题）',
   `share_summary_en` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（英文，≤180 字符，构建期生成；空则读侧回退标题）',
-  `extract_status` varchar(20) NOT NULL DEFAULT 'none' COMMENT 'none/partial/done —— 抽取状态；写入职责在抽取链路，构建器不覆盖',
   `updated_at` bigint DEFAULT NULL COMMENT '行刷新水位 epoch 秒（增量 reconcile 依据）',
   PRIMARY KEY (`notice_pk`),
   UNIQUE KEY `uq_notice_id` (`notice_id`),
@@ -1241,7 +1236,6 @@ CREATE TABLE `notice_public` (
   KEY `idx_np_type_pk` (`notice_type_code`,`notice_pk`,`deadline_ts`),
   KEY `idx_np_buyer` (`buyer_id`),
   KEY `idx_np_buyer_deadline` (`buyer_id`,`deadline_ts`),
-  KEY `idx_deadline_sec` (`deadline_sec`),
   KEY `idx_np_has_att` (`has_attachments`,`deadline_ts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='服务表';
 

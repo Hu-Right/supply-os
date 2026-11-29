@@ -60,12 +60,8 @@ export interface NoticeListItem {
 /** 解锁详情级补充字段（资格/报告仍由商机表补） */
 export interface NoticeDetailFields {
   platform?: { canonical: string; code: string | null; zh: string } | null;
-  supplierConditions?: string;
-  eligibility?: string;
-  technicalHurdles?: string;
   /**
    * 结构化资格要求（服务端取 `notice_requirement_items` 最新版本）。
-   * 与上面三个原文字段是两套口径：原文＝源站怎么说，本字段＝抽出来"要满足什么"。
    * 空数组/缺省 = 该公告尚未抽取（不是"公告无要求"）。
    */
   requirements?: NoticeRequirementItem[];

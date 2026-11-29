@@ -45,7 +45,7 @@ const NOTICE_CONTRACT_KEYS: ReadonlySet<string> = new Set([
   "grantType", "grantedAt", "matchScore", "matchTier", "recoReasons",
   "descriptionTruncated", "reportAvailable", "reportUrl",
   // ── NoticeDetailFields：解锁详情级补充 ──
-  "platform", "supplierConditions", "eligibility", "technicalHurdles",
+  "platform",
   "aiProducts", "aiAnalysis", "descriptionOther", "originalDescription",
   // ── 解锁详情级：商业条款与时长（迁移 091/092；锁定态路由手工构造 payload，天然不下发）──
   "incoterm", "paymentTerms", "deliveryDaysRequired", "contractDurationDays", "timeline",

@@ -34,7 +34,7 @@ const violations = [];
  * 只允许这里列出的列；新增/未知的 baseline-only 列仍按漂移拦截。若退役列重新出现在
  * PUBLIC_COLS（回流写入），同样拦截。
  */
-const RETIRED_COLS = new Set(["industry_tree_code"]);
+const RETIRED_COLS = new Set(["industry_tree_code", "incoterm", "payment_terms"]);
 
 /**
  * 服务表「生成列」自动豁免：baseline 里带 `GENERATED ALWAYS AS (...)` 的列由 MySQL

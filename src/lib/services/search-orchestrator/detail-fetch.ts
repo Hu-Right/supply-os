@@ -34,7 +34,6 @@ export async function fetchDetailsByIds(
        p.estimated_value, p.currency_code, p.platform_name,
        p.attachments, p.contacts, p.is_opportunity, p.content_level,
        p.industry, p.registration_level, p.beneficiary_countries,
-       p.supplier_conditions, p.eligibility, p.technical_hurdles,
        p.updated_at,
        p.backbone_path
      FROM notice_public p

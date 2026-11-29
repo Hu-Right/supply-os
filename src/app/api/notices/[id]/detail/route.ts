@@ -70,7 +70,6 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       }
       if (!notice) routeError(404, EC_NOT_FOUND, "公告不存在");
       const view = toNoticeView(notice)!;
-      const text = (v: unknown): string => (typeof v === "string" ? v : "");
       const payload: Record<string, unknown> = {
         noticePk: view.noticePk,
         coreLocked: true,
@@ -78,10 +77,7 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       if (qualificationEntitled) {
         payload.qualificationAccess = true;
         payload.registrationLevel = view.registrationLevel ?? null;
-        payload.eligibility = text((notice as Record<string, unknown>).eligibility);
-        payload.technicalHurdles = text((notice as Record<string, unknown>).technical_hurdles);
-        payload.supplierConditions = text((notice as Record<string, unknown>).supplier_conditions);
-        // 与资格字段同权：结构化要求清单随 qualification_access 下发
+        // 资格条件唯一口径：notice_requirement_items 最新版本
         payload.requirements = requirements;
       }
       if (filesEntitled) {
@@ -130,8 +126,7 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
     // 留着就是同一事实的第二份口径——在进 mapper 之前从行上摘掉，与列表侧
     // `delete item.platform_name` 同规格（sourceUrl 不同，解锁后的原文外链有真实消费方）。
     delete (notice as unknown as Record<string, unknown>).platform_name;
-    // 资格条件：服务表已是构建器从商机投影的归一结果，不再回退商机表（避免双源不一致）
-    const text = (v: unknown): string => (typeof v === "string" ? v : "");
+    // 资格条件唯一口径：notice_requirement_items 最新版本（旧三列已退役）
     const reportAvailable = !!extras?.opportunityId;
     // 译文按权益下发（2026-11-24 口径 A+3）：没有 notice_translation 的账号拿到的是原文标题/正文，
     // 与列表同口径；有权益的账号保留 title_cn/description_cn，缺失时前端按需机翻补齐。
@@ -147,9 +142,6 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       platform,
       reportAvailable,
       reportUrl: reportAvailable ? `/api/notices/${notice.notice_pk}/report` : "",
-      eligibility: text((notice as Record<string, unknown>).eligibility),
-      technicalHurdles: text((notice as Record<string, unknown>).technical_hurdles),
-      supplierConditions: text((notice as Record<string, unknown>).supplier_conditions),
       // 结构化资格要求（按 importance 分组的可判定条目）；空数组=未抽取，前端走"未抽取"态
       requirements,
       bidOverview: extras?.bidOverview ?? "",

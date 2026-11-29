@@ -31,7 +31,7 @@ const TARGET_ORDER = [
   "published_ts", "deadline_ts", "deadline_state", "deadline_type", "deadline_timezone", "timezone_source",
   "estimated_value", "currency_code",
   "attachments", "has_attachments", "contacts", "external_links",
-  "registration_level", "beneficiary_countries", "supplier_conditions", "eligibility", "technical_hurdles",
+  "registration_level", "beneficiary_countries",
   "backbone_path", "is_opportunity",
   "share_summary", "share_summary_en", "updated_at",
 ] as const;

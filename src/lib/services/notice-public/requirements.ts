@@ -3,9 +3,8 @@
  *
  * @module lib/services/notice-public/requirements
  * @description 读 `notice_requirement_items` 最新一版，映射成对外视图（camelCase）。
- *              与 `notice_public.eligibility/supplier_conditions/technical_hurdles` 三列是
- *              两套口径：三列＝源站原话；本函数＝抽出来"要满足什么"，供资格条件清单渲染。
- *              失败/未抽取一律返回空数组——详情主体不因抽取表未就绪而失败。
+ *              资格条件的唯一口径；旧 `notice_public.eligibility/supplier_conditions/technical_hurdles`
+ *              三列已退役，不再读取。
  */
 import type { Pool } from "mysql2/promise";
 import { FeasibilityReportRepo } from "../../repos/feasibility-report.repo";

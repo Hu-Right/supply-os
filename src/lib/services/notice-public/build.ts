@@ -285,7 +285,6 @@ export const PUBLIC_COLS = [
   "estimated_value", "currency_code",
   "contacts", "attachments", "external_links",
   "registration_level", "beneficiary_countries",
-  "supplier_conditions", "eligibility", "technical_hurdles",
   "updated_at", "is_opportunity",
   "share_summary", "share_summary_en",
   // 宽表退役（2026-11-28）：英文译文 + 品目骨架路径，与 notice_search 同形制，
@@ -293,8 +292,8 @@ export const PUBLIC_COLS = [
   "title_en", "description_en", "backbone_path",
   // 时间字段（迁移 091，2026-11-29）：列序紧跟 backbone_path，与 baseline 物理列序一致（门禁 N2）。
   //   delivery_days_required / contract_duration_days / timeline 由抽取 pipeline 回填，
-  //   构建期先落 NULL（不留假值）；deadline_sec 与 deadline_ts 同口径（仅 known 有值）。
-  "delivery_days_required", "contract_duration_days", "timeline", "deadline_sec",
+  //   构建期先落 NULL（不留假值）；截止时间只保留 deadline_ts 一列。
+  "delivery_days_required", "contract_duration_days", "timeline",
 ] as const;
 
 interface PlatformEntry { code: string; name: string }
@@ -457,7 +456,6 @@ export interface PublicInputBatch {
   attachmentMap: Map<number, Array<Record<string, unknown>>>;
   oppMap: Map<string, {
     title: string | null; industry: string | null; beneficiary: string | null;
-    sc: string | null; eh: string | null; th: string | null;
   }>;
   /** 商机侧两组水位映射（updated_at 取输入 max 的依据，保证商机侧选行收敛） */
   oppWmByNotice: Map<string, number>;
@@ -530,7 +528,7 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
   const oppRows = oppWhere.length > 0
     ? (await pool.query(
       `SELECT id, source_notice_id, title, description_cn, industry, beneficiary_countries,
-              supplier_conditions, eligibility, technical_hurdles, update_time
+              update_time
          FROM bid_opportunities
         WHERE ${oppWhere.join(" OR ")}
         ORDER BY id DESC`,
@@ -539,7 +537,6 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
     : [];
   const oppMap = new Map<string, {
     title: string | null; industry: string | null; beneficiary: string | null;
-    sc: string | null; eh: string | null; th: string | null;
   }>();
   const oppWmById = new Map<number, number>();
   const oppWmByNotice = new Map<string, number>();
@@ -554,9 +551,6 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
       // 商机表 industry 是运营/商机侧维护的 canonical 采购主题，比公告主表更可信（受影响 200+ 行）
       industry: normalizeIndustry(o.industry),
       beneficiary: String(o.beneficiary_countries ?? "").trim() || null,
-      sc: String(o.supplier_conditions ?? "").trim() || null,
-      eh: String(o.eligibility ?? "").trim() || null,
-      th: String(o.technical_hurdles ?? "").trim() || null,
     };
     // 商机既可能按 source_notice_id 关联，也可能只按 bid_notices.converted_opp_id 关联；
     // 两种键都进 map，构建行时才能取到覆盖字段。
@@ -568,9 +562,6 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
         title: prev.title || entry.title,
         industry: prev.industry || entry.industry,
         beneficiary: prev.beneficiary || entry.beneficiary,
-        sc: prev.sc || entry.sc,
-        eh: prev.eh || entry.eh,
-        th: prev.th || entry.th,
       });
     }
   }
@@ -721,11 +712,8 @@ export function buildPublicRow(
     ? [...new Set(bRes.refs.map((ref) => ref.zh || ref.canonical).filter(Boolean))].join(", ").slice(0, 500)
     : (beneficiaryRaw.slice(0, 500) || null);
   const titleCn = String(r.title_cn ?? "").trim().slice(0, 1000) || null;
-  // 供应商条件/资格要求/技术门槛：商机侧字段原样带入（读取侧「服务表优先，空则回退商机表」，
-  // 商机本就是唯一产出方——服务表落值后回退分支自然不再触发）。
-  const supplierConditions = opp?.sc ?? null;
-  const eligibility = opp?.eh ?? null;
-  const technicalHurdles = opp?.th ?? null;
+  // 资格条件唯一口径：notice_requirement_items（旧三列已从服务表删除）
+
   // 分享卡摘要（中/英）：构建期生成，供 OG 卡片、分享文案、列表 teaser 共用；
   // 抽不出可用文本时落 NULL，读侧回退标题（share-summary.ts 同一函数）。
   const shareSummary = buildShareSummary({ description: desc, descriptionCn: contentZh });
@@ -747,7 +735,6 @@ export function buildPublicRow(
     amount.amount, amount.currency,
     JSON.stringify(contacts.entries), JSON.stringify(attachments), JSON.stringify(externalLinks),
     registration, beneficiary,
-    supplierConditions, eligibility, technicalHurdles,
     // 行水位 = 全部输入的 max（主表 + 商机 + 标题旁表），各侧选行分支才能收敛到「不再重选」。
     // 水位先过合法区间：主表 update_time 的 YYYYMMDDHHMMSS 脏值不能进对外 updated_at。
     Math.max(
@@ -765,7 +752,6 @@ export function buildPublicRow(
     deliveryDaysRequired,
     contractDurationDays,
     timelineJson,
-    deadlineTs,
   ];
 }
 
