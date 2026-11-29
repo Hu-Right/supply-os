@@ -21,6 +21,15 @@ export interface UseNoticeUnlockOptions {
   items: NoticeItem[];
   /** 选中详情设置器（Page 持有 selectedNotice，函数式更新合并拓展详情） */
   setSelectedNotice: Dispatch<SetStateAction<NoticeItem | null>>;
+  /**
+   * 详情加载失败回调（可拿到原始 ApiError）。
+   *
+   * 背景（2026-11-29 线上事故）：详情失败原先在 hook 内被静默吞掉，路由页无从区分
+   * 「公告确实下线（404）/ 套餐锁定（403）/ 会话失效（401）/ 网络超时」，
+   * 只能靠「2s 没拿到 title」兜底成「公告不存在或已下线」——401 也被说成公告没了。
+   * 列表页不传（保持原「失败保留列表数据」行为），仅独立详情路由页需要区分。
+   */
+  onDetailError?: (noticeId: number, err: unknown) => void;
 }
 
 export interface UseNoticeAccessReturn {
@@ -42,6 +51,7 @@ export function useNoticeAccess({
   userId,
   items,
   setSelectedNotice,
+  onDetailError,
 }: UseNoticeUnlockOptions): UseNoticeAccessReturn {
   // 已解锁公告 id 集合
   const [accessibleIds, setAccessibleIds] = useState<Set<number>>(new Set());
@@ -90,13 +100,15 @@ export function useNoticeAccess({
       });
       // 资格条件权益可能只放行资格字段（coreLocked=true）：不能把这条公告标记为全文已解锁
       if (detail.coreLocked !== true) markAccessible(notice.noticePk);
-    } catch {
-      // 未解锁或加载失败：保留列表数据，不阻断详情页
+    } catch (err) {
+      // 未解锁或加载失败：保留列表数据，不阻断详情页；
+      // 独立详情路由需要按 401/403/404 分流出不同文案，故把原始错误透出去
+      onDetailError?.(notice.noticePk, err);
     } finally {
       // 成功或失败都算"落地"：失败时（如行业墙/锁定 403）回退展示列表截断版，避免描述区永久空白
       setDetailSettledPk(notice.noticePk);
     }
-  }, [userId, setSelectedNotice, markAccessible]);
+  }, [userId, setSelectedNotice, markAccessible, onDetailError]);
 
   // 锁定态有限预览：机构名/分类标签（VIP 另含机构全称与发布日期），
   // 仅增强展示不含敏感字段，失败静默不阻断详情页

@@ -31,6 +31,8 @@ export interface UseNoticeActionsOptions {
   trackDetailOpen: (noticeId: number) => void; // T-C7 详情打开埋点（useNoticeFeedback）
   /** 支付回跳对账完成后打开公告：列表页传路由跳转，详情页默认写选中态 */
   onOpenNotice?: (noticeId: number) => void | Promise<void>;
+  /** 详情加载失败（含原始 ApiError）：独立详情路由用它区分 401/403/404，列表页不传 */
+  onDetailError?: (noticeId: number, err: unknown) => void;
 }
 
 export interface UseNoticeActionsReturn
@@ -42,14 +44,14 @@ export interface UseNoticeActionsReturn
 }
 
 export function useNoticeActions(options: UseNoticeActionsOptions): UseNoticeActionsReturn {
-  const { userId, isVip, authReady, items, setSelectedNotice, trackClick, trackDetailOpen, onOpenNotice } = options;
+  const { userId, isVip, authReady, items, setSelectedNotice, trackClick, trackDetailOpen, onOpenNotice, onDetailError } = options;
   const [actionMessage, setActionMessage] = useState("");
 
   // P2-2：useCallback 稳定引用，作为 openNotice memo 依赖链的一环
   const onRequireLogin = useCallback(() => emitAppEvent("supply-os:require-login"), []);
 
   const membership = useNoticeMembership({ userId, isVip });
-  const access = useNoticeAccess({ userId, items, setSelectedNotice });
+  const access = useNoticeAccess({ userId, items, setSelectedNotice, onDetailError });
   const favorite = useNoticeFavorite({ userId, onRequireLogin });
 
   const handlers = useNoticeHandlers({
