@@ -9,7 +9,9 @@
  * 3. 纯排除查询不产出正向分支；空查询产出空 sql（调用方直接返回空集）。
  */
 import { describe, it, expect } from "vitest";
-import { buildKeywordWhere } from "@/lib/services/search-orchestrator/mysql-fallback";
+import type { Pool } from "mysql2/promise";
+import { buildKeywordWhere, buildKeywordSource, mysqlFallback } from "@/lib/services/search-orchestrator/mysql-fallback";
+import type { UnifiedSearchParams, FilterPlan } from "@/lib/services/search-orchestrator/types";
 
 const COLS = ["title", "reference", "description", "title_cn", "description_cn", "title_en", "description_en"];
 const POS = `(${COLS.map((c) => `p.${c} LIKE ?`).join(" OR ")})`;
@@ -57,5 +59,32 @@ describe("buildKeywordWhere", () => {
   it("LIKE 通配符被转义，% 与 _ 不当通配使用", () => {
     const { params } = buildKeywordWhere("50%_off", "all");
     expect(params[0]).toBe("%50\\%\\_off%");
+  });
+});
+
+describe("关键词回退 JOIN 列名", () => {
+  it("buildKeywordSource 显式声明派生列 notice_pk", () => {
+    const { sql } = buildKeywordSource("solar");
+    expect(sql).toContain("SELECT p.notice_pk AS notice_pk");
+  });
+
+  it("mysqlFallback JOIN 用 _kw.notice_pk（回归：曾误写 _kw.id，降级态 Unknown column）", async () => {
+    const seen: string[] = [];
+    const pool = {
+      query: async (sql: string) => {
+        seen.push(sql);
+        return [[{ total: 0 }], []];
+      },
+    } as unknown as Pool;
+    await mysqlFallback(
+      pool,
+      { q: "solar", page: 1, pageSize: 10 } as unknown as UnifiedSearchParams,
+      { mysqlWhere: [], mysqlParams: [] } as unknown as FilterPlan,
+    );
+    expect(seen).toHaveLength(2);
+    for (const sql of seen) {
+      expect(sql).toContain("_kw JOIN notice_public p ON p.notice_pk = _kw.notice_pk");
+      expect(sql).not.toContain("_kw.id");
+    }
   });
 });

@@ -133,8 +133,11 @@ export function buildKeywordSource(
       : tokens.map((t) => `+${t}`).join(" ");
 
   return {
+    // 派生表列名由 UNION 第一个 SELECT 决定（notice_pk）；调用方 JOIN 必须用
+    // `_kw.notice_pk`。2026-11-29 修：曾误写 `_kw.id`，Meili 降级时整条回退查询
+    // 报 `Unknown column '_kw.id' in 'on clause'`，搜索直接空结果。
     sql:
-      `(SELECT p.notice_pk FROM notice_public p` +
+      `(SELECT p.notice_pk AS notice_pk FROM notice_public p` +
       ` WHERE ${SERVICE_ACTIVE_WHERE} AND ${kw.sql}` +
       ` UNION SELECT t.notice_id FROM notice_translations t WHERE t.lang = ?` +
       ` AND MATCH(t.title_tr, t.description_tr) AGAINST(? IN BOOLEAN MODE))`,
@@ -163,7 +166,8 @@ export async function mysqlFallback(
     // 关键词：服务表原文 LIKE + 译文 FULLTEXT 并集出 id，再以主键等值连服务表取行（不碰 bid_notices）
     const kw = buildKeywordSource(p.q, p.matchMode ?? "all");
     if (!kw.sql) return { ids: [], total: 0 };
-    fromSql = `${kw.sql} _kw JOIN notice_public p ON p.notice_pk = _kw.id`;
+    // 派生表列名 = UNION 第一个 SELECT 的列名（notice_pk），不是 id。
+    fromSql = `${kw.sql} _kw JOIN notice_public p ON p.notice_pk = _kw.notice_pk`;
     queryParams.push(...kw.params);
   } else {
     fromSql = "notice_public p";
