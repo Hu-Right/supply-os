@@ -16,6 +16,7 @@ import { useLocale } from "@/core/i18n";
 import { useUserId } from "@/core/auth";
 import type { NoticeItem, NoticeDetailItem, MembershipStatusView } from "../../types";
 import { useNoticeTranslation } from "../../hooks/useNoticeTranslation";
+import { fetchNoticeTranslation } from "../../api";
 import { useAiAnalysis } from "../../hooks/useAiAnalysis";
 import { noticeTypeKey } from "@/shared/utils/notice-type";
 import { getCountryDisplayName } from "@/shared/data/countryNames";
@@ -166,6 +167,22 @@ export function NoticeDetail({
   // 长正文折叠（>800 字默认收起，展开后可读全文）
   const [descExpanded, setDescExpanded] = useState(false);
 
+  // 外文环境的平台整理兜底：description_en 为空但有中文整理内容时，按需把中文翻成目标语言。
+  // 结果只留在本次会话、不落库——整理内容重抽后会变，缓存只会留下过期译文。
+  const [curatedTranslated, setCuratedTranslated] = useState<string | null>(null);
+  const needsCuratedTranslation = locale !== "zh" && !notice.descriptionEn && !!notice.descriptionCn;
+  useEffect(() => {
+    setCuratedTranslated(null);
+    if (!needsCuratedTranslation || !coreAccessible) return;
+    let cancelled = false;
+    fetchNoticeTranslation(notice.noticePk, "en", "curated")
+      .then((res) => {
+        if (!cancelled && res.description) setCuratedTranslated(res.description);
+      })
+      .catch(() => { /* 翻译失败静默：保持「暂无整理内容」而不阻断原文阅读 */ });
+    return () => { cancelled = true; };
+  }, [needsCuratedTranslation, notice.noticePk, locale, coreAccessible]);
+
   // 倒计时每秒刷新；注册制/框架结束日不是投标截止，不显示倒计时
   useEffect(() => {
     if (!bidDeadline) {
@@ -184,7 +201,7 @@ export function NoticeDetail({
   // 翻译：锁定态不发起请求——/translation 同属付费墙闸口（ARCH-P0 2026-09-05），
   // 锁定态发起必 403 core_locked；锁定面板标题来自列表 i18n 字段，无需译文。
   // 解锁后 core_locked 翻转为 false，钩子自动补发。
-  const { translation, displayTitle: hookDisplayTitle, translating, failed, showOriginal, toggleOriginal } = useNoticeTranslation(
+  const { displayTitle: hookDisplayTitle, showOriginal, toggleOriginal } = useNoticeTranslation(
     coreAccessible && canSeeChinese ? notice.noticePk : undefined, locale,
     `${notice.title || ""}\n${notice.description || ""}`,
     canSeeChinese && locale === "zh" ? (notice.titleI18n || undefined) : undefined,
@@ -193,15 +210,16 @@ export function NoticeDetail({
   const displayTitle = locale === "zh"
     ? (notice.titleCn || (canSeeChinese ? hookDisplayTitle : undefined) || notice.title)
     : notice.title;
-  const displayDescription = !canSeeChinese
+  // 平台整理 / 官方原文两视图：中文环境取 description_cn，其余语言一律取 description_en。
+  // 整理内容为空时强制落原文，避免空白页。
+  const curatedText = locale === "zh" ? notice.descriptionCn : (notice.descriptionEn || curatedTranslated);
+  const curatedAvailable = !!curatedText && (locale !== "zh" || canSeeChinese);
+  const effectiveShowOriginal = !curatedAvailable || showOriginal;
+  const displayDescription = !curatedAvailable
     ? (notice.originalDescription || notice.description)
-    : showOriginal
+    : effectiveShowOriginal
       ? (notice.originalDescription || notice.description)
-      : (locale === "zh" && notice.descriptionCn) || translation?.description || notice.description;
-  const descResolved = canSeeChinese && locale === "zh" && !!notice.descriptionCn;
-  const showTranslating = canSeeChinese && translating && !descResolved;
-  // 切换按钮可见性：需有中文能力且有译文（API 译文 或 description_cn 直出）
-  const hasTranslation = canSeeChinese && (!!translation || descResolved);
+      : (curatedText || notice.description);
   // 长正文折叠：只在有正文且超阈值时出现「展开全文」
   const descRaw = displayDescription || "";
   const descIsLong = descRaw.length > DESC_COLLAPSE_THRESHOLD;
@@ -340,6 +358,10 @@ export function NoticeDetail({
           industry: t("supplierTabIndustry"),
           budget: t("detail_budgetAmount"),
           sourcePlatform: t("detail_sourcePlatform"),
+          incoterm: t("detail_incoterm"),
+          deliveryDays: t("detail_deliveryDays"),
+          contractDays: t("detail_contractDays"),
+          paymentTerms: t("detail_paymentTerms"),
         }}
         reference={refNode}
         buyer={visibleAgency}
@@ -360,6 +382,18 @@ export function NoticeDetail({
         budget={hasBudget ? budgetText : null}
         budgetPlaceholder={t("procurement_budgetPending")}
         platform={coreAccessible ? platformText || null : null}
+        incoterm={coreAccessible ? notice.incoterm || null : null}
+        deliveryDays={
+          coreAccessible && notice.deliveryDaysRequired != null
+            ? `${notice.deliveryDaysRequired} ${locale === "zh" ? "天" : "days"}`
+            : null
+        }
+        contractDays={
+          coreAccessible && notice.contractDurationDays != null
+            ? `${notice.contractDurationDays} ${locale === "zh" ? "天" : "days"}`
+            : null
+        }
+        paymentTerms={coreAccessible ? notice.paymentTerms || null : null}
       />
 
       {/* 锁定态公告概况：唯一放行的正文片段（300 字 teaser），句末截断 + 渐隐 + CTA。
@@ -456,11 +490,8 @@ export function NoticeDetail({
               <SectionHeader title={t("procurement_description")} />
               <div className="px-4 py-3 sm:px-5">
                 <NoticeDescriptionSection
-                  translating={showTranslating}
-                  failed={failed}
-                  hasTranslation={hasTranslation}
+                  curatedAvailable={curatedAvailable}
                   showOriginal={showOriginal}
-                  showTranslated={!showOriginal && hasTranslation}
                   toggleOriginal={toggleOriginal}
                   displayDescription={descShown}
                   descriptionTruncated={descIsLong && !descExpanded ? true : !!notice.descriptionTruncated}

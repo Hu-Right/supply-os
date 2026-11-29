@@ -54,9 +54,10 @@ export const fetchNoticeContent = (noticeId: number): Promise<NoticeContentResul
 
 // 翻译 API 不使用 apiCached：后端已有数据库缓存（notice_translations），
 // 前端二次缓存会导致原文响应被缓存 5 分钟，即使后端翻译完成仍返回原文。
-export const fetchNoticeTranslation = (noticeId: number, lang: string) =>
+// source="curated"：翻译「平台整理」的中文内容（外文环境兜底），源文本是 description_cn 而非源站原文。
+export const fetchNoticeTranslation = (noticeId: number, lang: string, source?: "curated") =>
   api<NoticeTranslation>(
-    `/api/notices/${noticeId}/translation?lang=${encodeURIComponent(lang)}`
+    `/api/notices/${noticeId}/translation?lang=${encodeURIComponent(lang)}${source ? `&source=${source}` : ""}`
   );
 
 /**

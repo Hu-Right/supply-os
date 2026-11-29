@@ -6,7 +6,7 @@
  *              标题异步翻译）与通用翻译路径。路由层只保留认证、限流、参数解析。
  *              业务失败以 RouteError（lib 级业务错误，含 status/code 元数据）抛出。
  */
-import type { Pool } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { NoticeDetailRepo } from "../../repos/notices/notice-detail.repo";
 import type { NoticeTranslationRepo } from "../../repos/notices/notice-translation.repo";
 import { RouteError } from "../../middleware/route-handler";
@@ -18,7 +18,7 @@ import {
 } from "./notice";
 import { findQualifiedOpportunityForNotice } from "../notices/index";
 import { syncNoticeIds } from "../meilisearch";
-import { syncNoticeTitleCn } from "../notice-public/build";
+import { syncNoticeTitleCn, updatePublicEnglish } from "../notice-public/build";
 import { TRANSLATION_MODEL } from "../../utils/notice-field-limits";
 import { resolveLlmCredentials } from "../ai/shared/llm-credentials";
 
@@ -49,6 +49,81 @@ export interface NoticeTranslationDeps {
   translationRepo: NoticeTranslationRepo;
 }
 
+/**
+ * 平台整理内容的翻译载荷（中 → 目标语言）。
+ * 与公告原文翻译是两套口径：源文本是 description_cn（平台整理结果），不是源站原文。
+ * 不落库：整理内容重抽后会变，缓存只会留下过期译文。
+ */
+export interface CuratedTranslationPayload {
+  lang: string;
+  title: string | null;
+  description: string;
+  /** true = 服务表已有英文整理内容，未调用翻译链 */
+  cached: boolean;
+  source: "curated";
+}
+
+/**
+ * 外文环境下把「平台整理」的中文内容翻成目标语言。
+ * @param pool MySQL 连接池
+ * @param noticeId 公告主键
+ * @param lang 目标语言（en 等）
+ * @param userId 用于取 BYOK 翻译凭据
+ * @throws RouteError 404 公告不存在 / 503 无整理内容或翻译链路不可用
+ */
+export async function getCuratedTranslation(
+  pool: Pool,
+  noticeId: number,
+  userId: number,
+): Promise<CuratedTranslationPayload> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT description_cn, title_cn, description_en, title_en FROM notice_public WHERE notice_pk = ? LIMIT 1`,
+    [noticeId],
+  );
+  const row = rows[0];
+  if (!row) throw new RouteError(404, EC_NOTICE_NOT_FOUND, "公告不存在");
+
+  // 已有英文整理内容：直接返回，不再调翻译链
+  const existingDesc = String(row.description_en ?? "").trim();
+  if (existingDesc) {
+    return {
+      lang: "en",
+      title: String(row.title_en ?? "").trim() || null,
+      description: existingDesc,
+      cached: true,
+      source: "curated",
+    };
+  }
+
+  const desc = String(row.description_cn ?? "").trim();
+  const title = String(row.title_cn ?? "").trim();
+  if (!desc && !title) {
+    throw new RouteError(503, EC_TRANSLATION_UNAVAILABLE, "本公告暂无平台整理内容");
+  }
+
+  let enTitle: string;
+  let enDesc: string;
+  try {
+    const creds = await resolveLlmCredentials(pool, userId);
+    // 目标语言固定 en：整理内容只有中文一种形态，英文是它的唯一译文
+    const result = await translateNoticeViaChain(title, desc, "en", "zh", creds);
+    enTitle = (result.translations[0] || title || "").trim();
+    enDesc = (result.translations[1] || desc || "").trim();
+  } catch {
+    throw new RouteError(503, EC_TRANSLATION_UNAVAILABLE, "翻译服务暂不可用");
+  }
+
+  // 落库到服务表英文字段（只补空不覆盖）：之后所有外文用户直接读 description_en
+  await updatePublicEnglish(pool, noticeId, enTitle || null, enDesc || null);
+
+  return {
+    lang: "en",
+    title: enTitle || null,
+    description: enDesc,
+    cached: false,
+    source: "curated",
+  };
+}
 /**
  * 获取公告翻译内容。
  * @returns 翻译载荷（路由直接 JSON 序列化返回）

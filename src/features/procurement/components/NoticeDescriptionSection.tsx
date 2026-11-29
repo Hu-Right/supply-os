@@ -3,76 +3,93 @@
  * Notice Description Section
  *
  * @module features/procurement/components/NoticeDescriptionSection
- * @description 描述区：翻译状态指示、译文/原文切换开关与描述内容展示。
- *              Description block: translation status, original/translated
- *              toggle and the description body.
+ * @description 两段视图切换：平台整理 / 官方原文。
+ *              - 默认「平台整理」：中文环境取 description_cn，外语环境取 description_en；
+ *              - 「官方原文」：永远取 description（源站原话，不做加工）；
+ *              - 整理内容为空时「平台整理」置灰并落到原文，避免空白页；
+ *              - 原文下方不挂任何翻译状态文案（AI 翻译中 / 翻译暂不可用 / 暂无整理），
+ *                空态只用「平台整理」置灰表达（2026-11-29 用户口径）；
+ *              - 整理视图下固定一行免责声明。
+ *              交付与商务条款（贸易术语/交付期/合同工期/付款条件）不在这里，
+ *              统一由「基本信息」表承载（2026-11-29 用户口径）。
+ *              只保留这两个视图，不加来源徽章、置信度等额外元素。
  */
 import { useLocale } from "@/core/i18n";
-import { Button } from "@/shared/ui";
 
 export interface NoticeDescriptionSectionProps {
-  /** 翻译进行中 */
-  translating: boolean;
-  /** 翻译失败 */
-  failed: boolean;
-  /** 是否存在译文（决定切换开关可见性） */
-  hasTranslation: boolean;
-  /** 当前显示原文 */
+  /** 平台整理内容是否可用（当前语言下 description_cn / description_en 有值） */
+  curatedAvailable: boolean;
+  /** 当前视图：true = 官方原文，false = 平台整理（取用户所选，不是强制落原文后的结果） */
   showOriginal: boolean;
-  /** 当前显示译文（决定是否展示译文声明） */
-  showTranslated: boolean;
+  /** 切换视图 */
   toggleOriginal: () => void;
-  /** 依据内容优先级规则计算后的展示描述 */
+  /** 当前视图要展示的正文 */
   displayDescription: string | undefined;
   /** 描述是否被截断（SQL LEFT 300），用于显示 ... 提示 */
   descriptionTruncated?: boolean;
 }
 
 export function NoticeDescriptionSection({
-  translating,
-  failed,
-  hasTranslation,
+  curatedAvailable,
   showOriginal,
-  showTranslated,
   toggleOriginal,
   displayDescription,
   descriptionTruncated,
 }: NoticeDescriptionSectionProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  // 中文环境中文文案，其余语言一律英文（与整理内容取列口径一致）
+  const isEn = !locale.toLowerCase().startsWith("zh");
+  const L = {
+    curated: isEn ? "Curated" : "平台整理",
+    official: isEn ? "Original" : "官方原文",
+    note: isEn
+      ? "Curated content is extracted from the official document automatically and may contain errors. Always refer to the official original for bidding."
+      : "平台整理内容由系统从官方文件自动抽取，可能存在偏差，投标请以官方原文为准。",
+  };
+  const activeCurated = !showOriginal && curatedAvailable;
+
+  const tabClass = (active: boolean, disabled: boolean) =>
+    [
+      "px-3 py-1.5 text-xs font-bold border-b-2 -mb-px transition-colors",
+      active
+        ? "border-teal-600 text-teal-700"
+        : "border-transparent text-slate-500 hover:text-slate-700",
+      disabled ? "cursor-not-allowed opacity-40 hover:text-slate-500" : "",
+    ].join(" ");
+
   return (
     <div>
-      <div className="flex items-center gap-3 mb-2">
-        <h4 className="text-sm font-extrabold text-slate-900">{t("procurement_description")}</h4>
-        {translating && (
-          <span className="text-xs font-bold text-blue-600 animate-pulse">
-            {t("procurement_translating")}
-          </span>
-        )}
-        {failed && !translating && (
-          <span className="text-xs font-bold text-amber-600">
-            {t("procurement_translateFailed")}
-          </span>
-        )}
-        {hasTranslation && (
-          <Button
-            onClick={toggleOriginal}
-            variant="link"
-            size="sm"
-            className="px-0"
-          >
-            {showOriginal ? t("procurement_viewTranslation") : t("procurement_viewOriginal")}
-          </Button>
-        )}
+      <div role="tablist" aria-label={t("procurement_description")} className="flex items-center gap-1 border-b border-slate-200">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCurated}
+          disabled={!curatedAvailable}
+          onClick={() => { if (curatedAvailable && showOriginal) toggleOriginal(); }}
+          className={tabClass(activeCurated, !curatedAvailable)}
+        >
+          {L.curated}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={showOriginal || !curatedAvailable}
+          onClick={() => { if (!showOriginal) toggleOriginal(); }}
+          className={tabClass(showOriginal || !curatedAvailable, false)}
+        >
+          {L.official}
+        </button>
       </div>
+
       {/* 不再为「详情加载中」出骨架屏（2026-10-30 用户口径）：列表项已带描述 teaser，
-          先展示真实内容，详情返回后原位替换为全文即可——骨架屏只会让首屏多一段空白等待。
-          截断标记由 loadNoticeDetail 合并 detail 载荷时清除，避免全文后面还挂一个「...」。 */}
-      <p dir="auto" className="text-sm text-slate-600 leading-7 whitespace-pre-line break-words">
+          先展示真实内容，详情返回后原位替换为全文即可。 */}
+      <p dir="auto" className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-slate-600">
         {displayDescription || t("procurement_noDesc")}
         {descriptionTruncated && <span className="text-slate-400">...</span>}
       </p>
-      {showTranslated && (
-        <p className="text-3xs text-slate-400 mt-2">{t("procurement_translateNote")}</p>
+
+      {activeCurated && (
+        <p className="mt-2 text-3xs text-slate-400">{L.note}</p>
       )}
     </div>
   );

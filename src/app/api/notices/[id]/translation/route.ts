@@ -14,6 +14,7 @@ import { withRoute, routeError } from "@/lib/middleware/route-handler";
 import { EC_INVALID_PARAMS } from "@/shared/constants/api";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { NOTICE_TRANSLATION_LANGS } from "@/lib/services/translation/notice";
+import { getCuratedTranslation } from "@/lib/services/translation/translation-flow";
 import { NOTICE_TRANSLATION_BENEFIT } from "@/lib/services/benefit-matrix";
 import { fetchNoticeTranslation } from "@/lib/services/notice-service";
 import { assertNoticeContentAccess } from "@/lib/services/notice-access";
@@ -48,7 +49,11 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       benefitMessage: "当前套餐不包含译文，仅可查看原文",
     });
 
-    const result = await fetchNoticeTranslation(noticeId, lang, auth.userId);
+    // source=curated：翻译「平台整理」的中文内容（外文环境兜底），与公告原文翻译分开
+    const source = req.nextUrl.searchParams.get("source")?.toLowerCase() || "";
+    const result = source === "curated"
+      ? await getCuratedTranslation(ctx.dbPool, noticeId, auth.userId)
+      : await fetchNoticeTranslation(noticeId, lang, auth.userId);
     return NextResponse.json(result);
   },
 );
