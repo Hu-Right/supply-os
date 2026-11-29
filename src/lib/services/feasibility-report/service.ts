@@ -1,20 +1,24 @@
 /**
- * 投标可行性报告 —— 编排服务（v0.1）
+ * 投标可行性报告 —— 编排服务（v0.2，拆解剥离后）
  *
  * @module lib/services/feasibility-report/service
- * @description 串起：企业主体解析 → 要求项（读取/抽取并落库）→ 能力快照 → 判定引擎
- *              → 报告缓存（输入 hash）/落库。LLM 与存储都通过依赖注入，便于单测。
- *              权限：bid_feasibility_report（企业/人工档）；生成走 BYOK 模型。
+ * @description 串起：企业主体解析 → 要求项（**只读**，由后台结构化拆解写入）→ 能力快照
+ *              → 判定引擎 → 报告缓存（输入 hash）/落库。LLM 与存储都通过依赖注入，便于单测。
+ *
+ *              2026-11-30 拆解剥离：公告侧的「要求项抽取」已归后台 intelligence-daily 的
+ *              结构化拆解（抽取 → 暂存 → 人工确认 → 写 notice_requirement_items），门户不再
+ *              自己抽、也不再写 notice_requirement_items（避免双写入者与两套 prompt 版本）。
+ *              门户只在要求项缺失时返回「待拆解」，等后台确认写库后再生成报告。
+ *
+ *              权限：bid_feasibility_report（企业/人工档）。
  */
 import { createHash } from "node:crypto";
-import type { LlmCredentials } from "../ai-score/llm-client";
 import type { AppContext } from "@/lib/db/context";
 import { routeError } from "@/lib/middleware/route-handler";
 import { EC_ACCESS_FORBIDDEN, EC_INVALID_PARAMS, EC_NOTICE_NOT_FOUND, EC_VIP_ONLY } from "@/shared/constants/api";
 import { BID_FEASIBILITY_REPORT_BENEFIT } from "../benefit-matrix";
 import { FeasibilityReportRepo, type FeasibilityReportRow } from "@/lib/repos/feasibility-report.repo";
 import {
-  buildExtractionInput,
   deriveCapabilities,
   requirementItemFromRow,
   type CapabilityRowLike,
@@ -23,11 +27,10 @@ import {
   type PublicNoticeRowLike,
   type SupplierRowLike,
 } from "./inputs";
-import { callLlmForExtraction, extractRequirements } from "./extraction";
 import { evaluateFeasibilityReport } from "./engine";
 import type { CapabilityItem, FeasibilityReport, RequirementItem } from "./types";
 
-export const EXTRACTION_PROMPT_VERSION = "feas-req-v0.1";
+/** 报告规则版本（要求项版本由后台拆解决定，门户不再声明抽取 prompt） */
 export const REPORT_PROMPT_VERSION = "feas-rules-v0.1";
 
 /** 仓储接口（测试用内存实现；生产用 FeasibilityReportRepo） */
@@ -39,7 +42,6 @@ export interface FeasibilityReportRepoLike {
   getOpportunityByNoticeId(noticeId: string | number): Promise<OpportunityRowLike | null>;
   listCapabilityRows(enterpriseId: number): Promise<CapabilityRowLike[]>;
   getLatestRequirements(noticePk: number): Promise<{ version: number; rows: unknown[] }>;
-  saveRequirements(noticePk: number, items: RequirementItem[], promptVersion: string): Promise<number>;
   getLatestReport(noticePk: number, enterpriseId: number): Promise<FeasibilityReportRow | null>;
   listReports(noticePk: number, enterpriseId: number, limit?: number): Promise<Array<{
     id: number;
@@ -70,9 +72,6 @@ export interface ReportHistoryItem {
 export interface FeasibilityDeps {
   repo: FeasibilityReportRepoLike;
   isEntitled: (userId: number, benefitCode: string) => Promise<boolean>;
-  getLlmCredentials: (userId: number) => Promise<LlmCredentials>;
-  /** 测试注入：替代真实 BYOK 调用（缺省走 callLlmForExtraction） */
-  llmCall?: (systemPrompt: string, userPrompt: string) => Promise<string>;
 }
 
 /** 生产依赖装配（路由层调用） */
@@ -80,10 +79,6 @@ export function createFeasibilityDeps(ctx: AppContext): FeasibilityDeps {
   return {
     repo: new FeasibilityReportRepo(ctx.dbPool),
     isEntitled: (userId, benefitCode) => ctx.benefitSystemRepo.isEntitled(userId, benefitCode),
-    getLlmCredentials: async (userId) => {
-      const { resolveLlmCredentials } = await import("../ai/shared/llm-credentials");
-      return resolveLlmCredentials(ctx.dbPool, userId);
-    },
   };
 }
 
@@ -202,34 +197,19 @@ export async function generateFeasibilityReport(
   const notice = await deps.repo.getNotice(params.noticePk);
   if (!notice) routeError(404, EC_NOTICE_NOT_FOUND, "公告不存在");
 
-  const opportunity = await deps.repo.getOpportunityByNoticeId(
-    (notice as PublicNoticeRowLike & { notice_id?: string | number }).notice_id ?? "",
-  );
-
-  // 1) 要求项：有历史版本且未要求重抽 → 复用；否则 BYOK 抽取并落新版本
+  // 1) 要求项：只读后台结构化拆解写入的版本；门户不再自己抽、不再写库（单一写入者=后台）
   const latest = await deps.repo.getLatestRequirements(params.noticePk);
-  let version = latest.version;
-  const rows = latest.rows;
-  let requirements: RequirementItem[];
-  if (rows.length > 0 && !params.regenerate) {
-    requirements = rows.map((row) => requirementItemFromRow(row as never));
-  } else {
-    const creds = await deps.getLlmCredentials(params.userId);
-    const extraction = await extractRequirements(buildExtractionInput(notice, opportunity), {
-      llm: deps.llmCall ?? callLlmForExtraction(creds),
-      model: creds.model,
-      promptVersion: EXTRACTION_PROMPT_VERSION,
-    });
-    if (extraction.items.length === 0) {
-      routeError(
-        400,
-        EC_INVALID_PARAMS,
-        `未能从公告中提取到可判定的要求项${extraction.issues.length > 0 ? `（${extraction.issues.slice(0, 3).join("；")}）` : ""}，请稍后重试或联系客服`,
-      );
-    }
-    version = await deps.repo.saveRequirements(params.noticePk, extraction.items, EXTRACTION_PROMPT_VERSION);
-    requirements = extraction.items;
+  if (latest.rows.length === 0) {
+    // 语义性「待拆解」：detail.pendingExtraction=true 供前端展示引导文案（不新造错误码）
+    routeError(
+      400,
+      EC_INVALID_PARAMS,
+      "该公告的结构化要求尚未就绪（后台拆解中），请稍后再生成；如需加急可在后台「商机拆单」页确认后生成",
+      { noticePk: params.noticePk, pendingExtraction: true },
+    );
   }
+  const version = latest.version;
+  const requirements: RequirementItem[] = latest.rows.map((row) => requirementItemFromRow(row as never));
 
   // 2) 企业能力快照（自动带出 + 手工确认行）
   const [diagnosis, capabilityRows] = await Promise.all([
@@ -280,3 +260,4 @@ export async function generateFeasibilityReport(
   });
   return { report, cached: false, enterprise };
 }
+

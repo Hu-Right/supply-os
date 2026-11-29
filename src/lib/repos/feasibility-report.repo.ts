@@ -14,7 +14,6 @@ import type {
   RequirementRowLike,
   SupplierRowLike,
 } from "../services/feasibility-report/inputs";
-import type { RequirementItem } from "../services/feasibility-report/types";
 
 export interface ReportHistoryRow {
   id: number;
@@ -179,52 +178,6 @@ export class FeasibilityReportRepo {
     return { version, rows: rows as unknown as RequirementRowLike[] };
   }
 
-  /** 写入新一版要求项（版本号 = max+1），返回新版本号 */
-  async saveRequirements(
-    noticePk: number,
-    items: RequirementItem[],
-    promptVersion: string,
-  ): Promise<number> {
-    const conn = await this.pool.getConnection();
-    try {
-      await conn.beginTransaction();
-      const [versions] = await conn.query<RowDataPacket[]>(
-        "SELECT MAX(version) AS v FROM notice_requirement_items WHERE notice_pk = ? FOR UPDATE",
-        [noticePk],
-      );
-      const version = Number(versions[0]?.v ?? 0) + 1;
-      for (const item of items) {
-        await conn.execute<ResultSetHeader>(
-          `INSERT INTO notice_requirement_items
-             (notice_pk, version, seq, requirement_type, importance, title, value_json, raw_text,
-              source_json, extraction_method, confidence, prompt_version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            noticePk,
-            version,
-            item.seq,
-            item.type,
-            item.importance,
-            item.title,
-            item.value == null ? null : JSON.stringify(item.value),
-            item.rawText,
-            JSON.stringify(item.source),
-            item.extraction?.method ?? "llm",
-            item.extraction?.confidence ?? 0.8,
-            promptVersion,
-          ],
-        );
-      }
-      await conn.commit();
-      return version;
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      conn.release();
-    }
-  }
-
   /** 最新报告（无则 null） */
   async getLatestReport(noticePk: number, enterpriseId: number): Promise<FeasibilityReportRow | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
@@ -294,3 +247,4 @@ export class FeasibilityReportRepo {
     return rows as unknown as ReportHistoryRow[];
   }
 }
+

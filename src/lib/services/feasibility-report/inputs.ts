@@ -17,7 +17,6 @@ import type {
 } from "./types";
 import { REQUIREMENT_TYPES, IMPORTANCE_LEVELS } from "./types";
 import { normalizeCertCode } from "./knowledge";
-import type { NoticeExtractionInput } from "./extraction";
 
 // ── DB 行最小形状（snake_case） ────────────────────────────────────────
 
@@ -91,42 +90,7 @@ export function attachmentNamesOf(raw: unknown): Array<{ name: string; url?: str
   return out;
 }
 
-function deadlineIsoOf(notice: PublicNoticeRowLike): string | null {
-  if (notice.deadline_ts != null && Number.isFinite(Number(notice.deadline_ts))) {
-    return new Date(Number(notice.deadline_ts) * 1000).toISOString();
-  }
-  if (notice.deadline) {
-    const ts = Date.parse(String(notice.deadline));
-    if (Number.isFinite(ts)) return new Date(ts).toISOString();
-  }
-  return null;
-}
 
-/** 公告行 → 抽取输入（正文 + 已有拆解字段 + 附件清单） */
-export function buildExtractionInput(
-  notice: PublicNoticeRowLike,
-  opportunity?: OpportunityRowLike | null,
-): NoticeExtractionInput {
-  return {
-    noticePk: Number(notice.notice_pk),
-    title: String(notice.title ?? "").trim(),
-    description: String(notice.description ?? "").trim(),
-    descriptionCn: notice.description_cn ?? null,
-    countryCode: notice.country_code ?? null,
-    noticeType: notice.notice_type_code ?? null,
-    agency: notice.buyer_name ?? null,
-    deadlineIso: deadlineIsoOf(notice),
-    attachments: attachmentNamesOf(notice.attachments),
-    opportunity: opportunity
-      ? {
-          eligibility: opportunity.eligibility ?? null,
-          technicalHurdles: opportunity.technical_hurdles ?? null,
-          supplierConditions: opportunity.supplier_conditions ?? null,
-          bidOverview: opportunity.bid_overview ?? null,
-        }
-      : null,
-  };
-}
 
 // ── 要求项行 → 领域对象（报告读取历史抽取结果时用） ─────────────────
 
@@ -304,3 +268,4 @@ export function capabilityItemFromRow(row: CapabilityRowLike): CapabilityItem | 
     confirmation,
   };
 }
+

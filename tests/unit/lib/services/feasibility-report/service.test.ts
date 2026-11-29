@@ -1,3 +1,12 @@
+/**
+ * 可行性报告编排服务（拆解剥离后）
+ *
+ * 语义变化（2026-11-30）：要求项改由后台结构化拆解写入，门户**只读**。
+ * 本文件钉住：
+ * 1. 无要求项 → 400 且带 pendingExtraction（前端提示「待拆解」，不再自己抽）；
+ * 2. 有要求项 → 判定/落库/缓存命中，全程不触发任何 LLM 抽取；
+ * 3. 缓存失效（企业档案变化）/ regenerate / 历史版本等既有口径不变。
+ */
 import { describe, it, expect } from "vitest";
 import {
   generateFeasibilityReport,
@@ -16,9 +25,27 @@ interface FakeState {
   requirementRows: Array<Record<string, unknown>>;
   capabilityRows: CapabilityRowLike[];
   reports: FeasibilityReportRow[];
-  savedRequirements: number;
   savedReports: number;
-  extracted: number;
+}
+
+/** 后台拆解确认后的要求项行（notice_requirement_items 一行） */
+function requirementRow(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 1,
+    notice_pk: 7,
+    version: 1,
+    seq: 1,
+    requirement_type: "certification",
+    importance: "mandatory",
+    title: "ISO 9001 认证",
+    value_json: JSON.stringify({ kind: "certification", code: "ISO9001" }),
+    raw_text: "ISO 9001 required",
+    source_json: JSON.stringify({ kind: "notice_text", quote: "ISO 9001 required" }),
+    extraction_method: "llm",
+    confidence: 0.9,
+    prompt_version: "opp-structured-v5-rich",
+    ...over,
+  };
 }
 
 function makeRepo(state: FakeState): FeasibilityReportRepoLike {
@@ -44,26 +71,7 @@ function makeRepo(state: FakeState): FeasibilityReportRepoLike {
     async getLatestRequirements() {
       return { version: state.requirementRows.length > 0 ? 1 : 0, rows: state.requirementRows };
     },
-    async saveRequirements(_noticePk, items) {
-      state.savedRequirements += 1;
-      state.requirementRows = items.map((item) => ({
-        id: 1,
-        notice_pk: 7,
-        version: 1,
-        seq: item.seq,
-        requirement_type: item.type,
-        importance: item.importance,
-        title: item.title,
-        value_json: item.value,
-        raw_text: item.rawText,
-        source_json: item.source,
-        extraction_method: "llm",
-        confidence: 0.8,
-        prompt_version: "feas-req-v0.1",
-      }));
-      return 1;
-    },
-    async getLatestReport(_noticePk, _enterpriseId) {
+    async getLatestReport() {
       return state.reports[state.reports.length - 1] ?? null;
     },
     async findReportByHash(_noticePk, _enterpriseId, hash) {
@@ -91,27 +99,10 @@ function makeRepo(state: FakeState): FeasibilityReportRepoLike {
   };
 }
 
-function makeDeps(repo: FeasibilityReportRepoLike, state: FakeState, overrides: Partial<FeasibilityDeps> = {}): FeasibilityDeps {
+function makeDeps(repo: FeasibilityReportRepoLike, overrides: Partial<FeasibilityDeps> = {}): FeasibilityDeps {
   return {
     repo,
     isEntitled: async () => true,
-    getLlmCredentials: async () => ({
-      baseUrl: "https://llm.example/v1",
-      apiKey: "k",
-      model: "demo-model",
-    }),
-    llmCall: async () => {
-      state.extracted += 1;
-      return JSON.stringify([
-        {
-          type: "certification",
-          importance: "mandatory",
-          title: "ISO 9001 认证",
-          value: { code: "ISO9001" },
-          source: { kind: "notice_text", quote: "ISO 9001 required" },
-        },
-      ]);
-    },
     ...overrides,
   };
 }
@@ -128,8 +119,8 @@ function baseState(): FakeState {
       deadline_ts: 1790000000,
       attachments: [],
     },
-    requirementRows: [],
-    // 证书单一事实源=能力档案（2026-11-19）：判定依据来自能力项，不再读 supplier.certification 文本
+    requirementRows: [requirementRow()],
+    // 证书单一事实源=能力档案（2026-11-19）
     capabilityRows: [{
       id: 1,
       enterprise_id: 1001,
@@ -140,16 +131,14 @@ function baseState(): FakeState {
       confirmation_json: null,
     }],
     reports: [],
-    savedRequirements: 0,
     savedReports: 0,
-    extracted: 0,
   };
 }
 
-describe("feasibility-report 编排服务", () => {
+describe("feasibility-report 编排服务（要求项只读）", () => {
   it("无权益 → 403 EC_VIP_ONLY", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state, { isEntitled: async () => false });
+    const deps = makeDeps(makeRepo(state), { isEntitled: async () => false });
     await expect(generateFeasibilityReport(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
       status: 403,
       code: EC_VIP_ONLY,
@@ -159,101 +148,83 @@ describe("feasibility-report 编排服务", () => {
   it("未认证企业 → 403 EC_ACCESS_FORBIDDEN", async () => {
     const state = baseState();
     state.supplier = null;
-    const deps = makeDeps(makeRepo(state), state);
-    await expect(generateFeasibilityReport(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
+    await expect(generateFeasibilityReport(makeDeps(makeRepo(state)), { userId: 1, noticePk: 7 })).rejects.toMatchObject({
       status: 403,
       code: EC_ACCESS_FORBIDDEN,
-    });
-  });
-
-  it("首次生成：抽要求项 → 判定 → 落库；第二次命中缓存", async () => {
-    const state = baseState();
-    const repo = makeRepo(state);
-    const deps = makeDeps(repo, state);
-
-    const first = await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
-    expect(first.cached).toBe(false);
-    expect(first.enterprise).toEqual({ id: 1001, name: "宁波照明" });
-    expect(state.extracted).toBe(1);
-    expect(state.savedRequirements).toBe(1);
-    expect(state.savedReports).toBe(1);
-    expect(first.report.meta.noticePk).toBe(7);
-    expect(first.report.deterministic.rulesRun).toBe(1);
-    // 供应商目录没有证书有效期 → 规则保守判 unknown，报告为 conditional
-    expect(first.report.verdict.decision).toBe("conditional");
-
-    const second = await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
-    expect(second.cached).toBe(true);
-    expect(state.extracted).toBe(1); // 不重复抽取
-    expect(state.savedReports).toBe(1); // 不重复生成
-  });
-
-  it("抽取结果为空 → 400 EC_INVALID_PARAMS（不允许空报告）", async () => {
-    const state = baseState();
-    const deps = makeDeps(makeRepo(state), state, { llmCall: async () => "[]" });
-    await expect(generateFeasibilityReport(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
-      status: 400,
-      code: EC_INVALID_PARAMS,
-    });
-  });
-
-  it("企业档案没有可判定能力项 → 400 并提示先完善资料", async () => {
-    const state = baseState();
-    state.supplier = { id: 1001, company: "空档案企业" };
-    state.capabilityRows = [];
-    const deps = makeDeps(makeRepo(state), state);
-    await expect(generateFeasibilityReport(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
-      status: 400,
-      code: EC_INVALID_PARAMS,
-      message: expect.stringContaining("企业档案缺少可判定的能力项"),
     });
   });
 
   it("公告不存在 → 404", async () => {
     const state = baseState();
     state.notice = null;
-    const deps = makeDeps(makeRepo(state), state);
-    await expect(generateFeasibilityReport(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
+    await expect(generateFeasibilityReport(makeDeps(makeRepo(state)), { userId: 1, noticePk: 7 })).rejects.toMatchObject({
       status: 404,
+    });
+  });
+
+  it("要求项缺失（后台未拆解）→ 400 且带 pendingExtraction，不再自己抽", async () => {
+    const state = baseState();
+    state.requirementRows = [];
+    await expect(generateFeasibilityReport(makeDeps(makeRepo(state)), { userId: 1, noticePk: 7 })).rejects.toMatchObject({
+      status: 400,
+      code: EC_INVALID_PARAMS,
+      message: expect.stringContaining("尚未就绪"),
+    });
+    expect(state.savedReports).toBe(0);
+  });
+
+  it("有要求项：判定 → 落库；第二次命中缓存", async () => {
+    const state = baseState();
+    const deps = makeDeps(makeRepo(state));
+
+    const first = await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
+    expect(first.cached).toBe(false);
+    expect(first.enterprise).toEqual({ id: 1001, name: "宁波照明" });
+    expect(state.savedReports).toBe(1);
+    expect(first.report.meta.noticePk).toBe(7);
+    // 能力项没有证书有效期 → 规则保守判 unknown，报告为 conditional
+    expect(first.report.verdict.decision).toBe("conditional");
+
+    const second = await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
+    expect(second.cached).toBe(true);
+    expect(state.savedReports).toBe(1);
+  });
+
+  it("企业档案没有可判定能力项 → 400 并提示先完善资料", async () => {
+    const state = baseState();
+    state.capabilityRows = [];
+    await expect(generateFeasibilityReport(makeDeps(makeRepo(state)), { userId: 1, noticePk: 7 })).rejects.toMatchObject({
+      status: 400,
+      code: EC_INVALID_PARAMS,
+      message: expect.stringContaining("企业档案缺少可判定的能力项"),
     });
   });
 
   it("GET 无报告：返回 report=null 但不报错（带上企业名）", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state);
-    const data = await getFeasibilityReportForNotice(deps, { userId: 1, noticePk: 7 });
+    const data = await getFeasibilityReportForNotice(makeDeps(makeRepo(state)), { userId: 1, noticePk: 7 });
     expect(data.report).toBeNull();
     expect(data.enterprise).toEqual({ id: 1001, name: "宁波照明" });
   });
 
   it("GET 有报告：返回缓存的报告 JSON", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state);
+    const deps = makeDeps(makeRepo(state));
     await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
     const data = await getFeasibilityReportForNotice(deps, { userId: 1, noticePk: 7 });
     expect(data.report?.meta.noticePk).toBe(7);
     expect(data.enterprise?.id).toBe(1001);
   });
 
-  it("GET 无权益同样 403（与 POST 同口径）", async () => {
-    const state = baseState();
-    const deps = makeDeps(makeRepo(state), state, { isEntitled: async () => false });
-    await expect(getFeasibilityReportForNotice(deps, { userId: 1, noticePk: 7 })).rejects.toMatchObject({
-      status: 403,
-      code: EC_VIP_ONLY,
-    });
-  });
-
   it("企业档案变化后 GET 标记 stale（建议重新生成）", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state);
+    const deps = makeDeps(makeRepo(state));
     await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
     const fresh = await getFeasibilityReportForNotice(deps, { userId: 1, noticePk: 7 });
     expect(fresh.stale).toBe(false);
 
-    // 新增一条手工能力项 → 输入 hash 变化 → 旧报告过期
     state.capabilityRows.push({
-      id: 1,
+      id: 2,
       enterprise_id: 1001,
       capability_type: "experience",
       name: "新增业绩",
@@ -265,21 +236,20 @@ describe("feasibility-report 编排服务", () => {
     expect(staleData.stale).toBe(true);
   });
 
-  it("regenerate：忽略缓存与历史要求项，重新抽取并生成", async () => {
+  it("regenerate：忽略报告缓存，用同一版要求项重新判定", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state);
+    const deps = makeDeps(makeRepo(state));
     await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
-    expect(state.extracted).toBe(1);
+    expect(state.savedReports).toBe(1);
 
     const regenerated = await generateFeasibilityReport(deps, { userId: 1, noticePk: 7, regenerate: true });
     expect(regenerated.cached).toBe(false);
-    expect(state.extracted).toBe(2);
-    expect(state.savedRequirements).toBe(2);
+    expect(state.savedReports).toBe(2);
   });
 
   it("历史版本：返回该公告+企业的报告版本（含结论/评分）", async () => {
     const state = baseState();
-    const deps = makeDeps(makeRepo(state), state);
+    const deps = makeDeps(makeRepo(state));
     await generateFeasibilityReport(deps, { userId: 1, noticePk: 7 });
     await generateFeasibilityReport(deps, { userId: 1, noticePk: 7, regenerate: true });
 

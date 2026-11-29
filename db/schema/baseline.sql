@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 153 张，导出 141 张，排除 12 张。
+--           源库共 152 张，导出 141 张，排除 11 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -1401,6 +1401,44 @@ CREATE TABLE `official_keyword_groups` (
   KEY `idx_status_sort` (`status`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='官方精选关键词组（后台维护，应用只读）';
 
+-- ── opportunity_structured_candidates ──
+CREATE TABLE `opportunity_structured_candidates` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `notice_pk` int NOT NULL COMMENT '公告主键（= notice_public.notice_pk）',
+  `platform_name` varchar(120) DEFAULT NULL,
+  `source_chars` int NOT NULL DEFAULT '0' COMMENT '参与抽取的原文长度',
+  `status` varchar(20) NOT NULL DEFAULT 'pending' COMMENT 'pending/confirmed/rejected',
+  `summary_zh` longtext,
+  `summary_en` longtext,
+  `incoterm` varchar(255) DEFAULT NULL,
+  `payment_terms` varchar(255) DEFAULT NULL,
+  `delivery_days_required` int DEFAULT NULL,
+  `contract_duration_days` int DEFAULT NULL,
+  `timeline` json DEFAULT NULL,
+  `items_json` json DEFAULT NULL,
+  `requirements_json` json DEFAULT NULL,
+  `items_count` int NOT NULL DEFAULT '0',
+  `req_count` int NOT NULL DEFAULT '0',
+  `model` varchar(80) DEFAULT NULL,
+  `prompt_version` varchar(40) DEFAULT NULL,
+  `input_hash` char(64) DEFAULT NULL,
+  `error` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `budget_amount` decimal(20,2) DEFAULT NULL COMMENT '预算/合同总额（单值才填）',
+  `budget_currency` char(3) DEFAULT NULL COMMENT 'ISO 4217 币种',
+  `budget_text` varchar(500) DEFAULT NULL COMMENT '原文金额表述（区间/待定也保留）',
+  `contacts_json` json DEFAULT NULL COMMENT '联系人数组',
+  `contacts_count` int NOT NULL DEFAULT '0',
+  `contact_name` varchar(255) DEFAULT NULL COMMENT '主联系人（列表展示）',
+  `contact_email` varchar(255) DEFAULT NULL,
+  `contact_phone` varchar(80) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_notice_version` (`notice_pk`,`prompt_version`),
+  KEY `idx_status_id` (`status`,`id`),
+  KEY `idx_platform` (`platform_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- ── opportunity_translations ──
 CREATE TABLE `opportunity_translations` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -2033,30 +2071,6 @@ CREATE TABLE `product_keyword_groups` (
   UNIQUE KEY `uq_user_name` (`user_id`,`name`),
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='关键词组';
-
--- ── qualification_requirements ──
-CREATE TABLE `qualification_requirements` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `notice_pk` int NOT NULL,
-  `opportunity_id` int unsigned DEFAULT NULL,
-  `type` varchar(30) NOT NULL,
-  `requirement` text NOT NULL,
-  `mandatory` tinyint(1) NOT NULL DEFAULT '0',
-  `evidence_text` text NOT NULL,
-  `source_section` varchar(120) DEFAULT NULL,
-  `source_lang` varchar(16) NOT NULL DEFAULT '',
-  `source_kind` varchar(24) NOT NULL DEFAULT 'original_body',
-  `confidence` decimal(4,3) NOT NULL DEFAULT '0.000',
-  `status` varchar(20) NOT NULL DEFAULT 'pending',
-  `requirement_hash` char(64) NOT NULL,
-  `model` varchar(80) DEFAULT NULL,
-  `extracted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_notice_req` (`notice_pk`,`requirement_hash`),
-  KEY `idx_notice` (`notice_pk`),
-  KEY `idx_status` (`status`),
-  KEY `idx_opportunity` (`opportunity_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ── reco_ai_verdict ──
 CREATE TABLE `reco_ai_verdict` (
