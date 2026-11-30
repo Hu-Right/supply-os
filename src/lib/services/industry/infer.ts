@@ -31,6 +31,8 @@ export interface IndustryInferCandidate {
   score: number;
   /** 自门类到自身的名称链（zh 优先、缺失回落 en） */
   path: string[];
+  /** 同一路径的英文链（en 优先、缺失回落 zh），展示侧按 locale 取用 */
+  pathEn: string[];
 }
 
 export interface IndustryTag {
@@ -39,6 +41,7 @@ export interface IndustryTag {
   nameEn: string;
   level: string;
   path: string[];
+  pathEn: string[];
 }
 
 /** 名称匹配打分：完全相等 > 前缀 > 包含；英文一律小写比较 */
@@ -86,15 +89,17 @@ async function attachPaths(pool: Pool, candidates: IndustryInferCandidate[]): Pr
       WHERE status = 1 AND code IN (${[...codes].map(() => "?").join(",")})`,
     [...codes],
   );
-  const nameByCode = new Map<string, string>();
+  const namesByCode = new Map<string, { zh: string; en: string }>();
   for (const row of rows as RowDataPacket[]) {
-    const name = String(row.name_zh ?? "").trim() || String(row.name_en ?? "").trim();
-    if (name) nameByCode.set(String(row.code ?? ""), name);
+    const zh = String(row.name_zh ?? "").trim();
+    const en = String(row.name_en ?? "").trim();
+    if (!zh && !en) continue;
+    namesByCode.set(String(row.code ?? ""), { zh: zh || en, en: en || zh });
   }
   for (const c of candidates) {
-    c.path = industryChain(c.code)
-      .map((code) => nameByCode.get(code) ?? "")
-      .filter(Boolean);
+    const chain = industryChain(c.code);
+    c.path = chain.map((code) => namesByCode.get(code)?.zh ?? "").filter(Boolean);
+    c.pathEn = chain.map((code) => namesByCode.get(code)?.en ?? "").filter(Boolean);
   }
 }
 
@@ -130,6 +135,7 @@ export async function inferIndustryNodes(pool: Pool, q: string): Promise<Industr
       level: String(row.level ?? industryLevelOf(code) ?? ""),
       score,
       path: [],
+      pathEn: [],
     });
   }
 
@@ -172,6 +178,7 @@ export async function loadIndustryTag(pool: Pool, code: string | null | undefine
     nameEn: self.en || self.zh,
     level: self.level || industryLevelOf(normalized) || "",
     path: chain.map((c) => byCode.get(c)?.zh || byCode.get(c)?.en || "").filter(Boolean),
+    pathEn: chain.map((c) => byCode.get(c)?.en || byCode.get(c)?.zh || "").filter(Boolean),
   };
 }
 

@@ -30,7 +30,7 @@ describe("scoreIndustryName", () => {
 });
 
 describe("inferIndustryNodes", () => {
-  it("按分数与层级排序，并补齐路径；门类不入候选", async () => {
+  it("按分数与层级排序，并补齐中英双语路径；门类不入候选", async () => {
     const rows = [
       { code: "UGT-I-03", name_zh: "制造业", name_en: "Manufacturing", level: "section" },
       { code: "UGT-I-0301", name_zh: "光伏设备制造", name_en: "Solar equipment", level: "division" },
@@ -52,6 +52,7 @@ describe("inferIndustryNodes", () => {
     expect(list[0].code).toBe("UGT-I-030101");
     expect(list[1].code).toBe("UGT-I-0301");
     expect(list[0].path).toEqual(["制造业", "光伏设备制造", "光伏设备"]);
+    expect(list[0].pathEn).toEqual(["Manufacturing", "Solar equipment", "Solar equipment"]);
   });
 
   it("用户输入的 % 被转义为字面量，不会退化成匹配全部", async () => {
@@ -75,7 +76,7 @@ describe("loadIndustryTag", () => {
     expect(calls.length).toBe(0);
   });
 
-  it("返回名称与祖先路径", async () => {
+  it("返回名称与中英双语祖先路径", async () => {
     const { pool } = fakePool([
       ["FROM industry_nodes", () => [
         [
@@ -87,5 +88,19 @@ describe("loadIndustryTag", () => {
     const tag = await loadIndustryTag(pool, "UGT-I-0301");
     expect(tag).toMatchObject({ code: "UGT-I-0301", nameZh: "光伏设备制造", level: "division" });
     expect(tag?.path).toEqual(["制造业", "光伏设备制造"]);
+    expect(tag?.pathEn).toEqual(["Manufacturing", "Solar"]);
+  });
+
+  it("英文缺失时 pathEn 回退中文，不出现空段", async () => {
+    const { pool } = fakePool([
+      ["FROM industry_nodes", () => [
+        [
+          { code: "UGT-I-03", name_zh: "制造业", name_en: "", level: "section" },
+          { code: "UGT-I-0301", name_zh: "光伏设备制造", name_en: "", level: "division" },
+        ],
+      ]],
+    ]);
+    const tag = await loadIndustryTag(pool, "UGT-I-0301");
+    expect(tag?.pathEn).toEqual(["制造业", "光伏设备制造"]);
   });
 });

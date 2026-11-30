@@ -143,7 +143,11 @@ export function EnterpriseInfoCard({
     // 所属行业：UGT-I 行业树（与主营品目的 UGT 骨架树无推导关系），展示路径便于判断归类层级
     {
       label: t("authEnterpriseIndustry") || "所属行业",
-      value: industry ? industry.path?.join(" / ") || industry.nameZh || industry.code : "-",
+      value: industry
+        ? (locale === "zh" ? industry.path : industry.pathEn ?? industry.path)?.join(" / ") ||
+          (locale === "zh" ? industry.nameZh || industry.nameEn : industry.nameEn || industry.nameZh) ||
+          industry.code
+        : "-",
       full: true,
     },
   ];

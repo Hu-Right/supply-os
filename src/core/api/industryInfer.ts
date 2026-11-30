@@ -17,8 +17,10 @@ export interface IndustryBrief {
   level?: string;
   /** 0~1 粗分（候选列表用） */
   score?: number;
-  /** 自门类到自身的名称链 */
+  /** 自门类到自身的名称链（中文） */
   path?: string[];
+  /** 同一路径的英文链；旧接口/缺省时展示侧回退 path */
+  pathEn?: string[];
 }
 
 /** 关键词 → 行业候选（UGT-I 行业树 LIKE + 应用层打分） */

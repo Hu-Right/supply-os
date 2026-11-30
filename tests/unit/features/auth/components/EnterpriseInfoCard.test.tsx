@@ -98,6 +98,13 @@ describe("EnterpriseInfoCard", () => {
         <EnterpriseInfoCard
           enterprise={mockRow}
           commodityNodes={[{ code: "UGT-0101", nameZh: "电力、热力", nameEn: "Electricity and Heat" }]}
+          industry={{
+            code: "UGT-I-0301",
+            nameZh: "制造业设备",
+            nameEn: "Manufacturing Equipment",
+            path: ["制造业", "制造业设备"],
+            pathEn: ["Manufacturing", "Manufacturing Equipment"],
+          }}
           loading={false}
           error={null}
           onRetry={noop}
@@ -106,6 +113,8 @@ describe("EnterpriseInfoCard", () => {
       );
       expect(screen.getByText(/Electricity and Heat/)).toBeInTheDocument();
       expect(screen.queryByText(/电力、热力/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Manufacturing \/ Manufacturing Equipment/)).toBeInTheDocument();
+      expect(screen.queryByText(/制造业 \/ 制造业设备/)).not.toBeInTheDocument();
     } finally {
       localeState.value = "zh";
     }

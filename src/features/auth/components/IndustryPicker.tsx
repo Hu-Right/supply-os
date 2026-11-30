@@ -60,6 +60,9 @@ export function IndustryPicker({ value, onChange }: IndustryPickerProps) {
 
   const nameOf = (item: IndustryBrief) =>
     locale === "zh" ? item.nameZh || item.nameEn : item.nameEn || item.nameZh;
+  const pathOf = (item: IndustryBrief) =>
+    locale === "zh" ? item.path : item.pathEn ?? item.path;
+  const selectedPath = value ? pathOf(value) : undefined;
 
   return (
     <div className="space-y-2">
@@ -71,8 +74,8 @@ export function IndustryPicker({ value, onChange }: IndustryPickerProps) {
               {nameOf(value)}
               <span className="font-mono text-2xs font-normal text-teal-600">{value.code}</span>
             </p>
-            {value.path && value.path.length > 1 && (
-              <p className="mt-0.5 truncate text-2xs text-teal-700/80">{value.path.join(" / ")}</p>
+            {selectedPath && selectedPath.length > 1 && (
+              <p className="mt-0.5 truncate text-2xs text-teal-700/80">{selectedPath.join(" / ")}</p>
             )}
           </div>
           <button
@@ -123,30 +126,33 @@ export function IndustryPicker({ value, onChange }: IndustryPickerProps) {
             )
           ) : (
             <ul className="max-h-56 overflow-auto py-1">
-              {candidates.map((item) => (
-                <li key={item.code}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange(item);
-                      setKeyword("");
-                      setCandidates([]);
-                      setTouched(false);
-                    }}
-                    className="flex w-full items-start justify-between gap-3 px-3 py-1.5 text-left hover:bg-secondary-50"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-foreground">{nameOf(item)}</span>
-                      {item.path && item.path.length > 1 && (
-                        <span className="mt-0.5 block truncate text-2xs text-muted-foreground">
-                          {item.path.join(" / ")}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-mono text-2xs text-muted-foreground">{item.code}</span>
-                  </button>
-                </li>
-              ))}
+              {candidates.map((item) => {
+                const candidatePath = pathOf(item);
+                return (
+                  <li key={item.code}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(item);
+                        setKeyword("");
+                        setCandidates([]);
+                        setTouched(false);
+                      }}
+                      className="flex w-full items-start justify-between gap-3 px-3 py-1.5 text-left hover:bg-secondary-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-foreground">{nameOf(item)}</span>
+                        {candidatePath && candidatePath.length > 1 && (
+                          <span className="mt-0.5 block truncate text-2xs text-muted-foreground">
+                            {candidatePath.join(" / ")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-mono text-2xs text-muted-foreground">{item.code}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
