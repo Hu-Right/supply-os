@@ -17,11 +17,13 @@
  *                 i18n 键名 commodityLevelSegment/Family/Class/Commodity 是**历史名**（当年底下
  *                 确实是旧品类码四层），换骨架后语义已变但键名不改（键名刚由另一批提交改成业务文案，
  *                 再改名会搅动六语言）——要改就连着六语言一起改成 Level1~5，不要只改一侧。
- *              3. 名称缺失不编造：实测 L2~L4 的 name_en 全空（212 / 1,175 / 8,004 行），L5 双语全量。
- *                 展示按 nameZh → nameEn → key 兜底，所以非中文界面这三层会落到中文名（补译名是独立工作）。
+ *              3. 名称缺失不编造：展示走 shared/utils/tree-option-label（zh 优先中文，
+ *                 其余语言优先英文，缺主语言回退另一语言，再缺回退节点码）。
+ *                 2026-11-30 复核：L1~L5 的 name_en 已全量覆盖；旧注释「L2~L4 name_en 全空」已过时。
  */
 import { useLocale, type LocaleKey } from "@/core/i18n";
 import { Select } from "@/shared/ui";
+import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import type { CommodityTreeOption } from "@/core/api/commodityTree";
 
 /** 五层的层级名（占位项文案） */
@@ -32,13 +34,6 @@ const LEVEL_LABEL_KEYS: LocaleKey[] = [
   "procurement_commodityLevelClass",
   "procurement_commodityLevelCommodity",
 ];
-
-/** 树节点的双语展示名 */
-function nodeLabel(option: CommodityTreeOption, locale: string): string {
-  const primary = locale === "zh" ? option.nameZh : option.nameEn;
-  const fallback = locale === "zh" ? option.nameEn : option.nameZh;
-  return primary || fallback || option.key;
-}
 
 export interface CommodityLevelSelectorProps {
   /** 五层选项：[0] = L1 大类行（树接口直出），[1..4] = 中类 / 小类 / 子类 / 品目 */
@@ -69,7 +64,7 @@ export function CommodityLevelSelector({ levels, selectedKeys, onChange }: Commo
               <option value="">{t(labelKey)}</option>
               {options.map((o) => (
                 <option key={o.key} value={o.key}>
-                  {nodeLabel(o, locale)}
+                  {treeOptionLabel(o, locale)}
                 </option>
               ))}
             </Select>

@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { fetchCommodityTreeChildren, type CommodityTreeOption } from "@/core/api/commodityTree";
+import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import { api } from "@/core/http";
 import { FlowStepper } from "./FlowStepper";
 import { FileDropzone } from "./FileDropzone";
@@ -896,15 +897,15 @@ export function ProcurementWizard(props: { editId?: number; onSubmitted?: () => 
             <div className="mt-1 grid gap-2 sm:grid-cols-3">
               <Select value={form.categoryL1} onChange={(e) => { field("categoryL1", e.target.value); field("categoryL2", ""); field("categoryL3", ""); }} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm">
                 <option value="">{t("pc_category_l1")}</option>
-                {l1Options.map((o) => <option key={o.key} value={o.key}>{o.nameZh}</option>)}
+                {l1Options.map((o) => <option key={o.key} value={o.key}>{treeOptionLabel(o, locale)}</option>)}
               </Select>
               <Select value={form.categoryL2} onChange={(e) => { field("categoryL2", e.target.value); field("categoryL3", ""); }} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm" disabled={!form.categoryL1}>
                 <option value="">{t("pc_category_l2")}</option>
-                {l2Options.map((o) => <option key={o.key} value={o.key}>{o.nameZh}</option>)}
+                {l2Options.map((o) => <option key={o.key} value={o.key}>{treeOptionLabel(o, locale)}</option>)}
               </Select>
               <Select value={form.categoryL3} onChange={(e) => field("categoryL3", e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm" disabled={!form.categoryL2}>
                 <option value="">{t("pc_category_l3")}</option>
-                {l3Options.map((o) => <option key={o.key} value={o.key}>{o.nameZh}</option>)}
+                {l3Options.map((o) => <option key={o.key} value={o.key}>{treeOptionLabel(o, locale)}</option>)}
               </Select>
             </div>
           </div>

@@ -12,11 +12,12 @@
  *                 零挂靠节点同样可选（选中后正常出「无结果」）；门类未落定前整行禁用，不铺假选项。
  *              2. 上一级没选就没有子级可列（disabled）；选了上一级但子级为空 ⇒ 库里确实没有，
  *                 不给假选项。清空某一级即退回上一级（由 onChange 在 hook 侧处理）。
- *              3. 名称缺失不编造：展示按 nameZh → nameEn → key 兜底（英文侧部分层级译名待补，
- *                 补译名是独立工作，不在这里造数据）。
+ *              3. 名称缺失不编造：展示走 shared/utils/tree-option-label（zh 优先中文，
+ *                 其余语言优先英文，缺主语言回退另一语言，再缺回退节点码）。
  */
 import { useLocale, type LocaleKey } from "@/core/i18n";
 import { Select } from "@/shared/ui";
+import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import type { IndustryTreeOption } from "../../api";
 
 /** 四级的层级名（占位项文案） */
@@ -26,13 +27,6 @@ const LEVEL_LABEL_KEYS: LocaleKey[] = [
   "supplierIndustryLevelGroup",
   "supplierIndustryLevelSubclass",
 ];
-
-/** 树节点的双语展示名 */
-function nodeLabel(option: IndustryTreeOption, locale: string): string {
-  const primary = locale === "zh" ? option.nameZh : option.nameEn;
-  const fallback = locale === "zh" ? option.nameEn : option.nameZh;
-  return primary || fallback || option.key;
-}
 
 export interface IndustryLevelSelectorProps {
   /** 四级选项：[0]=门类，[1]=大类，[2]=中类，[3]=小类 */
@@ -65,7 +59,7 @@ export function IndustryLevelSelector({ levels, selectedKeys, onChange, loaded }
               <option value="">{t(labelKey)}</option>
               {options.map((o) => (
                 <option key={o.key} value={o.key}>
-                  {nodeLabel(o, locale)}
+                  {treeOptionLabel(o, locale)}
                 </option>
               ))}
             </Select>

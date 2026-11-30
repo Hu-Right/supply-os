@@ -17,9 +17,11 @@
  *                 BB1 把「父码 = 自身码去掉末两位」钉成不变量，纯切片、零查库）。
  *              3. 父节点定位走 `code`（`uk_code` 等值），子级走 `parent_code`（`idx_parent`），
  *                 都是索引等值；不写 `LEFT(code, n) = ?` —— 函数包裹会让索引失效。
- *              4. 名称缺失不编造：实测 L1~L3 的 `name_en` **全空**（32 / 212 / 1,175 行），
- *                 L4/L5 双语全量非空。本层只如实透传空串，展示侧按 nameZh → nameEn 兜底
- *                 （所以非中文界面这三层会落到中文名，补译名是独立工作，不在这里造）。
+ *              4. 名称缺失不编造：双语名原样透传空串，展示侧统一走
+ *                 shared/utils/tree-option-label（zh 优先中文，其余语言优先英文，
+ *                 缺主语言回退另一语言，再缺回退节点码）。
+ *                 2026-11-30 复核：L1~L5 的 `name_en` 已全量覆盖（32 / 256 / 937 / 5,505 / 76,229），
+ *                 旧注释「L1~L3 name_en 全空」已过时。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { BACKBONE_NODE_PREFIX } from "./backbone-path";
