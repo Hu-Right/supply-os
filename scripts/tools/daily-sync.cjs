@@ -1347,9 +1347,30 @@ async function runSyncOnce() {
 // 入口：单次模式 or 定时循环
 // ═══════════════════════════════════════════
 
+// ── 服务表 ingest（2026-11-30 架构切换）────────────────────────────────
+// 服务表 notice_public 已从「派生表」改为主存储：主表/商机/标题侧同步完成后，
+// 由 notice-ingest 把变更搬进服务表（只写原文与归一列，不覆盖抽取/翻译列）。
+// 可用 NOTICE_INGEST=off 关闭（回滚开关）。
+const { execFileSync } = require("node:child_process");
+const { resolve: resolvePath } = require("node:path");
+function runNoticeIngest() {
+  if (String(process.env.NOTICE_INGEST ?? "on").toLowerCase() === "off") return;
+  try {
+    execFileSync("npx", ["tsx", "scripts/tools/notice-ingest.ts"], {
+      cwd: resolvePath(__dirname, "../.."),
+      stdio: "inherit",
+      timeout: 30 * 60 * 1000,
+      env: process.env,
+    });
+  } catch (err) {
+    log(`服务表 ingest 失败: ${err.message}`);
+  }
+}
+
 async function main() {
   if (ONCE_MODE) {
     await runSync();
+    runNoticeIngest();
     return;
   }
 
@@ -1357,10 +1378,12 @@ async function main() {
 
   // 启动时立即跑一次
   await runSync().catch(err => log(`同步异常: ${err.message}`));
+  runNoticeIngest();
 
   // 之后按间隔循环
   setInterval(async () => {
     await runSync().catch(err => log(`同步异常: ${err.message}`));
+  runNoticeIngest();
   }, SYNC_INTERVAL);
 }
 
@@ -1369,5 +1392,6 @@ main().catch(err => {
   if (err.stack) log(err.stack);
   process.exit(1);
 });
+
 
 

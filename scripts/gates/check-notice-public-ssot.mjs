@@ -6,7 +6,7 @@ import path from "node:path";
  * @see ARCHITECTURE.md 红线 #6（宽表单一写入者）同族纪律
  *
  * 规则：
- *   N1) 只有 src/lib/services/notice-public/build.ts 可对 notice_public 执行
+ *   N1) 只有 src/lib/services/notice-public/{build,ingest}.ts 可对 notice_public 执行
  *       INSERT/REPLACE/UPDATE/DELETE/TRUNCATE。其余任何代码手写刷服务表，都会与构建口径分叉
  *       （本项目已多次实测踩到「表↔builder 两套 DDL 打架」导致刷新链崩溃）。
  *       （2026-10-27 管道翻转：唯一写入者从 gitignore 的 ops 脚本迁入 src，仓库内可审、
@@ -22,7 +22,12 @@ import path from "node:path";
  */
 const ROOT = process.env.NP_SCAN_ROOT || process.cwd();
 const TABLE = "notice_public";
-const WRITER = "src/lib/services/notice-public/build.ts";
+const WRITERS = new Set([
+  // 回填/一次性工具 + 归一实现（N2 从这里抽 PUBLIC_COLS）
+  "src/lib/services/notice-public/build.ts",
+  // 2026-11-30 架构切换：服务表从派生表变主存储，增量写入「原文 + 归一列」
+  "src/lib/services/notice-public/ingest.ts",
+]);
 const EXT = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
 const SKIP_DIR = new Set(["node_modules", ".next", "dist", "coverage", ".git"]);
 const violations = [];
@@ -62,7 +67,7 @@ function walk(target) {
     const at = `${rel}:${i + 1}`;
   const writes =
     new RegExp("(INSERT\\s+INTO|REPLACE\\s+INTO|UPDATE|DELETE\\s+FROM|TRUNCATE(?:\\s+TABLE)?)\\s*`?" + TABLE + "`?", "i").test(line);
-    if (writes && relNorm !== WRITER) {
+    if (writes && !WRITERS.has(relNorm)) {
       violations.push(`N1 服务表单一写入者 → ${at}: ${line.trim()}`);
     }
   });
@@ -148,3 +153,4 @@ const generatedCount = bCols && vCols ? [...genCols].filter((c) => !new Set(vCol
 console.log(`✓ 服务表单一写入者与 schema 一致性检查通过（${bCols?.length} 列 = PUBLIC_COLS ${vCols?.length}` +
   `${retainedCount > 0 ? ` + 退役保留 ${retainedCount}` : ""}` +
   `${generatedCount > 0 ? ` + 生成列 ${generatedCount}` : ""}）`);
+
