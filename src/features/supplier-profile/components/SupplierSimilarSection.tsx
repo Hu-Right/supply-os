@@ -38,16 +38,16 @@ export function SupplierSimilarSection({ items, copy, locale }: SupplierSimilarS
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => {
           const location = [
-            locale === "en" ? item.countryCode || item.country : item.country,
+            locale !== "zh" ? item.countryCode || item.country : item.country,
             item.province,
             item.city,
           ]
             .filter(Boolean)
             .join(" · ");
-          const industry = locale === "en" ? item.industryEn : item.industryZh;
+          const industry = locale !== "zh" ? item.industryEn : item.industryZh;
           const sharedText = item.sharedNames
-            .map((n) => (locale === "en" ? n.en : n.zh))
-            .join(locale === "en" ? ", " : "、");
+            .map((n) => (locale !== "zh" ? n.en || n.zh : n.zh || n.en))
+            .join(locale !== "zh" ? ", " : "、");
           const reason =
             item.matchKind === "commodity"
               ? sharedText

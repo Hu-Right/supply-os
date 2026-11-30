@@ -94,7 +94,7 @@ function ScorecardSection({
           </span>
           <span className="text-2xs text-slate-400">
             {copy.scorecardEvaluated}{" "}
-            {new Date(scorecard.evaluatedAt).toLocaleDateString(locale === "en" ? "en-US" : "zh-CN")}
+            {new Date(scorecard.evaluatedAt).toLocaleDateString(locale !== "zh" ? "en-US" : "zh-CN")}
           </span>
         </div>
         <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
@@ -131,7 +131,7 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
   // 多行业标签只取非主码的挂靠标签：主行业在路径末尾单独展示，不重复成 chip
   const industryTags = profile.industry.tags.filter((t) => t.code !== primaryCode);
   const industryName = (t: { nameZh: string; nameEn: string }) =>
-    locale === "en" ? t.nameEn : t.nameZh;
+    locale !== "zh" ? t.nameEn || t.nameZh : t.nameZh || t.nameEn;
   const registrationLabel =
     copy.creditCodeLabels[profile.creditCodeType] ?? copy.creditCodeLabels.other ?? copy.registrationNo;
 
@@ -227,7 +227,7 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
                 {categoryGroups.map((group) => (
                   <div key={`${group.categoryZh}|${group.categoryEn}`}>
                     <p className="text-2xs font-bold uppercase tracking-wide text-slate-400">
-                      {locale === "en" ? group.categoryEn : group.categoryZh}
+                      {locale !== "zh" ? group.categoryEn || group.categoryZh : group.categoryZh || group.categoryEn}
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {group.items.map((item) => (
@@ -240,7 +240,7 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
                               : "border-slate-200 bg-white text-slate-600"
                           }`}
                         >
-                          {locale === "en" ? item.nameEn : item.nameZh}
+                          {locale !== "zh" ? item.nameEn || item.nameZh : item.nameZh || item.nameEn}
                         </span>
                       ))}
                     </div>
@@ -255,7 +255,10 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
       {hasIndustry && (
         <SectionCard title={copy.industryTitle} icon={<Globe2 className="h-5 w-5 text-blue-600" />}>
           {(() => {
-            const industryPath = locale === "en" ? profile.industry.pathEn : profile.industry.path;
+            const industryPath =
+              locale !== "zh"
+                ? (profile.industry.pathEn.length > 0 ? profile.industry.pathEn : profile.industry.path)
+                : profile.industry.path;
             const primaryName = profile.industry.primary ? industryName(profile.industry.primary) : "";
             // 路径本身已包含主码节点：去掉末尾同名节点，避免「… > 主行业 主行业」重复
             const prefixPath =

@@ -19,10 +19,10 @@ export interface SupplierProfileHeaderProps {
 }
 
 export function SupplierProfileHeader({ profile, claimed, copy, locale }: SupplierProfileHeaderProps) {
-  const country = locale === "en" ? profile.supplier.countryEn : profile.country;
+  const country = locale !== "zh" ? profile.supplier.countryEn : profile.country;
   const location = [country, profile.province, profile.city].filter(Boolean).join(" · ");
   const industryName = profile.industry.primary
-    ? locale === "en"
+    ? locale !== "zh"
       ? profile.industry.primary.nameEn
       : profile.industry.primary.nameZh
     : profile.products[0] ?? "";
