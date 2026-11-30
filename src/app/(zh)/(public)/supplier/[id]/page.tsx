@@ -1,17 +1,18 @@
-// i18n-allow-file: 供应商企业主页 zh 路由；静态文案由 features/supplier-profile/copy.ts 提供，服务端按 x-locale 选择 zh/en 文案
+// i18n-allow-file: 供应商企业主页；静态文案由 features/supplier-profile/copy.ts 提供，服务端按 Cookie/Accept-Language 选 zh/en 文案
 /**
  * /supplier/[id] — 供应商企业主页（SSR，按请求语言出 zh/en 文案）
  *
  * @module app/(zh)/(public)/supplier/[id]
  * @description 服务端直出企业档案：真实工商信息、主营产品、行业定位、资质、成绩单与脱敏联系方式；
  *              空字段整段隐藏（不再渲染 "—" 或按完整度推导的合规结论）。
- *              语言：读取 middleware 写入的 x-locale（Cookie），zh 出中文、其他语言回落英文文案，
- *              语言切换时 URL 不变、内容原地切换。
+ *              语言：Cookie supply_os_locale 优先、Accept-Language 兜底；zh 出中文，其余语言一律英文，
+ *              语言切换时 URL 不变、内容原地切换（按访客语言渲染，本页放弃 ISR）。
  *              SEO：真实公司名/行业/地区 title + description + Organization/BreadcrumbList JSON-LD。
  *              交互边界只有「发询盘 / 认领」两个客户端动作。
  */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import {
@@ -19,7 +20,7 @@ import {
   loadSupplierScorecard,
   loadSimilarSuppliers,
 } from "@/lib/services/supplier-profile-page";
-import { SUPPLIER_PROFILE_COPY } from "@/features/supplier-profile/copy";
+import { SUPPLIER_PROFILE_COPY, type SupplierProfileLocale } from "@/features/supplier-profile/copy";
 import { SupplierProfileHeader } from "@/features/supplier-profile/components/SupplierProfileHeader";
 import { SupplierProfileBody } from "@/features/supplier-profile/components/SupplierProfileBody";
 import { SupplierSimilarSection } from "@/features/supplier-profile/components/SupplierSimilarSection";
@@ -27,16 +28,20 @@ import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { jsonLdScript } from "@/lib/services/seo/json-ld";
 import { parseSupplierId } from "@/lib/utils/supplier-id";
 
-export const revalidate = 3600;
+/** 供应商主页按访客语言渲染：非中文一律英文（2026-11-30）。代价是失去 ISR，改为按请求渲染。 */
+export const dynamic = "force-dynamic";
 
 /**
- * 供应商画像只维护 zh/en 两套文案；本站单语（ADR-0024），固定取 zh。
- *
- * 旧实现按 Cookie/x-locale 选语言 —— 那会调用 headers()/cookies()，
- * 让本页被迫动态渲染、失去 ISR 缓存；英文独立站下线后没有第二个语言入口，
- * 固定中文可让 /supplier/[id] 重新可缓存。
+ * 解析页面文案语言：Cookie 优先，其次 Accept-Language；非中文一律回落 en。
+ * Cookie 名与客户端 LocaleContext 相同（supply_os_locale），保证切换语言后服务端也能跟上。
  */
-const COPY_LOCALE = "zh" as const;
+async function resolveProfileLocale(): Promise<SupplierProfileLocale> {
+  const stored = (await cookies()).get("supply_os_locale")?.value ?? "";
+  if (stored === "zh") return "zh";
+  if (stored) return "en";
+  const accept = (await headers()).get("accept-language") ?? "";
+  return /(^|,)\s*zh\b/i.test(accept) ? "zh" : "en";
+}
 
 export async function generateMetadata({
   params,
@@ -45,7 +50,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const dbId = parseSupplierId(id);
-  const isZh = true;
+  const isZh = (await resolveProfileLocale()) === "zh";
   if (!dbId) return { title: isZh ? "供应商企业主页" : "Supplier Profile", robots: { index: false } };
   const data = await loadSupplierProfile(dbId);
   if (!data) return { title: isZh ? "供应商企业主页" : "Supplier Profile", robots: { index: false } };
@@ -105,7 +110,7 @@ export default async function SupplierProfilePage({
   const dbId = parseSupplierId(id);
   if (!dbId) notFound();
 
-  const copyLocale = COPY_LOCALE;
+  const copyLocale = await resolveProfileLocale();
   const COPY = SUPPLIER_PROFILE_COPY[copyLocale];
 
   // 成绩单只依赖 dbId，与档案取数并行；相似供应商依赖 profile，必须等档案就绪
