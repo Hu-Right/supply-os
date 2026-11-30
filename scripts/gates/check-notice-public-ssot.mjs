@@ -29,6 +29,8 @@ const WRITERS = new Set([
   "src/lib/services/notice-public/ingest.ts",
   // 应用直写列（标题翻译 / 商机摘要 / 人工中文搬运）的受控入口
   "src/lib/services/notice-public/app-owned.ts",
+  // 详情页译文缓存（只写 title_cn/en、description_cn/en 四列，2026-11-30 翻译表退役后）
+  "src/lib/repos/notices/notice-translation.repo.ts",
 ]);
 const EXT = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
 const SKIP_DIR = new Set(["node_modules", ".next", "dist", "coverage", ".git"]);

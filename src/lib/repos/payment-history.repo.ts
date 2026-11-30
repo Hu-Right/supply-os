@@ -141,7 +141,7 @@ export class PaymentHistoryRepo {
              u.user_id, u.notice_id, u.viewed_at AS granted_at,
              n.notice_id AS external_notice_id, n.reference, n.title,
              n.notice_type, n.agency, n.agency_full, n.country, n.deadline, n.deadline_ts, n.url, n.industry,
-             n.description, tr.title_tr AS title_i18n, np.title_cn
+             n.description, np.title_cn AS title_i18n, np.title_cn
            FROM (
              SELECT user_id, notice_id, viewed_at,
                     ROW_NUMBER() OVER (PARTITION BY notice_id ORDER BY viewed_at DESC, id DESC) AS rn
@@ -150,7 +150,6 @@ export class PaymentHistoryRepo {
            ) u
            LEFT JOIN bid_notices n ON n.id = u.notice_id
            LEFT JOIN notice_public np ON np.notice_pk = u.notice_id
-           LEFT JOIN notice_translations tr ON tr.notice_id = u.notice_id AND tr.lang = ?
            WHERE u.rn = 1
            ORDER BY u.viewed_at DESC
            LIMIT ? OFFSET ?`
@@ -170,19 +169,11 @@ export class PaymentHistoryRepo {
            WHERE u.rn = 1
            ORDER BY u.viewed_at DESC
            LIMIT ? OFFSET ?`,
-      withTranslation ? [userId, withTranslation.lang, limit, offset] : [userId, limit, offset],
+      [userId, limit, offset],
     );
     return rows as AccessHistoryRow[];
   }
 
-  /** 公告译文缓存 upsert（后台补翻落库） */
-  async upsertNoticeTranslation(noticeId: number, lang: string, titleTr: string, descriptionTr: string, model: string): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO notice_translations (notice_id, lang, title_tr, description_tr, model)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE title_tr = VALUES(title_tr), description_tr = VALUES(description_tr), model = VALUES(model)`,
-      [noticeId, lang, titleTr, descriptionTr, model],
-    );
-  }
 }
+
 
