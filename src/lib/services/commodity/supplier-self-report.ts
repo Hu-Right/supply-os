@@ -36,10 +36,11 @@ const MIN_LEVEL = 2;
 /** 单个供应商自报上限：防止异常入参把兴趣表灌爆（编辑页人手挑不出这么多） */
 const MAX_NODES = 50;
 
-/** 一条自报落点（回填 chips 展示用；name 取兴趣表内已存的权威中文名） */
+/** 一条自报落点（回填 chips 展示用；双语名优先取树上的权威值，兴趣表 name 作旧码兜底） */
 export interface SupplierSelfReportNode {
   code: string;
   nameZh: string;
+  nameEn: string;
 }
 
 /**
@@ -164,12 +165,18 @@ export async function listSupplierSelfReport(
   const sid = Number(supplierId);
   if (!Number.isInteger(sid) || sid <= 0) return [];
   const [rows] = await pool.query(
-    `SELECT code, name FROM supplier_backbone_interests
-      WHERE supplier_id = ? AND source = ? AND code <> '' ORDER BY code`,
+    `SELECT i.code, i.name,
+            b.name_zh AS tree_name_zh, b.name_en AS tree_name_en
+       FROM supplier_backbone_interests i
+       LEFT JOIN commodity_backbone b ON b.code = i.code
+      WHERE i.supplier_id = ? AND i.source = ? AND i.code <> ''
+      ORDER BY i.code`,
     [sid, SELF_REPORT_SOURCE],
   );
   return (rows as RowDataPacket[]).map((r) => ({
     code: String(r.code ?? ""),
-    nameZh: String(r.name ?? ""),
+    // 树上查得到就以树为准（名称可能已修订）；树外旧码保留兴趣表快照，不丢展示。
+    nameZh: String(r.tree_name_zh || r.name || ""),
+    nameEn: String(r.tree_name_en || ""),
   }));
 }

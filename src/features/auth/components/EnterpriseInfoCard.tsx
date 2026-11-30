@@ -21,6 +21,7 @@ import {
 import type { EnterpriseInfo, LicenseChangeBrief, CommodityNodeBrief } from "@/shared/hooks/useEnterpriseInfo";
 import type { IndustryBrief } from "@/core/api/industryInfer";
 import { sv, fmtAddtime, fmtScore, type Cell } from "./enterprise-info/formatters";
+import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import { formatEstablishedAtForInput } from "@/shared/utils/enterprise-fields";
 import {
   DEFAULT_REGISTRATION_ID_TYPE,
@@ -59,7 +60,7 @@ const BADGE_TONE: Record<EnterpriseBindState, BadgeVariant> = {
 export function EnterpriseInfoCard({
   enterprise, commodityNodes, industry, certificationNames, licenseChange, loading, error, onRetry, onBind,
 }: EnterpriseInfoCardProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   if (loading) return <LoadingState />;
   if (error) return <ErrorState onRetry={onRetry} />;
@@ -153,7 +154,7 @@ export function EnterpriseInfoCard({
     {
       label: t("authEnterpriseCommodityNodes") || "主营品目",
       value: commodityNodes && commodityNodes.length > 0
-        ? commodityNodes.map((n) => n.nameZh || n.code).join("、")
+        ? commodityNodes.map((n) => treeOptionLabel({ key: n.code, nameZh: n.nameZh, nameEn: n.nameEn }, locale)).join("、")
         : "-",
       full: true,
     },

@@ -72,6 +72,8 @@ export interface LicenseChangeBrief {
 export interface CommodityNodeBrief {
   code: string;
   nameZh: string;
+  /** 英文名（树上的 name_en；树外旧码或历史接口缺省时为空串，展示侧回退 nameZh/code） */
+  nameEn?: string;
 }
 
 interface EnterpriseResponse {

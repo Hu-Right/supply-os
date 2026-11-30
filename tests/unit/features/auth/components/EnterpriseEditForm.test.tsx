@@ -58,7 +58,7 @@ describe("EnterpriseEditForm", () => {
         onSubmit={onSubmit}
         onCancel={vi.fn()}
         licenseUrl="/uploads/license/test.jpg"
-        initialCommodityNodes={[{ code: "UGT-0001", name: "测试品目" }] as never}
+        initialCommodityNodes={[{ code: "UGT-0001", nameZh: "测试品目" }]}
       />,
     );
     fireEvent.click(screen.getByText("authEnterpriseSave"));

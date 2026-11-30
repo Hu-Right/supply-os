@@ -26,6 +26,7 @@ import {
 import { CommodityLevelSelector } from "@/features/procurement/components/CommodityLevelSelector";
 import { CommodityInferCandidates } from "./CommodityInferCandidates";
 import { commodityNodeChain, commodityNodeLevel } from "@/shared/constants/commodity-code";
+import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import { Button, Input } from "@/shared/ui";
 import type { CommodityNodeBrief } from "@/shared/hooks/useEnterpriseInfo";
 
@@ -92,7 +93,7 @@ export function SupplierProductsPicker({ value, onChange }: SupplierProductsPick
       const code = selectedKeys[l];
       if (code) {
         const opt = levels[l].find((o) => o.key === code);
-        return { code, nameZh: opt?.nameZh ?? "", level: commodityNodeLevel(code) };
+        return { code, nameZh: opt?.nameZh ?? "", nameEn: opt?.nameEn ?? "", level: commodityNodeLevel(code) };
       }
     }
     return null;
@@ -105,15 +106,15 @@ export function SupplierProductsPicker({ value, onChange }: SupplierProductsPick
     setLevels((prev) => [prev[0], [], [], [], []]);
   };
 
-  const addNode = (code: string, nameZh: string) => {
+  const addNode = (code: string, nameZh: string, nameEn: string) => {
     if (!code || commodityNodeLevel(code) < 2) return;
     if (value.some((v) => v.code === code)) return;
-    onChange([...value, { code, nameZh }]);
+    onChange([...value, { code, nameZh, nameEn }]);
   };
 
   const handleAddFromCascade = () => {
     if (!deepest || deepest.level < 2) return;
-    addNode(deepest.code, deepest.nameZh);
+    addNode(deepest.code, deepest.nameZh, deepest.nameEn);
     resetCascade();
   };
 
@@ -141,13 +142,11 @@ export function SupplierProductsPicker({ value, onChange }: SupplierProductsPick
   }, [keyword]);
 
   const pickCandidate = (c: CommodityInferCandidate) => {
-    addNode(c.code, c.nameZh || c.nameEn);
+    addNode(c.code, c.nameZh || c.nameEn, c.nameEn || c.nameZh);
   };
 
-  const nodeLabel = (n: CommodityNodeBrief): string => {
-    // 回填项只有中文名；级联/候选新加项带 nameZh，英文界面同样回落 nameZh（补译名是独立工作）
-    return locale === "zh" ? n.nameZh || n.code : n.nameZh || n.code;
-  };
+  const nodeLabel = (n: CommodityNodeBrief): string =>
+    treeOptionLabel({ key: n.code, nameZh: n.nameZh, nameEn: n.nameEn }, locale);
 
   return (
     <div className="space-y-3">

@@ -3,9 +3,12 @@ import { render, screen } from "@testing-library/react";
 
 // t() 实现可切换：默认返回键名；个别用例里让键缺失（回空串），
 // 用来钉住组件里成片的 `t(key) || 中文兜底` 分支（服务端 bundle 缺键时的真实行为）。
-const { tState } = vi.hoisted(() => ({ tState: { impl: (key: string) => key } }));
+const { tState, localeState } = vi.hoisted(() => ({
+  tState: { impl: (key: string) => key },
+  localeState: { value: "zh" as string },
+}));
 vi.mock("@/core/i18n", () => ({
-  useLocale: () => ({ t: (key: string) => tState.impl(key), locale: "zh" }),
+  useLocale: () => ({ t: (key: string) => tState.impl(key), locale: localeState.value }),
 }));
 
 import { EnterpriseInfoCard } from "@/features/auth/components/EnterpriseInfoCard";
@@ -86,6 +89,26 @@ describe("EnterpriseInfoCard", () => {
     expect(screen.getByText("智算模块")).toBeInTheDocument();
     // 资料完整度百分比（100 分制加权分，展示保留一位小数）
     expect(screen.getByText("75.0%")).toBeInTheDocument();
+  });
+
+  it("主营品目按 locale 显示英文名（UGT 码不变）", () => {
+    localeState.value = "en";
+    try {
+      render(
+        <EnterpriseInfoCard
+          enterprise={mockRow}
+          commodityNodes={[{ code: "UGT-0101", nameZh: "电力、热力", nameEn: "Electricity and Heat" }]}
+          loading={false}
+          error={null}
+          onRetry={noop}
+          onBind={noop}
+        />,
+      );
+      expect(screen.getByText(/Electricity and Heat/)).toBeInTheDocument();
+      expect(screen.queryByText(/电力、热力/)).not.toBeInTheDocument();
+    } finally {
+      localeState.value = "zh";
+    }
   });
 
   it("基本情况不再暴露内部主键与「确认后公司名」，省市合并为所在地区", () => {

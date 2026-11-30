@@ -149,11 +149,14 @@ describe("replaceSupplierSelfReport", () => {
 });
 
 describe("listSupplierSelfReport", () => {
-  it("按 source=self_report 读回并映射 name→nameZh", async () => {
+  it("按 source=self_report 读回并映射双语名（树名优先，树外旧码回退兴趣表快照）", async () => {
     const calls: Call[] = [];
     const query = vi.fn(async (sql: string, params: unknown[] = []) => {
       calls.push({ sql, params });
-      return [[{ code: "UGT-0101", name: "电力、热力" }, { code: "UGT-0102", name: "煤炭开采" }]];
+      return [[
+        { code: "UGT-0101", name: "电力、热力", tree_name_zh: "电力、热力", tree_name_en: "Electricity and Heat" },
+        { code: "UGT-0102", name: "煤炭开采", tree_name_zh: null, tree_name_en: null },
+      ]];
     });
     const pool = { query } as unknown as Pool;
     const { listSupplierSelfReport } = await import(
@@ -162,10 +165,12 @@ describe("listSupplierSelfReport", () => {
 
     const nodes = await listSupplierSelfReport(pool, 7);
     expect(nodes).toEqual([
-      { code: "UGT-0101", nameZh: "电力、热力" },
-      { code: "UGT-0102", nameZh: "煤炭开采" },
+      { code: "UGT-0101", nameZh: "电力、热力", nameEn: "Electricity and Heat" },
+      { code: "UGT-0102", nameZh: "煤炭开采", nameEn: "" },
     ]);
     expect(calls[0].sql).toContain("source = ?");
+    expect(calls[0].sql).toContain("LEFT JOIN commodity_backbone");
+    expect(calls[0].sql).toContain("name_en");
     expect(calls[0].params).toEqual([7, "self_report"]);
   });
 
