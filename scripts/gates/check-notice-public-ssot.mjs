@@ -27,6 +27,8 @@ const WRITERS = new Set([
   "src/lib/services/notice-public/build.ts",
   // 2026-11-30 架构切换：服务表从派生表变主存储，增量写入「原文 + 归一列」
   "src/lib/services/notice-public/ingest.ts",
+  // 应用直写列（标题翻译 / 商机摘要 / 人工中文搬运）的受控入口
+  "src/lib/services/notice-public/app-owned.ts",
 ]);
 const EXT = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
 const SKIP_DIR = new Set(["node_modules", ".next", "dist", "coverage", ".git"]);
@@ -143,7 +145,7 @@ if (bCols && vCols) {
 if (violations.length) {
   console.error(`✖ 违反服务表架构红线（${TABLE} 单一写入者 / schema 单一事实源）：`);
   for (const x of violations) console.error(`  - ${x}`);
-  console.error(`  服务表内容由 ${WRITER} 唯一写入；改表结构须同步改 PUBLIC_COLS 与 baseline。`);
+  console.error(`  服务表内容只允许白名单写入者（build / ingest / app-owned）；改表结构须同步改 PUBLIC_COLS 与 baseline。`);
   process.exit(1);
 }
 const retainedCount = bCols && vCols
@@ -153,4 +155,5 @@ const generatedCount = bCols && vCols ? [...genCols].filter((c) => !new Set(vCol
 console.log(`✓ 服务表单一写入者与 schema 一致性检查通过（${bCols?.length} 列 = PUBLIC_COLS ${vCols?.length}` +
   `${retainedCount > 0 ? ` + 退役保留 ${retainedCount}` : ""}` +
   `${generatedCount > 0 ? ` + 生成列 ${generatedCount}` : ""}）`);
+
 

@@ -29,7 +29,7 @@ CREATE TABLE `account_deletion_requests` (
   PRIMARY KEY (`id`),
   KEY `idx_status_created` (`status`,`created_at`),
   KEY `idx_user` (`user_id`,`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='账号注销申请（自助提交 + 人工核验执行）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='账号注销申请';
 
 -- ── account_menu ──
 CREATE TABLE `account_menu` (

@@ -296,6 +296,31 @@ export const PUBLIC_COLS = [
   "delivery_days_required", "contract_duration_days", "timeline",
 ] as const;
 
+/**
+ * 重建时「首次写入后归应用直写」的列（架构切换阶段一，2026-11-30）。
+ *
+ * 这三列没有上游来源：`buildPublicRow` 只会产出 NULL（时间链由商机抽取回填，见迁移 091），
+ * 而 `upsertPublicRows` 的 ON DUPLICATE KEY UPDATE 是全列覆盖 —— 重建一次就会把抽取写进来的
+ * 交付期 / 合同工期 / 时间节点清空。ODKU 只更新显式列出的列，因此从更新子句里摘掉即可：
+ * 新行仍按 NULL 插入（此时还没有抽取结果），已存在的行不再被覆盖。
+ *
+ * 阶段二（待翻译 / 抽取都改为直写服务表后）：`title_cn` / `title_en` / `description_cn` /
+ * `description_en` 也要并进来，与 ingest.ts 的 `EXTRACT_OWNED_COLS` 合成同一份清单。
+ */
+export const APP_OWNED_ON_REBUILD: ReadonlySet<string> = new Set([
+  // 阶段一（2026-11-30）：抽取回填的时间链
+  "delivery_days_required",
+  "contract_duration_days",
+  "timeline",
+  // 阶段二（2026-11-30 翻译表退役）：标题翻译与商机抽取直写服务表
+  "title_cn",
+  "title_en",
+  "description_cn",
+  "description_en",
+  "incoterm",
+  "payment_terms",
+]);
+
 interface PlatformEntry { code: string; name: string }
 
 /** 平台别名归一键（平台表自己的口径，与买家归一键刻意分开） */
@@ -482,15 +507,11 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
             n.update_time,
             t.title_clean, t.title_quality, t.updated_at AS title_updated_at,
             b.body_text, b.body_chars, b.content_level,
-            d.deadline_state, d.deadline_type, d.deadline_timezone, d.timezone_source, d.effective_ts, d.confidence,
-            tr.title_tr AS title_cn, tr.description_tr AS description_cn_tr,
-            tre.title_tr AS title_en, tre.description_tr AS description_en
+            d.deadline_state, d.deadline_type, d.deadline_timezone, d.timezone_source, d.effective_ts, d.confidence
        FROM bid_notices n
        LEFT JOIN notice_title t ON t.notice_pk=n.id
        LEFT JOIN notice_body b ON b.notice_pk=n.id
        LEFT JOIN notice_deadline d ON d.notice_pk=n.id
-       LEFT JOIN notice_translations tr ON tr.notice_id=n.id AND tr.lang='zh'
-       LEFT JOIN notice_translations tre ON tre.notice_id=n.id AND tre.lang='en'
       WHERE n.id IN (${chunk.map(() => "?").join(",")})`,
     chunk,
   );
@@ -698,11 +719,13 @@ export function buildPublicRow(
   const timelineJson: string | null = null;
   const publishedTs = toEpoch(r.published_date);
   const registration = normRegistration(r.registration_level);
-  // 中文正文唯一来源：翻译旁表 description_tr（lang='zh'，构建 SELECT 已带出）。
-  // 商机表的人工中文由 scripts/tools/opportunity-zh-sync.ts 搬进翻译表，
-  // 构建不再回头读商机表 —— 两处读同一份数据只会造出第二个来源（2026-11-24 口径：
-  // 翻译表是中文的唯一存放处，服务表的中文两列都从它来）。
-  const contentZh = String(r.description_cn_tr ?? "").trim() || null;
+  // 中/英四列（title_cn / description_cn / title_en / description_en）归应用直写
+  // （翻译作业 + 商机抽取），构建器不再从 notice_translations 读取：
+  // 新行在此落 NULL，已存在的行由 ODKU 跳过（见 APP_OWNED_ON_REBUILD）。
+  const titleCn: string | null = null;
+  const contentZh: string | null = null;
+  const titleEn: string | null = null;
+  const descriptionEn: string | null = null;
   // 受援国按服务表原文归一：统一成标准国家名，去重，避免自由文本直接透出。
   // refs 含国家+区域（"国家, 区域" 合法形态两段都映射，如「莫桑比克, 西南印度洋」）；
   // 仅区域命中 → 区域名（与国家码 ZZ 口径一致）；两者皆无 → 原文回退（真缺表，巡检待补）。
@@ -711,15 +734,11 @@ export function buildPublicRow(
   const beneficiary = bRes && bRes.refs.length > 0
     ? [...new Set(bRes.refs.map((ref) => ref.zh || ref.canonical).filter(Boolean))].join(", ").slice(0, 500)
     : (beneficiaryRaw.slice(0, 500) || null);
-  const titleCn = String(r.title_cn ?? "").trim().slice(0, 1000) || null;
   // 资格条件唯一口径：notice_requirement_items（旧三列已从服务表删除）
 
   // 分享卡摘要（中/英）：构建期生成，供 OG 卡片、分享文案、列表 teaser 共用；
   // 抽不出可用文本时落 NULL，读侧回退标题（share-summary.ts 同一函数）。
   const shareSummary = buildShareSummary({ description: desc, descriptionCn: contentZh });
-  // 英文译文（宽表退役：Meili 英文检索字段改由服务表提供）
-  const titleEn = String(r.title_en ?? "").trim().slice(0, 1000) || null;
-  const descriptionEn = String(r.description_en ?? "").trim() || null;
   // 品目骨架路径：空串按 BB7 视为无归属，落 NULL（不写空串）
   const backbonePath = String(maps.backboneMap?.get(noticeId)?.backbone ?? "").trim() || null;
 
@@ -777,15 +796,24 @@ export function buildPublicColumnRollbackSql(
     .join("\n");
 }
 
-/** 批量 upsert 服务表（唯一写入路径；ODKU 全列覆盖，notice_pk 除外） */
+/**
+ * 重建 upsert 的 SQL：INSERT 写全列（新行需要默认值），ON DUPLICATE KEY UPDATE 跳过
+ * `APP_OWNED_ON_REBUILD`（应用直写的列，重建不得覆盖）。
+ */
+export function buildPublicUpsertSql(rowCount: number): string {
+  const ROW = `(${PUBLIC_COLS.map(() => "?").join(",")})`;
+  const updates = PUBLIC_COLS
+    .filter((c) => c !== "notice_pk" && !APP_OWNED_ON_REBUILD.has(c))
+    .map((c) => `\`${c}\`=VALUES(\`${c}\`)`)
+    .join(",");
+  return `INSERT INTO notice_public (${PUBLIC_COLS.join(",")}) VALUES ${Array.from({ length: rowCount }, () => ROW).join(",")}
+     ON DUPLICATE KEY UPDATE ${updates}`;
+}
+
+/** 批量 upsert 服务表（唯一写入路径；ODKU 覆盖 ingest 拥有的列，应用直写列除外） */
 export async function upsertPublicRows(pool: Pool, params: unknown[][]): Promise<number> {
   if (params.length === 0) return 0;
-  const ROW = `(${PUBLIC_COLS.map(() => "?").join(",")})`;
-  await pool.query(
-    `INSERT INTO notice_public (${PUBLIC_COLS.join(",")}) VALUES ${params.map(() => ROW).join(",")}
-     ON DUPLICATE KEY UPDATE ${PUBLIC_COLS.filter((c) => c !== "notice_pk").map((c) => `\`${c}\`=VALUES(\`${c}\`)`).join(",")}`,
-    params.flat(),
-  );
+  await pool.query(buildPublicUpsertSql(params.length), params.flat());
   return params.length;
 }
 
@@ -987,24 +1015,5 @@ export async function backfillPublicEnAndBackbone(
   return { enWritten, backboneWritten, scanned };
 }
 
-/**
- * 中文搬运脚本回填：翻译表 → 服务表 title_cn / description_cn。
- * 服务表唯一写入者仍是本模块（N1）；脚本只负责数据搬运与调用。
- */
-export async function backfillPublicChineseFromTranslations(pool: Pool, noticePks: number[]): Promise<number> {
-  if (noticePks.length === 0) return 0;
-  const [res] = await pool.query(
-    `UPDATE notice_public p
-       JOIN notice_translations t ON t.notice_id = p.notice_pk AND t.lang = 'zh'
-        SET p.title_cn = IF(t.title_tr IS NULL OR t.title_tr = '', p.title_cn, LEFT(t.title_tr, 1000)),
-            p.description_cn = IF(t.description_tr IS NULL OR t.description_tr = '', p.description_cn, t.description_tr)
-      WHERE p.notice_pk IN (?)
-        AND ((t.title_tr IS NOT NULL AND t.title_tr <> ''
-              AND (p.title_cn IS NULL OR p.title_cn <> LEFT(t.title_tr, 1000)))
-          OR (t.description_tr IS NOT NULL AND t.description_tr <> ''
-              AND (p.description_cn IS NULL OR p.description_cn <> t.description_tr)))`,
-    [noticePks],
-  );
-  return (res as ResultSetHeader).affectedRows;
-}
+
 
