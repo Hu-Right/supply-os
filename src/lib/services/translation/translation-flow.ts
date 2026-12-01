@@ -52,7 +52,8 @@ export interface NoticeTranslationDeps {
 /**
  * 平台整理内容的翻译载荷（中 → 目标语言）。
  * 与公告原文翻译是两套口径：源文本是 description_cn（平台整理结果），不是源站原文。
- * 不落库：整理内容重抽后会变，缓存只会留下过期译文。
+ * 结果写回服务表 `description_en`（2026-11-30 起该列只承载「英文版平台整理」），
+ * 后续外文用户直接命中，不再重复消耗用户的 API Key。
  */
 export interface CuratedTranslationPayload {
   lang: string;

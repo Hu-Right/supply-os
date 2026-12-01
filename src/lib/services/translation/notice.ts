@@ -202,8 +202,9 @@ async function handleFullCacheHit(
   if (lang === "zh" && oppForCache && String(oppForCache.description_cn || "").trim()) {
     return { lang, title: cachedRow.title_tr, description: oppForCache.description_cn, cached: true, source: "description_cn" };
   }
-  // 机会表描述覆盖了公告表描述时，翻译源已变化，需重新翻译
-  if (hasOppOverride && cacheDescSource.trim()) {
+  // 机会表描述覆盖了公告表描述时，翻译源已变化，需重新翻译。
+  // 目标语言 en 例外：description_en 只承载「英文版平台整理」，不得用原文译文覆盖。
+  if (lang !== "en" && hasOppOverride && cacheDescSource.trim()) {
     const pendingKeyStale = `notice:${noticeId}:${lang}`;
     let pendingStale = pendingNoticeTranslations.get(pendingKeyStale);
     if (!pendingStale) {
@@ -250,6 +251,10 @@ async function handleTitleOnlyCache(
   if (!String(descSource || "").trim()) {
     return { lang, title: cachedRow.title_tr, description: null, cached: true };
   }
+  // 目标语言 en：描述不在这里补翻（description_en 归「英文版平台整理」），只返回已缓存的标题
+  if (lang === "en") {
+    return { lang, title: cachedRow.title_tr, description: null, cached: true };
+  }
   const pendingKeyDesc = `notice:${noticeId}:${lang}:desc`;
   let pendingDesc = pendingNoticeTranslations.get(pendingKeyDesc);
   if (!pendingDesc) {
@@ -283,6 +288,10 @@ async function handleFullTranslation(
     : String(notice.description || "");
   // 中文环境 + 机会表有 description_cn：描述直出，仅翻译标题
   const zhDescCn = lang === "zh" && opp && String(opp.description_cn || "").trim() ? opp.description_cn : null;
+  // 2026-11-30：`description_en` 只承载「英文版平台整理」（由 /translation?source=curated 写入）。
+  // 目标语言为 en 时不再翻译/缓存源站原文的描述，否则会把"原文的英文译文"冲进这一列；
+  // 标题仍照常翻译并写 title_en。
+  const cacheSourceDescription = lang !== "en";
   // 统一检测源语言一次，后续主翻译 + 英文中枢兗底复用
   const detectedSourceLang = detectSourceLang(String(notice.title || ""), mergedDescription) ?? undefined;
 
@@ -316,7 +325,7 @@ async function handleFullTranslation(
   const pendingKey = `notice:${noticeId}:${lang}`;
   let pending = pendingNoticeTranslations.get(pendingKey);
   if (!pending) {
-    const descForChain = zhDescCn ? "" : mergedDescription;
+    const descForChain = cacheSourceDescription && !zhDescCn ? mergedDescription : "";
     pending = translateNoticeViaChain(String(notice.title || ""), descForChain, lang, detectedSourceLang, await getCreds());
     pendingNoticeTranslations.set(pendingKey, pending);
     pending.finally(() => pendingNoticeTranslations.delete(pendingKey)).catch(() => undefined);
@@ -334,14 +343,14 @@ async function handleFullTranslation(
   if (provider === TRANSLATION_MODEL.SAME_LANG) {
     // [修复] 缓存直通结果，打破"搜索→补翻→直通→不缓存→下次搜索再补翻"的死循环。
     // 原文已是目标语言，缓存后下次搜索直接命中分支 1（缓存命中），不再进入翻译链。
-    const descToCachePass = zhDescCn ? null : (translations[1] || null);
+    const descToCachePass = cacheSourceDescription && !zhDescCn ? (translations[1] || null) : null;
     await translationRepo.upsertTranslation(noticeId, lang, translations[0], descToCachePass, provider);
     if (lang === "zh") await syncNoticeTitleCn(dbPool, noticeId, translations[0]).catch(() => undefined);
     void syncNoticeIds(dbPool, [noticeId]).catch(() => {});
-    return { lang, title: translations[0], description: zhDescCn || translations[1], cached: false, passthrough: true };
+    return { lang, title: translations[0], description: zhDescCn || translations[1] || mergedDescription, cached: false, passthrough: true };
   }
-  // 有 description_cn 时仅缓存标题翻译，描述走 description_cn 直出
-  const descToCache = zhDescCn ? null : translations[1];
+  // 有 description_cn 时仅缓存标题翻译，描述走 description_cn 直出；en 的 description_en 另有写入方
+  const descToCache = cacheSourceDescription && !zhDescCn ? translations[1] : null;
   await translationRepo.upsertTranslation(noticeId, lang, translations[0], descToCache, provider);
   if (lang === "zh") await syncNoticeTitleCn(dbPool, noticeId, translations[0]).catch(() => undefined);
 
@@ -359,8 +368,9 @@ async function handleFullTranslation(
         const enResult = await enPromise;
         if (enResult.provider !== TRANSLATION_MODEL.SAME_LANG) {
           // 中枢行 model 写 EN_PIVOT 而非 provider 名：使宽表/排查时能区分「真翻译」与「中枢补足」（D14）
+          // 中枢只补英文标题：description_en 归「英文版平台整理」，不再由原文译文占用
           await translationRepo.upsertEnPivotTranslation(
-            noticeId, enResult.translations[0] || null, enResult.translations[1] || null, TRANSLATION_MODEL.EN_PIVOT,
+            noticeId, enResult.translations[0] || null, null, TRANSLATION_MODEL.EN_PIVOT,
           );
         }
       } catch (err: unknown) {
@@ -370,7 +380,7 @@ async function handleFullTranslation(
     })();
   }
 
-  return { lang, title: translations[0], description: zhDescCn || translations[1], cached: false, source: zhDescCn ? "description_cn" : "chain" };
+  return { lang, title: translations[0], description: zhDescCn || translations[1] || mergedDescription, cached: false, source: zhDescCn ? "description_cn" : "chain" };
 }
 
 

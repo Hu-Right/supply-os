@@ -168,7 +168,8 @@ export function NoticeDetail({
   const [descExpanded, setDescExpanded] = useState(false);
 
   // 外文环境的平台整理兜底：description_en 为空但有中文整理内容时，按需把中文翻成目标语言。
-  // 结果只留在本次会话、不落库——整理内容重抽后会变，缓存只会留下过期译文。
+  // 翻译结果写回服务表 description_en（该列即「英文版平台整理」），后续外文用户直接复用；
+  // 中文整理被重抽后，由同一路径按需刷新。
   const [curatedTranslated, setCuratedTranslated] = useState<string | null>(null);
   const needsCuratedTranslation = locale !== "zh" && !notice.descriptionEn && !!notice.descriptionCn;
   useEffect(() => {

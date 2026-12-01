@@ -6,8 +6,9 @@
  *
  *              | 列 | 写入者 |
  *              |---|---|
- *              | `title_cn` / `title_en` | 翻译作业（后台标题翻译） |
- *              | `description_cn` / `description_en` | 商机抽取（中文/英文摘要） |
+ *              | `title_cn` / `title_en` | 标题翻译（后台批量 + 门户按需） |
+ *              | `description_cn` | 商机抽取（中文平台整理） |
+ *              | `description_en` | 按需翻译（中文平台整理的英文版，用户 BYOK Key 触发） |
  *              | `timeline` / `delivery_days_required` / `contract_duration_days` / `incoterm` / `payment_terms` | 商机抽取 |
  *
  *              本模块只承载「人工/半人工数据搬运」这一类的写入（商机侧人工中文 →

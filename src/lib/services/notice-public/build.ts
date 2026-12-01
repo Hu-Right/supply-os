@@ -902,10 +902,14 @@ export async function syncNoticeTitleCn(pool: Pool, noticePk: number, titleCn: s
 /**
  * 写服务表英文整理字段（N1：notice_public 唯一写入者仍是本模块）。
  *
- * 只补空不覆盖：已经有英文（原文的英文译文）的公告保持原值，
- * 避免把「源站原文的英文」冲成「平台整理结果的英文」。
+ * 语义（2026-11-30 起）：`description_en` **不是**"源站原文的英文译文"，而是
+ * 「中文平台整理（description_cn）的英文机器翻译」——外文环境下「平台整理」视图取的就是它。
+ * `title_en` 同理，是标题的英文版。
+ *
+ * 只补空不覆盖：存量已按新语义清空（见 scripts/tools/notice-public-description-en-reset.ts），
+ * 之后同一公告的英文整理内容只由首次按需翻译写入。
  * @param titleEn 英文标题（可空）
- * @param descEn 英文正文（可空）
+ * @param descEn 英文版平台整理（可空）
  */
 export async function updatePublicEnglish(
   pool: Pool,
@@ -923,53 +927,63 @@ export async function updatePublicEnglish(
 }
 
 /**
- * 英文译文 + 品目骨架路径回填（宽表退役 Phase 1）。
+ * 清空 `description_en`（2026-11-30 语义改造，一次性数据清洗）。
+ *
+ * 旧值混着三种来源：平台早期英文摘要、源站原文的英文译文、用户按需翻译的中文整理英文版。
+ * 改造后这一列**只承载**「英文版平台整理」，所以存量必须清掉，再由按需翻译重建。
+ *
+ * 分批按主键推进（66 万行表不做单条大 UPDATE）。调用方负责先 dump 存量
+ * （见 scripts/tools/notice-public-description-en-reset.ts）。
+ */
+export async function clearDescriptionEn(
+  pool: Pool,
+  opts: { batchSize?: number } = {},
+): Promise<{ cleared: number; batches: number }> {
+  const batch = Math.max(100, Math.min(20_000, Number(opts.batchSize) || 5000));
+  let cleared = 0;
+  let batches = 0;
+  let cursor = 0;
+  for (;;) {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT notice_pk FROM notice_public
+        WHERE notice_pk > ?
+          AND description_en IS NOT NULL AND description_en <> ''
+        ORDER BY notice_pk LIMIT ?`,
+      [cursor, batch],
+    );
+    const ids = (rows as RowDataPacket[]).map((r) => Number(r.notice_pk));
+    if (ids.length === 0) break;
+    const [res] = await pool.query(
+      `UPDATE notice_public SET description_en = NULL WHERE notice_pk IN (${ids.map(() => "?").join(",")})`,
+      ids,
+    );
+    cleared += Number((res as { affectedRows?: number }).affectedRows ?? 0);
+    batches += 1;
+    cursor = ids[ids.length - 1];
+  }
+  return { cleared, batches };
+}
+
+/**
+ * 品目骨架路径回填（宽表退役 Phase 1）。
  *
  * 服务表唯一写入者仍是本模块（N1）；脚本只做数据搬运与调用。
- * - 英文：`notice_translations(lang='en')` → `title_en` / `description_en`（只补空，不覆盖）
- * - 骨架：`notice_attribution_nodes`（经 `loadBackboneMap`，与宽表构建同一入口）→ `backbone_path`
+ * 源：`notice_attribution_nodes`（经 `loadBackboneMap`，与宽表构建同一入口）→ `backbone_path`。
  *
- * 幂等，可反复跑；切换期可当定时桥接作业（新代码接管写路径后即可停）。
+ * 2026-11-30：英文译文回填已移除——翻译表退役后，`title_en` / `description_en`
+ * 由「标题翻译作业 + 按需翻译英文整理」直写，不再从翻译表搬运。
+ *
+ * 幂等，可反复跑。
  */
-export async function backfillPublicEnAndBackbone(
+export async function backfillPublicBackbone(
   pool: Pool,
   opts: { recentHours?: number } = {},
-): Promise<{ enWritten: number; backboneWritten: number; scanned: number }> {
+): Promise<{ backboneWritten: number; scanned: number }> {
   const recentHours = Math.max(0, Math.floor(opts.recentHours ?? 0));
   const recentWhere = recentHours > 0 ? `AND p.updated_at >= UNIX_TIMESTAMP(NOW()) - ${recentHours * 3600}` : "";
   const CHUNK = 2000;
 
-  // ① 英文译文
-  let enWritten = 0;
-  let cursor = 0;
-  for (;;) {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT p.notice_pk FROM notice_public p
-         JOIN notice_translations t ON t.notice_id = p.notice_pk AND t.lang = 'en'
-        WHERE p.notice_pk > ?
-          AND t.title_tr IS NOT NULL AND t.title_tr <> ''
-          AND ((p.title_en IS NULL OR p.title_en = '')
-            OR (p.description_en IS NULL AND t.description_tr IS NOT NULL AND t.description_tr <> ''))
-          ${recentWhere}
-        ORDER BY p.notice_pk LIMIT ${CHUNK}`,
-      [cursor],
-    );
-    if (rows.length === 0) break;
-    const ids = rows.map((r) => Number(r.notice_pk));
-    const [res] = await pool.query(
-      `UPDATE notice_public p
-         JOIN notice_translations t ON t.notice_id = p.notice_pk AND t.lang = 'en'
-          SET p.title_en = IF(p.title_en IS NULL OR p.title_en = '', LEFT(t.title_tr, 1000), p.title_en),
-              p.description_en = IF(p.description_en IS NULL AND t.description_tr IS NOT NULL AND t.description_tr <> '',
-                                    t.description_tr, p.description_en)
-        WHERE p.notice_pk IN (${ids.map(() => "?").join(",")})`,
-      ids,
-    );
-    enWritten += Number((res as { affectedRows?: number }).affectedRows ?? 0);
-    cursor = ids[ids.length - 1];
-  }
-
-  // ② 品目骨架路径
+  // 品目骨架路径
   // eslint-disable-next-line no-useless-assignment -- 初值仅在「建临时表失败后继续」的极端路径可读，规则按常路径判为无用
   let backboneWritten = 0;
   let scanned = 0;
@@ -1012,7 +1026,7 @@ export async function backfillPublicEnAndBackbone(
     await pool.query("DROP TEMPORARY TABLE IF EXISTS tmp_np_backbone");
   }
 
-  return { enWritten, backboneWritten, scanned };
+  return { backboneWritten, scanned };
 }
 
 
