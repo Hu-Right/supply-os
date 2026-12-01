@@ -129,7 +129,7 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
     expect(body).not.toHaveProperty("advancedDegraded");
   });
 
-  it("行业墙：被限定档位用户注入 wall.nodes，recommended 降级为带墙的常规检索", async () => {
+  it("行业墙：被限定档位用户注入 wall.nodes（mode 由 validateParams 统一降级）", async () => {
     mocks.extractUserKey.mockResolvedValue({ userId: 7, authViaJwt: true });
     // 行业墙已收口到 industry-scope 服务：直接控制其返回值（scoped + L1 节点码）
     mocks.resolveIndustryScope.mockResolvedValue({ scoped: true, l1Nodes: ["UGT-85"], needsIndustry: false });
@@ -139,8 +139,9 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
 
     expect(res.status).toBe(200);
     expect(mocks.searchUnified).toHaveBeenCalledTimes(1);
-    // prefs 模式已于 2026-11-12 下线：推荐流改为 default + wall，保证墙内出结果
-    expect(mocks.searchUnified.mock.calls[0][1]).toMatchObject({ mode: "default", wall: { nodes: ["UGT-85"] } });
+    // recommended 已于 2026-11-30 随推荐功能下线；任何未知 mode 都由 validateParams 归一为 default，
+    // 路由层只负责把行业墙注入进去。
+    expect(mocks.searchUnified.mock.calls[0][1]).toMatchObject({ wall: { nodes: ["UGT-85"] } });
     expect(body.needsIndustrySelection).toBeUndefined();
   });
 

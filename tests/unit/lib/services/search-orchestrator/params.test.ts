@@ -13,8 +13,8 @@ describe("validateParams", () => {
     expect(validateParams({ mode: "prefs" }).mode).toBe("default");
   });
 
-  it("mode=recommended → 保留", () => {
-    expect(validateParams({ mode: "recommended" }).mode).toBe("recommended");
+  it("mode=recommended → 降级为 default（推荐功能 2026-11-30 下线）", () => {
+    expect(validateParams({ mode: "recommended" }).mode).toBe("default");
   });
 
   it("mode=invalid → 回退 default", () => {

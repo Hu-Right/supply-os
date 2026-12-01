@@ -25,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   recordFallback: vi.fn(),
   requestIndexRebuild: vi.fn(),
   registerInvalidateCallback: vi.fn(),
-  recommendNotices: vi.fn(),
 }));
 
 vi.mock("@/lib/services/search-orchestrator/filter-builder", () => ({ buildFilterPlan: mocks.buildFilterPlan }));
@@ -44,7 +43,6 @@ vi.mock("@/lib/services/meilisearch/client", () => ({
 vi.mock("@/lib/services/search-common/metrics", () => ({ logPerf: mocks.logPerf, recordFallback: mocks.recordFallback }));
 vi.mock("@/lib/services/search-common/rebuild-trigger", () => ({ requestIndexRebuild: mocks.requestIndexRebuild }));
 vi.mock("@/lib/services/search-common/sync-events", () => ({ registerInvalidateCallback: mocks.registerInvalidateCallback }));
-vi.mock("@/lib/services/recommend/index", () => ({ recommendNotices: mocks.recommendNotices }));
 
 import { searchUnified } from "@/lib/services/search-orchestrator";
 

@@ -10,9 +10,8 @@
  *              单一事实源原则：Meilisearch 是唯一检索引擎；MySQL 仅承担
  *              详情获取与应急降级（降级时自动触发索引重建标记）。
  *
- *              两种模式：
- *              - default:      URL 筛选参数 → filter-builder → Meilisearch
- *              - recommended:  委托既有推荐服务（行为评分语义专属管道）
+ *              只有一种模式：default（URL 筛选参数 → filter-builder → Meilisearch）。
+ *              2026-11-30：recommended（行为推荐）随推荐功能整体下线，委托管道已删除。
  *
  *              （第三种 prefs 模式已于 2026-11-12 随「主营行业」下线整体退役：
  *                行业范围由订阅大类 + 行业墙界定，不再接受用户偏好声明。）
@@ -32,7 +31,6 @@ import { formatItems } from "./format";
 import { logPerf, recordFallback } from "../search-common/metrics";
 import { requestIndexRebuild } from "../search-common/rebuild-trigger";
 import { registerInvalidateCallback } from "../search-common/sync-events";
-import { recommendNotices } from "../recommend/index";
 import { noticeInCategory } from "../industry-scope";
 import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
 import { TTLCache } from "@/lib/cache/ttl-cache";
@@ -120,23 +118,6 @@ async function _searchCore(
   // agency_aliases 别名快照轻量预热），随 enrichAgencyI18n 退役全部摘除：前端取值链已
   // 全面走 buyerNameCn || buyerName（写时快照列），读时解析零消费方；写侧归一同步切到
   // buyer 实体（ADR-0016），旧别名表整表退役。
-  // ── recommended 模式：委托既有推荐服务（模式专属管道）──
-  if (p.mode === "recommended") {
-    const reco = await recommendNotices(pool, p.userId!, p.page, p.pageSize, p.locale || undefined);
-    logPerf({
-      mode: "recommended", path: "reco-delegate", q: "", filterDigest: "reco",
-      meiliMs: 0, detailMs: 0, totalMs: Date.now() - t0,
-      total: reco.total, ids: reco.items.length, page: p.page, cache: "miss",
-    });
-    return {
-      items: reco.items,
-      total: reco.total,
-      page: reco.page,
-      pageSize: reco.pageSize,
-      variant: reco.variant,
-      fallback: "none",
-    };
-  }
 
   // ── 参考号精确匹配快速路径 ──
   // 行业墙：被墙用户即使拿到精确参考号，大类外的公告也不走快速路径直出，

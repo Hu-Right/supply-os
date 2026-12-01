@@ -63,13 +63,6 @@ export default defineConfig({
         // ── src/lib/validators — 客服输入校验 ──
         "src/lib/validators/chat.ts",
 
-        // ── src/lib/services/recommend — 纯逻辑子模块 ──
-        "src/lib/services/recommend/ab-testing.ts",
-        "src/lib/services/recommend/recall.ts",
-        "src/lib/services/recommend/rerank.ts",
-        "src/lib/services/recommend/scoring.ts",
-        "src/lib/services/recommend/text-similarity.ts",
-
         // ── src/lib/services/search-common — 搜索共享纯逻辑子模块 ──
         "src/lib/services/search-common/metrics.ts",
         "src/lib/services/search-common/rebuild-trigger.ts",

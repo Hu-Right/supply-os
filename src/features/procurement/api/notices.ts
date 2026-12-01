@@ -72,11 +72,11 @@ export async function downloadNoticeReport(reportUrl: string): Promise<void> {
 
 /**
  * 统一搜索 API（重构方案 §4.1）：单一端点。
- * mode=default 全量搜索 / mode=recommended 行为推荐
- * （mode=prefs 随「主营行业」下线一并退役：行业范围由订阅大类+行业墙界定，不再由用户偏好声明）
+ * 只有 mode=default 全量搜索（mode=recommended 随推荐功能 2026-11-30 下线；
+ * mode=prefs 随「主营行业」下线一并退役：行业范围由订阅大类+行业墙界定，不再由用户偏好声明）
  */
 export const fetchUnifiedSearch = (params: {
-  mode: "default" | "recommended";
+  mode: "default";
   page: number;
   pageSize: number;
   locale?: string;

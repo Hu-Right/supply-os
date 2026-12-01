@@ -3,13 +3,14 @@
  * Unified search orchestrator - type definitions
  *
  * @module server/services/search-orchestrator/types
- * @description 三种搜索模式（default/prefs/recommended）的统一参数与结果类型。
+ * @description 统一搜索参数与结果类型（只有 default 一种模式；prefs 2026-11-12 下线、
+ *              recommended 2026-11-30 随推荐功能下线）。
  *              对应《搜索链路架构级统一重构方案》第三节设计。
  *              users.user_key 列退役收尾：身份参数仅保留 userId。
  */
 
-/** 搜索模式：default=全量搜索 / prefs=行业精准匹配 / recommended=行为推荐 */
-export type SearchMode = "default" | "recommended";
+/** 搜索模式：只剩 default（全量搜索） */
+export type SearchMode = "default";
 
 /** 统一搜索参数（已由 params.ts 校验归一化） */
 export interface UnifiedSearchParams {
