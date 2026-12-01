@@ -1,13 +1,13 @@
 /**
- * 商机公告标题机翻任务（独立于同步脚本，只写翻译表）
+ * 商机公告标题机翻任务（独立于同步脚本，直写服务表）
  *
  * @module scripts/tools/opportunity-zh-translate
- * @description 职责边界（2026-11-24 用户口径）：同步脚本只搬数据，翻译单独跑。
+ * @description 职责边界（2026-11-24 口径不变）：同步脚本只搬数据，翻译单独跑。
  *              本任务只做一件事：把「服务表可见、且标题没有任何中文」的商机公告标题
- *              用 LLM 翻成简体中文，写进 notice_translations(lang='zh', model='deepseek-chat')。
+ *              用 LLM 翻成简体中文，写进 `notice_public.title_cn`（只填空，不覆盖）。
  *
- *              不写服务表：翻译结果由下一次 opportunity-zh-sync（daily-sync 收尾）搬进
- *              notice_public.title_cn —— 保持「商机/公告 → 翻译表 → 服务表」的单向流。
+ *              2026-11-30：翻译表退役后不再经 `notice_translations` 中转，
+ *              写入统一走 `notice-public/app-owned.fillEmptyTitleCn`（N1 白名单入口）。
  *
  * 用法：
  *   npx tsx scripts/tools/opportunity-zh-translate.ts                # DRY：只报待翻条数
@@ -16,6 +16,7 @@
  */
 import { readFileSync } from "node:fs";
 import mysql from "mysql2/promise";
+import { fillEmptyTitleCn } from "../../src/lib/services/notice-public/app-owned";
 
 const APPLY = process.argv.includes("--apply");
 const LIMIT = Number(
@@ -102,14 +103,13 @@ async function translateTitles(titles: string[]): Promise<string[] | null> {
 
 const t0 = Date.now();
 
-// 目标：服务表可见的商机行，且标题没有任何中文、翻译表里也没有中文标题
+// 目标：服务表可见的商机行，且标题没有任何中文（title_cn 为空）
 const [rows] = await pool.query(
   `SELECT p.notice_pk, p.title AS source_title
      FROM notice_public p
-     LEFT JOIN notice_translations t ON t.notice_id = p.notice_pk AND t.lang = 'zh'
     WHERE p.is_opportunity = 1
       AND p.title NOT REGEXP '\\\\p{Han}'
-      AND (t.title_tr IS NULL OR t.title_tr NOT REGEXP '\\\\p{Han}')
+      AND (p.title_cn IS NULL OR p.title_cn = '' OR p.title_cn NOT REGEXP '\\\\p{Han}')
     ORDER BY p.notice_pk DESC`,
 );
 const all = rows as Array<{ notice_pk: number; source_title: string }>;
@@ -142,24 +142,12 @@ for (let i = 0; i < todo.length; i += BATCH * CONCURRENCY) {
 console.log(`机翻成功 ${done.length}，校验失败 ${failed}`);
 
 if (APPLY && done.length > 0) {
-  for (let i = 0; i < done.length; i += 200) {
-    const chunk = done.slice(i, i + 200);
-    const sql = `INSERT INTO notice_translations (notice_id, lang, title_tr, model)
-                 VALUES ${chunk.map(() => "(?, 'zh', ?, ?)").join(",")}
-                 ON DUPLICATE KEY UPDATE
-                   title_tr = IF(VALUES(title_tr) IS NULL OR VALUES(title_tr) = '', title_tr, VALUES(title_tr)),
-                   model = VALUES(model)`;
-    const params = chunk.flatMap((r) => [r.notice_pk, r.title_tr, MODEL]);
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      try { await pool.query(sql, params); break; }
-      catch (err) {
-        const code = (err as { code?: string })?.code;
-        if (code !== "ER_LOCK_DEADLOCK" || attempt === 3) throw err;
-        await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
-      }
-    }
-  }
-  console.log(`已写翻译表 ${done.length} 条（model=${MODEL}）；服务表由下一次 opportunity-zh-sync 搬运`);
+  // 直写服务表 title_cn（app-owned：只填空，不覆盖已有中文/翻译结果）
+  const written = await fillEmptyTitleCn(
+    pool,
+    done.map((r) => ({ notice_pk: r.notice_pk, title_cn: r.title_tr })),
+  );
+  console.log(`已写服务表 title_cn ${written} 条（model=${MODEL}）`);
 } else {
   console.log("DRY：未写库");
 }
