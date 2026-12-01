@@ -18,7 +18,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { UnifiedSearchParams, FilterPlan } from "./types";
 import { escapeLikeWildcard } from "../../utils/normalize";
-import { parseAdvancedQuery, hasAdvancedSyntax, toBooleanModeQuery } from "../../../shared/utils/advanced-syntax";
+import { parseAdvancedQuery, hasAdvancedSyntax } from "../../../shared/utils/advanced-syntax";
 
 const MYSQL_TIMEOUT_MS = 15000;
 
@@ -98,15 +98,12 @@ export function buildOrderBy(p: UnifiedSearchParams): string {
 }
 
 /**
- * 关键词 id 子查询（只读服务表，主表不参与）。
+ * 关键词 id 子查询（只读服务表，主表不参与；单表 LIKE，无 JOIN）。
  *
- * 两路取并集（UNION 去重）：
- * 1. notice_public 原文列 LIKE：title / reference / description / title_cn / description_cn
- *    （原文列覆盖未翻译行；LIKE 无相关度，降级态按 id/截止排序）
- * 2. notice_translations 译文 FULLTEXT：标题/正文译文命中（zh 用户 46.5 万行、en 40.9 万行译文，
- *    服务表 title_cn 只填了 23 万行，靠这一路补中文召回）。译文表不是公告主表。
+ * 2026-11-30：翻译表退役，删掉原来 UNION `notice_translations` 全文召回的那一路——
+ * 中文标题/正文已由翻译作业直写 `title_cn` / `description_cn`，服务表 LIKE 即可覆盖。
  *
- * 返回空 sql 表示查询无有效词（调用方直接给空集）。
+ * @returns 空 sql 表示查询无有效词（调用方直接给空集）。
  */
 export function buildKeywordSource(
   q: string,
@@ -115,33 +112,14 @@ export function buildKeywordSource(
   const kw = buildKeywordWhere(q, matchMode);
   if (!kw.sql) return { sql: "", params: [] };
 
-  const isChinese = /[一-鿿]/.test(q);
-  const tokens = q.trim().split(/\s+/).filter(Boolean);
-  const boolQ = hasAdvancedSyntax(q)
-    ? matchMode === "any"
-      ? (() => {
-          const parsed = parseAdvancedQuery(q);
-          return [
-            ...parsed.includes,
-            ...parsed.phrases.map((p) => `"${p.replace(/"/g, "")}"`),
-            ...parsed.excludes.map((w) => `-${w.replace(/"/g, "")}`),
-          ].join(" ");
-        })()
-      : toBooleanModeQuery(parseAdvancedQuery(q))
-    : matchMode === "any"
-      ? q.trim()
-      : tokens.map((t) => `+${t}`).join(" ");
-
   return {
-    // 派生表列名由 UNION 第一个 SELECT 决定（notice_pk）；调用方 JOIN 必须用
+    // 派生表列名由 SELECT 决定（notice_pk）；调用方 JOIN 必须用
     // `_kw.notice_pk`。2026-11-29 修：曾误写 `_kw.id`，Meili 降级时整条回退查询
     // 报 `Unknown column '_kw.id' in 'on clause'`，搜索直接空结果。
     sql:
       `(SELECT p.notice_pk AS notice_pk FROM notice_public p` +
-      ` WHERE ${SERVICE_ACTIVE_WHERE} AND ${kw.sql}` +
-      ` UNION SELECT t.notice_id FROM notice_translations t WHERE t.lang = ?` +
-      ` AND MATCH(t.title_tr, t.description_tr) AGAINST(? IN BOOLEAN MODE))`,
-    params: [...kw.params, isChinese ? "zh" : "en", boolQ],
+      ` WHERE ${SERVICE_ACTIVE_WHERE} AND ${kw.sql})`,
+    params: [...kw.params],
   };
 }
 
@@ -163,7 +141,7 @@ export async function mysqlFallback(
   const queryParams: unknown[] = [];
   let fromSql: string;
   if (p.q) {
-    // 关键词：服务表原文 LIKE + 译文 FULLTEXT 并集出 id，再以主键等值连服务表取行（不碰 bid_notices）
+    // 关键词：服务表列 LIKE 出 id，再以主键等值连服务表取行（不碰 bid_notices、不 JOIN 翻译表）
     const kw = buildKeywordSource(p.q, p.matchMode ?? "all");
     if (!kw.sql) return { ids: [], total: 0 };
     // 派生表列名 = UNION 第一个 SELECT 的列名（notice_pk），不是 id。

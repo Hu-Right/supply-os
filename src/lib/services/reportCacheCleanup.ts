@@ -41,25 +41,20 @@ export async function clearReportCache(dir = reportCacheDir()): Promise<number> 
   return results.reduce<number>((sum, n) => sum + n, 0);
 }
 
-/** 过期判定条件（两条 DELETE 的 WHERE 子句共用同一字面量，纯静态无插值） */
-
 /**
- * 删除已过期 90 天以上的公告/精选译文缓存行（源数据不动）。
- * 返回 { notices, opportunities } 各删除行数。
+ * 删除已过期 90 天以上的商机译文缓存行（源数据不动）。
+ *
+ * 2026-11-30：公告译文表 `notice_translations` 已退役（标题/正文直写服务表），
+ * 公告侧不再产生缓存行，这一路清理随之删除。
+ * 返回 { opportunities } 删除行数。
  */
 export async function clearExpiredTranslations(
   dbPool: Pool
-): Promise<{ notices: number; opportunities: number }> {
-  const [noticeResult] = await dbPool.query(
-    "DELETE t FROM notice_translations t JOIN bid_notices n ON n.id = t.notice_id WHERE n.deadline_sec > 0 AND n.deadline_sec < UNIX_TIMESTAMP(NOW()) - 90 * 86400"
-  );
+): Promise<{ opportunities: number }> {
   const [oppResult] = await dbPool.query(
     "DELETE t FROM opportunity_translations t JOIN bid_opportunities n ON n.id = t.opportunity_id WHERE n.deadline_sec > 0 AND n.deadline_sec < UNIX_TIMESTAMP(NOW()) - 90 * 86400"
   );
-  return {
-    notices: (noticeResult as RowDataPacket).affectedRows ?? 0,
-    opportunities: (oppResult as RowDataPacket).affectedRows ?? 0,
-  };
+  return { opportunities: (oppResult as RowDataPacket).affectedRows ?? 0 };
 }
 
 export interface ReportCacheCleanupConfig {
@@ -95,13 +90,11 @@ export function startReportCacheCleanup(cfg: ReportCacheCleanupConfig): () => vo
           const msg = err instanceof Error ? err.message : String(err);
           console.warn(`[report-cache] monthly cleanup failed: ${msg}`);
         }
-        // 过期译文清理（源数据不动，仅删缓存行）
+        // 过期译文清理（源数据不动，仅删商机译文缓存行）
         if (cfg.dbPool) {
           try {
-            const { notices, opportunities } = await clearExpiredTranslations(cfg.dbPool);
-            console.log(
-              `[translation-cleanup] monthly done, removed notices=${notices} opportunities=${opportunities}`
-            );
+            const { opportunities } = await clearExpiredTranslations(cfg.dbPool);
+            console.log(`[translation-cleanup] monthly done, removed opportunities=${opportunities}`);
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
             console.warn(`[translation-cleanup] monthly failed: ${msg}`);
