@@ -134,5 +134,11 @@
   "trainingPaySubmittedTitle": "{n} participantes enviados",
   "uiNone": "Nenhum",
   "uiRetry": "Tentar novamente",
-  "selectUiClear": "Limpar seleção"
+  "selectUiClear": "Limpar seleção",
+  "homeWorldMapSubtitle": "Anúncios ativos · por país comprador · atualizado a cada 10 min",
+  "homeWorldMapStats": "{countries} países / regiões · {total} anúncios ativos",
+  "homeWorldMapLegendDesc": "Densidade de pontos = anúncios ativos (1 ponto ≈ {unit} anúncios)",
+  "homeWorldMapNoData": "Sem pontos = sem anúncios ativos",
+  "homeWorldMapNote": "Os pontos são distribuídos dentro de cada país para mostrar densidade, não a localização exata",
+  "homeWorldMapAria": "Mapa global de oportunidades: {countries} países / regiões, {total} anúncios ativos"
 }

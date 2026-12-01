@@ -134,5 +134,11 @@
   "trainingPaySubmittedTitle": "تم تسجيل {n} مشاركاً",
   "uiNone": "لا يوجد",
   "uiRetry": "إعادة المحاولة",
-  "selectUiClear": "مسح التحديد"
+  "selectUiClear": "مسح التحديد",
+  "homeWorldMapSubtitle": "إعلانات نشطة · حسب بلد المشتري · تحديث كل 10 دقائق",
+  "homeWorldMapStats": "{countries} دولة / منطقة · {total} إعلاناً نشطاً",
+  "homeWorldMapLegendDesc": "كثافة النقاط = الإعلانات النشطة (نقطة واحدة ≈ {unit} إعلاناً)",
+  "homeWorldMapNoData": "لا نقاط = لا توجد إعلانات نشطة",
+  "homeWorldMapNote": "توزع النقاط داخل كل دولة لإظهار الكثافة، وليست الموقع الدقيق للإعلانات",
+  "homeWorldMapAria": "خريطة الفرص العالمية: {countries} دولة / منطقة، {total} إعلاناً نشطاً"
 }

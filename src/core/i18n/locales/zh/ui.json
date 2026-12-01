@@ -134,5 +134,11 @@
   "trainingPaySubmittedTitle": "{n} 位学员信息已提交",
   "uiNone": "暂无",
   "uiRetry": "重试",
-  "selectUiClear": "清除选择"
+  "selectUiClear": "清除选择",
+  "homeWorldMapSubtitle": "未过期公告 · 按采购方国家 · 每 10 分钟更新",
+  "homeWorldMapStats": "{countries} 个国家 / 地区 · {total} 条有效商机",
+  "homeWorldMapLegendDesc": "点密度 = 有效商机数（每点约 {unit} 条）",
+  "homeWorldMapNoData": "无点 = 无在挂商机",
+  "homeWorldMapNote": "光点在国家范围内分布，表示密度，非精确标讯位置",
+  "homeWorldMapAria": "全球商机分布：{countries} 个国家 / 地区，{total} 条有效商机"
 }

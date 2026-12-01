@@ -134,5 +134,11 @@
   "trainingPaySubmittedTitle": "Слушателей добавлено: {n}",
   "uiNone": "Нет",
   "uiRetry": "Повторить",
-  "selectUiClear": "Очистить выбор"
+  "selectUiClear": "Очистить выбор",
+  "homeWorldMapSubtitle": "Активные объявления · по стране покупателя · обновление каждые 10 мин",
+  "homeWorldMapStats": "{countries} стран / регионов · {total} активных объявлений",
+  "homeWorldMapLegendDesc": "Плотность точек = активные объявления (1 точка ≈ {unit} объявлений)",
+  "homeWorldMapNoData": "Нет точек = нет активных объявлений",
+  "homeWorldMapNote": "Точки распределены по стране для плотности, а не точного места объявлений",
+  "homeWorldMapAria": "Карта мировых возможностей: {countries} стран / регионов, {total} активных объявлений"
 }

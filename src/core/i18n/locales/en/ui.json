@@ -134,5 +134,11 @@
   "trainingPaySubmittedTitle": "{n} participants submitted",
   "uiNone": "None",
   "uiRetry": "Retry",
-  "selectUiClear": "Clear selection"
+  "selectUiClear": "Clear selection",
+  "homeWorldMapSubtitle": "Active notices · by buyer country · refreshed every 10 min",
+  "homeWorldMapStats": "{countries} countries / regions · {total} active notices",
+  "homeWorldMapLegendDesc": "Dot density = active notices (1 dot ≈ {unit} notices)",
+  "homeWorldMapNoData": "No dots = no active notices",
+  "homeWorldMapNote": "Dots are spread within each country to show density, not exact notice locations",
+  "homeWorldMapAria": "Global opportunity map: {countries} countries / regions, {total} active notices"
 }
