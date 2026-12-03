@@ -112,16 +112,6 @@ async function getPlatformIdMap(pool: Pool): Promise<{ map: Map<string, number>;
       if (host) hostMap.set(host, id);
     } catch { /* ignore */ }
   }
-  // 域名维以 platform_host 字典为准（2026-12-03）：含由存量公告反推的 196 个真实域名
-  // （大量公告的详情页落在子域/独立门户上，platform.base_url 只有 188 条且是首页地址），
-  // 覆盖不足会导致新行解析不出 platform_id。字典不可读时退回 base_url 维，不阻断写入。
-  try {
-    const [hostRows] = await pool.query(`SELECT host, platform_id FROM platform_host`);
-    for (const r of hostRows as RowDataPacket[]) {
-      const h = String(r.host ?? "").toLowerCase().replace(/^www\./, "");
-      if (h) hostMap.set(h, Number(r.platform_id));
-    }
-  } catch { /* 字典未建/不可读：保留 base_url 维 */ }
   _platformIdCache = { map, hostMap, at: Date.now() };
   return { map, hostMap };
 }
@@ -213,33 +203,38 @@ function noticeValues(prepared: PreparedNotice, platformId: number): Record<stri
   };
 }
 
-async function insertNoticeChildren(
+async function insertNoticeChildrenBatch(
   pool: Pool,
-  noticeId: number,
-  byCol: Map<string, unknown>,
+  items: Array<{ id: number; byCol: Map<string, unknown> }>,
 ): Promise<void> {
-  const docs = parseJsonArray(byCol.get("attachments"));
+  const docs: unknown[][] = [];
+  const codes: unknown[][] = [];
+  for (const { id, byCol } of items) {
+    const parsed = parseJsonArray(byCol.get("attachments"));
+    parsed.forEach((d, i) => {
+      docs.push([
+        id, i + 1, 1,
+        String(d.name ?? d.title ?? d.label ?? `附件${i + 1}`).slice(0, 500),
+        String(d.url ?? d.link ?? "").slice(0, 1024) || null,
+        d.type == null ? null : String(d.type).slice(0, 100),
+        1,
+      ]);
+    });
+    const path = String(byCol.get("backbone_path") ?? "").trim();
+    for (const code of new Set(path.split(",").map((s) => s.trim()).filter(Boolean))) {
+      codes.push([id, code, codeLevel(code), 0, null]);
+    }
+  }
   if (docs.length > 0) {
-    const rows = docs.map((d, i) => [
-      noticeId, i + 1, 1,
-      String(d.name ?? d.title ?? d.label ?? `附件${i + 1}`).slice(0, 500),
-      String(d.url ?? d.link ?? "").slice(0, 1024) || null,
-      d.type == null ? null : String(d.type).slice(0, 100),
-      1,
-    ]);
     await pool.query(
       `INSERT INTO notice_doc (notice_id, seq, kind, name, source_url, mime, text_status) VALUES ?`,
-      [rows],
+      [docs],
     );
   }
-
-  const path = String(byCol.get("backbone_path") ?? "").trim();
-  const codes = [...new Set(path.split(",").map((s) => s.trim()).filter(Boolean))];
   if (codes.length > 0) {
-    const rows = codes.map((code) => [noticeId, code, codeLevel(code), 0, null]);
     await pool.query(
       `INSERT IGNORE INTO notice_item_code (notice_id, code, level, source, confidence) VALUES ?`,
-      [rows],
+      [codes],
     );
   }
 }
@@ -296,31 +291,51 @@ async function upsertNoticeRows(pool: Pool, prepared: PreparedNotice[]): Promise
     noticeIds.push(...chunk.map((r) => r.id));
   }
 
-  // 未映射行：逐条 INSERT 拿自增 id（新行数量少；拿不到 id 就无法建映射）
-  let skippedNoPlatform = 0;
-  for (const f of fresh) {
-    // platform_id NOT NULL：解析不出平台就不写，避免落下 platform_id=0 的孤儿行
-    // （契约：查不到映射拒收并告警，绝不落 unknown 平台）。
-    if (!(Number(f.values.platform_id) > 0)) {
-      skippedNoPlatform += 1;
-      continue;
-    }
+  // 未映射行：一次多行 INSERT，再按 source_notice_id 回查自增 id；最后批量建映射/子表
+  const writableFresh = fresh.filter((f) => Number(f.values.platform_id) > 0);
+  const skippedNoPlatform = fresh.length - writableFresh.length;
+  if (writableFresh.length > 0) {
     const cols = [...NOTICE_INSERT_COLS];
-    const params = cols.map((c) => f.values[c] ?? null);
+    const placeholders = writableFresh.map(() => `(${cols.map(() => "?").join(",")})`).join(",");
+    const params = writableFresh.flatMap((f) => cols.map((c) => f.values[c] ?? null));
     const [res] = await pool.query(
       `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
-       VALUES (${cols.map(() => "?").join(", ")})`,
+       VALUES ${placeholders}`,
       params,
     );
-    const newId = Number((res as { insertId?: number }).insertId ?? 0);
-    if (!newId) continue;
-    await pool.query(
-      `INSERT INTO notice_id_map (old_notice_pk, notice_id) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE notice_id = VALUES(notice_id)`,
-      [f.oldId, newId],
+    const firstId = Number((res as { insertId?: number }).insertId ?? 0);
+
+    const sources = [...new Set(writableFresh.map((f) => String(f.values.source_notice_id ?? "")).filter(Boolean))];
+    const idBySource = new Map<string, number>();
+    if (sources.length > 0) {
+      const [rows] = await pool.query(
+        `SELECT id, source_notice_id FROM notice
+          WHERE source_notice_id IN (${sources.map(() => "?").join(",")})
+          ORDER BY id ASC`,
+        sources,
+      );
+      for (const r of rows as RowDataPacket[]) {
+        const key = String(r.source_notice_id);
+        if (!idBySource.has(key)) idBySource.set(key, Number(r.id));
+      }
+    }
+
+    const newIds = writableFresh.map((f, i) =>
+      idBySource.get(String(f.values.source_notice_id ?? "")) ?? (firstId > 0 ? firstId + i : 0),
     );
-    noticeIds.push(newId);
-    await insertNoticeChildren(pool, newId, f.byCol);
+    if (newIds.every((id) => id > 0)) {
+      const mapRows = writableFresh.map((f, i) => [f.oldId, newIds[i]]);
+      await pool.query(
+        `INSERT INTO notice_id_map (old_notice_pk, notice_id) VALUES ?
+         ON DUPLICATE KEY UPDATE notice_id = VALUES(notice_id)`,
+        [mapRows],
+      );
+      noticeIds.push(...newIds);
+      await insertNoticeChildrenBatch(
+        pool,
+        writableFresh.map((f, i) => ({ id: newIds[i], byCol: f.byCol })),
+      );
+    }
   }
 
   if (skippedNoPlatform > 0) {
