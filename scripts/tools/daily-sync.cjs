@@ -7,7 +7,9 @@
  *    本脚本无需（也不应）直写 notice_public / notice_search。
  *    ⚠ 本脚本不同步任何品类/桥表（2026-10-15 起，与旧品类字典退役口径一致）：
  *    公告品目归属的唯一事实源是落点表 notice_attribution_nodes（应用内管道写），
- *    本脚本只增量 upsert bid_notices / bid_opportunities 两张主表。
+ *    本脚本只增量 upsert bid_notices 一张主表。
+ *    商机表（bid_opportunities）自 2026-12-03 起不再经 daily-sync 同步：商机拆解已迁到
+ *    后台应用内链路，daily-sync 不再读写该表，也不再跑「商机中文」搬运步骤。
  *
  * 内网爬虫数据 → 线上生产库 定时增量同步
  *
@@ -63,7 +65,7 @@
  *   src/lib/db/source-pool.ts 的 SYNC_SOURCE_* 保持同一口径。
  *
  * 同步策略:
- *   全部 2 张主表使用水位线增量 upsert（INSERT ... ON DUPLICATE KEY UPDATE）
+ *   主表 bid_notices 使用水位线增量 upsert（INSERT ... ON DUPLICATE KEY UPDATE）
  *   水位线按批持久化到 .sync-watermark.json，中断后从断点继续
  *   update_time 水位线按列原生类型读写比较（DATETIME 字符串 / Unix 秒整数）
  *   DATETIME 列以原值字符串同步与比较（dateStrings），不做时区转换
@@ -240,18 +242,18 @@ const TARGET = {
 assertValidConfig('SOURCE', SOURCE);
 assertValidConfig('TARGET', TARGET);
 
-// 同步清单只保留两张主表：旧类目桥表已随字典退役（公告品目归属的唯一口径是
+// 同步清单只保留公告主表：旧类目桥表已随字典退役（公告品目归属的唯一口径是
 // 落点表 notice_attribution_nodes，由云端构建链路自己写，不再从源库直通）。
+// bid_opportunities 不再同步：商机拆解已经迁到后台应用内链路，daily-sync 不碰商机表。
 const SYNC_TABLES = [
   'bid_notices',
-  'bid_opportunities',
   // bid_awards / bid_award_winners 无需同步——数据本身就在云端库中
 ];
 
 /**
  * 源库表名前缀：目标库/水位线键/列所有权登记一律用 SYNC_TABLES 里的现行名；
  * 只有「读源库」这一步可能要用旧前缀——2026-10-28「去 crm_ 前缀」批次改了云库与仓库代码，
- * 内网源库（192.168.1.14/crm）尚未改名，仍是 crm_bid_notices / crm_bid_opportunities。
+ * 内网源库（192.168.1.14/crm）尚未改名，仍是 crm_bid_notices。
  * 用 SYNC_SOURCE_TABLE_PREFIX="crm_" 兼容；内网改名后清空即可，本分支自然失效。
  */
 const SOURCE_TABLE_PREFIX = readEnv('SOURCE.tablePrefix', ['SYNC_SOURCE_TABLE_PREFIX'], '');
@@ -1159,23 +1161,6 @@ function runServiceNormalization(appliedIdsFile) {
   fs.rmSync(appliedIdsFile, { force: true });
 }
 
-/**
- * 商机中文搬运（2026-11-24 接入；2026-11-30 改为直写服务表）。
- *
- * 商机的中文是运营人工写在 bid_opportunities（description_cn / 标题中文段），不走翻译链路；
- * 翻译表退役后不再中转，直接写 notice_public.title_cn / description_cn（只填空、不覆盖、原文列不碰）。
- *
- * 必须在 runServiceNormalization 之前跑：归一化重建会重算服务表，先搬后建才能同一轮生效。
- * 失败只告警，下轮重试；--no-zh-sync 可跳过。
- */
-function runOpportunityZhSync() {
-  const repoRoot = path.join(__dirname, '..', '..');
-  const tsxCli = path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-  const script = path.join(repoRoot, 'scripts', 'tools', 'opportunity-zh-sync.ts');
-  log('  [商机中文] 商机表人工中文 → 服务表 title_cn / description_cn');
-  spawnTrackedCli([tsxCli, script, '--apply'], 'opportunity-zh-sync');
-}
-
 /** 读补写 id 文件：JSONL（每行一个 id）为主，兼容 JSON 数组；文件缺失/损坏返回空数组并告警 */
 function readAppliedIdsFile(file) {
   try {
@@ -1293,17 +1278,6 @@ async function runSyncOnce() {
         } catch (err) {
           log(`  [源撤回] 中止: ${err.message}`);
         }
-      }
-    }
-
-    // ── 商机中文：商机表人工中文 → 服务表两列（2026-11-24 接入，2026-11-30 直写）──
-    // 必须排在服务表归一化之前：归一化会重算服务表，先搬后建才能同一轮生效。
-    // --no-zh-sync 可跳过；机翻预算见 OPPORTUNITY_ZH_MT_LIMIT。
-    if (!DRY_RUN && !process.argv.includes('--no-zh-sync')) {
-      try {
-        runOpportunityZhSync();
-      } catch (err) {
-        log(`  [商机中文] 同步失败（下轮重试）: ${err.message}`);
       }
     }
 

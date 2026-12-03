@@ -53,7 +53,7 @@ const NULL_AS_ZERO_COLUMNS = {
  * 单调上升列（云端拥有的布尔型运营标记）：任一侧为 1 即保留 1，只允许 0→1、禁止 1→0。
  * 实测依据：5 行 is_featured 云端=1 / 源库=0 且两侧 update_time 相等
  * ⇒ 精选是云端后写的运营动作，不能被源库的非空值 0 抹掉（那种情况 keepCols「源空才保留」不生效）。
- * 商机表审核四列方向相反（源库较新、要往云端流），不得登记进本表。
+ * （商机表已不在 daily-sync 同步范围，不再有反向列需要排除。）
  */
 const MONOTONE_RISE_COLUMNS = {
   bid_notices: ["is_featured"],

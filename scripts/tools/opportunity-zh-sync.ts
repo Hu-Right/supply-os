@@ -1,8 +1,10 @@
 /**
- * 商机/公告中文搬运（daily-sync 收尾步骤，只搬数据，不做翻译）
+ * 商机/公告中文搬运（手动备用；daily-sync 2026-12-03 起不再调用）
  *
  * @module scripts/tools/opportunity-zh-sync
- * @description 2026-11-30 翻译表退役后：中文标题/正文**直写服务表**，不再经过
+ * @description 商机拆解已迁到后台应用内链路，daily-sync 不再同步/处理商机表；
+ *              本脚本仅保留给人工一次性搬运，不再挂自动轮次。
+ *              2026-11-30 翻译表退役后：中文标题/正文**直写服务表**，不再经过
  *              `notice_translations`。职责边界（2026-11-24 口径不变）：
  *
  *                ① 商机表的人工中文 → `notice_public.title_cn / description_cn`
