@@ -18,11 +18,3 @@ export { getNoticeStats, getHomeNoticeStats, getNoticeDailyNew } from "./stats";
 export { refreshNoticeCountries, getNoticeCountries, expandCountryAliases, expandCountryAllForms } from "./countries";
 export { getHotTopics, clearHotTopicsCache } from "./hot-topics";
 export type { HotTopics, HotGroupItem } from "./hot-topics";
-// ── 测试辅助 ──
-import { clearCountriesCache } from "./countries";
-import { clearStatsCache } from "./stats";
-
-export function __testClearAllCaches(): void {
-  clearCountriesCache();
-  clearStatsCache();
-}

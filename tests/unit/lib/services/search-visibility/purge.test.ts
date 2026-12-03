@@ -21,10 +21,6 @@ vi.mock("@/lib/services/meilisearch", () => ({
   syncNoticeIds: (pool: unknown, ids: number[]) => syncNoticeIds(pool, ids),
 }));
 
-const invalidateSearchCache = vi.fn();
-vi.mock("@/lib/services/search-common/sync-events", () => ({
-  invalidateSearchCache: () => invalidateSearchCache(),
-}));
 
 const deleteNoticeNodes = vi.fn(async (_pool: unknown, _ids: number[]) => 0);
 vi.mock("@/lib/services/search-sync/notice-nodes", () => ({
@@ -46,7 +42,6 @@ describe("purgeNoticeSearch", () => {
     expect(await purgeNoticeSearch(pool, [])).toBe(0);
     expect(query).not.toHaveBeenCalled();
     expect(syncNoticeIds).not.toHaveBeenCalled();
-    expect(invalidateSearchCache).not.toHaveBeenCalled();
     expect(deleteNoticeNodes).not.toHaveBeenCalled();
   });
 
@@ -56,7 +51,6 @@ describe("purgeNoticeSearch", () => {
     expect(query).not.toHaveBeenCalled();
     expect(syncNoticeIds).toHaveBeenCalledWith(pool, [42]);
     expect(deleteNoticeNodes).toHaveBeenCalledWith(pool, [42]);
-    expect(invalidateSearchCache).toHaveBeenCalledTimes(1);
   });
 
   it("去重 + 过滤非法 id + 分批（600 个 → 2 批）", async () => {

@@ -174,9 +174,7 @@ export async function register() {
           console.warn("[meilisearch] 启动时索引未就绪，搜索先降级；同步循环照常启动，服务恢复后自动接上");
         }
         const { startSearchSync } = await import("./lib/services/search-sync/index");
-        const { startSyncRetryQueue } = await import("./lib/services/search-sync/sync-retry-queue");
         stops.push(startSearchSync(syncPool, { intervalMs: 5 * 1000 }));
-        stops.push(startSyncRetryQueue(syncPool));
       } catch (e) {
         console.warn("[meilisearch] 初始化失败（静默降级）:", (e as Error).message);
       }

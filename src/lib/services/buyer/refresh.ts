@@ -7,7 +7,6 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { syncNoticeIds } from "../meilisearch";
-import { invalidateSearchCache } from "../search-common/sync-events";
 
 /** 单次 IN 查询上限（notice_pk 无 buyer_id 索引时也避免构造超长语句） */
 const BUYER_IDS_CHUNK = 1000;
@@ -71,8 +70,6 @@ export async function refreshBuyerProjection(
   }
   // ② Meili 增量同步（读 notice 新文档）
   const { synced } = await syncNoticeIds(pool, ids);
-  // ③ 搜索结果缓存失效
-  invalidateSearchCache();
 
   console.log(
     `[buyer-refresh] 买家数据变更回填：公告 ${ids.length} · notice ${rewritten} · Meili ${synced}`,

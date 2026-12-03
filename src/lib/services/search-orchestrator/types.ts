@@ -66,26 +66,5 @@ export interface UnifiedSearchResult {
   matchRelaxed?: boolean;
 }
 
-/** Meilisearch filter 计划（filter-builder 输出） */
-export interface FilterPlan {
-  /** Meilisearch filter 数组（数组元素间 AND 连接） */
-  meiliFilters: string[];
-  /** MySQL 方言 WHERE 片段（降级路径使用，与 meiliFilters 同语义） */
-  mysqlWhere: string[];
-  /** mysqlWhere 的参数 */
-  mysqlParams: unknown[];
-  /** FORCE_COUNTRY 矛盾等冲突标记：true 时直接返回空结果 */
-  conflictEmpty: boolean;
-  /** filter 摘要（结构化日志用） */
-  digest: string;
-}
-
-/** Meilisearch 查询结果 */
-export interface MeiliHitResult {
-  ids: number[];
-  total: number;
-  totalIsPrecise: boolean;
-}
-
 /** 检索执行路径（日志/指标用） */
 export type SearchPath = "meili" | "mysql" | "ref-exact" | "reco-delegate";

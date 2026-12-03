@@ -16,7 +16,21 @@ import {
   type PreFilterSupplier,
   type PreFilterMatchData,
 } from "@/lib/services/ai-match/pre-filter";
-import { sharedDepth } from "@/lib/services/notices/similar-scoring";
+import { BACKBONE_NODE_PREFIX, backboneNodeLevel } from "@/lib/services/commodity/backbone-path";
+
+/** 两个节点码的最深共享层级（对照实现：层级对祖先单调，浅层不等即停） */
+function sharedDepth(a: string, b: string): number {
+  const x = String(a ?? "").trim();
+  const y = String(b ?? "").trim();
+  if (!backboneNodeLevel(x) || !backboneNodeLevel(y)) return 0;
+  let d = 0;
+  for (let lv = 1; lv <= 5; lv++) {
+    const len = BACKBONE_NODE_PREFIX.length + lv * 2;
+    if (x.length < len || y.length < len || x.slice(0, len) !== y.slice(0, len)) break;
+    d = lv;
+  }
+  return d;
+}
 
 describe("extractSupplierTerms", () => {
   it("按中英文逗号/顿号/斜杠/分号/换行切词并去重、小写化", () => {
