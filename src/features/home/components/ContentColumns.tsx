@@ -16,13 +16,14 @@ import { memo, useState, useEffect } from "react";
 import { useLocale } from "@/core/i18n";
 import { apiCached } from "@/core/http";
 import { VerticalMarquee } from "./VerticalMarquee";
-import { NoticeScrollCard, type HomeNoticeItem } from "./content/NoticeScrollCard";
+import { NoticeScrollCard } from "./content/NoticeScrollCard";
+import type { HomeNoticeCard } from "@/types/home-notice";
 import { SupplierScrollCard, type HomeSupplierItem } from "./content/SupplierScrollCard";
 
 /** 三栏内容初值（形状与各端点响应的 items 一致；page-client 从 RSC 快照投影而来） */
 export interface HomeContentData {
-  hotNotices: HomeNoticeItem[];
-  rfqNotices: HomeNoticeItem[];
+  hotNotices: HomeNoticeCard[];
+  rfqNotices: HomeNoticeCard[];
   suppliers: HomeSupplierItem[];
 }
 
@@ -30,8 +31,8 @@ export interface HomeContentData {
 export const ContentColumns = memo(function ContentColumns({ initialContent }: { initialContent?: HomeContentData } = {}) {
   const { t, locale } = useLocale();
   const [suppliers, setSuppliers] = useState<HomeSupplierItem[]>(initialContent?.suppliers ?? []);
-  const [hotNotices, setHotNotices] = useState<HomeNoticeItem[]>(initialContent?.hotNotices ?? []);
-  const [rfqNotices, setRfqNotices] = useState<HomeNoticeItem[]>(initialContent?.rfqNotices ?? []);
+  const [hotNotices, setHotNotices] = useState<HomeNoticeCard[]>(initialContent?.hotNotices ?? []);
+  const [rfqNotices, setRfqNotices] = useState<HomeNoticeCard[]>(initialContent?.rfqNotices ?? []);
   const [loading, setLoading] = useState(!initialContent);
   const [hasError, setHasError] = useState(false);
 
@@ -54,15 +55,14 @@ export const ContentColumns = memo(function ContentColumns({ initialContent }: {
       .catch((e) => { failed++; console.warn("[ContentColumns] suppliers fetch failed:", e); })
       .finally(onSettle);
 
-    // 热门商机：2026-11-18 起直接读服务表（is_opportunity=1 最新入库 20 条），
-    // 不再经 unified-search/Meili（也不再产生“假检索”日志污染热门搜索）
-    apiCached<{ items: HomeNoticeItem[] }>("/api/notices/home-columns?type=opportunity&limit=20")
+    // 热门商机：2026-12-03 起直接读新主表 notice（is_opportunity=1 最新发布 20 条）
+    apiCached<{ items: HomeNoticeCard[] }>("/api/notices/home-columns?type=opportunity&limit=20")
       .then((data) => setHotNotices(data.items ?? []))
       .catch((e) => { failed++; console.warn("[ContentColumns] hot notices fetch failed:", e); })
       .finally(onSettle);
 
-    // 最新 RFQ 询价类公告：同样读服务表（notice_type_code='RFQ' 最新入库 20 条）
-    apiCached<{ items: HomeNoticeItem[] }>("/api/notices/home-columns?type=rfq&limit=20")
+    // 最新 RFQ 询价类公告：新主表 procurement_type=3（最新发布 20 条）
+    apiCached<{ items: HomeNoticeCard[] }>("/api/notices/home-columns?type=rfq&limit=20")
       .then((data) => setRfqNotices(data.items ?? []))
       .catch((e) => { failed++; console.warn("[ContentColumns] RFQ notices fetch failed:", e); })
       .finally(onSettle);
@@ -85,7 +85,7 @@ export const ContentColumns = memo(function ContentColumns({ initialContent }: {
               loading={loading}
               maxHeight={380}
               emptyText={hasError ? t("homeLoadFailed") : t("homeEmptyHot")}
-              renderItem={(notice: HomeNoticeItem) => (
+              renderItem={(notice: HomeNoticeCard) => (
                 <NoticeScrollCard notice={notice} locale={locale} t={t} variant="hot" />
               )}
             />
@@ -131,7 +131,7 @@ export const ContentColumns = memo(function ContentColumns({ initialContent }: {
               loading={loading}
               maxHeight={380}
               emptyText={hasError ? t("homeLoadFailed") : t("homeEmptyRfq")}
-              renderItem={(notice: HomeNoticeItem) => (
+              renderItem={(notice: HomeNoticeCard) => (
                 <NoticeScrollCard notice={notice} locale={locale} t={t} variant="rfq" />
               )}
             />

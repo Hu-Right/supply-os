@@ -11,27 +11,11 @@
  *              整条管线与内存 count/featured/noticeType 缓存四件套一并删除；
  *              crm_notice_stats 表随 DDL 批次 DROP。
  *
- *              2026-11-18「机会总量改读服务表」（用户拍板，实测收益）：
- *              旧实现 active 在 100 万行的 bid_notices 上用
- *              `deadline_sec IS NULL OR = 0 OR >= now` + entry_source/rfq_status 过滤 → 优化器
- *              放弃索引（type=ALL，实测 29~40s），只有 10 分钟缓存兜着，缓存冷启动/重启时
- *              接口就会超时。现改为读 55 万行的 notice_public，同一谓词可走 idx_deadline
- *              纯索引扫描（实测 150~200ms，约 180 倍），且服务表本来就是「用户实际能搜到/
- *              点开的机会」，与首页文案一致（与主表口径差约 0.4%，来自准入/截止解析补全）。
- *              · active / bridged / deadlineIn30d 统一读 notice_public（同一「机会池」口径，
- *                bridgeGap 才有意义；notice_backbone_nodes.notice_id ↔ notice_pk）；
- *              · featured 读服务表预计算列 `is_opportunity`（该列定义即
- *                「1=is_featured 或关联合格/在架/过审商机」，与首页热门商机 featured=1 的
- *                检索口径同源）；为此补了复合索引 idx_np_opportunity(is_opportunity, deadline_ts)
- *                （迁移 045），实测毫秒级（加索引前该 COUNT 15.6s 全表扫）；
- *              · withOriginalDocs 读服务表虚拟生成列 has_attachments（迁移 048）：
- *                attachments JSON 判空无法走索引（15.3s），生成列 + idx_np_has_att 后毫秒级；
- *              · 覆盖国家/地区数（首页「数据源/API」）读服务表 COUNT(DISTINCT country_code)：
- *                构建时已按 country_aliases 归一，读侧零归一化；主国家口径（当前 189，非旧 195
- *                多国展开口径），迁移 046 补 (country_code, deadline_ts) 索引，实测 ~300ms；
- *                注意：别名表变更后服务表历史行不会自动重算，需重建服务表才生效；
- *              · raw（主表总行数）与「今日新增」（create_time 北京时间自然日）保持主表口径：
- *                每日新增走 idx_create_time 仅 34ms，且服务表没有 create_time，换源会改变语义。
+ *              2026-12-03「切新主表 notice」：首页/采购列表统计从旧服务表 notice_public
+ *              切到新主表 notice。active 走 (lifecycle, deadline_at) 索引；featured 读新列
+ *              is_opportunity（旧商机结果 + 抽取确认的并集）；bridged 读 notice_item_code；
+ *              withOriginalDocs 读 notice_doc；今日新增改用 notice.first_fetched_at
+ *              （已从 bid_notices.create_time 一次性回填）。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { NoticeStatsResult } from "./types";
@@ -42,8 +26,8 @@ let noticeStatsCache: { data: NoticeStatsResult; expires: number } | null = null
 /** 请求级锁：防止并发请求同时触发多轮 6 查询，只允许一个请求计算，其余等待结果 */
 let statsCalcPromise: Promise<NoticeStatsResult> | null = null;
 
-/** 服务表「有效机会」谓词：无截止/截止为 0/未过期（与 notice_public.deadline_ts 口径对齐） */
-const PUBLIC_ACTIVE = "(p.deadline_ts IS NULL OR p.deadline_ts = 0 OR p.deadline_ts >= UNIX_TIMESTAMP(NOW()))";
+/** 主表「有效机会」谓词：无截止/截止为 0/未过期（与旧服务表 deadline_ts 口径对齐） */
+const NOTICE_ACTIVE = "(n.lifecycle = 1 AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP()))";
 
 /** 取 COUNT 查询的唯一值（查询结果固定为 [{ total }]） */
 function countOf(result: [unknown, unknown]): number {
@@ -63,7 +47,7 @@ export function getNoticeStats(pool: Pool): Promise<NoticeStatsResult> {
   statsCalcPromise = (async () => {
     try {
       const [
-        rawResult,
+        totalResult,
         activeResult,
         bridgedResult,
         featuredResult,
@@ -71,49 +55,46 @@ export function getNoticeStats(pool: Pool): Promise<NoticeStatsResult> {
         docsResult,
         countryCountResult,
       ] = await Promise.all([
-        // 1) 主表总行数（raw 指标，语义不变；COUNT(*) 走最小索引，实测 ~190ms）
-        pool.query("SELECT COUNT(*) AS total FROM bid_notices"),
-        // 2) 有效机会总量：服务表 + idx_deadline 纯索引扫描（实测 ~150ms，原主表全表扫 ~29s）
-        pool.query(`SELECT COUNT(*) AS total FROM notice_public p WHERE ${PUBLIC_ACTIVE}`),
-        // 3) 已挂骨架节点（bridged）：与 active 同一服务表口径，bridgeGap = active - bridged
+        // 1) 新表准入总量（total 指标；≠ 抓取总量，旧 bid_notices 1,232,491）
+        pool.query("SELECT COUNT(*) AS total FROM notice"),
+        // 2) 有效机会总量：新主表 notice + (lifecycle, deadline_at) 索引
+        pool.query(`SELECT COUNT(*) AS total FROM notice n WHERE ${NOTICE_ACTIVE}`),
+        // 3) 已挂品目码（bridged）：与 active 同一主表口径，bridgeGap = active - bridged
         pool.query(
-          `SELECT COUNT(*) AS total FROM notice_public p
-            WHERE ${PUBLIC_ACTIVE}
-              AND EXISTS (SELECT 1 FROM notice_backbone_nodes b WHERE b.notice_id = p.notice_pk)`,
+          `SELECT COUNT(*) AS total FROM notice n
+            WHERE ${NOTICE_ACTIVE}
+              AND EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id)`,
         ),
-        // 4) 精选/商机集合：服务表预计算列 is_opportunity（迁移 045 补的复合索引，实测毫秒级）
-        //    注意该列语义是「is_featured 或关联合格/在架/过审商机」，与首页热门商机同源
+        // 4) 精选/商机集合：新主表 is_opportunity（旧商机结果 + 抽取确认的并集）
         pool.query(
-          `SELECT COUNT(*) AS total FROM notice_public p
-            WHERE p.is_opportunity = 1
-              AND ${PUBLIC_ACTIVE}`,
+          `SELECT COUNT(*) AS total FROM notice n
+            WHERE n.is_opportunity = 1
+              AND ${NOTICE_ACTIVE}`,
         ),
-        // 5) 未来 30 天截止：服务表 idx_deadline 范围扫描（实测 ~70ms；原主表写法 566ms 起）
+        // 5) 未来 30 天截止：新主表 idx_deadline 范围扫描
         pool.query(
-          `SELECT COUNT(*) AS total FROM notice_public p
-            WHERE p.deadline_ts > UNIX_TIMESTAMP(NOW())
-              AND p.deadline_ts <= UNIX_TIMESTAMP(NOW()) + 30 * 86400`,
+          `SELECT COUNT(*) AS total FROM notice n
+            WHERE n.deadline_at > UNIX_TIMESTAMP()
+              AND n.deadline_at <= UNIX_TIMESTAMP() + 30 * 86400`,
         ),
-        // 6) 含原始文件：服务表虚拟生成列 has_attachments（迁移 048，idx_np_has_att 索引扫，
-        //    实测毫秒级；口径=用户实际可下载附件，较宽表 documents_count 少约 3%）
+        // 6) 含原始文件：notice_doc 子表（与旧 has_attachments 生成列同集）
         pool.query(
-          `SELECT COUNT(*) AS total FROM notice_public p
-            WHERE p.has_attachments = 1
-              AND ${PUBLIC_ACTIVE}`,
+          `SELECT COUNT(*) AS total FROM notice n
+            WHERE ${NOTICE_ACTIVE}
+              AND EXISTS (SELECT 1 FROM notice_doc d WHERE d.notice_id = n.id)`,
         ),
-        // 7) 覆盖国家/地区数（首页「数据源/API」）：服务表 country_code 已在构建时归一，
-        //    读侧零归一化；口径为主国家 ISO2（当前 189），idx_np_country_deadline 索引扫描（实测 ~300ms）
+        // 7) 覆盖国家/地区数：新主表 country_code（ISO2 主国家口径）
         pool.query(
-          `SELECT COUNT(DISTINCT p.country_code) AS total FROM notice_public p
-            WHERE p.country_code IS NOT NULL AND p.country_code <> ''
-              AND ${PUBLIC_ACTIVE}`,
+          `SELECT COUNT(DISTINCT n.country_code) AS total FROM notice n
+            WHERE n.country_code IS NOT NULL AND n.country_code <> ''
+              AND ${NOTICE_ACTIVE}`,
         ),
       ]);
 
       const active = countOf(activeResult);
       const bridged = countOf(bridgedResult);
       const data: NoticeStatsResult = {
-        raw: countOf(rawResult),
+        total: countOf(totalResult),
         active,
         bridged,
         featured: countOf(featuredResult),
@@ -132,7 +113,7 @@ export function getNoticeStats(pool: Pool): Promise<NoticeStatsResult> {
   return statsCalcPromise;
 }
 
-/** 首页首屏只需要 active + countryCount：跳过 raw/bridged/featured/docs 等重查询。 */
+/** 首页首屏只需要 active + countryCount：跳过 total/bridged/featured/docs 等重查询。 */
 export interface HomeNoticeStats {
   active: number;
   countryCount: number;
@@ -143,11 +124,11 @@ export async function getHomeNoticeStats(pool: Pool): Promise<HomeNoticeStats> {
     return { active: noticeStatsCache.data.active, countryCount: noticeStatsCache.data.countryCount };
   }
   const [activeResult, countryCountResult] = await Promise.all([
-    pool.query(`SELECT COUNT(*) AS total FROM notice_public p WHERE ${PUBLIC_ACTIVE}`),
+    pool.query(`SELECT COUNT(*) AS total FROM notice n WHERE ${NOTICE_ACTIVE}`),
     pool.query(
-      `SELECT COUNT(DISTINCT p.country_code) AS total FROM notice_public p
-        WHERE p.country_code IS NOT NULL AND p.country_code <> ''
-          AND ${PUBLIC_ACTIVE}`,
+      `SELECT COUNT(DISTINCT n.country_code) AS total FROM notice n
+        WHERE n.country_code IS NOT NULL AND n.country_code <> ''
+          AND ${NOTICE_ACTIVE}`,
     ),
   ]);
   return { active: countOf(activeResult), countryCount: countOf(countryCountResult) };
@@ -166,7 +147,7 @@ const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 /**
  * 计算北京时间某日 00:00 的 Unix 时间戳（秒）
- * create_time 字段存储的是 Unix 时间戳（秒），每日切分点为北京时间自然日 00:00
+ * 主表 first_fetched_at 存储的是 Unix 时间戳（秒），每日切分点为北京时间自然日 00:00
  */
 function beijingDateToUnix(dateStr: string, hour: number): number {
   const d = new Date(`${dateStr}T${String(hour).padStart(2, "0")}:00:00+08:00`);
@@ -187,15 +168,15 @@ function getBeijingDateOffset(daysOffset: number): string {
 }
 
 /**
- * 今日新增 + 昨日同期新增（基于 create_time Unix 时间戳，北京时间自然日 00:00 切分，
+ * 今日新增 + 昨日同期新增（基于 first_fetched_at Unix 时间戳，北京时间自然日 00:00 切分，
  * 24:00 归零重开；昨日取与今日已流逝等长的同期窗口，保证环比在一天内任意时刻可比）。
  *
  * 2026-10 从 /api/notices/stats 路由内联 SQL 下沉：首页服务端直出（ISR）与路由
  * 必须走同一份口径，不得长出第二套切窗算法。查询失败直接抛给调用方，
  * 由调用方决定降级值（路由维持历史行为：失败时置 0）。
  *
- * 2026-11-18：保持主表口径（服务表没有 create_time；改用 published_ts 会变语义，
- * 且实测该列数据不可用）。create_time 走 idx_create_time，两次查询合计 ~35ms。
+ * 2026-12-03：切新主表 notice，first_fetched_at 已从 bid_notices.create_time 回填，
+ * 与旧「今日新增」口径一致。
  */
 export async function getNoticeDailyNew(pool: Pool): Promise<{ todayNew: number; yesterdayNew: number }> {
   const todayStr = getBeijingDate();
@@ -207,11 +188,11 @@ export async function getNoticeDailyNew(pool: Pool): Promise<{ todayNew: number;
 
   const [todayResult, yesterdayResult] = await Promise.all([
     pool.query(
-      "SELECT COUNT(*) AS total FROM bid_notices WHERE create_time >= ? AND create_time < ?",
+      "SELECT COUNT(*) AS total FROM notice WHERE first_fetched_at >= ? AND first_fetched_at < ?",
       [todayStart, todayEnd]
     ),
     pool.query(
-      "SELECT COUNT(*) AS total FROM bid_notices WHERE create_time >= ? AND create_time < ?",
+      "SELECT COUNT(*) AS total FROM notice WHERE first_fetched_at >= ? AND first_fetched_at < ?",
       [yesterdayStart, yesterdayEnd]
     ),
   ]);

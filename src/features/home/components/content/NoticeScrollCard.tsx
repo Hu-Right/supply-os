@@ -1,28 +1,17 @@
 /**
  * 首页三栏 — 公告滚动卡（热门商机 / 最新 RFQ 共用体）
- * Home notice scroll card (shared body for Hot notices & RFQ)
  *
  * @module features/home/components/content/NoticeScrollCard
- * @description 从 ContentColumns 内联 renderItem 抽出（2026-10 组件拆分：
- *              单文件 >200 行红线 + 展示组件职责）。两个变体只差徽章与配色：
+ * @description 2026-12-03 切新主表 notice：字段直接用 id / title_orig /
+ *              procurement_type / amount_value / deadline_at，不再经过
+ *              notice_public 的旧视图；公开面只展示 title_orig，不展示 title_zh。
  *              hot 显示国家旗 + 采购类型徽章（teal），rfq 显示询价徽章（blue）。
- *              宽表字段回退链与列表页 NoticeCard 同口径（shared/utils/noticeDisplay）。
  */
 import { CountryFlag } from "@/shared/ui";
 import { getCountryDisplayName } from "@/shared/data/countryNames";
-import { noticeTypeKey } from "@/shared/utils/notice-type";
-// 2026-10-31 数据归一化：金额/截止/标题改走与列表卡完全同一条实现
-// （原 displayNoticeBudget 硬编码 USD+中文「预算详谈」、displayDeadlineLabel 中文相对天数
-//  且无时区口径、displayNoticeTitle 从不读中文列——三处都是英文/中文界面的可见漂移源）
-import { formatNoticeAmount, formatNoticeDeadline, pickNoticeTitle, displayNoticeAgency, type NoticeDisplayFields } from "@/shared/utils/noticeDisplay";
-
-/** 三栏公告卡共用的字段口径（与列表页 NoticeCard 一致；noticePk 为详情链接主键）
- *  数据源就是 /api/notices/unified-search，经 view mapper 后统 camelCase（红线②）。*/
-export interface HomeNoticeItem extends NoticeDisplayFields {
-  noticePk: number;
-  noticeId?: string;
-  reference?: string;
-}
+import { formatNoticeAmount } from "@/shared/utils/noticeDisplay";
+import { formatNoticeDeadlineV2, noticeDeadlineTypeLabelKey, procurementTypeLabel } from "@/shared/utils/notice-v2";
+import type { HomeNoticeCard } from "@/types/home-notice";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
@@ -33,7 +22,7 @@ export function NoticeScrollCard({
   t,
   variant,
 }: {
-  notice: HomeNoticeItem;
+  notice: HomeNoticeCard;
   locale: string;
   t: TFn;
   variant: "hot" | "rfq";
@@ -43,12 +32,29 @@ export function NoticeScrollCard({
   const hoverBtn = isRfq
     ? "group-hover:border-blue-400 group-hover:text-blue-700"
     : "group-hover:border-teal-400 group-hover:text-teal-700";
-  // 采购类型徽章文案：noticeTypeKey + i18n，未知类型不展示
-  const typeKey = noticeTypeKey(notice.noticeTypeCode);
-  const typeLabel = typeKey ? t(typeKey) : "";
+
+  const typeLabel = procurementTypeLabel(notice.procurementType, locale);
+  const deadlineValue = formatNoticeDeadlineV2(
+    notice.deadlineAt,
+    notice.deadlinePrecision,
+    notice.timezoneSource,
+  );
+  // 报名截止（5）/ 框架到期（6）要带前缀；没有截止时间时连前缀一起不显示
+  const deadlineTypeKey = noticeDeadlineTypeLabelKey(notice.deadlineType);
+  const deadlinePrefix = deadlineTypeKey
+    ? `${t(deadlineTypeKey)}${locale === "zh" ? "：" : ": "}`
+    : "";
+  const deadlineText = deadlineValue ? `${deadlinePrefix}${deadlineValue}` : "";
+  const buyer = locale === "zh"
+    ? (notice.buyerNameZh || notice.buyerNameRaw || "")
+    : (notice.buyerNameRaw || "");
+  const country = notice.countryCode ? getCountryDisplayName(notice.countryCode, locale) : "";
+  const amount = formatNoticeAmount(notice.amountValue, notice.amountCurrency, locale, true);
+  // 详情 URL 直接用新 id；详情接口已切 notice
+  const href = `/procurement/notice/${notice.id}/detail?from=%2Fprocurement`;
 
   return (
-    <a key={notice.noticePk} href={`/procurement/notice/${notice.noticePk}`} className="block group py-4">
+    <a href={href} className="block group py-4">
       <div className="flex items-center gap-2">
         {isRfq ? (
           <span className="px-2 py-0.5 rounded border border-blue-200 bg-blue-50 text-2xs font-bold text-blue-700">
@@ -57,7 +63,7 @@ export function NoticeScrollCard({
         ) : (
           <>
             <CountryFlag name={notice.countryCode || ""} />
-            {notice.noticeTypeCode && (
+            {typeLabel && (
               <span className="px-2 py-0.5 rounded border border-teal-200 bg-teal-50 text-2xs font-bold text-teal-700">
                 {typeLabel}
               </span>
@@ -65,20 +71,18 @@ export function NoticeScrollCard({
           </>
         )}
         <span className={`ml-auto text-xs shrink-0 ${isRfq ? "text-slate-400" : "text-amber-600"}`}>
-          {formatNoticeDeadline(notice.deadlineTs, notice.deadlineType, notice.deadlineTimezone, locale, t, notice.timezoneSource)}
+          {deadlineText}
         </span>
       </div>
       <p className={`text-[15px] font-extrabold text-slate-900 ${hover} transition-colors line-clamp-2 mt-2`}>
-        {pickNoticeTitle(notice, locale)}
+        {notice.titleOrig}
       </p>
       <p className="text-xs text-slate-500 mt-1.5 truncate">
-        {isRfq
-          ? [displayNoticeAgency(notice, locale), getCountryDisplayName(notice.countryCode || "", locale)].filter(Boolean).join(" / ")
-          : [getCountryDisplayName(notice.countryCode || "", locale), displayNoticeAgency(notice, locale)].filter(Boolean).join(" / ")}
+        {isRfq ? [buyer, country].filter(Boolean).join(" / ") : [country, buyer].filter(Boolean).join(" / ")}
       </p>
       <div className="flex items-center justify-between mt-2">
-        {formatNoticeAmount(notice.estimatedValue, notice.currencyCode, locale, true) ? (
-          <span className="text-sm font-semibold text-slate-800">{t("homeBudgetPrefix")}{formatNoticeAmount(notice.estimatedValue, notice.currencyCode, locale, true)}</span>
+        {amount ? (
+          <span className="text-sm font-semibold text-slate-800">{t("homeBudgetPrefix")}{amount}</span>
         ) : <span />}
         <span className={`shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 ${hoverBtn} transition-colors`}>
           {t("homeViewDetail")}

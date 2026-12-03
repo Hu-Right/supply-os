@@ -19,7 +19,7 @@ export interface HomeStatsData {
   noticeActive: number;
   /** 今日新增机会 */
   noticeTodayNew: number;
-  /** 覆盖国家/地区数（服务表 country_code 主国家口径，来自 /api/notices/stats） */
+  /** 覆盖国家/地区数（新主表 notice.country_code 主国家口径，来自 /api/notices/stats） */
   countryCount: number;
   /** 认证供应商数量 */
   certifiedSupplierCount: number;

@@ -18,11 +18,9 @@ import { getHomeNoticeStats, getNoticeDailyNew, getNoticeCountries } from "./not
 import { listSupplierDirectoryPage } from "./suppliers-directory";
 import { getHotTopics } from "./notice-search";
 import { getHotSearches, hotSearchHref } from "./search-analytics";
-import { getHomeNoticeColumn } from "./notice-public/home-columns";
-import { toNoticeListView } from "./notice-public/view";
-import { maskTranslationFieldList } from "./notice-public/translation-access";
+import { getHomeNoticeColumn } from "./notice-v2/home-columns";
+import type { HomeNoticeCard } from "@/types/home-notice";
 import type { Supplier } from "../types/supplier";
-import type { NoticeDetailItem } from "../../types/procurement";
 import type { HotTopics } from "./notice-search/hot-topics";
 
 /** 首页快照（形状与 features/home 的 HomeStatsData 一致，可序列化进 client props） */
@@ -38,9 +36,9 @@ export interface HomeSnapshot {
 
 /**
  * 组装首页快照。
- * - noticeActive：六路 COUNT 的 active（10 分钟服务端缓存；读服务表 notice_public）
- * - noticeTodayNew：北京时间自然日切窗（stats.ts 唯一口径，读主表 create_time）
- * - countryCount：覆盖国家/地区数（2026-11-18 起读服务表 COUNT(DISTINCT country_code)，
+ * - noticeActive：六路 COUNT 的 active（10 分钟服务端缓存；读新主表 notice）
+ * - noticeTodayNew：北京时间自然日切窗（stats.ts 唯一口径，读 notice.first_fetched_at）
+ * - countryCount：覆盖国家/地区数（读新主表 COUNT(DISTINCT country_code)，
  *   主国家 ISO2 口径、读侧零归一化；countries 列表仍供世界地图用，两者口径不同属有意）
  * - certifiedSupplierCount：已审通过的目录口径（countApproved，AboutSection「认证供应商」）
  * - supplierTotal：supplier 全表口径（countAll，数字墙「供应商总数」）
@@ -101,10 +99,10 @@ export interface HomeContentSnapshot {
   hotTopics: HotTopics | null;
   /** 真实热门搜索（数据不足/失败为 null → Hero 回退到数据覆盖榜） */
   hotSearches: HotSearchesSnapshot | null;
-  /** 热门商机（服务表 is_opportunity=1，最新入库 20 条）——/api/notices/home-columns?type=opportunity 同口径 */
-  hotNotices: NoticeDetailItem[];
-  /** 最新 RFQ 询价公告（服务表 notice_type_code=RFQ，最新入库 20 条）——/api/notices/home-columns?type=rfq 同口径 */
-  rfqNotices: NoticeDetailItem[];
+  /** 热门商机（notice.is_opportunity=1，最新发布 20 条）——/api/notices/home-columns?type=opportunity 同口径 */
+  hotNotices: HomeNoticeCard[];
+  /** 最新 RFQ 询价公告（notice.procurement_type=3，最新发布 20 条）——/api/notices/home-columns?type=rfq 同口径 */
+  rfqNotices: HomeNoticeCard[];
   /** 优质供应商（最新 20 条）——/api/suppliers?pageSize=20&sort=latest 同口径 */
   suppliers: Supplier[];
 }
@@ -116,7 +114,7 @@ export interface HomeContentSnapshot {
  */
 export async function getHomeContentSnapshot(pool: Pool): Promise<HomeContentSnapshot> {
   const [hot, rfq, suppliers, hotTopicsR, hotSearchesR] = await Promise.allSettled([
-    // 2026-11-18 起：热门商机 / 最新 RFQ 直接读服务表（不再经 unified-search/Meili；
+    // 2026-12-03 起：热门商机 / 最新 RFQ 直接读新主表 notice（不再经 unified-search/Meili；
     // 首页曝光也不再写 user_search_log 污染热门搜索统计）
     getHomeNoticeColumn(pool, "opportunity", 20),
     getHomeNoticeColumn(pool, "rfq", 20),
@@ -131,18 +129,17 @@ export async function getHomeContentSnapshot(pool: Pool): Promise<HomeContentSna
     return fallback;
   };
 
-  const hotResult = settled(hot, "hotNotices", null);
-  const rfqResult = settled(rfq, "rfqNotices", null);
+  const hotResult = settled(hot, "hotNotices", [] as HomeNoticeCard[]);
+  const rfqResult = settled(rfq, "rfqNotices", [] as HomeNoticeCard[]);
   const supplierResult = settled(suppliers, "suppliers", null);
   const hotTopicsResult = settled(hotTopicsR, "hotTopics", null);
   const hotSearchesResult = settled(hotSearchesR, "hotSearches", null);
 
   return {
-    // 服务表列在出口统一走 toNoticeListView（红线②，列名不得直出）。
-    // 首页快照是公开面（RSC 直出 + ISR 缓存，无法按账号个性化）：译文一律裁掉只给原文
-    // （2026-11-24 口径 A+3 的公开面例外，与 /api/notices/home-columns 同口径）。
-    hotNotices: hotResult ? maskTranslationFieldList(toNoticeListView(hotResult)) : [],
-    rfqNotices: rfqResult ? maskTranslationFieldList(toNoticeListView(rfqResult)) : [],
+    // 首页是公开面（RSC 直出 + ISR 缓存，无法按账号个性化）：卡片只取 title_orig，
+    // 不取 title_zh，避免公开面泄漏付费译文（与旧 maskTranslationFieldList 同口径）。
+    hotNotices: hotResult,
+    rfqNotices: rfqResult,
     suppliers: supplierResult ? supplierResult.items : [],
     hotTopics: hotTopicsResult,
     hotSearches: hotSearchesResult

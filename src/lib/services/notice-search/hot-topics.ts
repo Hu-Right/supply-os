@@ -12,6 +12,9 @@
  *              「同容器不同大类可见内容完全一样」）。名与实差 3.2 倍粒度，用户点进去筛出
  *              的东西和标签说的不是一回事。
  *              现在按 32 个骨架 L1 行 × 宽表 `backbone_path` 的**包含**关系聚合。
+ *              2026-12-03 切新主表：聚合源从宽表 `backbone_path` 改为 `notice_item_code`
+ *              子表（一码一行，level 1..5）；`JOIN c.code = b.code` 即包含关系，
+ *              与旧口径同集（active 39,247）。不再读 notice_public。
  *              2026-10-15 G 码退役：大类身份 = L1 树码本身，`code` 直接取骨架 L1 行码，
  *              展示名随 SQL 带出 `name_zh`（树是名称唯一事实源，不再有 locale 键第二口径）。
  *              为什么是「包含」而不是「链顶」：backbone_path 升序全存祖先，取第一个码就是
@@ -79,9 +82,11 @@ export function hotTopGroupsSql(limit: number): string {
   return `
   SELECT b.code AS code, b.name_zh, COUNT(*) AS cnt
   FROM commodity_backbone b
-  JOIN notice_public ns ON ns.backbone_path <> '' AND FIND_IN_SET(b.code, ns.backbone_path)
+  JOIN notice_item_code c ON c.code = b.code
+  JOIN notice n ON n.id = c.notice_id
   WHERE b.level = 1 AND b.status = 1
-    AND (ns.deadline_ts IS NULL OR ns.deadline_ts = 0 OR ns.deadline_ts >= UNIX_TIMESTAMP(NOW()))
+    AND n.lifecycle = 1
+    AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())
   GROUP BY b.code, b.name_zh
   ORDER BY cnt DESC
   LIMIT ${n}`;

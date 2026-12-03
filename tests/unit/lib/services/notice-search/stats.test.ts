@@ -5,10 +5,10 @@ import { getNoticeStats, clearStatsCache } from "@/lib/services/notice-search/st
 // 已随旧搜索管道退役整体删除（无读取方），本文件只保留活着的 getNoticeStats。
 describe("getNoticeStats", () => {
   it("返回统计数据", async () => {
-    // 与实现查询序列一致：raw → active → bridged → featured → deadline30 → docs → countryCount
+    // 与实现查询序列一致：total → active → bridged → featured → deadline30 → docs → countryCount
     const mockPool = {
       query: vi.fn()
-        .mockResolvedValueOnce([[{ total: 200 }]]) // raw
+        .mockResolvedValueOnce([[{ total: 200 }]]) // total（新表准入总量）
         .mockResolvedValueOnce([[{ total: 100 }]]) // active
         .mockResolvedValueOnce([[{ total: 50 }]]) // bridged
         .mockResolvedValueOnce([[{ total: 10 }]]) // featured
@@ -17,7 +17,7 @@ describe("getNoticeStats", () => {
         .mockResolvedValueOnce([[{ total: 9 }]]), // 覆盖国家/地区数
     };
     const result = await getNoticeStats(mockPool as any);
-    expect(result.raw).toBe(200);
+    expect(result.total).toBe(200);
     expect(result.active).toBe(100);
     expect(result.bridged).toBe(50);
     expect(result.featured).toBe(10);
