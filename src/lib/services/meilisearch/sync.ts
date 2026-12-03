@@ -407,8 +407,7 @@ export async function incrementalSync(
  * 按 ID 重新同步指定公告到 Meilisearch（2026-12-03 起事实源 = notice）
  * 内部分批处理，支持大批量 ID（如 is_active 刷新产生的数万条变更）
  *
- * ⚠ 入参当前仍是旧 `notice_pk`（宽表/主表/平台侧的既有口径），内部经 `notice_id_map`
- *   换成 `notice.id` 后再取行；业务模块全部迁到新 id 后，删掉这层映射。
+ * ⚠ 入参优先按 `notice.id`；旧 `notice_pk`（bid_notices.id）按源站公告号回查新 id 兼容。
  *
  * 索引残留清理（按 admission 判据，一次查询决定）：
  *   映射到的新 id 不满足准入（lifecycle≠1 / 不可见 / 稳定过期）→ 删文档；
@@ -441,22 +440,19 @@ export async function syncNoticeIds(pool: Pool, ids: number[]): Promise<{ synced
       const batch = ids.slice(i, i + SQL_BATCH_SIZE);
       const placeholders = batch.map(() => "?").join(",");
 
-      // 入参可能是旧 `notice_pk` 或新 `notice.id`：两种都接受。
-      // 旧 id 经 notice_id_map 换成 notice.id；新 id 直接按 notice.id 命中。
-      const [mapRows] = await pool.query(
-        `SELECT old_notice_pk AS pk, notice_id AS id
-           FROM notice_id_map WHERE old_notice_pk IN (${placeholders})`,
-        batch,
-      );
-      const idByPk = new Map<number, number>(
-        (mapRows as RowDataPacket[]).map((r) => [Number(r.pk), Number(r.id)]),
-      );
+      // 入参统一按 notice.id；旧 pk（bid_notices.id）按源站公告号回查新 id 兼容。
       const [directRows] = await pool.query(
         `SELECT id FROM notice WHERE id IN (${placeholders})`,
         batch,
       );
       const directIds = (directRows as RowDataPacket[]).map((r) => Number(r.id));
-      const mappedIds = [...new Set([...idByPk.values(), ...directIds])];
+      const [legacyRows] = await pool.query(
+        `SELECT n.id AS id FROM bid_notices b JOIN notice n ON n.source_notice_id = b.notice_id
+          WHERE b.id IN (${placeholders})`,
+        batch,
+      );
+      const legacyIds = (legacyRows as RowDataPacket[]).map((r) => Number(r.id));
+      const mappedIds = [...new Set([...directIds, ...legacyIds])];
       // 没有任何一条进过新表（例如新发布的平台 RFQ）：无文档可写，也无文档可删
       if (mappedIds.length === 0) continue;
       const mappedPh = mappedIds.map(() => "?").join(",");

@@ -2,7 +2,7 @@
  * 服务表 ingest CLI —— 把主表变更搬进服务表（主存储）
  *
  * @module scripts/tools/notice-ingest
- * @description 2026-12-03 起：只写 notice + notice_id_map + 子表，不再写 notice_public。
+ * @description 2026-12-03 起：只写 notice + 子表，不再写 notice_public。
  *              本脚本挑选「主表/商机/标题侧比服务表新」的公告，走 ingest 写入原文与归一列；
  *              抽取/翻译拥有的列不会被覆盖。新 notice 的 id 用于 Meili 同步。
  *
@@ -22,7 +22,7 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, "");
 }
 
-const { ingestNoticeIds, selectChangedNoticeIds, selectIncrementalNoticeIds, saveNoticeIdWatermark } =
+const { ingestNoticeIds, selectIncrementalNoticeIds, saveNoticeIdWatermark } =
   await import("../../src/lib/services/notice-public/ingest");
 const { initMeilisearch, syncNoticeIds } = await import("../../src/lib/services/meilisearch/index");
 
@@ -37,17 +37,12 @@ const pool = mysql.createPool({
   enableKeepAlive: true,
 });
 
-const BACKFILL = process.argv.includes("--backfill");
-if (!BACKFILL) {
-  // 首次运行：水位初始化为当前最大 id，只处理之后的新行（存量缺口用 --backfill 补）
-  await pool.query(
-    `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
-     SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
-  );
-}
-const ids = BACKFILL
-  ? (await selectChangedNoticeIds(pool)).slice(0, LIMIT)
-  : await selectIncrementalNoticeIds(pool, { limit: LIMIT });
+// 首次运行：水位初始化为当前最大 id，之后只处理新增/近期变更
+await pool.query(
+  `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
+   SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
+);
+const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
 console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
 if (ids.length === 0 || DRY) {
   await pool.end();
@@ -103,7 +98,7 @@ const result = await ingestNoticeIds(pool, ids, channels);
 console.log(
   `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );
-if (!BACKFILL) await saveNoticeIdWatermark(pool, ids);
+if (!DRY) await saveNoticeIdWatermark(pool, ids);
 
 if (process.env.MEILI_ENABLED !== "off" && result.noticeIds.length + result.deletedNoticeIds.length > 0) {
   try {

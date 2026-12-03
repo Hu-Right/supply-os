@@ -2,7 +2,7 @@
  * 服务表 ingest —— 「派生表 → 主存储」后的增量写入者
  *
  * @module lib/services/notice-public/ingest
- * @description 2026-12-03 起**只写新主表** `notice` + `notice_id_map` + 子表，
+ * @description 2026-12-03 起**只写新主表** `notice` + 子表，
  *              `notice_public` 停止写入（读取侧已全部切到 notice）。
  *
  *                1. **ingest（本模块）**：原文 + 归一列（类型/国家/买家/金额/附件/联系人/截止元数据…）
@@ -23,33 +23,6 @@ import {
   loadPublicBuildContext,
   type PublicBuildContext,
 } from "./build";
-
-/**
- * 差异选行——新主表口径（2026-12-03，停写服务表后启用）。
- *
- * 只选「`notice` 里还没有」或「`bid_notices.update_time` 比上次写入更新」的准入行。
- * 水位用 `notice.last_fetched_at`（写侧写入时取 `bid_notices.update_time` 的合法 epoch），
- * 同一个主键因此不会被反复选中。
- *
- * 与 `selectChangedPublicIds` 的区别：不再依赖 `notice_public.updated_at`，
- * 服务表停写后仍能收敛。
- */
-export async function selectChangedNoticeIds(pool: Pool): Promise<number[]> {
-  const [rows] = await pool.query(`
-    SELECT n.id FROM bid_notices n
-    LEFT JOIN notice_id_map m ON m.old_notice_pk = n.id
-    LEFT JOIN notice nt ON nt.id = m.notice_id
-     WHERE n.notice_id IS NOT NULL AND n.notice_id <> ''
-       AND ${PUBLIC_ADMIT_SQL}
-       AND (
-            m.old_notice_pk IS NULL
-         OR (n.update_time IS NOT NULL
-             AND n.update_time BETWEEN 946684800 AND 4102444800
-             AND n.update_time > IFNULL(nt.last_fetched_at, 0))
-       )
-     ORDER BY n.id`);
-  return (rows as RowDataPacket[]).map((r) => Number(r.id));
-}
 
 /** 水位键：记录已处理到的最大 bid_notices.id（新行按 id 递增，前缀即已处理） */
 const WATERMARK_KEY = "notice_ingest";
@@ -167,16 +140,20 @@ function codeLevel(code: string): number {
   return Math.max(1, Math.ceil(digits.length / 2));
 }
 
-let _platformIdCache: { map: Map<string, number>; hostMap: Map<string, number>; at: number } | null = null;
-async function getPlatformIdMap(pool: Pool): Promise<{ map: Map<string, number>; hostMap: Map<string, number> }> {
+let _platformIdCache: { map: Map<string, number>; at: number } | null = null;
+
+/**
+ * 通道/平台码 → `platform.id` 的唯一索引。
+ *
+ * 平台身份只来自采集通道（`platform.code` 或其登记别名 `notice_channel_platform.channel`）。
+ * 不再用平台名/URL 域名推断——那两条是过渡期补丁，源库通道已 199/199 覆盖。
+ */
+async function getPlatformIdMap(pool: Pool): Promise<Map<string, number>> {
   if (_platformIdCache && Date.now() - _platformIdCache.at < CTX_TTL_MS) {
-    return { map: _platformIdCache.map, hostMap: _platformIdCache.hostMap };
+    return _platformIdCache.map;
   }
-  const [rows] = await pool.query(
-    `SELECT id, code, short_name, name_zh, base_url FROM platform`,
-  );
+  const [rows] = await pool.query(`SELECT id, code, short_name, name_zh FROM platform`);
   const map = new Map<string, number>();
-  const hostMap = new Map<string, number>();
   const put = (v: unknown, id: number) => {
     const k = String(v ?? "").trim().toUpperCase();
     if (k) map.set(k, id);
@@ -184,42 +161,21 @@ async function getPlatformIdMap(pool: Pool): Promise<{ map: Map<string, number>;
   for (const r of rows as RowDataPacket[]) {
     const id = Number(r.id);
     put(r.code, id); put(r.short_name, id); put(r.name_zh, id);
-    try {
-      const host = new URL(String(r.base_url ?? "")).hostname.toLowerCase().replace(/^www\./, "");
-      if (host) hostMap.set(host, id);
-    } catch { /* ignore */ }
   }
-  // 通道别名：notice_channel_platform 是「通道码 → 平台」的登记表（含 16 个别名写法）。
+  // 通道别名：notice_channel_platform 是「通道码 → 平台」的登记表（含 16 个别名写法），
   // 与 platform.code 共用同一个 map（键统一大写），命中任一种即可。
   try {
     const [chanRows] = await pool.query(`SELECT channel, platform_id FROM notice_channel_platform`);
     for (const r of chanRows as RowDataPacket[]) put(r.channel, Number(r.platform_id));
   } catch { /* 表未建时忽略 */ }
-  _platformIdCache = { map, hostMap, at: Date.now() };
-  return { map, hostMap };
+  _platformIdCache = { map, at: Date.now() };
+  return map;
 }
 
-function resolvePlatformId(
-  platforms: { map: Map<string, number>; hostMap: Map<string, number> },
-  name: string,
-  sourceUrl: string,
-  channel?: string | null,
-): number {
-  // 源头优先：采集通道码 → 平台（platform.code 或 notice_channel_platform 别名）。
-  // 通道是采集程序的枚举标识，不是自由文本，命中即精确，不需要推断。
-  const byChannel = channel ? platforms.map.get(String(channel).trim().toUpperCase()) : undefined;
-  if (byChannel) return byChannel;
-  const byName = platforms.map.get(name.trim().toUpperCase());
-  if (byName) return byName;
-  try {
-    const host = new URL(sourceUrl).hostname.toLowerCase().replace(/^www\./, "");
-    const exact = platforms.hostMap.get(host);
-    if (exact) return exact;
-    for (const [h, id] of platforms.hostMap) {
-      if (host.endsWith(`.${h}`)) return id;
-    }
-  } catch { /* ignore */ }
-  return 0;
+/** 通道 → platform.id；查不到返回 0（调用方跳过该行并告警） */
+function resolvePlatformId(map: Map<string, number>, channel?: string | null): number {
+  if (!channel) return 0;
+  return map.get(channel.trim().toUpperCase()) ?? 0;
 }
 
 interface PreparedNotice {
@@ -336,33 +292,46 @@ async function upsertNoticeRows(
   channels?: ReadonlyMap<number, string>,
 ): Promise<number[]> {
   if (prepared.length === 0) return [];
-  const platforms = await getPlatformIdMap(pool);
-  const oldIds = prepared.map((p) => p.oldId);
-  const [mapRows] = await pool.query(
-    `SELECT old_notice_pk, notice_id FROM notice_id_map
-      WHERE old_notice_pk IN (${oldIds.map(() => "?").join(",")})`,
-    oldIds,
-  );
-  const mapped = new Map<number, number>();
-  for (const r of mapRows as RowDataPacket[]) {
-    mapped.set(Number(r.old_notice_pk), Number(r.notice_id));
+  const platformMap = await getPlatformIdMap(pool);
+
+  interface Ready {
+    oldId: number;
+    values: Record<string, unknown>;
+    byCol: Map<string, unknown>;
+    key: string;
+  }
+  const ready: Ready[] = [];
+  let skippedNoPlatform = 0;
+  for (const p of prepared) {
+    const platformId = resolvePlatformId(platformMap, channels?.get(p.oldId) ?? null);
+    if (!(platformId > 0)) { skippedNoPlatform += 1; continue; }
+    const values = noticeValues(p, platformId);
+    const sourceId = String(values.source_notice_id ?? "");
+    if (!sourceId) { skippedNoPlatform += 1; continue; }
+    ready.push({ oldId: p.oldId, values, byCol: p.byCol, key: `${platformId}|${sourceId}` });
+  }
+
+  // 存在性按唯一键 (platform_id, source_notice_id) 判断——不再依赖 notice_id_map
+  const existingByKey = new Map<string, number>();
+  for (let i = 0; i < ready.length; i += BATCH) {
+    const chunk = ready.slice(i, i + BATCH);
+    const [rows] = await pool.query(
+      `SELECT id, platform_id, source_notice_id FROM notice
+        WHERE (platform_id, source_notice_id) IN (${chunk.map(() => "(?,?)").join(",")})`,
+      chunk.flatMap((r) => [r.values.platform_id, r.values.source_notice_id]),
+    );
+    for (const r of rows as RowDataPacket[]) {
+      existingByKey.set(`${Number(r.platform_id)}|${String(r.source_notice_id)}`, Number(r.id));
+    }
   }
 
   const existing: Array<{ id: number; values: Record<string, unknown> }> = [];
   const fresh: Array<{ oldId: number; values: Record<string, unknown>; byCol: Map<string, unknown> }> = [];
 
-  for (const p of prepared) {
-    const platformName = String(p.byCol.get("platform_name") ?? "").trim();
-    const platformId = resolvePlatformId(
-      platforms,
-      platformName,
-      String(p.byCol.get("source_url") ?? ""),
-      channels?.get(p.oldId) ?? null,
-    );
-    const values = noticeValues(p, platformId);
-    const existingId = mapped.get(p.oldId);
-    if (existingId) existing.push({ id: existingId, values });
-    else fresh.push({ oldId: p.oldId, values, byCol: p.byCol });
+  for (const r of ready) {
+    const id = existingByKey.get(r.key);
+    if (id) existing.push({ id, values: r.values });
+    else fresh.push({ oldId: r.oldId, values: r.values, byCol: r.byCol });
   }
 
   // 只更新 notice 里真实存在的行；映射存在但 notice 已不存在时不再 INSERT 造孤儿行
@@ -402,9 +371,8 @@ async function upsertNoticeRows(
     noticeIds.push(...chunk.map((r) => r.id));
   }
 
-  // 未映射行：一次多行 INSERT，再按 source_notice_id 回查自增 id；最后批量建映射/子表
+  // 未映射行：一次多行 INSERT，再按唯一键回查自增 id；最后批量写子表
   const writableFresh = fresh.filter((f) => Number(f.values.platform_id) > 0);
-  const skippedNoPlatform = fresh.length - writableFresh.length;
   if (writableFresh.length > 0) {
     const cols = [...NOTICE_INSERT_COLS];
     const placeholders = writableFresh.map(() => `(${cols.map(() => "?").join(",")})`).join(",");
@@ -416,31 +384,25 @@ async function upsertNoticeRows(
     );
     const firstId = Number((res as { insertId?: number }).insertId ?? 0);
 
-    const sources = [...new Set(writableFresh.map((f) => String(f.values.source_notice_id ?? "")).filter(Boolean))];
-    const idBySource = new Map<string, number>();
-    if (sources.length > 0) {
+    // 按唯一键回查自增 id（同一 source_notice_id 可能出现在不同平台，不能用单列）
+    const idByKey = new Map<string, number>();
+    for (let i = 0; i < writableFresh.length; i += BATCH) {
+      const chunk = writableFresh.slice(i, i + BATCH);
       const [rows] = await pool.query(
-        `SELECT id, source_notice_id FROM notice
-          WHERE source_notice_id IN (${sources.map(() => "?").join(",")})
-          ORDER BY id ASC`,
-        sources,
+        `SELECT id, platform_id, source_notice_id FROM notice
+          WHERE (platform_id, source_notice_id) IN (${chunk.map(() => "(?,?)").join(",")})`,
+        chunk.flatMap((f) => [f.values.platform_id, f.values.source_notice_id]),
       );
       for (const r of rows as RowDataPacket[]) {
-        const key = String(r.source_notice_id);
-        if (!idBySource.has(key)) idBySource.set(key, Number(r.id));
+        idByKey.set(`${Number(r.platform_id)}|${String(r.source_notice_id)}`, Number(r.id));
       }
     }
 
     const newIds = writableFresh.map((f, i) =>
-      idBySource.get(String(f.values.source_notice_id ?? "")) ?? (firstId > 0 ? firstId + i : 0),
+      idByKey.get(`${f.values.platform_id}|${String(f.values.source_notice_id ?? "")}`) ??
+      (firstId > 0 ? firstId + i : 0),
     );
     if (newIds.every((id) => id > 0)) {
-      const mapRows = writableFresh.map((f, i) => [f.oldId, newIds[i]]);
-      await pool.query(
-        `INSERT INTO notice_id_map (old_notice_pk, notice_id) VALUES ?
-         ON DUPLICATE KEY UPDATE notice_id = VALUES(notice_id)`,
-        [mapRows],
-      );
       noticeIds.push(...newIds);
       await insertNoticeChildrenBatch(
         pool,
@@ -451,7 +413,7 @@ async function upsertNoticeRows(
 
   if (skippedNoPlatform > 0) {
     console.warn(
-      `[notice-ingest] ${skippedNoPlatform} 条解析不到平台，已跳过（待补 notice_channel_platform / platform_host 映射）`,
+      `[notice-ingest] ${skippedNoPlatform} 条解析不到平台，已跳过（待补 notice_channel_platform 通道登记）`,
     );
   }
 
@@ -479,11 +441,20 @@ export function invalidateIngestContext(): void {
 
 async function deactivateNotices(pool: Pool, oldIds: number[]): Promise<number[]> {
   if (oldIds.length === 0) return [];
-  const [rows] = await pool.query(
-    `SELECT notice_id FROM notice_id_map WHERE old_notice_pk IN (${oldIds.map(() => "?").join(",")})`,
+  // 不再经 notice_id_map：用源库公告号回查新主表（同一 source_notice_id 可能跨平台，全部停用）
+  const [bidRows] = await pool.query(
+    `SELECT notice_id FROM bid_notices WHERE id IN (${oldIds.map(() => "?").join(",")})`,
     oldIds,
   );
-  const ids = [...new Set((rows as RowDataPacket[]).map((r) => Number(r.notice_id)).filter((n) => n > 0))];
+  const sourceIds = [...new Set(
+    (bidRows as RowDataPacket[]).map((r) => String(r.notice_id ?? "")).filter(Boolean),
+  )];
+  if (sourceIds.length === 0) return [];
+  const [rows] = await pool.query(
+    `SELECT id FROM notice WHERE source_notice_id IN (${sourceIds.map(() => "?").join(",")})`,
+    sourceIds,
+  );
+  const ids = [...new Set((rows as RowDataPacket[]).map((r) => Number(r.id)).filter((n) => n > 0))];
   if (ids.length === 0) return [];
   await pool.query(
     `UPDATE notice SET lifecycle = 0 WHERE id IN (${ids.map(() => "?").join(",")})`,
@@ -493,44 +464,9 @@ async function deactivateNotices(pool: Pool, oldIds: number[]): Promise<number[]
 }
 
 /**
- * 一次性补齐：只读 notice_public/bid_notices，只写 notice + 子表。
- * 不写 notice_public，供本地切换前做最终对齐。
- */
-export async function backfillNoticeOnly(
-  pool: Pool,
-  ids: readonly number[],
-): Promise<{ written: number; noticeIds: number[]; rejected: number[] }> {
-  const clean = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
-  if (clean.length === 0) return { written: 0, noticeIds: [], rejected: [] };
-
-  const ctx = await getBuildContext(pool);
-  const noticeIds: number[] = [];
-  const rejected: number[] = [];
-
-  for (let i = 0; i < clean.length; i += BATCH) {
-    const chunk = clean.slice(i, i + BATCH);
-    const batch = await fetchPublicInputRows(pool, chunk);
-    const prepared: PreparedNotice[] = [];
-    for (const r of batch.rows as RowDataPacket[]) {
-      const built = buildPublicRow(r, ctx, batch);
-      if (!built) {
-        rejected.push(Number(r.id));
-        continue;
-      }
-      const byCol = new Map<string, unknown>();
-      PUBLIC_COLS.forEach((col, idx) => byCol.set(col, built[idx]));
-      prepared.push({ oldId: Number(r.id), byCol });
-    }
-    noticeIds.push(...await upsertNoticeRows(pool, prepared));
-  }
-
-  return { written: noticeIds.length, noticeIds: [...new Set(noticeIds)], rejected };
-}
-
-/**
  * 按 id 增量写入 notice（原文 + 归一列）。
- * - 只写 notice + notice_id_map + 子表，不再写 notice_public
- * - 不可准入/无编号的行：已映射的 notice 置 lifecycle=0
+ * - 只写 notice + 子表
+ * - 不可准入/无编号的行：已存在的 notice 置 lifecycle=0
  */
 export async function ingestNoticeIds(
   pool: Pool,

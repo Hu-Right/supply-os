@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 169 张，导出 156 张，排除 13 张。
+--           源库共 167 张，导出 154 张，排除 13 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -238,6 +238,7 @@ CREATE TABLE `bid_notices` (
   KEY `idx_entry_source` (`entry_source`,`notice_type`),
   KEY `idx_create_time` (`create_time`),
   KEY `idx_bid_notices_converted_opp` (`converted_opp_id`),
+  KEY `idx_update_time` (`update_time`),
   FULLTEXT KEY `ft_notices_search` (`title`,`reference`,`description`) /*!50100 WITH PARSER `ngram` */ ,
   FULLTEXT KEY `ft_notices_en` (`title`,`reference`),
   FULLTEXT KEY `ft_notices_desc` (`description`)
@@ -1016,7 +1017,8 @@ CREATE TABLE `notice` (
   KEY `idx_published` (`published_at`),
   KEY `idx_opportunity` (`opportunity_id`),
   KEY `idx_notice_opportunity` (`is_opportunity`,`deadline_at`),
-  KEY `idx_first_fetched` (`first_fetched_at`)
+  KEY `idx_first_fetched` (`first_fetched_at`),
+  KEY `idx_source_notice` (`source_notice_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告主表：只存“现在是什么”；历史与多值进子表';
 
 -- ── notice_access_grants ──
@@ -1283,14 +1285,6 @@ CREATE TABLE `notice_fill_queue` (
   PRIMARY KEY (`notice_pk`),
   KEY `idx_platform` (`platform_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='待补队列：已入 notice 但缺 notice_source_channel 行的公告（当前为新上平台回填用）';
-
--- ── notice_id_map ──
-CREATE TABLE `notice_id_map` (
-  `old_notice_pk` bigint unsigned NOT NULL COMMENT '旧 notice_public.notice_pk',
-  `notice_id` bigint unsigned NOT NULL COMMENT '新 notice.id',
-  PRIMARY KEY (`old_notice_pk`),
-  UNIQUE KEY `uk_notice_id` (`notice_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='迁移期 id 映射（旧 notice_pk → 新 notice.id）';
 
 -- ── notice_interests ──
 CREATE TABLE `notice_interests` (
@@ -1889,6 +1883,7 @@ CREATE TABLE `platform` (
   `password` varchar(255) DEFAULT NULL COMMENT '来源网站登录密码（采集用，建议加密）',
   `code` varchar(32) NOT NULL COMMENT '程序标识：采集通道码，唯一',
   `short_name` varchar(40) NOT NULL COMMENT '展示简称，唯一',
+  `aliases` text,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_code` (`code`),
   UNIQUE KEY `uq_short_name` (`short_name`),
@@ -1896,26 +1891,6 @@ CREATE TABLE `platform` (
   KEY `idx_adapter` (`adapter_status`),
   KEY `idx_enabled` (`enabled`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='来源网站字典';
-
--- ── platform_aliases ──
-CREATE TABLE `platform_aliases` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `canonical` varchar(100) NOT NULL COMMENT '平台官方简称（归一锚点）',
-  `platform_code` varchar(50) DEFAULT NULL COMMENT '稳定 slug（筛选/聚合用）',
-  `alias` varchar(255) NOT NULL COMMENT '变体（域名/下划线码/Camel/显示名/短码）',
-  `normalized_alias` varchar(255) GENERATED ALWAYS AS (upper(trim(`alias`))) STORED,
-  `host` varchar(120) DEFAULT NULL COMMENT '注册域（子域后缀匹配），纯码/名行为 NULL',
-  `kind` enum('platform','other','invalid') NOT NULL DEFAULT 'platform',
-  `name_i18n` json DEFAULT NULL COMMENT '多语言展示名{zh,en}',
-  `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `source_ref` varchar(255) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_normalized_alias` (`normalized_alias`),
-  KEY `idx_canonical` (`canonical`),
-  KEY `idx_code` (`platform_code`),
-  KEY `idx_host` (`host`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='来源/采购平台归一化';
 
 -- ── platform_notice_guard ──
 CREATE TABLE `platform_notice_guard` (

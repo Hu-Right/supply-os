@@ -168,14 +168,12 @@ export class FeasibilityReportRepo {
   /**
    * 最新一版要求项（无记录返回空数组）。
    *
-   * 入参是 `notice.id`（新链路统一 id），而 `notice_requirement_items.notice_pk` 仍存旧
-   * 服务表主键（由 notice-public/ingest 写入，尚未切新表），故经 notice_id_map 换算。
-   * 待要求项写入方切到 `notice_requirement` 后，这层映射随表一起删。
+   * `notice_requirement_items.notice_pk` 已于 2026-12-03 按 notice_id_map 一次性换算为
+   * `notice.id`，因此直接按 `notice.id` 查询，不再经映射表。
    */
   async getLatestRequirements(noticeId: number): Promise<{ version: number; rows: RequirementRowLike[] }> {
     const [versions] = await this.pool.query<RowDataPacket[]>(
-      `SELECT MAX(version) AS v FROM notice_requirement_items
-        WHERE notice_pk = (SELECT old_notice_pk FROM notice_id_map WHERE notice_id = ? LIMIT 1)`,
+      `SELECT MAX(version) AS v FROM notice_requirement_items WHERE notice_pk = ?`,
       [noticeId],
     );
     const version = Number(versions[0]?.v ?? 0);
@@ -184,8 +182,7 @@ export class FeasibilityReportRepo {
       `SELECT id, notice_pk, version, seq, requirement_type, importance, title, value_json, raw_text,
               source_json, extraction_method, confidence, prompt_version
          FROM notice_requirement_items
-        WHERE notice_pk = (SELECT old_notice_pk FROM notice_id_map WHERE notice_id = ? LIMIT 1)
-          AND version = ? ORDER BY seq`,
+        WHERE notice_pk = ? AND version = ? ORDER BY seq`,
       [noticeId, version],
     );
     return { version, rows: rows as unknown as RequirementRowLike[] };

@@ -132,8 +132,13 @@ async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
   if (!pk) return 0;
   const [byId] = (await db.query("SELECT id FROM notice WHERE id = ?", [pk])) as unknown as [Array<{ id: number }>, unknown];
   if (byId[0]) return Number(byId[0].id);
-  const [byOld] = (await db.query("SELECT notice_id FROM notice_id_map WHERE old_notice_pk = ?", [pk])) as unknown as [Array<{ notice_id: number }>, unknown];
-  return Number(byOld[0]?.notice_id ?? 0);
+  // 旧 pk（bid_notices.id）兼容：按源站公告号回查新 id（同一公告可能跨平台，取最小 id）
+  const [bySource] = (await db.query(
+    `SELECT n.id FROM bid_notices b JOIN notice n ON n.source_notice_id = b.notice_id
+      WHERE b.id = ? ORDER BY n.id LIMIT 1`,
+    [pk],
+  )) as unknown as [Array<{ id: number }>, unknown];
+  return Number(bySource[0]?.id ?? 0);
 }
 
 /** 写入/更新平台投影，返回 notice.id。调用方回写 procurement_projects.notice_pk。 */
@@ -160,13 +165,6 @@ export async function upsertProjection(
     cols.map((c) => values[c] ?? null),
   );
   noticeId = Number((result as { insertId?: number }).insertId ?? 0);
-  if (noticeId > 0 && src.noticePk) {
-    await db.query(
-      `INSERT INTO notice_id_map (old_notice_pk, notice_id) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE notice_id = VALUES(notice_id)`,
-      [src.noticePk, noticeId],
-    );
-  }
   return noticeId;
 }
 
