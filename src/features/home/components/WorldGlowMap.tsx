@@ -525,8 +525,9 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!dots.length || !rect) return;
     const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
-    setTip(hit);
-  }, []);
+    // 悬停到别的国家临时显示它的；移到空白处回到已选中那个——点中后数量一直显示
+    setTip(hit ?? selected);
+  }, [selected]);
 
   /** 点中：高亮该国 + 固定同一份气泡；点空白清除选中 */
   const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
