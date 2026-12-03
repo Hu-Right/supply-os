@@ -66,11 +66,9 @@ export default defineConfig({
         // ── src/lib/services/search-common — 搜索共享纯逻辑子模块 ──
         "src/lib/services/search-common/metrics.ts",
         "src/lib/services/search-common/rebuild-trigger.ts",
-        "src/lib/services/search-common/wide-table-readiness.ts",
 
         // ── src/lib/services/search-orchestrator — 纯逻辑子模块 ──
         "src/lib/services/search-orchestrator/params.ts",
-        "src/lib/services/search-orchestrator/format.ts",
 
         // ── src/lib/services/commodity — 大类常量（纯函数）──
         "src/lib/services/commodity/groups.ts",
