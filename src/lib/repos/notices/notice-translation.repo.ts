@@ -13,8 +13,6 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 
-type Lang = "zh" | "en";
-
 function columnsOf(lang: string): { title: "title_zh" | "title_en"; desc: "content_zh" | "content_en" } | null {
   if (lang === "zh") return { title: "title_zh", desc: "content_zh" };
   if (lang === "en") return { title: "title_en", desc: "content_en" };

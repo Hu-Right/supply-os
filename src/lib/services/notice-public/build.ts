@@ -8,7 +8,7 @@
  * buyer/entity-index，以 buyer_alias ⋈ buyer 为唯一权威）；金额/联系方式/标题/
  * 正文分级在本模块内完成，产出即 notice 事实。
  */
-import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import { normalizeTitle, cleanContentText } from "../notice-content/title";
 import { normalizeAmount } from "../notice-normalize/amount";
 import { normalizeContacts } from "../notice-normalize/phone";
