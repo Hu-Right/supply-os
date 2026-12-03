@@ -29,6 +29,7 @@ export type {
   PaymentProviderConfig,
 } from "./payment";
 export type { NoticeItem, NoticeListItem, NoticeDetailItem, NoticeDetailFields, NoticeRequirementItem, NoticeContact, NoticeAttachment, NoticeResponse } from "./procurement";
+export type { HomeNoticeCard } from "./home-notice";
 export type {
   PlanCatalogRow, MembershipStatus, UpgradePreview, ComparisonTable, QuotaBalanceRow, ResolvedCell, GateState,
   ServiceCatalogRow, AnnualPlanCredit,

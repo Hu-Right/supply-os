@@ -1,0 +1,147 @@
+/**
+ * 详情页数据接口（新主表 notice + 子表）
+ *
+ * @module lib/services/notice-v2/detail
+ * @description 只读 notice / notice_doc / notice_extract / notice_item /
+ *              notice_requirement / notice_time_point / platform；
+ *              返回 NoticeDetailDto，不返回旧 notice_public 字段。
+ */
+import "server-only";
+import type { Pool, RowDataPacket } from "mysql2/promise";
+import type {
+  NoticeDetailDto,
+  NoticeDocDto,
+  NoticeItemDto,
+  NoticeRequirementDto,
+  NoticeTimePointDto,
+} from "@/types/notice-api";
+
+export async function getNoticeDetailDto(pool: Pool, id: number): Promise<NoticeDetailDto | null> {
+  const [rows] = (await pool.query(
+    `SELECT n.id AS id,
+            n.source_notice_id AS sourceNoticeId,
+            n.buyer_reference AS buyerReference,
+            n.source_url AS sourceUrl,
+            n.title_orig AS titleOrig,
+            n.title_zh AS titleZh,
+            n.content_orig AS contentOrig,
+            n.content_zh AS contentZh,
+            n.country_code AS countryCode,
+            n.country_codes AS countryCodes,
+            n.buyer_id AS buyerId,
+            n.buyer_name_raw AS buyerNameRaw,
+            n.buyer_name_zh AS buyerNameZh,
+            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName,
+            n.procurement_type AS procurementType,
+            n.notice_kind AS noticeKind,
+            n.lifecycle AS lifecycle,
+            n.published_at AS publishedAt,
+            n.deadline_at AS deadlineAt,
+            n.deadline_precision AS deadlinePrecision,
+            n.deadline_state AS deadlineState,
+            n.deadline_type AS deadlineType,
+            n.deadline_timezone AS deadlineTimezone,
+            n.timezone_source AS timezoneSource,
+            n.amount_value AS amountValue,
+            n.amount_currency AS amountCurrency,
+            n.amount_state AS amountState,
+            n.amount_raw AS amountRaw,
+            n.incoterm AS incoterm,
+            n.payment_terms AS paymentTerms,
+            n.delivery_days_required AS deliveryDaysRequired,
+            n.contract_duration_days AS contractDurationDays,
+            n.contacts AS contacts,
+            n.registration_level AS registrationLevel,
+            n.beneficiary_countries AS beneficiaryCountries,
+            n.industry_code AS industryCode,
+            n.is_opportunity AS isOpportunity,
+            n.active_extract_id AS activeExtractId,
+            e.summary_zh AS summaryZh,
+            e.summary_en AS summaryEn
+       FROM notice n
+       LEFT JOIN platform pl ON pl.id = n.platform_id
+       LEFT JOIN notice_extract e ON e.id = n.active_extract_id
+      WHERE n.id = ? LIMIT 1`,
+    [id],
+  )) as [RowDataPacket[], unknown];
+
+  const row = rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const activeExtractId = row.activeExtractId == null ? null : Number(row.activeExtractId);
+
+  const [docs, items, requirements, timePoints] = await Promise.all([
+    pool.query(
+      `SELECT seq, name, source_url AS url, mime, size_bytes AS sizeBytes, text_status AS textStatus
+         FROM notice_doc WHERE notice_id = ? ORDER BY seq`,
+      [id],
+    ).then(([r]) => r as NoticeDocDto[]),
+    activeExtractId
+      ? pool.query(
+          `SELECT seq, name_zh AS nameZh, name_en AS nameEn, quantity, unit, specs,
+                  ugt_code AS ugtCode, raw_text AS rawText
+             FROM notice_item WHERE extract_id = ? ORDER BY seq`,
+          [activeExtractId],
+        ).then(([r]) => r as NoticeItemDto[])
+      : Promise.resolve([] as NoticeItemDto[]),
+    activeExtractId
+      ? pool.query(
+          `SELECT seq, type, importance, is_gate AS isGate, title,
+                  raw_text AS rawText, confidence
+             FROM notice_requirement WHERE extract_id = ? ORDER BY seq`,
+          [activeExtractId],
+        ).then(([r]) => r as NoticeRequirementDto[])
+      : Promise.resolve([] as NoticeRequirementDto[]),
+    pool.query(
+      `SELECT kind, \`at\`, timezone, \`precision\`, label
+         FROM notice_time_point WHERE notice_id = ? ORDER BY kind, seq`,
+      [id],
+    ).then(([r]) => r as NoticeTimePointDto[]),
+  ]);
+
+  return {
+    id: Number(row.id),
+    sourceNoticeId: String(row.sourceNoticeId || ""),
+    buyerReference: row.buyerReference == null ? null : String(row.buyerReference),
+    sourceUrl: String(row.sourceUrl || ""),
+    titleOrig: String(row.titleOrig || ""),
+    titleZh: row.titleZh == null ? null : String(row.titleZh),
+    contentOrig: row.contentOrig == null ? null : String(row.contentOrig),
+    contentZh: row.contentZh == null ? null : String(row.contentZh),
+    summaryZh: row.summaryZh == null ? null : String(row.summaryZh),
+    summaryEn: row.summaryEn == null ? null : String(row.summaryEn),
+    countryCode: row.countryCode == null ? null : String(row.countryCode),
+    countryCodes: row.countryCodes ?? null,
+    buyerId: row.buyerId == null ? null : Number(row.buyerId),
+    buyerNameRaw: row.buyerNameRaw == null ? null : String(row.buyerNameRaw),
+    buyerNameZh: row.buyerNameZh == null ? null : String(row.buyerNameZh),
+    platformName: row.platformName == null ? null : String(row.platformName),
+    procurementType: Number(row.procurementType) || 0,
+    noticeKind: Number(row.noticeKind) || 0,
+    lifecycle: Number(row.lifecycle) || 0,
+    publishedAt: row.publishedAt == null ? null : Number(row.publishedAt),
+    deadlineAt: row.deadlineAt == null ? null : Number(row.deadlineAt),
+    deadlinePrecision: Number(row.deadlinePrecision) || 0,
+    deadlineState: Number(row.deadlineState) || 0,
+    deadlineType: Number(row.deadlineType) || 0,
+    deadlineTimezone: row.deadlineTimezone == null ? null : String(row.deadlineTimezone),
+    timezoneSource: Number(row.timezoneSource) || 0,
+    amountValue: row.amountValue == null ? null : String(row.amountValue),
+    amountCurrency: row.amountCurrency == null ? null : String(row.amountCurrency),
+    amountState: Number(row.amountState) || 0,
+    amountRaw: row.amountRaw == null ? null : String(row.amountRaw),
+    incoterm: row.incoterm == null ? null : String(row.incoterm),
+    paymentTerms: row.paymentTerms == null ? null : String(row.paymentTerms),
+    deliveryDaysRequired: row.deliveryDaysRequired == null ? null : Number(row.deliveryDaysRequired),
+    contractDurationDays: row.contractDurationDays == null ? null : Number(row.contractDurationDays),
+    contacts: row.contacts ?? null,
+    registrationLevel: Number(row.registrationLevel) || 0,
+    beneficiaryCountries: row.beneficiaryCountries == null ? null : String(row.beneficiaryCountries),
+    industryCode: row.industryCode == null ? null : String(row.industryCode),
+    isOpportunity: Boolean(row.isOpportunity),
+    docs,
+    items,
+    requirements,
+    timePoints,
+    coreLocked: false,
+  };
+}
