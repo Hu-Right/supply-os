@@ -39,16 +39,16 @@ function makeCatalog(opts: { scoped?: boolean; bypass?: boolean; industryCode?: 
   } as unknown as BenefitSystemRepo;
 }
 
-/** 宽表 backbone_path 列值：逐用例改写 */
+/** notice_item_code 码值：逐用例改写 */
 let wideRows: RowDataPacket[] = [];
 const query = vi.fn(async (sql: string, _params?: unknown[]) => {
   const s = String(sql);
-  if (s.includes("notice_public")) return [wideRows];
+  if (s.includes("notice_item_code")) return [wideRows];
   return [[]];
 });
 const pool = { query } as unknown as Pool;
 
-/** 宽表一行：backbone_path 列值（null = 该公告没有任何类目节点） */
+/** 子表一行：GROUP_CONCAT(code) 结果（null = 该公告没有任何品目码） */
 const wide = (p: string | null) => [{ p } as RowDataPacket];
 
 beforeEach(() => {
@@ -107,7 +107,7 @@ describe("resolveIndustryScope · 判定链", () => {
   });
 });
 
-describe("canAccessNotice · 大类命中检查（宽表 backbone_path 口径）", () => {
+describe("canAccessNotice · 大类命中检查（notice_item_code 口径）", () => {
   it("未被墙一律放行，且不查宽表", async () => {
     expect(await canAccessNotice(pool, makeCatalog({ scoped: false }), 42, 9001)).toBe(true);
     expect(query).not.toHaveBeenCalled();
@@ -140,14 +140,14 @@ describe("canAccessNotice · 大类命中检查（宽表 backbone_path 口径）
     warn.mockRestore();
   });
 
-  it("口径铁则：只点查服务表 notice_pk，不得再碰桥表与旧字典 level1_id", async () => {
+  it("口径铁则：只点查 notice_item_code，不得再碰服务表/宽表与旧字典 level1_id", async () => {
     wideRows = wide("UGT-85");
     await canAccessNotice(pool, makeCatalog({ scoped: true }), 42, 9007);
     // 大类翻译查询已消失（L1 由码前缀推导），命中检查就是唯一一次查库
     const sql = String(query.mock.calls.at(-1)![0]);
-    expect(sql).toContain("notice_public");
-    expect(sql).toContain("backbone_path");
-    expect(sql).toContain("WHERE notice_pk = ?");
+    expect(sql).toContain("notice_item_code");
+    expect(sql).toContain("WHERE notice_id = ?");
+    
     expect(sql).not.toMatch(/crm_bid_notice_\w*_codes\b/);
     expect(sql).not.toContain("bid_notices");
     expect(sql).not.toMatch(/level1_id/);

@@ -267,7 +267,7 @@ describe("unified-search 响应信封（红线②：整块透出已收口）", (
 
   it("items 仍走行→视图：宽表列名在信封里已换成 camel 键（匿名按无译文权益裁掉 titleCn）", async () => {
     mocks.searchUnified.mockResolvedValue({
-      items: [{ notice_pk: 12345, notice_id: "UN-12345", title_cn: "标题", country_code: "CN", deadline_ts: 1700000000 }],
+      items: [{ id: 12345, titleOrig: "Title", titleZh: "标题", countryCode: "CN", deadlineAt: 1700000000 }],
       total: 1, page: 1, pageSize: 10, fallback: "none",
     });
 
@@ -275,9 +275,9 @@ describe("unified-search 响应信封（红线②：整块透出已收口）", (
 
     // 匿名没有 notice_translation（矩阵 free=0）→ 只给原文，译文列不得出现在信封里
     expect([...Object.keys(body.items[0])].sort()).toEqual([
-      "countryCode", "deadlineTs", "noticeId", "noticePk",
+      "countryCode", "deadlineAt", "id", "titleOrig", "titleZh",
     ]);
-    expect(body.items[0].noticePk).toBe(12345);
+    expect(body.items[0].titleZh).toBeNull();
     expect(Object.keys(body.items[0]).filter((k) => SNAKE_KEY.test(k))).toEqual([]);
   });
 
@@ -285,14 +285,14 @@ describe("unified-search 响应信封（红线②：整块透出已收口）", (
     mocks.extractUserKey.mockResolvedValue({ userId: 7, authViaJwt: true });
     mocks.isEntitled.mockImplementation(async (_userId, code) => code === "notice_translation");
     mocks.searchUnified.mockResolvedValue({
-      items: [{ notice_pk: 12345, notice_id: "UN-12345", title_cn: "标题", title: "Title", country_code: "CN" }],
+      items: [{ id: 12345, titleOrig: "Title", titleZh: "标题", countryCode: "CN" }],
       total: 1, page: 1, pageSize: 10, fallback: "none",
     });
 
     const body = await (await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar"))).json();
 
-    expect(body.items[0].titleCn).toBe("标题");
-    expect(body.items[0].title).toBe("Title");
+    expect(body.items[0].titleZh).toBe("标题");
+    expect(body.items[0].titleOrig).toBe("Title");
     expect(body.items[0]).not.toHaveProperty("title_cn");
   });
 });

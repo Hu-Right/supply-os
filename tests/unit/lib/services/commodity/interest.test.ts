@@ -86,7 +86,7 @@ describe("decayInterestNodeCodes / loadNoticeNodeCodes", () => {
       { notice_id: 12, node: "UGT-4301" },
     ]);
     const map = await loadNoticeNodeCodes(pool, [11, 12]);
-    expect(calls[0].sql).toContain("notice_backbone_nodes");
+    expect(calls[0].sql).toContain("notice_item_code");
     expect(map.get(11)).toEqual(["UGT-01", "UGT-0101"]);
     expect(map.get(12)).toEqual(["UGT-4301"]);
   });

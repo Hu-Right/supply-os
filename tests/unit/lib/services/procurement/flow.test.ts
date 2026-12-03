@@ -174,7 +174,7 @@ describe("applyReviewDecision — 发布闸", () => {
     if (!r.ok) return;
     expect(r.status).toBe("published");
     expect(r.tenderNo).toBe("OSPT-2026-000003");
-    expect(calls.find(([sql]) => sql.includes("INSERT INTO bid_notices"))).toBeDefined();
+    expect(calls.find(([sql]) => sql.includes("INSERT INTO notice"))).toBeDefined();
     expect(calls.find(([sql]) => sql.includes("INSERT INTO platform_notice_guard"))).toBeDefined();
     expect(conn.commit).toHaveBeenCalledOnce();
   });

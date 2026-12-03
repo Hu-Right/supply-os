@@ -1,5 +1,9 @@
 /**
- * platform/alias-store 单测：唯一读表入口、缓存、降级、归一键折叠、i18n 容错。
+ * platform/alias-store 单测：唯一读表入口、缓存、降级、归一键折叠。
+ *
+ * 2026-12-03 起别名表（platform_aliases）已并回 `platform`（迁移 095），
+ * 快照从 platform 行构建：canonical = short_name / name_zh / code，host 取 base_url 域，
+ * aliases 列为换行分隔的补充写法。
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Pool } from "mysql2/promise";
@@ -44,49 +48,52 @@ describe("hostOf（提取点分 host，供后缀下钻）", () => {
   });
 });
 
-describe("loadPlatformAliasSnapshot", () => {
+describe("loadPlatformAliasSnapshot（platform 表）", () => {
   function makePool(rows: unknown[]) {
     const query = vi.fn(async () => [rows]);
     return { pool: { query } as unknown as Pool, query };
   }
-  const ALIAS_ROWS = [
-    { canonical: "TED", platform_code: "ted", alias: "ted.europa.eu", host: "ted.europa.eu", kind: "platform", name_i18n: '{"zh":"欧盟招标公告网","en":"TED"}' },
-    { canonical: "TED", platform_code: "ted", alias: "TED", host: "ted.europa.eu", kind: "platform", name_i18n: '{"zh":"欧盟招标公告网"}' },
-    { canonical: "DG Market", platform_code: "dgmarket", alias: "mcc.dgmarket.com", host: "dgmarket.com", kind: "platform", name_i18n: null },
-    { canonical: "manual", platform_code: "manual", alias: "manual", host: null, kind: "invalid", name_i18n: null },
+
+  const PLATFORM_ROWS = [
+    {
+      code: "ted", short_name: "TED", name_zh: "欧盟招标公告网", name_cn: null,
+      base_url: "https://ted.europa.eu", aliases: "ted.europa.eu\nTED",
+    },
+    {
+      code: "dgmarket", short_name: "DG Market", name_zh: null, name_cn: "DG 市场",
+      base_url: "https://mcc.dgmarket.com/abc", aliases: null,
+    },
+    {
+      code: "sam", short_name: "SAM", name_zh: "美国联邦采购", name_cn: null,
+      base_url: null, aliases: "sam.gov\nbeta.sam.gov",
+    },
   ];
 
   it("按归一键 + host 维表建快照", async () => {
-    const { pool } = makePool(ALIAS_ROWS);
+    const { pool } = makePool(PLATFORM_ROWS);
     const snap = await loadPlatformAliasSnapshot(pool);
     expect(snap.byKey.get(normalizePlatformKey("ted.europa.eu"))?.canonical).toBe("TED");
     expect(snap.byKey.get("ted")?.zh).toBe("欧盟招标公告网");
-    expect(snap.byHost.get("dgmarket.com")?.canonical).toBe("DG Market");
-    expect(snap.byKey.get("manual")?.kind).toBe("invalid");
+    expect(snap.byHost.get("ted.europa.eu")?.canonical).toBe("TED");
+    expect(snap.byHost.get("mcc.dgmarket.com")?.canonical).toBe("DG Market");
+    // 无 base_url 时只建归一键（aliases 里的域名可命中）
+    expect(snap.byKey.get(normalizePlatformKey("beta.sam.gov"))?.canonical).toBe("SAM");
+    expect(snap.byHost.has("sam.gov")).toBe(false);
   });
 
   it("第二次命中缓存，不再查库", async () => {
-    const { pool, query } = makePool(ALIAS_ROWS);
+    const { pool, query } = makePool(PLATFORM_ROWS);
     await loadPlatformAliasSnapshot(pool);
     await loadPlatformAliasSnapshot(pool);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
   it("失效缓存后重查", async () => {
-    const { pool, query } = makePool(ALIAS_ROWS);
+    const { pool, query } = makePool(PLATFORM_ROWS);
     await loadPlatformAliasSnapshot(pool);
     invalidatePlatformAliasCache();
     await loadPlatformAliasSnapshot(pool);
     expect(query).toHaveBeenCalledTimes(2);
-  });
-
-  it("name_i18n 非法 JSON：zh 置空但该行仍在，限频告警一次", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { pool } = makePool([{ canonical: "BAD", platform_code: "bad", alias: "bad", host: null, kind: "platform", name_i18n: "{坏json" }]);
-    const snap = await loadPlatformAliasSnapshot(pool);
-    expect(snap.byKey.get("bad")?.canonical).toBe("BAD");
-    expect(snap.byKey.get("bad")?.zh).toBe("");
-    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("查库失败：无缓存 → 空快照 + 告警", async () => {
