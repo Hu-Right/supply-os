@@ -44,8 +44,51 @@ export interface Dot {
   pct: number;
 }
 
+/** 点中/悬停命中的国家（气泡与高亮共用） */
+interface SelectedCountry {
+  key: string;
+  name: string;
+  count: number;
+  pct: number;
+  x: number;
+  y: number;
+}
+
 /** 命中半径（像素）：悬停气泡与点击选中共用同一套判定 */
 const DOT_HIT_RADIUS = 12;
+
+/** 国家多边形（投影后的屏幕坐标）：点击/悬停按国土命中，而不是只认光点 */
+export interface CountryShape {
+  /** iso 为空时用国名兜底：高亮与选中态都靠它 */
+  key: string;
+  iso: string;
+  en: string;
+  zh: string;
+  rings: number[][][];
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+}
+
+export function shapeKeyOf(f: { iso: string; en: string }): string {
+  return f.iso || f.en;
+}
+
+/** 屏幕坐标 → 命中的国家（bbox 预筛 + 偶奇规则），未命中返回 null */
+export function countryAtPoint(
+  shapes: readonly CountryShape[],
+  x: number,
+  y: number,
+): CountryShape | null {
+  for (const s of shapes) {
+    const { x0, y0, x1, y1 } = s.bbox;
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    let inside = false;
+    for (const ring of s.rings) {
+      if (pointInRing(x, y, ring)) inside = !inside;
+    }
+    if (inside) return s;
+  }
+  return null;
+}
 
 /** 找出离鼠标最近的可见数据点；超出命中半径返回 null（点海洋不选中） */
 export function findNearestDot(
@@ -303,12 +346,12 @@ function drawChart(opts: {
   locale: string;
   width: number;
   height: number;
-  /** 点中选中的国家（ISO2）：该多边形高亮，其余保持原样 */
-  selectedIso?: string | null;
-}): Dot[] {
-  const { canvas, geo, countries, locale, width, height, selectedIso } = opts;
+  /** 点中选中的国家（shapeKeyOf）：该多边形高亮，其余保持原样 */
+  selectedKey?: string | null;
+}): { dots: Dot[]; shapes: CountryShape[]; dataByKey: Map<string, { name: string; count: number }> } {
+  const { canvas, geo, countries, locale, width, height, selectedKey } = opts;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return [];
+  if (!ctx) return { dots: [], shapes: [], dataByKey: new Map() };
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -343,16 +386,38 @@ function drawChart(opts: {
   const py = (lat: number) => oy + mercY(lat) * scale;
 
   // 陆地（选中国高亮：更深的填充 + 描边，其余保持中性浅灰）
+  // 同时把每个国家的多边形投影成屏幕坐标，供「点国土即命中」使用。
+  const shapes: CountryShape[] = [];
   for (const f of geo.features) {
     const path = new Path2D();
+    const projected: number[][][] = [];
+    let bx0 = Infinity;
+    let by0 = Infinity;
+    let bx1 = -Infinity;
+    let by1 = -Infinity;
     for (const ring of f.rings) {
+      const pr: number[][] = [];
       ring.forEach(([lng, lat], i) => {
-        if (i === 0) path.moveTo(px(lng), py(lat));
-        else path.lineTo(px(lng), py(lat));
+        const X = px(lng);
+        const Y = py(lat);
+        pr.push([X, Y]);
+        if (X < bx0) bx0 = X;
+        if (X > bx1) bx1 = X;
+        if (Y < by0) by0 = Y;
+        if (Y > by1) by1 = Y;
+        if (i === 0) path.moveTo(X, Y);
+        else path.lineTo(X, Y);
       });
       path.closePath();
+      projected.push(pr);
     }
-    const selected = Boolean(selectedIso) && f.iso === selectedIso;
+    const key = shapeKeyOf(f);
+    shapes.push({
+      key, iso: f.iso, en: f.en, zh: f.zh,
+      rings: projected,
+      bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 },
+    });
+    const selected = Boolean(selectedKey) && key === selectedKey;
     ctx.fillStyle = selected ? "rgba(15,118,110,0.18)" : "#ececec";
     ctx.fill(path, "evenodd");
     ctx.strokeStyle = selected ? "rgba(15,118,110,0.85)" : "rgba(120,120,120,.30)";
@@ -365,6 +430,8 @@ function drawChart(opts: {
   const byEn = new Map(geo.features.map((f) => [f.en.toLowerCase(), f]));
   const total = countries.reduce((s, c) => s + c.count, 0) || 1;
   const dots: Dot[] = [];
+  /** 国家 key → 数据（点国土时即使没点中光点也能显示数量） */
+  const dataByKey = new Map<string, { name: string; count: number }>();
   const labels: LabelAnchor[] = [];
   const sprite = getInkSprite();
   const dotSize = width < 640 ? 6 : 8;
@@ -378,6 +445,7 @@ function drawChart(opts: {
     const points = sampleDots(parts, dotCountOf(c.count), rng);
     const name = getCountryDisplayName(c.country, locale);
     const pct = (c.count / total) * 100;
+    dataByKey.set(shapeKeyOf(feature), { name, count: c.count });
     for (const [lng, lat] of points) {
       dots.push({ x: px(lng), y: py(lat), name, iso: feature.iso, count: c.count, pct });
     }
@@ -445,7 +513,7 @@ function drawChart(opts: {
     ctx.fillText(text, x, chosenY);
   }
 
-  return dots;
+  return { dots, shapes, dataByKey };
 }
 
 export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
@@ -454,13 +522,15 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const geoRef = useRef<WorldGeo | null>(null);
   const dotsRef = useRef<Dot[]>([]);
+  const shapesRef = useRef<CountryShape[]>([]);
+  const dataByKeyRef = useRef<Map<string, { name: string; count: number }>>(new Map());
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tip, setTip] = useState<{ x: number; y: number; name: string; count: number; pct: number } | null>(null);
   /** 点中选中的国家：高亮其多边形，并把同一份气泡固定显示 */
-  const [selected, setSelected] = useState<Dot | null>(null);
+  const [selected, setSelected] = useState<SelectedCountry | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -513,37 +583,65 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
     const canvas = canvasRef.current;
     const geo = geoRef.current;
     if (!ready || !canvas || !geo || !size.w || !size.h) return;
-    dotsRef.current = drawChart({
+    const { dots, shapes, dataByKey } = drawChart({
       canvas, geo, countries, locale,
       width: size.w, height: size.h,
-      selectedIso: selected?.iso ?? null,
+      selectedKey: selected?.key ?? null,
     });
-  }, [ready, size, countries, locale, selected?.iso]);
+    dotsRef.current = dots;
+    shapesRef.current = shapes;
+    dataByKeyRef.current = dataByKey;
+  }, [ready, size, countries, locale, selected?.key]);
+
+  const total = useMemo(() => countries.reduce((s, c) => s + c.count, 0), [countries]);
+
+  /** 命中：先认光点（精确），否则认国土多边形（大国/无光点国家也能点中） */
+  const resolveHit = useCallback((x: number, y: number): SelectedCountry | null => {
+    const dot = findNearestDot(dotsRef.current, x, y);
+    if (dot) {
+      return {
+        key: dot.iso || dot.name,
+        name: dot.name,
+        count: dot.count,
+        pct: dot.pct,
+        x: dot.x,
+        y: dot.y,
+      };
+    }
+    const shape = countryAtPoint(shapesRef.current, x, y);
+    if (!shape) return null;
+    const data = dataByKeyRef.current.get(shape.key);
+    const count = data?.count ?? 0;
+    return {
+      key: shape.key,
+      name: data?.name ?? getCountryDisplayName(shape.en, locale),
+      count,
+      pct: total > 0 ? (count / total) * 100 : 0,
+      x,
+      y,
+    };
+  }, [locale, total]);
 
   const onMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    const dots = dotsRef.current;
     const rect = wrapRef.current?.getBoundingClientRect();
-    if (!dots.length || !rect) return;
-    const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
+    if (!rect) return;
+    const hit = resolveHit(event.clientX - rect.left, event.clientY - rect.top);
     // 悬停到别的国家临时显示它的；移到空白处回到已选中那个——点中后数量一直显示
     setTip(hit ?? selected);
-  }, [selected]);
+  }, [resolveHit, selected]);
 
   /** 点中：高亮该国 + 固定同一份气泡；点空白清除选中 */
   const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    const dots = dotsRef.current;
     const rect = wrapRef.current?.getBoundingClientRect();
-    if (!dots.length || !rect) return;
-    const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
+    if (!rect) return;
+    const hit = resolveHit(event.clientX - rect.left, event.clientY - rect.top);
     setSelected(hit);
     setTip(hit);
-  }, []);
+  }, [resolveHit]);
 
   const onLeave = useCallback(() => {
     setTip(selected);
   }, [selected]);
-
-  const total = useMemo(() => countries.reduce((s, c) => s + c.count, 0), [countries]);
 
   return (
     <div
