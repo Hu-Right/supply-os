@@ -105,7 +105,7 @@ export async function saveNoticeIdWatermark(pool: Pool, processedIds: readonly n
 
 const BATCH = 500;
 
-// ── notice 新主表双写（云上仍在读 notice_public，过渡期两边都写） ──
+// ── notice 新主表写入（旧 notice_public 已停写） ──
 
 const PROCUREMENT_TYPE: Record<string, number> = {
   ITB: 1, RESTRICTED: 2, RFQ: 3, RFP: 4, RFI: 5, EOI: 6, PQ: 7,

@@ -2,11 +2,8 @@
  * 采购需求 → 公告主表的搜索投影（新发布域）
  * @module lib/services/procurement/projection
  *
- * @description 与旧 rfq/projection.ts 同语义（ADR-0015：重构后唯一允许写 bid_notices 的
- *              平台入口），字段源换成 procurement 域。投影仍写 entry_source='platform' +
- *              notice_type='RFQ' + rfq_status='published'——公告/宽表/Meili/首页三条
- *              检索面只认 bid_notices 这些列（全案：云境原生订单与外部标讯同搜索体系）。
- *              描述 = 项目背景 + 明细清单文本化（搜索可命中产品词）。
+ * @description 平台 RFQ 投影：只写新主表 `notice`，不再写 `bid_notices` / `notice_public`。
+ *              平台单的标题/正文按中文整理写 title_zh/content_zh；检索面与外部标讯同一套 `notice`。
  */
 import type { Pool } from "mysql2/promise";
 import type { ProjectRow } from "./projects";
@@ -35,10 +32,6 @@ export interface ProjectionSource {
   description: string;
 }
 
-export interface ProjectionRowLike {
-  [column: string]: unknown;
-}
-
 /** 采购方式 → 公告类型码（与 notice-type 的归一码一致；LTA 不投影为标讯） */
 const NOTICE_TYPE_BY_METHOD: Record<string, string> = {
   rfq: "RFQ",
@@ -55,61 +48,6 @@ export function noticeTypeForMethod(method: string | null | undefined): string {
   if (!code) throw new Error(`PROCUREMENT_METHOD_NOT_PROJECTABLE: ${String(method)}`);
   return code;
 }
-
-/** 投影行（纯函数，便于单测；字段即"服务表口径的入表规则"） */
-export function buildProjectionRow(src: ProjectionSource, publishedAtSec: number): ProjectionRowLike {
-  const row = src.row;
-  const budgetPublic = Number(row.budget_public) === 1 && row.budget_amount != null;
-  return {
-    notice_id: src.reference,
-    reference: src.reference,
-    title: row.title_zh,
-    description: src.description,
-    country: row.delivery_country || "China",
-    province_name: row.delivery_city ?? null,
-    category_code: row.primary_ugt_code ?? null,
-    notice_type: noticeTypeForMethod(row.method),
-    deadline: formatShanghaiDate(row.quote_deadline_at),
-    // deadline_sec 是 STORED 生成列（deadline_ts → 秒），写毫秒走生成列分支；无截止 → NULL
-    deadline_ts: row.quote_deadline_at ? row.quote_deadline_at * 1000 : null,
-    published_date: formatShanghaiDate(publishedAtSec),
-    estimated_value: budgetPublic ? String(row.budget_amount) : null,
-    currency: row.budget_currency,
-    budget_confidential: budgetPublic ? 0 : 1,
-    organization: src.buyerOrgName,
-    user_id: src.buyerUserId,
-    entry_source: "platform",
-    rfq_status: "published",
-    // 水位选行（notice-public/build.ts 主表分支）只认 update_time 非空的行：
-    // 平台投影行不写时间戳 → 服务表/宽表/Meili 对平台单永久零覆盖（2026-11-17 实测修复）。
-    // 口径与爬虫行一致：bigint epoch 秒。
-    create_time: publishedAtSec,
-    update_time: publishedAtSec,
-  };
-}
-
-const COLUMNS = [
-  "notice_id",
-  "reference",
-  "title",
-  "description",
-  "country",
-  "province_name",
-  "category_code",
-  "notice_type",
-  "deadline",
-  "deadline_ts",
-  "published_date",
-  "estimated_value",
-  "currency",
-  "budget_confidential",
-  "organization",
-  "user_id",
-  "entry_source",
-  "rfq_status",
-  "create_time",
-  "update_time",
-] as const;
 
 /** 组装公开描述：项目背景 + 明细清单文本化 */
 export function buildPublicDescription(
@@ -128,58 +66,130 @@ export function buildPublicDescription(
   return lines.join("\n\n") || row.title_zh;
 }
 
-/** 写入/更新投影行，返回 bid_notices.id（notice_pk）。调用方回写（同事务）。 */
+const NOTICE_TYPE_TO_NUM: Record<string, number> = {
+  ITB: 1, RESTRICTED: 2, RFQ: 3, RFP: 4, RFI: 5, EOI: 6, PQ: 7,
+  COMPETITIVE: 8, DIRECT_CONTRACTING: 9, FRAMEWORK: 10, AUCTION: 11,
+  DESIGN_CONTEST: 12, OTHER: 13,
+};
+
+function countryIso(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase();
+  if (s.toLowerCase() === "china") return "CN";
+  return null;
+}
+
+/** 平台投影行 → notice 字段（平台单没有外部原文，标题/正文都按中文整理写） */
+function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<string, unknown> {
+  const row = src.row;
+  const budgetPublic = Number(row.budget_public) === 1 && row.budget_amount != null;
+  const description = src.description;
+  const deadline = row.quote_deadline_at ? Number(row.quote_deadline_at) : null;
+  return {
+    source_notice_id: String(src.reference).slice(0, 100),
+    source_url: "",
+    title_orig: String(row.title_zh ?? "").slice(0, 500),
+    title_zh: String(row.title_zh ?? "").slice(0, 500),
+    content_orig: description,
+    content_zh: description,
+    published_at: publishedAtSec,
+    published_precision: 0,
+    deadline_at: deadline,
+    deadline_precision: 0,
+    deadline_state: deadline ? 1 : 0,
+    deadline_type: 1,
+    country_code: countryIso(row.delivery_country),
+    buyer_id: src.buyerUserId ?? null,
+    buyer_name_raw: src.buyerOrgName,
+    buyer_name_zh: src.buyerOrgName,
+    procurement_type: NOTICE_TYPE_TO_NUM[noticeTypeForMethod(row.method)] ?? 0,
+    platform_id: 0,
+    amount_value: budgetPublic ? String(row.budget_amount) : null,
+    amount_currency: budgetPublic ? row.budget_currency : null,
+    lifecycle: 1,
+    visibility: 1,
+    entry_source: 1,
+    first_fetched_at: publishedAtSec,
+    last_fetched_at: publishedAtSec,
+  };
+}
+
+const NOTICE_COLS = [
+  "source_notice_id", "source_url", "title_orig", "title_zh", "content_orig", "content_zh",
+  "published_at", "published_precision", "deadline_at", "deadline_precision",
+  "deadline_state", "deadline_type", "country_code", "buyer_id",
+  "buyer_name_raw", "buyer_name_zh", "procurement_type", "platform_id",
+  "amount_value", "amount_currency", "lifecycle", "visibility", "entry_source",
+  "first_fetched_at", "last_fetched_at",
+] as const;
+
+const NOTICE_UPDATE_COLS = NOTICE_COLS.filter(
+  (c) => c !== "first_fetched_at",
+);
+
+/** 解析旧 notice_pk / 新 notice.id → 新 notice.id；找不到返回 0 */
+async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
+  if (!pk) return 0;
+  const [byId] = (await db.query("SELECT id FROM notice WHERE id = ?", [pk])) as unknown as [Array<{ id: number }>, unknown];
+  if (byId[0]) return Number(byId[0].id);
+  const [byOld] = (await db.query("SELECT notice_id FROM notice_id_map WHERE old_notice_pk = ?", [pk])) as unknown as [Array<{ notice_id: number }>, unknown];
+  return Number(byOld[0]?.notice_id ?? 0);
+}
+
+/** 写入/更新平台投影，返回 notice.id。调用方回写 procurement_projects.notice_pk。 */
 export async function upsertProjection(
   db: Pool,
   src: ProjectionSource,
   publishedAtSec: number,
 ): Promise<number> {
-  const built = buildProjectionRow(src, publishedAtSec);
-  const values = COLUMNS.map((c) => built[c]);
+  const values = noticeValues(src, publishedAtSec);
+  let noticeId = await resolveNoticeId(db, src.noticePk);
 
-  if (src.noticePk) {
-    // 重发布（同行换版本）只顶 update_time，保留首次创建时间
-    const setCols = COLUMNS.filter((c) => c !== "notice_id" && c !== "create_time");
-    const sets = setCols.map((c) => `${c} = ?`);
-    const params = setCols.map((c) => built[c]);
-    params.push(src.noticePk);
-    await db.query(`UPDATE bid_notices SET ${sets.join(", ")} WHERE id = ?`, params);
-    return src.noticePk;
+  if (noticeId > 0) {
+    const sets = NOTICE_UPDATE_COLS.map((c) => `\`${c}\` = ?`);
+    const params = NOTICE_UPDATE_COLS.map((c) => values[c] ?? null);
+    params.push(noticeId);
+    await db.query(`UPDATE notice SET ${sets.join(", ")} WHERE id = ?`, params);
+    return noticeId;
   }
 
-  const placeholders = COLUMNS.map(() => "?").join(", ");
+  const cols = [...NOTICE_COLS];
   const [result] = await db.query(
-    `INSERT INTO bid_notices (${COLUMNS.join(", ")}) VALUES (${placeholders})`,
-    values,
+    `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
+     VALUES (${cols.map(() => "?").join(", ")})`,
+    cols.map((c) => values[c] ?? null),
   );
-  return Number((result as { insertId?: number }).insertId ?? 0);
+  noticeId = Number((result as { insertId?: number }).insertId ?? 0);
+  if (noticeId > 0 && src.noticePk) {
+    await db.query(
+      `INSERT INTO notice_id_map (old_notice_pk, notice_id) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE notice_id = VALUES(notice_id)`,
+      [src.noticePk, noticeId],
+    );
+  }
+  return noticeId;
 }
 
-/** 截止收标：把投影行标记为已关闭（保留公告页，检索面按 deadline 自然下架） */
+/** 截止收标：保留公告页，按截止时间自然下架 */
 export async function markProjectionClosed(db: Pool, noticePk: number, at: number): Promise<void> {
+  const noticeId = await resolveNoticeId(db, noticePk);
+  if (!noticeId) return;
   await db.query(
-    "UPDATE bid_notices SET rfq_status = 'closed', update_time = ? WHERE id = ? AND entry_source = 'platform'",
-    [at, noticePk],
+    "UPDATE notice SET deadline_at = ?, deadline_state = 1, last_fetched_at = ? WHERE id = ?",
+    [at, at, noticeId],
   );
 }
 
-/** 关闭/撤回时撤下投影：只删本域写入的那一行（按 id + platform 防误伤爬虫行） */
+/** 关闭/撤回：软下架 notice，清理搜索侧与守护 */
 export async function removeProjection(db: Pool, noticePk: number | null): Promise<void> {
   if (!noticePk) return;
-  await db.query("DELETE FROM bid_notices WHERE id = ? AND entry_source = 'platform'", [noticePk]);
-  // 新主表是唯一检索面：撤回后把对应 notice 停用（服务表已停写，不再有物化行要清）
-  const [mapped] = (await db.query(
-    "SELECT notice_id FROM notice_id_map WHERE old_notice_pk = ?",
-    [noticePk],
-  )) as unknown as [Array<{ notice_id: number }>, unknown];
-  const noticeId = Number(mapped[0]?.notice_id ?? 0);
+  const noticeId = await resolveNoticeId(db, noticePk);
   if (noticeId > 0) {
     await db.query("UPDATE notice SET lifecycle = 0 WHERE id = ?", [noticeId]);
   }
-  // 检索侧同步下架（索引文档 + 节点码倒排 + 缓存），不再有宽表行可删
-  await purgeNoticeSearch(db, [noticePk]).catch((err: unknown) => {
+  // 检索侧同步下架（索引文档 + 节点码倒排 + 缓存）
+  await purgeNoticeSearch(db, [noticeId || noticePk]).catch((err: unknown) => {
     console.warn("[procurement] 搜索侧下架失败（继续）:", (err as Error).message);
   });
-  // 守护销账：v2 撤投影是删行，不销账守护对账会误报「主行已不存在」
   await db.query("DELETE FROM rfq_guard WHERE rfq_id = ?", [noticePk]);
 }
