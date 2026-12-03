@@ -62,7 +62,7 @@ interface PlatformEntry { code: string; name: string }
 
 /** 平台别名归一键（平台表自己的口径，与买家归一键刻意分开） */
 function normalizePlatformKey(raw: unknown): string {
-  return String(raw ?? "").trim().toUpperCase();
+  return String(raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 /** 构建上下文：买家实体索引/平台快照一次性装载，批间复用 */
@@ -79,15 +79,19 @@ export async function loadPublicBuildContext(pool: Pool): Promise<PublicBuildCon
   const platformByHost = new Map<string, PlatformEntry>();
   const platformByAlias = new Map<string, PlatformEntry>();
   const [rows] = await pool.query(
-    `SELECT canonical, platform_code, alias, normalized_alias, host
-       FROM platform_aliases WHERE is_active=1`,
+    `SELECT code, short_name, name_zh, name_cn, base_url, aliases FROM platform`,
   );
   for (const r of rows as RowDataPacket[]) {
-    const entry: PlatformEntry = { code: String(r.platform_code ?? ""), name: String(r.canonical ?? "") };
-    if (!entry.code || !entry.name) continue;
-    const host = String(r.host ?? "").toLowerCase().replace(/^www\./, "");
+    const code = String(r.code ?? "").trim();
+    const name = String(r.short_name || r.name_zh || r.name_cn || "").trim();
+    if (!code || !name) continue;
+    const entry: PlatformEntry = { code, name };
+    let host = "";
+    try {
+      host = new URL(String(r.base_url ?? "")).hostname.toLowerCase().replace(/^www\./, "");
+    } catch { /* ignore */ }
     if (host) platformByHost.set(host, entry);
-    for (const a of [r.alias, r.normalized_alias]) {
+    for (const a of [r.code, r.short_name, r.name_zh, r.name_cn, host, ...String(r.aliases ?? "").split(/\r?\n/)]) {
       const key = normalizePlatformKey(a);
       if (key) platformByAlias.set(key, entry);
     }

@@ -3,7 +3,7 @@
  * Platform Alias Store (single source of truth)
  *
  * @module server/services/platform/alias-store
- * @description 全项目唯一读取 platform_aliases 的入口：一份 10 分钟缓存、
+ * @description 全项目唯一读取 platform 的入口：一份 10 分钟缓存、
  *              一份归一键 normalizePlatformKey（小写、去协议/www/路径、去非字母数字，
  *              折叠 "域名 / 下划线码 / Camel / 显示名 / 短码" 多种拼法）、
  *              一份 host 维表 byHost（注册域 → 条目，兼容子域后缀匹配），
@@ -84,38 +84,33 @@ export async function loadPlatformAliasSnapshot(pool: Pool): Promise<PlatformAli
   const formsByCanonical = new Map<string, string[]>();
   try {
     const [rows] = await pool.query(
-      "SELECT canonical, platform_code, alias, host, kind, name_i18n FROM platform_aliases WHERE is_active = 1"
+      "SELECT code, short_name, name_zh, name_cn, base_url, aliases FROM platform",
     );
     for (const row of rows as RowDataPacket[]) {
-      const canonical = String(row.canonical || "").trim();
+      const code = String(row.code || "").trim();
+      const shortName = String(row.short_name || "").trim();
+      const nameZh = String(row.name_zh || "").trim();
+      const nameCn = String(row.name_cn || "").trim();
+      const canonical = shortName || nameZh || code;
       if (!canonical) continue;
-      const kind: PlatformKind =
-        row.kind === "other" || row.kind === "invalid" ? (row.kind as PlatformKind) : "platform";
-      let zh = "";
-      if (row.name_i18n) {
-        try {
-          const i18n = typeof row.name_i18n === "string" ? JSON.parse(row.name_i18n) : row.name_i18n;
-          zh = String(i18n?.zh || "");
-        } catch {
-          throttledWarn("json", `[platform-alias] name_i18n JSON 解析失败（canonical=${canonical}），该条 zh 置空`);
-        }
-      }
-      const host = String(row.host || "").trim().toLowerCase();
+      const host = hostOf(row.base_url);
       const entry: PlatformAliasEntry = {
         canonical,
-        code: row.platform_code ? String(row.platform_code) : null,
-        kind,
-        zh,
+        code: code || null,
+        kind: "platform",
+        zh: nameZh || nameCn || canonical,
         host,
       };
-      const key = normalizePlatformKey(row.alias);
-      if (key) {
-        byKey.set(key, entry);
-        const forms = formsByCanonical.get(canonical) ?? [];
-        forms.push(key);
-        formsByCanonical.set(canonical, forms);
+      const forms = new Set<string>();
+      const aliasForms = String(row.aliases ?? "").split(/\r?\n/);
+      for (const raw of [code, shortName, nameZh, nameCn, row.base_url, host, ...aliasForms]) {
+        const key = normalizePlatformKey(raw);
+        if (!key) continue;
+        forms.add(key);
+        if (!byKey.has(key)) byKey.set(key, entry);
       }
       if (host && !byHost.has(host)) byHost.set(host, entry);
+      if (forms.size > 0) formsByCanonical.set(canonical, [...forms]);
     }
     _cache = { byKey, byHost, formsByCanonical };
     _expires = Date.now() + SNAPSHOT_TTL;
@@ -123,7 +118,7 @@ export async function loadPlatformAliasSnapshot(pool: Pool): Promise<PlatformAli
   } catch (err) {
     throttledWarn(
       "query",
-      `[platform-alias] platform_aliases 查询失败（降级：${_cache ? "沿用旧缓存" : "返回空快照"}，将在下次调用重试）: ${(err as Error).message}`,
+      `[platform-alias] platform 查询失败（降级：${_cache ? "沿用旧缓存" : "返回空快照"}，将在下次调用重试）: ${(err as Error).message}`,
     );
     if (_cache) return _cache;
     return { byKey, byHost, formsByCanonical };
@@ -143,3 +138,4 @@ export function __resetPlatformAliasStoreForTest(): void {
   _lastQueryWarnAt = 0;
   _lastJsonWarnAt = 0;
 }
+

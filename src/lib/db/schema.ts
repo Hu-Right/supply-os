@@ -92,6 +92,7 @@ import { migration as noticeTimeFieldsMigration } from "./migrations/091-notice-
 import { migration as noticePublicCommercialFieldsMigration } from "./migrations/092-notice-public-commercial-fields";
 import { migration as noticeItemsSpecsMigration } from "./migrations/093-notice-items-specs";
 import { migration as dropOrphanQualificationRequirementsMigration } from "./migrations/094-drop-orphan-qualification-requirements";
+import { migration as platformAliasesRetireMigration } from "./migrations/095-platform-aliases-retire";
 import { migration as projectSourcingFieldsMigration } from "./migrations/082-project-sourcing-fields";
 import { migration as marketScopeMigration } from "./migrations/083-market-scope";
 import { migration as diagnosisProjectRecordMigration } from "./migrations/084-diagnosis-project-record";
@@ -194,6 +195,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   noticePublicCommercialFieldsMigration,
   noticeItemsSpecsMigration,
   dropOrphanQualificationRequirementsMigration,
+  platformAliasesRetireMigration,
 ];
 
 /**
