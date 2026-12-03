@@ -2,9 +2,8 @@
  * 服务表 ingest —— 「派生表 → 主存储」后的增量写入者
  *
  * @module lib/services/notice-public/ingest
- * @description 2026-12-03 过渡期：云上仍读 notice_public，因此本模块对同一批行
- *              **双写** notice_public 与 notice + notice_id_map；新 notice 同时补齐
- *              notice_doc / notice_item_code。待云上全部切到 notice 后，再删旧表写入。
+ * @description 2026-12-03 起**只写新主表** `notice` + `notice_id_map` + 子表，
+ *              `notice_public` 停止写入（读取侧已全部切到 notice）。
  *
  *                1. **ingest（本模块）**：原文 + 归一列（类型/国家/买家/金额/附件/联系人/截止元数据…）
  *                2. **翻译作业**：`title_cn`（标题中英互译，只写这一列）
@@ -17,6 +16,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import {
+  PUBLIC_ADMIT_SQL,
   PUBLIC_COLS,
   buildPublicRow,
   fetchPublicInputRows,
@@ -24,35 +24,32 @@ import {
   type PublicBuildContext,
 } from "./build";
 
-/** 翻译/抽取拥有的列：ingest 不写、upsert 不更新 */
-export const EXTRACT_OWNED_COLS = [
-  // 翻译作业
-  "title_cn", "title_en", "description_en",
-  // 商机抽取（中文摘要 + 时间链 + 商业条款）
-  "description_cn",
-  "timeline",
-  "delivery_days_required",
-  "contract_duration_days",
-  "incoterm",
-  "payment_terms",
-] as const;
-
-/** ingest 拥有的列（除主键外），保持 PUBLIC_COLS 顺序 */
-export const INGEST_OWNED_COLS = PUBLIC_COLS.filter(
-  (c) => c !== "notice_pk" && !(EXTRACT_OWNED_COLS as readonly string[]).includes(c),
-);
-
-/** ingest 写入列（含主键），保持 PUBLIC_COLS 顺序 */
-export const INGEST_WRITE_COLS = ["notice_pk", ...INGEST_OWNED_COLS];
-
-/** upsert 只更新 ingest 拥有的列；抽取/翻译列不在 SET 里，因此不会被覆盖 */
-export function buildIngestUpsertSql(rowCount: number): string {
-  const cols = INGEST_WRITE_COLS.map((c) => `\`${c}\``).join(",");
-  const rowPlaceholder = `(${INGEST_WRITE_COLS.map(() => "?").join(",")})`;
-  const updates = INGEST_OWNED_COLS.map((c) => `\`${c}\`=VALUES(\`${c}\`)`).join(",");
-  return `INSERT INTO notice_public (${cols})
-     VALUES ${Array.from({ length: rowCount }, () => rowPlaceholder).join(",")}
-     ON DUPLICATE KEY UPDATE ${updates}`;
+/**
+ * 差异选行——新主表口径（2026-12-03，停写服务表后启用）。
+ *
+ * 只选「`notice` 里还没有」或「`bid_notices.update_time` 比上次写入更新」的准入行。
+ * 水位用 `notice.last_fetched_at`（写侧写入时取 `bid_notices.update_time` 的合法 epoch），
+ * 同一个主键因此不会被反复选中。
+ *
+ * 与 `selectChangedPublicIds` 的区别：不再依赖 `notice_public.updated_at`，
+ * 服务表停写后仍能收敛。
+ */
+export async function selectChangedNoticeIds(pool: Pool): Promise<number[]> {
+  const [rows] = await pool.query(`
+    SELECT n.id FROM bid_notices n
+    JOIN notice_public p ON p.notice_pk = n.id
+    LEFT JOIN notice_id_map m ON m.old_notice_pk = n.id
+    LEFT JOIN notice nt ON nt.id = m.notice_id
+     WHERE n.notice_id IS NOT NULL AND n.notice_id <> ''
+       AND ${PUBLIC_ADMIT_SQL}
+       AND (
+            m.old_notice_pk IS NULL
+         OR (n.update_time IS NOT NULL
+             AND n.update_time BETWEEN 946684800 AND 4102444800
+             AND n.update_time > IFNULL(nt.last_fetched_at, 0))
+       )
+     ORDER BY n.id`);
+  return (rows as RowDataPacket[]).map((r) => Number(r.id));
 }
 
 const BATCH = 500;
@@ -500,6 +497,7 @@ export async function ingestNoticeIds(
   if (clean.length === 0) {
     return { written: 0, deleted: 0, writtenIds: [], deletedIds: [], noticeIds: [], deletedNoticeIds: [] };
   }
+  // 2026-12-03 起只写 notice（服务表停写）；writtenIds 仅用于日志口径
 
   const ctx = await getBuildContext(pool);
   const writtenIds: number[] = [];

@@ -2,7 +2,7 @@
  * 服务表 ingest CLI —— 把主表变更搬进服务表（主存储）
  *
  * @module scripts/tools/notice-ingest
- * @description 2026-12-03 过渡期：`notice_public` 与 `notice` 双写。
+ * @description 2026-12-03 起：只写 notice + notice_id_map + 子表，不再写 notice_public。
  *              本脚本挑选「主表/商机/标题侧比服务表新」的公告，走 ingest 写入原文与归一列；
  *              抽取/翻译拥有的列不会被覆盖。新 notice 的 id 用于 Meili 同步。
  *
@@ -22,8 +22,7 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, "");
 }
 
-const { selectChangedPublicIds } = await import("../../src/lib/services/notice-public/build");
-const { ingestNoticeIds } = await import("../../src/lib/services/notice-public/ingest");
+const { ingestNoticeIds, selectChangedNoticeIds } = await import("../../src/lib/services/notice-public/ingest");
 const { initMeilisearch, syncNoticeIds } = await import("../../src/lib/services/meilisearch/index");
 
 const pool = mysql.createPool({
@@ -37,7 +36,7 @@ const pool = mysql.createPool({
   enableKeepAlive: true,
 });
 
-const ids = (await selectChangedPublicIds(pool)).slice(0, LIMIT);
+const ids = (await selectChangedNoticeIds(pool)).slice(0, LIMIT);
 console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
 if (ids.length === 0 || DRY) {
   await pool.end();
