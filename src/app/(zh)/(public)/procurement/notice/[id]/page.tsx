@@ -17,6 +17,7 @@
  *              默认 true），ISR 3600s。
  */
 import type { Metadata } from "next";
+import { cache } from "react";
 import type { RowDataPacket } from "mysql2/promise";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -90,9 +91,9 @@ interface NoticeSeoRow extends RowDataPacket {
  * `notice.id`，同一 URL 里两套 id 会 404 或串号；现在全链路统一到 `notice.id`，
  * 与 sitemap 同步切换（两处必须同批改，否则已收录 URL 全部失效）。
  */
-async function fetchNotice(id: number): Promise<NoticeSeoRow | null> {
+const fetchNotice = cache(async function fetchNotice(id: number): Promise<NoticeSeoRow | null> {
   return (await findSeoNotice(getContext().dbPool, id)) as unknown as NoticeSeoRow | null;
-}
+});
 
 /** 国别展示：服务表只有 ISO2 码，按中文名渲染 */
 function countryLabel(row: NoticeSeoRow): string | null {
@@ -265,25 +266,26 @@ export default async function NoticeSeoPage({ params }: PageProps) {
     sanitizeEpochSec(row.updated_at),
   );
   const dateModified = lastModifiedEpoch > 0 ? formatNoticeUTCDate(lastModifiedEpoch) : null;
-  // 同国家相关公告：详情页是 4 万条公告的入口，必须给出「下一步」，不能只进不出。
-  const related = row.country_code
-    ? await getContext()
-        .notice.detailRepo.findRelatedByCountry(id, row.country_code, 6)
-        .catch((err) => {
-          console.error("[notice] 相关公告装载失败:", (err as Error).message);
-          return [];
-        })
-    : [];
-  // 同买家相关公告（第三条内链轴）：buyer_id 未归一的公告直接跳过；装载失败降级为空块。
+  // 同国家 + 同买家的相关公告互不依赖：并行取，避免两次库往返串行叠加。
   const buyerIdNum = Number(row.buyer_id);
-  const buyerRelated = Number.isFinite(buyerIdNum) && buyerIdNum > 0
-    ? await getContext()
-        .notice.detailRepo.findRelatedByBuyer(id, buyerIdNum, 6)
-        .catch((err) => {
-          console.error("[notice] 买家相关公告装载失败:", (err as Error).message);
-          return [];
-        })
-    : [];
+  const [related, buyerRelated] = await Promise.all([
+    row.country_code
+      ? getContext()
+          .notice.detailRepo.findRelatedByCountry(id, row.country_code, 6)
+          .catch((err) => {
+            console.error("[notice] 相关公告装载失败:", (err as Error).message);
+            return [];
+          })
+      : Promise.resolve([]),
+    Number.isFinite(buyerIdNum) && buyerIdNum > 0
+      ? getContext()
+          .notice.detailRepo.findRelatedByBuyer(id, buyerIdNum, 6)
+          .catch((err) => {
+            console.error("[notice] 买家相关公告装载失败:", (err as Error).message);
+            return [];
+          })
+      : Promise.resolve([]),
+  ]);
 
   // ── JSON-LD 与页面可见字段一一对应 ──
   // 原则：页面上展示什么，结构化数据就给什么；不凭空加页面没有的实体。
