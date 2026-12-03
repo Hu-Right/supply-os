@@ -67,7 +67,7 @@ describe("buildPublicRow 准入镜像（构建时摘除）", () => {
   it("过期未满余量 → 照常构建（安全垫内陪跑）", () => {
     const row = buildPublicRow(makeRow({ deadline_sec: FRESH_SEC }), ctx, maps);
     expect(row).not.toBeNull();
-    expect(row![PUBLIC_COLS.indexOf("notice_pk")]).toBe(42);
+    expect(row![PUBLIC_COLS.indexOf("notice_id")]).toBe("REF-001");
   });
 
   it("无截止（deadline_sec=0）→ 永不过期，照常构建", () => {

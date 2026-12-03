@@ -434,11 +434,6 @@ async function getBuildContext(pool: Pool): Promise<PublicBuildContext> {
   return ctx;
 }
 
-/** 供运维/测试在别名或实体变更后强制刷新 */
-export function invalidateIngestContext(): void {
-  _ctxCache = null;
-}
-
 async function deactivateNotices(pool: Pool, oldIds: number[]): Promise<number[]> {
   if (oldIds.length === 0) return [];
   // 不再经 notice_id_map：用源库公告号回查新主表（同一 source_notice_id 可能跨平台，全部停用）

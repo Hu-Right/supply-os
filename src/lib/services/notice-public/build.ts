@@ -12,7 +12,6 @@ import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { normalizeTitle, cleanContentText } from "../notice-content/title";
 import { normalizeAmount } from "../notice-normalize/amount";
 import { normalizeContacts } from "../notice-normalize/phone";
-import { resolveCountries } from "../country/resolve";
 import { normalizeBuyerCountry } from "../notice-normalize/notice-core";
 import { normalizeIndustry } from "../notice-normalize/industry";
 import { loadBuyerEntityIndex, resolveBuyerEntity, type BuyerEntityIndex } from "../buyer/entity-index";
@@ -27,7 +26,6 @@ import {
   SOURCE_DATE_PROFILES,
 } from "@/shared/utils/notice-datetime/source-date";
 import { sanitizeEpochSec } from "@/shared/utils/unixTs";
-import { buildShareSummary } from "./share-summary";
 import { loadBackboneMap } from "../commodity/backbone-loader";
 
 /** 公告准入谓词（bid_notices 行） */
@@ -35,26 +33,17 @@ export const PUBLIC_ADMIT_SQL = `(n.entry_source <> 'platform' OR n.rfq_status I
    AND IFNULL(n.visibility, 'public') = 'public'
    AND NOT ${STABLE_EXPIRED_WHERE}`;
 
-/** 旧服务表列名映射（ingest 仅用于把归一结果对到 notice 字段） */
+/** 构建输出列（只保留 notice 入表与子表真正消费的字段；其余随服务表一起退役） */
 export const PUBLIC_COLS = [
-  "notice_pk", "notice_id", "source_url", "reference",
-  "title", "title_cn", "description", "description_cn", "content_level", "industry",
+  "notice_id", "source_url",
+  "title", "title_cn", "description", "description_cn", "industry",
   "published_ts", "deadline_ts", "deadline_state", "deadline_type", "deadline_timezone", "timezone_source",
   "country_code", "country_codes", "notice_type_code",
-  "platform_name",
   "buyer_name", "buyer_id", "buyer_name_cn",
   "estimated_value", "currency_code",
-  "contacts", "attachments", "external_links",
-  "registration_level", "beneficiary_countries",
-  "updated_at", "is_opportunity",
-  "share_summary", "share_summary_en",
-  // 宽表退役（2026-11-28）：英文译文 + 品目骨架路径，与 notice_search 同形制，
-  // 让检索/展示读源可以整体切到服务表。列序必须与 baseline.sql 一致（门禁 N2）。
-  "title_en", "description_en", "backbone_path",
-  // 时间字段（迁移 091，2026-11-29）：列序紧跟 backbone_path，与 baseline 物理列序一致（门禁 N2）。
-  //   delivery_days_required / contract_duration_days / timeline 由抽取 pipeline 回填，
-  //   构建期先落 NULL（不留假值）；截止时间只保留 deadline_ts 一列。
-  "delivery_days_required", "contract_duration_days", "timeline",
+  "contacts", "attachments",
+  "registration_level", "updated_at", "is_opportunity",
+  "backbone_path",
 ] as const;
 
 
@@ -194,10 +183,6 @@ function inferPlatformCurrency(platformName: string | null | undefined): string 
   if (p === "PPCC Liberia") return "LRD";
   return null;
 }
-
-const len = (s: unknown) => String(s ?? "").trim().length;
-const echo = (desc: unknown, title: unknown) =>
-  String(desc ?? "").trim().slice(0, 25) === String(title ?? "").trim().slice(0, 25);
 
 /** 文件型 URL：外链里命中这些扩展名的，应归入 attachments。 */
 const FILE_URL_RE = /\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|txt|csv|rtf|odt|ods)(?:[?#]|$)/i;
@@ -367,11 +352,6 @@ export function buildPublicRow(
   // 标题以商机表为准；商机标题也必须经过同一套实体/标签/空白清洗。
   const oppTitle = opp?.title ? normalizeTitle(String(opp.title), desc).clean : "";
   const title = String(oppTitle || r.title_clean || norm.clean || rawTitle).trim();
-  const contentLevel = body
-    ? String(r.content_level ?? (len(body) >= 300 ? "substantive" : "thin"))
-    : len(desc) < 41 ? "empty"
-      : echo(desc, rawTitle) && len(desc) - len(rawTitle) < 20 ? "echo"
-        : len(desc) >= 300 ? "substantive" : "thin";
 
   // 买家/国家/机构类型：唯一口径 notice-normalize/notice-core（原始名 → 不做别名 canonical 化）
   const core = normalizeBuyerCountry(
@@ -436,16 +416,13 @@ export function buildPublicRow(
     return !/^download all documents$/i.test(name) && !/downloadalldocuments/i.test(url);
   }));
   const attachmentUrls = new Set(attachments.map((d) => String(d.url ?? "").toLowerCase()));
-  // 外链只留“非文件页面”；文件型外链迁入附件并计数，避免同一资源两边都有。
-  const externalLinks = [];
+  // 文件型外链并入附件（避免同一资源两边都有）；非文件外链随服务表退役，不再保留
   for (const d of normalizeDocumentRows(r.external_links)) {
     const url = String(d.url ?? "").trim();
     if (!url || attachmentUrls.has(url.toLowerCase())) continue;
     if (isFileUrl(url)) {
       attachments.push(d);
       attachmentUrls.add(url.toLowerCase());
-    } else {
-      externalLinks.push(d);
     }
   }
   const dstate = String(r.deadline_state ?? (Number(r.deadline_sec) > 0 ? "known" : "unknown"));
@@ -453,48 +430,28 @@ export function buildPublicRow(
   // typo_suspect（年份笔误）、unknown 一律落 NULL。注意不能用 `effective_ts ?? deadline_sec`
   // 兜底——分类器判定不可信时 effective_ts 就是 NULL，回退会把占位日期又写回去。
   const deadlineTs = dstate === "known" ? toEpoch(r.effective_ts ?? r.deadline_sec) : null;
-  // 时间字段（迁移 091）：时长与次要时间点没有抽取来源，构建期落 NULL —— 宁可空，不造假值。
-  // deadline_sec 与 deadline_ts 同口径（仅 known 有值），保证「构建写入」与「历史回填」一致。
-  const deliveryDaysRequired: number | null = null;
-  const contractDurationDays: number | null = null;
-  const timelineJson: string | null = null;
   const publishedTs = toEpoch(r.published_date);
   const registration = normRegistration(r.registration_level);
-  // 中/英四列（title_cn / description_cn / title_en / description_en）归应用直写
-  // （翻译作业 + 商机抽取），构建器不再从 notice_translations 读取：
-  // 新行在此落 NULL，已存在的行由 ODKU 跳过（见 APP_OWNED_ON_REBUILD）。
+  // 中/英四列（title_cn / description_cn）归应用直写（翻译作业 + 商机抽取），
+  // 构建器不再从 notice_translations 读取：新行在此落 NULL，已存在行由 ODKU 跳过。
   const titleCn: string | null = null;
   const contentZh: string | null = null;
-  const titleEn: string | null = null;
-  const descriptionEn: string | null = null;
-  // 受援国按服务表原文归一：统一成标准国家名，去重，避免自由文本直接透出。
-  // refs 含国家+区域（"国家, 区域" 合法形态两段都映射，如「莫桑比克, 西南印度洋」）；
-  // 仅区域命中 → 区域名（与国家码 ZZ 口径一致）；两者皆无 → 原文回退（真缺表，巡检待补）。
-  const beneficiaryRaw = String(r.beneficiary_countries ?? "").trim();
-  const bRes = beneficiaryRaw ? resolveCountries(beneficiaryRaw, ctx.countrySnap) : null;
-  const beneficiary = bRes && bRes.refs.length > 0
-    ? [...new Set(bRes.refs.map((ref) => ref.zh || ref.canonical).filter(Boolean))].join(", ").slice(0, 500)
-    : (beneficiaryRaw.slice(0, 500) || null);
   // 资格条件唯一口径：notice_requirement_items（旧三列已从服务表删除）
 
-  // 分享卡摘要（中/英）：构建期生成，供 OG 卡片、分享文案、列表 teaser 共用；
-  // 抽不出可用文本时落 NULL，读侧回退标题（share-summary.ts 同一函数）。
-  const shareSummary = buildShareSummary({ description: desc, descriptionCn: contentZh });
   // 品目骨架路径：空串按 BB7 视为无归属，落 NULL（不写空串）
   const backbonePath = String(maps.backboneMap?.get(noticeId)?.backbone ?? "").trim() || null;
 
   return [
-    r.id, noticeId, extractUrl(r.url), String(r.reference ?? "").slice(0, 255) || null,
-    title.slice(0, 500), titleCn, desc, contentZh, contentLevel,
+    noticeId, extractUrl(r.url),
+    title.slice(0, 500), titleCn, desc, contentZh,
     normalizeIndustry(opp?.industry) ?? normalizeIndustry(r.industry),
     publishedTs, deadlineTs, dstate, r.deadline_type ?? null, r.deadline_timezone ?? null,
     String(r.timezone_source ?? "").trim().slice(0, 20) || null,
     countryCode, JSON.stringify(countryCodes), noticeType,
-    platform?.name ?? null,
     buyerCanonical, buyerId, buyerNameCn,
     amount.amount, amount.currency,
-    JSON.stringify(contacts.entries), JSON.stringify(attachments), JSON.stringify(externalLinks),
-    registration, beneficiary,
+    JSON.stringify(contacts.entries), JSON.stringify(attachments),
+    registration,
     // 行水位 = 全部输入的 max（主表 + 商机 + 标题旁表），各侧选行分支才能收敛到「不再重选」。
     // 水位先过合法区间：主表 update_time 的 YYYYMMDDHHMMSS 脏值不能进对外 updated_at。
     Math.max(
@@ -504,13 +461,6 @@ export function buildPublicRow(
       toWatermark(r.title_updated_at),
     ) || Math.floor(Date.now() / 1000),
     Number(r.is_opportunity ?? 0) >= 1 ? 1 : 0,
-    shareSummary.zh,
-    shareSummary.en,
-    titleEn,
-    descriptionEn,
     backbonePath,
-    deliveryDaysRequired,
-    contractDurationDays,
-    timelineJson,
   ];
 }
