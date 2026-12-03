@@ -192,9 +192,12 @@ export async function searchUnifiedV2(pool: Pool, p: UnifiedSearchParams): Promi
 /** Meili 设置异常/重建期间的 MySQL 兜底（只覆盖列表主查询） */
 async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<UnifiedSearchResult> {
   const now = Math.floor(Date.now() / 1000);
+  // [2026-12-03 切 notice 主表] `has_deadline` 只是 Meili 文档里的派生字段
+  // （buildSyncDocFromNotice 由 deadline_at 现算），主表没有这一列；兜底 SQL 只能
+  // 直接用 deadline_at 判「无截止」（0/NULL = 永不过期）。
   const where: string[] = [
     "n.lifecycle = 1",
-    "(n.has_deadline = 0 OR n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= ?)",
+    "(n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= ?)",
   ];
   const params: unknown[] = [now];
 
@@ -244,9 +247,11 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
   )) as [RowDataPacket[], unknown];
   const total = Number(countRows[0]?.total || 0);
 
+  // 「有截止优先」与索引侧 has_deadline:desc 同义：主表用 deadline_at > 0 现算
+  const hasDeadline = "(COALESCE(n.deadline_at, 0) > 0)";
   const order =
-    p.sort === "deadline" ? "n.has_deadline DESC, n.deadline_at ASC"
-      : p.sort === "deadline_farthest" ? "n.has_deadline DESC, n.deadline_at DESC"
+    p.sort === "deadline" ? `${hasDeadline} DESC, n.deadline_at ASC`
+      : p.sort === "deadline_farthest" ? `${hasDeadline} DESC, n.deadline_at DESC`
         : "n.id DESC";
   const offset = (p.page - 1) * p.pageSize;
   const [rows] = (await pool.query(

@@ -20,10 +20,17 @@ import { getClient, isHealthy, tryRecover, getIndexName, buildNoticeIndexSetting
  *   · 稳定过期（有截止且超过 30 天清退余量）不灌——口径与 `utils/notice-expired`
  *     同源，避免「先灌死行再删」两段式空转；
  *   · `visibility <> 1`（targeted）不进公开索引。
+ *
+ * [2026-12-04 修复] 原写法 `NOT (n.deadline_at > 0 AND n.deadline_at < now - 余量)` 在
+ * `deadline_at IS NULL` 时按三值逻辑求值为 NULL ⇒ WHERE 判否 ⇒ **无截止日期的公告整批
+ * 漏灌索引**（实测 lifecycle=1 里 215,321 行，占 28%；查询侧 filter 明确用
+ * `has_deadline = 0 OR deadline_at >= now` 收留它们，两侧口径因此对着干）。
+ * 与 `utils/notice-expired` 里 030-b / 2026-11-14 两次修复同一类坑，这里显式列「无截止」。
  */
 export const NOTICE_SYNC_ADMISSION =
   `(n.lifecycle = 1 AND n.visibility = 1 ` +
-  `AND NOT (n.deadline_at > 0 AND n.deadline_at < UNIX_TIMESTAMP() - ${PIPELINE_EXPIRY_GRACE_SECONDS}))`;
+  `AND (n.deadline_at IS NULL OR n.deadline_at = 0 ` +
+  `OR n.deadline_at >= UNIX_TIMESTAMP() - ${PIPELINE_EXPIRY_GRACE_SECONDS}))`;
 
 // ── 机构归一：Meili 从宽表读已归好的 buyer_name（buyer_group 维度 2026-10-31 退役）。
 //（2026-10-31 机构口径收敛：买家实体匹配唯一入口见 buyer/entity-index；旧 agency_aliases 已退役）──
@@ -213,7 +220,7 @@ export async function fullSync(pool: Pool): Promise<{ synced: number; elapsed: n
     await client.index(TMP_INDEX).updateSettings(buildNoticeIndexSettings());
     console.log(`[meilisearch] fullSync: 构建临时索引 ${TMP_INDEX}（旧索引保持可查）...`);
 
-    // ── Step 2：从宽表分批写入临时索引 ──
+    // ── Step 2：从主表 notice 分批写入临时索引 ──
     // 隧道/远端库上 5000 行一次读容易超时断连：默认降到 2000，可用 MEILI_FULLSYNC_BATCH 覆盖
     const BATCH = Math.max(200, Number(process.env.MEILI_FULLSYNC_BATCH || 2000));
     const MEILI_BATCH = 500;  // Meilisearch 单次写入文档数（增大以减少 HTTP 轮次）
@@ -319,7 +326,7 @@ export async function fullSync(pool: Pool): Promise<{ synced: number; elapsed: n
 }
 
 /**
- * 增量同步：从宽表同步 id > watermark 的新增记录
+ * 增量同步：从主表 notice 同步 id > watermark 的新增记录
  */
 
 /** 增量水位推进：只认 notice.id（与索引主键、站点链接同一 id 语义），并吞掉历史 NaN 水位 */
@@ -407,7 +414,7 @@ export async function incrementalSync(
  * 按 ID 重新同步指定公告到 Meilisearch（2026-12-03 起事实源 = notice）
  * 内部分批处理，支持大批量 ID（如 is_active 刷新产生的数万条变更）
  *
- * ⚠ 入参优先按 `notice.id`；旧 `notice_pk`（bid_notices.id）按源站公告号回查新 id 兼容。
+ * 入参统一为 `notice.id`，不再接受旧 `notice_pk`。
  *
  * 索引残留清理（按 admission 判据，一次查询决定）：
  *   映射到的新 id 不满足准入（lifecycle≠1 / 不可见 / 稳定过期）→ 删文档；
@@ -440,19 +447,11 @@ export async function syncNoticeIds(pool: Pool, ids: number[]): Promise<{ synced
       const batch = ids.slice(i, i + SQL_BATCH_SIZE);
       const placeholders = batch.map(() => "?").join(",");
 
-      // 入参统一按 notice.id；旧 pk（bid_notices.id）按源站公告号回查新 id 兼容。
       const [directRows] = await pool.query(
         `SELECT id FROM notice WHERE id IN (${placeholders})`,
         batch,
       );
-      const directIds = (directRows as RowDataPacket[]).map((r) => Number(r.id));
-      const [legacyRows] = await pool.query(
-        `SELECT n.id AS id FROM bid_notices b JOIN notice n ON n.source_notice_id = b.notice_id
-          WHERE b.id IN (${placeholders})`,
-        batch,
-      );
-      const legacyIds = (legacyRows as RowDataPacket[]).map((r) => Number(r.id));
-      const mappedIds = [...new Set([...directIds, ...legacyIds])];
+      const mappedIds = [...new Set((directRows as RowDataPacket[]).map((r) => Number(r.id)))];
       // 没有任何一条进过新表（例如新发布的平台 RFQ）：无文档可写，也无文档可删
       if (mappedIds.length === 0) continue;
       const mappedPh = mappedIds.map(() => "?").join(",");
@@ -560,8 +559,12 @@ export async function getMysqlActiveCount(pool: Pool): Promise<number> {
   }
 }
 
-/** 获取索引准入行数（事实源 = notice；与 fullSync 同一准入谓词，才具备可比性） */
-export async function getWideTableCount(pool: Pool): Promise<number> {
+/**
+ * 获取索引准入行数（事实源 = notice；与 fullSync 同一准入谓词，才具备可比性）
+ * 名字不再叫「宽表」：`notice_search` 已于 2026-11-28 退役，这里数的是主表里
+ * 真正会进索引的那批行（lifecycle/visibility/过期余量过滤后）。
+ */
+export async function getIndexAdmittedCount(pool: Pool): Promise<number> {
   try {
     const [rows] = await pool.query(`SELECT COUNT(*) AS cnt FROM notice n WHERE ${NOTICE_SYNC_ADMISSION}`);
     return Number((rows as RowDataPacket[])[0]?.cnt || 0);

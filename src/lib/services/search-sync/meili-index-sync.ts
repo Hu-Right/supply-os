@@ -7,12 +7,12 @@
  *              之后每 1 分钟增量同步。同步失败时静默降级，不影响主服务运行。
  *              （#8 整理，2026-08-20：自顶层 searchSync.ts 迁入 search-sync 域，
  *              消除 searchSync / search-sync 命名混淆；逻辑零变更。
- *              本文件负责流水线第二段：宽表 → Meili 索引；
- *              第一段 MySQL → 宽表由 sync-scheduler.ts 承担）
+ *              本文件负责流水线第二段：主表 notice → Meili 索引；
+ *              第一段 MySQL → 服务表 notice_public 由 sync-scheduler.ts 承担）
  */
 import type { Pool } from "mysql2/promise";
 import { fullSync, incrementalSync, getLastSyncedId, getDocCount, hasHasDeadlineField, hasNoticeSchemaField } from "../meilisearch";
-import { getWideTableCount } from "../meilisearch/sync";
+import { getIndexAdmittedCount } from "../meilisearch/sync";
 import { isHealthy, tryRecover } from "../meilisearch/client";
 import { tryRunPendingRebuild, requestIndexRebuild } from "../search-common/rebuild-trigger";
 
@@ -107,16 +107,16 @@ export function startSearchSync(pool: Pool, options: SyncOptions = {}): () => vo
       // 静默降级，不影响主服务
       console.warn("[meilisearch] 增量同步异常（静默降级）:", (err as Error).message);
     }
-    // 覆盖率对账：每 20 轮增量同步后检查 Meilisearch 文档数与宽表行数的比值，
+    // 覆盖率对账：每 20 轮增量同步后检查 Meilisearch 文档数与主表准入行数的比值，
     // 差距超过 5% 时主动触发全量重建，防止索引长期不完整导致"数据库有但搜不到"
     // （同步间隔 5s × 20 轮 = ~100s 检查一次，与旧 10s × 10 轮频率一致）
     syncCount++;
     if (initialized && syncCount % 20 === 0 && isHealthy()) {
       try {
-        const [meiliCount, wideCount] = await Promise.all([getDocCount(), getWideTableCount(pool)]);
-        if (meiliCount !== null && wideCount > 0 && meiliCount < wideCount * 0.95) {
-          const pct = (meiliCount / wideCount * 100).toFixed(1);
-          console.warn(`[meilisearch] 索引覆盖率不足: Meilisearch=${meiliCount} / 宽表=${wideCount} (${pct}%)，触发全量重建`);
+        const [meiliCount, admittedCount] = await Promise.all([getDocCount(), getIndexAdmittedCount(pool)]);
+        if (meiliCount !== null && admittedCount > 0 && meiliCount < admittedCount * 0.95) {
+          const pct = (meiliCount / admittedCount * 100).toFixed(1);
+          console.warn(`[meilisearch] 索引覆盖率不足: Meilisearch=${meiliCount} / 准入=${admittedCount} (${pct}%)，触发全量重建`);
           requestIndexRebuild("coverage-gap");
         }
       } catch {
@@ -172,14 +172,14 @@ async function detectIndexIssues(pool: Pool): Promise<string[]> {
   const hasNoticeSchema = await hasNoticeSchemaField();
   if (hasNoticeSchema === false) issues.push("索引仍是旧 schema（缺 procurement_type）");
 
-  // 检测 ghost IDs：索引文档数应等于宽表行数（索引同步的事实源）。
+  // 检测 ghost IDs：索引文档数应等于主表准入行数（索引同步的事实源）。
   // 注：不能用 bid_notices 总行数作基线——该表在外部迁移时会被临时清空，
   // 误触发全量重建（回归演练期间实测多次重建）
-  const [meiliCount, wideCount] = await Promise.all([getDocCount(), getWideTableCount(pool)]);
+  const [meiliCount, admittedCount] = await Promise.all([getDocCount(), getIndexAdmittedCount(pool)]);
   // 读不到索引条数（null）时跳过 ghost 判定，不能当成空索引误触发全量重建
-  if (meiliCount !== null && meiliCount > wideCount * 1.01) {
+  if (meiliCount !== null && meiliCount > admittedCount * 1.01) {
     // 允许 1% 的误差（增量同步延迟等）
-    issues.push(`ghost IDs (Meilisearch=${meiliCount} > 宽表=${wideCount})`);
+    issues.push(`ghost IDs (Meilisearch=${meiliCount} > 准入=${admittedCount})`);
   }
 
   return issues;
