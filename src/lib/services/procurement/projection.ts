@@ -127,18 +127,11 @@ const NOTICE_UPDATE_COLS = NOTICE_COLS.filter(
   (c) => c !== "first_fetched_at",
 );
 
-/** 解析旧 notice_pk / 新 notice.id → 新 notice.id；找不到返回 0 */
+/** 解析 notice.id；不存在返回 0。 */
 async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
   if (!pk) return 0;
   const [byId] = (await db.query("SELECT id FROM notice WHERE id = ?", [pk])) as unknown as [Array<{ id: number }>, unknown];
-  if (byId[0]) return Number(byId[0].id);
-  // 旧 pk（bid_notices.id）兼容：按源站公告号回查新 id（同一公告可能跨平台，取最小 id）
-  const [bySource] = (await db.query(
-    `SELECT n.id FROM bid_notices b JOIN notice n ON n.source_notice_id = b.notice_id
-      WHERE b.id = ? ORDER BY n.id LIMIT 1`,
-    [pk],
-  )) as unknown as [Array<{ id: number }>, unknown];
-  return Number(bySource[0]?.id ?? 0);
+  return Number(byId[0]?.id ?? 0);
 }
 
 /** 写入/更新平台投影，返回 notice.id。调用方回写 procurement_projects.notice_pk。 */

@@ -2,14 +2,13 @@
  * 品目骨架路径装载（落点表 → 含全部祖先的节点码串）
  *
  * @module lib/services/commodity/backbone-loader
- * @description 2026-11-28 宽表退役：`backbone_path` 是服务表列，由本装载器从
- *              `notice_attribution_nodes`（落点表，唯一事实源）算出；形制不变
- *              （ASCII 逗号分隔的 UGT 节点码集，含全部祖先）。
+ * @description 品目路径只从 `notice_item_code` 读取（落点 + 祖先已由打标/抽取写入），
+ *              不再读 `notice_attribution_nodes` 或 `notice_backbone_nodes`。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { loadBackboneIndex, toBackbonePathColumn } from "./backbone-path";
 
-/** 装载输入：内部主键 + 对外公告编号 */
+/** 装载输入：公告内部主键 + 对外公告编号 */
 export interface AttributionSourceRow {
   pk: number;
   noticeId: string;
@@ -17,35 +16,38 @@ export interface AttributionSourceRow {
 
 /**
  * 批量装载品目骨架路径。
- * @returns noticeId → { backbone }；无落点/无 pk 的行不在 Map 中（由调用方写 NULL）
+ * @returns noticeId → { backbone }；无落点/无编号的行不在 Map 中（由调用方写 NULL）
  */
 export async function loadBackboneMap(
   pool: Pool,
   sources: AttributionSourceRow[],
 ): Promise<Map<string, { backbone: string }>> {
   if (sources.length === 0) return new Map();
-  const byPk = new Map<number, string>();
-  for (const s of sources) if (s.pk) byPk.set(s.pk, s.noticeId);
-  const pks = [...byPk.keys()];
-  if (pks.length === 0) return new Map();
+  const byNoticeId = new Map<string, string>();
+  for (const s of sources) if (s.noticeId) byNoticeId.set(s.noticeId, s.noticeId);
+  const noticeIds = [...byNoticeId.keys()];
+  if (noticeIds.length === 0) return new Map();
 
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT notice_pk, node_code FROM notice_attribution_nodes
-      WHERE notice_pk IN (${pks.map(() => "?").join(",")})`,
-    pks,
+    `SELECT n.source_notice_id AS notice_id, ic.code
+       FROM notice n
+       JOIN notice_item_code ic ON ic.notice_id = n.id
+      WHERE n.source_notice_id IN (${noticeIds.map(() => "?").join(",")})`,
+    noticeIds,
   );
-  const nodesByPk = new Map<number, string[]>();
+  const nodesByNotice = new Map<string, string[]>();
   for (const row of rows) {
-    const arr = nodesByPk.get(Number(row.notice_pk));
-    if (arr) arr.push(String(row.node_code));
-    else nodesByPk.set(Number(row.notice_pk), [String(row.node_code)]);
+    const nid = String(row.notice_id);
+    const arr = nodesByNotice.get(nid);
+    if (arr) arr.push(String(row.code));
+    else nodesByNotice.set(nid, [String(row.code)]);
   }
 
   // 祖先链展开只认骨架树索引（同一条口径）：脏码进 misses，不臆造祖先
   const index = await loadBackboneIndex(<T>(sql: string) => pool.query(sql).then((r) => (r as unknown as T[][])[0]));
   const result = new Map<string, { backbone: string }>();
-  for (const [pk, nid] of byPk) {
-    const codes = nodesByPk.get(pk);
+  for (const nid of noticeIds) {
+    const codes = nodesByNotice.get(nid);
     if (!codes || codes.length === 0) {
       result.set(nid, { backbone: "" });
       continue;

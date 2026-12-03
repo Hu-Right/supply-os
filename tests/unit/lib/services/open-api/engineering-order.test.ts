@@ -18,7 +18,7 @@ describe("queryEngineeringList 排序口径", () => {
     await queryEngineeringList(pool, { page: 1, limit: 10 } as never, "basic");
 
     const listSql = sqls.find((s) => /ORDER BY/i.test(s)) ?? "";
-    expect(listSql).toContain("ORDER BY o.create_time DESC");
-    expect(listSql).not.toMatch(/ORDER BY o\.published_date/);
+    expect(listSql).toContain("ORDER BY n.first_fetched_at DESC");
+    expect(listSql).not.toMatch(/ORDER BY n\.published_at/);
   });
 });

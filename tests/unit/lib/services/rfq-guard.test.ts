@@ -47,9 +47,9 @@ describe("reconcilePlatformNoticeGuard", () => {
     });
     // 偏差查询走 LEFT JOIN + 非 platform/类型码漂移/归属不符 谓词
     const detailSql = String(query.mock.calls[1]?.[0] ?? "");
-    expect(detailSql).toContain("LEFT JOIN bid_notices");
-    expect(detailSql).toContain("n.entry_source <> 'platform'");
-    expect(detailSql).toContain("n.notice_type <> g.expected_notice_type");
+    expect(detailSql).toContain("LEFT JOIN notice");
+    expect(detailSql).toContain("n.entry_source <> 2");
+    expect(detailSql).toContain("COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) <> g.expected_notice_type");
   });
 
   it("主行消失时 null 字段归一为 null、无偏差返回空数组", async () => {

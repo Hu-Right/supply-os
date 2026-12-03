@@ -6,12 +6,10 @@
  * Opportunities Repository
  *
  * @module repos/opportunities.repo
- * @description 旧品类码退役 R5'（2026-10-14）：主表那个 JSON 快照列运行期不再 SELECT；
- *              列形制属历史采集快照，与新事实源 notice_attribution_nodes 不相关。
- *              物理 DROP 属下一批次（§9 桥表 / 主表 JSON 列同批）。消费方（merge/route）一律写死 []。
+ * @description 商机列表/详情全部读 notice 主表；旧 bid_opportunities 已退役。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
-import { ACTIVE_OPP_WHERE } from "../utils/notice-expired";
+import { loadOpportunityViewById } from "../services/notices/opportunity-view";
 
 /** 商机列表行（未过期，最多 80 条） */
 export interface OpportunityListItemRow {
@@ -42,14 +40,21 @@ export class OpportunitiesRepo {
    */
   async listOpportunities(): Promise<OpportunityListItemRow[]> {
     const [rows] = await this.pool.query(
-      `SELECT DISTINCT
-         o.id, o.title, o.reference, o.notice_type, o.agency, o.country,
-         o.deadline, o.deadline_ts, o.deadline_sec, o.estimated_value, o.description,
-         o.industry, o.source_url
-       FROM bid_opportunities o
-       WHERE ${ACTIVE_OPP_WHERE}
-       ORDER BY (o.deadline_sec = 0), o.deadline_sec ASC, o.id DESC
-       LIMIT 80`,
+      `SELECT n.id, n.title_orig AS title, n.buyer_reference AS reference,
+              COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) AS notice_type,
+              COALESCE(n.buyer_name_zh, n.buyer_name_raw) AS agency,
+              n.country_code AS country,
+              FROM_UNIXTIME(NULLIF(n.deadline_at, 0)) AS deadline,
+              n.deadline_at AS deadline_ts, n.deadline_at AS deadline_sec,
+              COALESCE(n.amount_raw, CAST(n.amount_value AS CHAR)) AS estimated_value,
+              n.content_orig AS description, n.industry_code AS industry,
+              n.source_url
+         FROM notice n
+        WHERE n.is_opportunity = 1
+          AND n.lifecycle = 1
+          AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())
+        ORDER BY (n.deadline_at IS NULL OR n.deadline_at = 0), n.deadline_at ASC, n.id DESC
+        LIMIT 80`,
     );
     return rows as OpportunityListItemRow[];
   }
@@ -73,7 +78,7 @@ export class OpportunitiesRepo {
     opportunityId: number,
   ): Promise<RowDataPacket | null> {
     const [rows] = await this.pool.query(
-      "SELECT title, description FROM bid_opportunities WHERE id = ? LIMIT 1",
+      "SELECT title_orig AS title, content_orig AS description FROM notice WHERE id = ? LIMIT 1",
       [opportunityId],
     );
     return (rows as RowDataPacket[])[0] ?? null;
@@ -99,23 +104,13 @@ export class OpportunitiesRepo {
    *  P3-12 安全修复：显式列清单替代 SELECT *，与 mergeBidReportRow 消费字段对齐，
    *  避免表结构变更时意外泄露新增敏感列 */
   async findFullById(opportunityId: number): Promise<RowDataPacket | null> {
-    const [rows] = await this.pool.query(
-      `SELECT id, reference, title, notice_type, registration_level, agency, agency_full,
-              source_platform, industry, incoterms, published_date, deadline, deadline_timezone,
-              estimated_value, description, description_cn, description_other, bid_overview,
-              supplier_conditions, eligibility, technical_hurdles, training_link, remark,
-              source_url, ai_products, ai_analysis,
-              documents, external_links, contacts, update_time
-       FROM bid_opportunities WHERE id = ? LIMIT 1`,
-      [opportunityId],
-    );
-    return (rows as RowDataPacket[])[0] ?? null;
+    return loadOpportunityViewById(this.pool, opportunityId);
   }
 
   /** 按 id 查商机存在性（解锁入口先验存在；字段拉取交给 findFullById）*/
   async findById(opportunityId: number): Promise<RowDataPacket | null> {
     const [rows] = await this.pool.query(
-      "SELECT id FROM bid_opportunities WHERE id = ? LIMIT 1",
+      "SELECT id FROM notice WHERE id = ? LIMIT 1",
       [opportunityId],
     );
     return (rows as RowDataPacket[])[0] ?? null;

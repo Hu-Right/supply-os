@@ -2,14 +2,13 @@
  * 投标可行性报告 —— 数据访问层
  *
  * @module lib/repos/feasibility-report.repo
- * @description 只操作 4 张新表 + 读取 notice_public / bid_opportunities / supplier /
+ * @description 只操作 4 张新表 + 读取 notice / notice_requirement / supplier /
  *              supplier_diagnosis。业务判定不在这里，保持薄 IO 层。
  */
 import type { Pool, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import type {
   CapabilityRowLike,
   DiagnosisRowLike,
-  OpportunityRowLike,
   PublicNoticeRowLike,
   RequirementRowLike,
   SupplierRowLike,
@@ -105,15 +104,6 @@ export class FeasibilityReportRepo {
     return rows[0] ? (rows[0] as unknown as PublicNoticeRowLike & { notice_id: string | number }) : null;
   }
 
-  async getOpportunityByNoticeId(noticeId: string | number): Promise<OpportunityRowLike | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT eligibility, technical_hurdles, supplier_conditions, bid_overview
-         FROM bid_opportunities WHERE source_notice_id = ? ORDER BY id DESC LIMIT 1`,
-      [String(noticeId)],
-    );
-    return rows[0] ? (rows[0] as unknown as OpportunityRowLike) : null;
-  }
-
   /**
    * 能力行：证书类由 supplier.certification_tags/meta + 150 字典合成（与能力档案同口径），
    * 非证书类读能力表。合成行 id 为负字典 id（报告侧只读不写）。
@@ -166,25 +156,39 @@ export class FeasibilityReportRepo {
   }
 
   /**
-   * 最新一版要求项（无记录返回空数组）。
+   * 最新生效批次的要求项（无记录返回空数组）。
    *
-   * `notice_requirement_items.notice_pk` 已于 2026-12-03 按 notice_id_map 一次性换算为
-   * `notice.id`，因此直接按 `notice.id` 查询，不再经映射表。
+   * 新体系：notice_requirement 挂 notice_extract；按 notice.active_extract_id 取，
+   * 没有 active 时回退最近一次已确认批次。不再读 notice_requirement_items。
    */
   async getLatestRequirements(noticeId: number): Promise<{ version: number; rows: RequirementRowLike[] }> {
-    const [versions] = await this.pool.query<RowDataPacket[]>(
-      `SELECT MAX(version) AS v FROM notice_requirement_items WHERE notice_pk = ?`,
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT r.id, r.notice_id AS notice_pk, r.extract_id AS version, r.seq,
+              CASE r.type
+                WHEN 1 THEN 'certification' WHEN 2 THEN 'experience' WHEN 3 THEN 'financial'
+                WHEN 4 THEN 'personnel' WHEN 5 THEN 'localization' WHEN 6 THEN 'registration'
+                WHEN 7 THEN 'technical' WHEN 8 THEN 'commercial' WHEN 9 THEN 'delivery'
+                WHEN 10 THEN 'submission' WHEN 11 THEN 'bond' WHEN 12 THEN 'warranty'
+                WHEN 13 THEN 'language' ELSE 'other' END AS requirement_type,
+              CASE r.importance WHEN 1 THEN 'mandatory' WHEN 2 THEN 'scored' WHEN 3 THEN 'preferred'
+                ELSE 'scored' END AS importance,
+              r.title, NULL AS value_json, r.raw_text,
+              JSON_OBJECT('kind', 'notice_text', 'quote', r.raw_text) AS source_json,
+              CASE r.source WHEN 2 THEN 'manual' ELSE 'llm' END AS extraction_method,
+              r.confidence, e.prompt_version
+         FROM notice_requirement r
+         JOIN notice n ON n.id = r.notice_id
+         JOIN notice_extract e ON e.id = r.extract_id
+        WHERE r.notice_id = ?
+          AND r.extract_id = COALESCE(
+            n.active_extract_id,
+            (SELECT e2.id FROM notice_extract e2
+              WHERE e2.notice_id = n.id AND e2.status = 2
+              ORDER BY e2.id DESC LIMIT 1))
+        ORDER BY r.seq`,
       [noticeId],
     );
-    const version = Number(versions[0]?.v ?? 0);
-    if (!version) return { version: 0, rows: [] };
-    const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT id, notice_pk, version, seq, requirement_type, importance, title, value_json, raw_text,
-              source_json, extraction_method, confidence, prompt_version
-         FROM notice_requirement_items
-        WHERE notice_pk = ? AND version = ? ORDER BY seq`,
-      [noticeId, version],
-    );
+    const version = Number((rows as Array<{ version?: unknown }>)[0]?.version ?? 0);
     return { version, rows: rows as unknown as RequirementRowLike[] };
   }
 

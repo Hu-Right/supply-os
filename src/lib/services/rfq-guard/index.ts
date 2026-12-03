@@ -62,13 +62,15 @@ export async function reconcilePlatformNoticeGuard(
   const [rows] = await dbPool.query(
     `SELECT g.notice_id AS noticeId, g.reference AS reference, g.user_id AS expectUserId,
             g.expected_notice_type AS expectedNoticeType,
-            n.entry_source AS curSource, n.notice_type AS curType, n.user_id AS curUserId
+            n.entry_source AS curSource,
+            COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) AS curType,
+            n.publisher_account_id AS curUserId
        FROM platform_notice_guard g
-       LEFT JOIN bid_notices n ON n.id = g.notice_id
+       LEFT JOIN notice n ON n.id = g.notice_id
       WHERE n.id IS NULL
-         OR n.entry_source <> 'platform'
-         OR n.notice_type <> g.expected_notice_type
-         OR NOT (n.user_id <=> g.user_id)`,
+         OR n.entry_source <> 2
+         OR COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) <> g.expected_notice_type
+         OR NOT (n.publisher_account_id <=> g.user_id)`,
   );
   const violations = (rows as RowDataPacket[]).map((r) => ({
     noticeId: Number(r.noticeId),

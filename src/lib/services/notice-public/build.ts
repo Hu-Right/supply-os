@@ -205,12 +205,6 @@ function dedupeDocuments(rows: Array<Record<string, unknown>>): Array<Record<str
 export interface PublicInputBatch {
   rows: RowDataPacket[];
   attachmentMap: Map<number, Array<Record<string, unknown>>>;
-  oppMap: Map<string, {
-    title: string | null; industry: string | null; beneficiary: string | null;
-  }>;
-  /** 商机侧两组水位映射（updated_at 取输入 max 的依据，保证商机侧选行收敛） */
-  oppWmByNotice: Map<string, number>;
-  oppWmById: Map<number, number>;
   /** 品目骨架路径（notice_id → 含全部祖先的节点码串；宽表退役后服务表自持） */
   backboneMap: Map<string, { backbone: string }>;
 }
@@ -222,14 +216,7 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
             n.documents, n.procurement_files, n.external_links, n.registration_level,
             n.entry_source, n.industry, n.beneficiary_countries, n.is_featured, n.converted_opp_id,
             n.rfq_status, n.visibility, n.budget_confidential,
-            CASE
-              WHEN EXISTS (
-                SELECT 1 FROM bid_opportunities o
-                 WHERE (o.id = n.converted_opp_id OR o.source_notice_id = n.notice_id)
-                   AND (o.is_qualified = 1 OR o.status = 1 OR o.audit_status = 1)
-              ) THEN 1
-              ELSE 0
-            END AS is_opportunity,
+            CASE WHEN n.converted_opp_id IS NOT NULL THEN 1 ELSE 0 END AS is_opportunity,
             n.update_time,
             t.title_clean, t.title_quality, t.updated_at AS title_updated_at,
             b.body_text, b.body_chars, b.content_level,
@@ -261,66 +248,14 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
   }
 
   const noticeIds = (rows as RowDataPacket[]).map((r) => String(r.notice_id ?? "")).filter(Boolean);
-  const convertedIds = [...new Set((rows as RowDataPacket[]).map((r) => Number(r.converted_opp_id)).filter((n) => Number.isFinite(n) && n > 0))];
-  const oppWhere: string[] = [];
-  const oppParams: unknown[] = [];
-  if (noticeIds.length > 0) {
-    oppWhere.push(`source_notice_id IN (${noticeIds.map(() => "?").join(",")})`);
-    oppParams.push(...noticeIds);
-  }
-  if (convertedIds.length > 0) {
-    oppWhere.push(`id IN (${convertedIds.map(() => "?").join(",")})`);
-    oppParams.push(...convertedIds);
-  }
-  const oppRows = oppWhere.length > 0
-    ? (await pool.query(
-      `SELECT id, source_notice_id, title, description_cn, industry, beneficiary_countries,
-              update_time
-         FROM bid_opportunities
-        WHERE ${oppWhere.join(" OR ")}
-        ORDER BY id DESC`,
-      oppParams,
-    ))[0] as RowDataPacket[]
-    : [];
-  const oppMap = new Map<string, {
-    title: string | null; industry: string | null; beneficiary: string | null;
-  }>();
-  const oppWmById = new Map<number, number>();
-  const oppWmByNotice = new Map<string, number>();
-  for (const o of oppRows) {
-    const wm = toWatermark(o.update_time);
-    const oppId = Number(o.id);
-    if (Number.isFinite(oppId)) oppWmById.set(oppId, Math.max(oppWmById.get(oppId) ?? 0, wm));
-    const key = String(o.source_notice_id ?? "");
-    if (key) oppWmByNotice.set(key, Math.max(oppWmByNotice.get(key) ?? 0, wm));
-    const entry = {
-      title: String(o.title ?? "").trim() || null,
-      // 商机表 industry 是运营/商机侧维护的 canonical 采购主题，比公告主表更可信（受影响 200+ 行）
-      industry: normalizeIndustry(o.industry),
-      beneficiary: String(o.beneficiary_countries ?? "").trim() || null,
-    };
-    // 商机既可能按 source_notice_id 关联，也可能只按 bid_notices.converted_opp_id 关联；
-    // 两种键都进 map，构建行时才能取到覆盖字段。
-    const keys = [key, String(oppId)].filter(Boolean);
-    for (const k of keys) {
-      const prev = oppMap.get(k);
-      if (!prev) oppMap.set(k, entry);
-      else oppMap.set(k, {
-        title: prev.title || entry.title,
-        industry: prev.industry || entry.industry,
-        beneficiary: prev.beneficiary || entry.beneficiary,
-      });
-    }
-  }
-  // 品目骨架路径：直接用宽表构建器的同一装载入口（落点表 notice_attribution_nodes），
-  // 不再从宽表读——切读源后服务表自持这一列。
+  // 品目骨架路径：从 notice_item_code 装载，不再经旧商机/归属表。
   const backboneMap = await loadBackboneMap(
     pool,
     (rows as RowDataPacket[])
       .map((r) => ({ pk: Number(r.id), noticeId: String(r.notice_id ?? "") }))
       .filter((s) => s.pk > 0 && s.noticeId),
   );
-  return { rows: rows as RowDataPacket[], attachmentMap, oppMap, oppWmByNotice, oppWmById, backboneMap };
+  return { rows: rows as RowDataPacket[], attachmentMap, backboneMap };
 }
 
 /**
@@ -329,8 +264,8 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
 export function buildPublicRow(
   r: RowDataPacket,
   ctx: PublicBuildContext,
-  maps: Pick<PublicInputBatch, "attachmentMap" | "oppMap" | "oppWmByNotice" | "oppWmById"> & {
-    /** 可选：缺省视为「无品目归属」，宽表退役前的旧调用方（脚本/单测）无需构造 */
+  maps: Pick<PublicInputBatch, "attachmentMap"> & {
+    /** 可选：缺省视为「无品目归属」 */
     backboneMap?: Map<string, { backbone: string }>;
   },
 ): unknown[] | null {
@@ -343,15 +278,13 @@ export function buildPublicRow(
     && String(r.visibility ?? "public") === "public"
     && !isStablyExpired(r.deadline_sec);
   if (!admitted) return null;
-  const opp = maps.oppMap.get(noticeId) ?? maps.oppMap.get(String(r.converted_opp_id ?? ""));
   const body = r.body_text ? String(r.body_text) : null;
   // 正文只显示公告原文；商机 description 不覆盖。统一解码实体、去标签、压空白。
   const desc = cleanContentText(body || String(r.description ?? ""));
   const rawTitle = String(r.title ?? "").trim();
   const norm = normalizeTitle(rawTitle, desc);
-  // 标题以商机表为准；商机标题也必须经过同一套实体/标签/空白清洗。
-  const oppTitle = opp?.title ? normalizeTitle(String(opp.title), desc).clean : "";
-  const title = String(oppTitle || r.title_clean || norm.clean || rawTitle).trim();
+  // 标题以公告主表为准；商机标题不再参与。
+  const title = String(r.title_clean || norm.clean || rawTitle).trim();
 
   // 买家/国家/机构类型：唯一口径 notice-normalize/notice-core（原始名 → 不做别名 canonical 化）
   const core = normalizeBuyerCountry(
@@ -444,7 +377,7 @@ export function buildPublicRow(
   return [
     noticeId, extractUrl(r.url),
     title.slice(0, 500), titleCn, desc, contentZh,
-    normalizeIndustry(opp?.industry) ?? normalizeIndustry(r.industry),
+    normalizeIndustry(r.industry),
     publishedTs, deadlineTs, dstate, r.deadline_type ?? null, r.deadline_timezone ?? null,
     String(r.timezone_source ?? "").trim().slice(0, 20) || null,
     countryCode, JSON.stringify(countryCodes), noticeType,
@@ -452,12 +385,9 @@ export function buildPublicRow(
     amount.amount, amount.currency,
     JSON.stringify(contacts.entries), JSON.stringify(attachments),
     registration,
-    // 行水位 = 全部输入的 max（主表 + 商机 + 标题旁表），各侧选行分支才能收敛到「不再重选」。
-    // 水位先过合法区间：主表 update_time 的 YYYYMMDDHHMMSS 脏值不能进对外 updated_at。
+    // 行水位 = 主表 + 标题旁表输入的 max；商机侧已退役。
     Math.max(
       toWatermark(r.update_time),
-      maps.oppWmByNotice.get(noticeId) ?? 0,
-      Number(r.converted_opp_id) > 0 ? maps.oppWmById.get(Number(r.converted_opp_id)) ?? 0 : 0,
       toWatermark(r.title_updated_at),
     ) || Math.floor(Date.now() / 1000),
     Number(r.is_opportunity ?? 0) >= 1 ? 1 : 0,

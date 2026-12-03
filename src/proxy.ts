@@ -52,43 +52,6 @@ function notFoundResponse(request: NextRequest): NextResponse {
   return NextResponse.rewrite(new URL("/404", request.url), { status: 404 });
 }
 
-/**
- * 旧链接兼容：服务表时代的 URL 是 `notice_pk`（bid_notices.id，最大 17.9 亿），
- * 新主表改用 `notice.id`（1..79 万）。旧链接直接 404 会丢掉已收录的外链，
- * 这里按「源站公告号」回查新 id 并 301：
- *   bid_notices.id → bid_notices.notice_id → notice.source_notice_id → notice.id
- *
- * 歧义说明：旧 pk 里有约 14 万落在新 id 区间（< 79 万），这类 id 会先按新 id 命中，
- * 只有新 id 不存在时才走旧 pk 解析——新 URL 优先，旧链接尽力兼容。
- */
-const LEGACY_CACHE_MAX = 5000;
-const legacyCache = new Map<number, { id: number | null; exp: number }>();
-
-async function resolveLegacyNoticeId(legacyId: number): Promise<number | null> {
-  const hit = legacyCache.get(legacyId);
-  if (hit && hit.exp > Date.now()) return hit.id;
-
-  try {
-    const result = (await Promise.race([
-      getPool().query(
-        `SELECT n.id AS id FROM bid_notices b JOIN notice n ON n.source_notice_id = b.notice_id
-          WHERE b.id = ? ORDER BY n.id ASC LIMIT 1`,
-        [legacyId],
-      ),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("legacy-lookup-timeout")), 300),
-      ),
-    ])) as [Array<{ id: number }>, unknown];
-    const rows = Array.isArray(result[0]) ? result[0] : [];
-    const id = rows.length > 0 ? Number(rows[0].id) : null;
-    if (legacyCache.size >= LEGACY_CACHE_MAX) legacyCache.clear();
-    legacyCache.set(legacyId, { id, exp: Date.now() + EXISTS_TTL_MS });
-    return id;
-  } catch {
-    return null;
-  }
-}
-
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -109,14 +72,6 @@ export async function proxy(request: NextRequest) {
     }
     const exists = await noticeExists(id);
     if (exists === false) {
-      // 旧 pk 链接：301 到新 id，保住已收录外链；解析不到才 404
-      const legacyId = await resolveLegacyNoticeId(id);
-      if (legacyId && legacyId !== id) {
-        return NextResponse.redirect(
-          new URL(`/procurement/notice/${legacyId}`, request.url),
-          301,
-        );
-      }
       return notFoundResponse(request);
     }
   }

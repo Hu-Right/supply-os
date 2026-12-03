@@ -663,11 +663,11 @@ export async function extendProjectDeadline(
       at,
       input.projectId,
     ]);
-    // 投影行截止同步（平台行防误伤爬虫行）：update_time 顶水位，服务表/宽表重建链会跟进
+    // 投影行截止同步：notice 是唯一事实表。
     if (row.notice_pk != null) {
       await conn.query(
-        "UPDATE bid_notices SET deadline = ?, deadline_ts = ?, update_time = ? WHERE id = ? AND entry_source = 'platform'",
-        [formatShanghaiDate(newDeadlineAt), newDeadlineAt * 1000, at, Number(row.notice_pk)],
+        "UPDATE notice SET deadline_at = ?, deadline_state = 1, last_fetched_at = ? WHERE id = ? AND entry_source = 2",
+        [newDeadlineAt, at, Number(row.notice_pk)],
       );
     }
     await conn.query(

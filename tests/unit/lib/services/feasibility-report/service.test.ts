@@ -62,9 +62,6 @@ function makeRepo(state: FakeState): FeasibilityReportRepoLike {
     async getNotice() {
       return state.notice as never;
     },
-    async getOpportunityByNoticeId() {
-      return null;
-    },
     async listCapabilityRows() {
       return state.capabilityRows;
     },

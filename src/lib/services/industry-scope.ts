@@ -145,12 +145,8 @@ export async function noticeInCategory(pool: Pool, noticeDbId: number, l1Nodes: 
 export async function opportunityInCategory(pool: Pool, opportunityId: number, l1Code: string | null): Promise<boolean> {
   if (!l1Code) return false;
   const [rows] = await pool.query<RowDataPacket[]>(
-    // 2026-12-03 切新主表：商机按 source_notice_id 直达 notice，再取品目码子表；
-    // 不再经 bid_notices → notice_public 两跳（那条链的 id 语义已废弃）。
-    `SELECT (SELECT GROUP_CONCAT(code ORDER BY code) FROM notice_item_code c WHERE c.notice_id = ns.id) AS p
-       FROM bid_opportunities o
-       JOIN notice ns ON ns.source_notice_id = o.source_notice_id
-      WHERE o.id = ? LIMIT 1`,
+    // 商机 id 已是 notice.id；直接读公告级品目码，不再经旧商机表。
+    `SELECT (SELECT GROUP_CONCAT(code ORDER BY code) FROM notice_item_code c WHERE c.notice_id = ?) AS p`,
     [opportunityId],
   );
   const nodes = fromBackbonePathColumn(rows[0]?.p);

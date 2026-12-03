@@ -33,13 +33,6 @@ export interface PublicNoticeRowLike {
   attachments?: unknown;
 }
 
-export interface OpportunityRowLike {
-  eligibility?: string | null;
-  technical_hurdles?: string | null;
-  supplier_conditions?: string | null;
-  bid_overview?: string | null;
-}
-
 export interface SupplierRowLike {
   id: number | string;
   company?: string | null;

@@ -139,9 +139,8 @@ describe("extendProjectDeadline 延长截止", () => {
     expect(tenderUpd[1]).toEqual([newDeadline, 5]);
     const projUpd = findCall(calls, "UPDATE procurement_projects SET quote_deadline_at")[0];
     expect(projUpd[1]).toEqual([newDeadline, NOW, 9]);
-    const noticeUpd = findCall(calls, "UPDATE bid_notices")[0];
-    // deadline 列=上海日期串、deadline_ts=毫秒、update_time 顶水位、限定平台行
-    expect(noticeUpd[1]).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), newDeadline * 1000, NOW, 12]);
+    const noticeUpd = findCall(calls, "UPDATE notice")[0];
+    expect(noticeUpd[1]).toEqual([newDeadline, NOW, 12]);
     const event = findCall(calls, "INSERT INTO procurement_events")[0];
     // VALUES (?, ?, 'buyer', ?, 'deadline_extended', ?, ?) → payload 位于参数位 3
     const eventPayload = JSON.parse(String((event[1] as unknown[])[3]));

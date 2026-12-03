@@ -52,7 +52,7 @@ export async function clearExpiredTranslations(
   dbPool: Pool
 ): Promise<{ opportunities: number }> {
   const [oppResult] = await dbPool.query(
-    "DELETE t FROM opportunity_translations t JOIN bid_opportunities n ON n.id = t.opportunity_id WHERE n.deadline_sec > 0 AND n.deadline_sec < UNIX_TIMESTAMP(NOW()) - 90 * 86400"
+    "DELETE t FROM opportunity_translations t JOIN notice n ON n.id = t.opportunity_id WHERE n.deadline_at > 0 AND n.deadline_at < UNIX_TIMESTAMP(NOW()) - 90 * 86400"
   );
   return { opportunities: (oppResult as RowDataPacket).affectedRows ?? 0 };
 }

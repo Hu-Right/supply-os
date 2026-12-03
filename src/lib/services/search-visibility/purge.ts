@@ -14,7 +14,6 @@
  */
 import type { Pool } from "mysql2/promise";
 import { syncNoticeIds } from "../meilisearch";
-import { deleteNoticeNodes } from "../search-sync/notice-nodes";
 
 /** 单批 IN 上限：与 sync-scheduler 的增量批同量级，避免超长 IN 语句 */
 const PURGE_BATCH = 500;
@@ -33,12 +32,6 @@ export async function purgeNoticeSearch(pool: Pool, ids: number[]): Promise<numb
     await syncNoticeIds(pool, batch).catch((err: unknown) => {
       console.warn("[search-purge] Meilisearch 级联删除失败（交由定时对账兜底）:", (err as Error).message);
     });
-  }
-  // 节点码倒排表同样要清：留残行等于「凭空多出一条挂在某个节点码上的公告」。
-  try {
-    await deleteNoticeNodes(pool, clean);
-  } catch (err) {
-    console.error(`[notice-nodes] 清除 ${clean.length} 条公告的节点码行失败:`, (err as Error).message);
   }
   return clean.length;
 }

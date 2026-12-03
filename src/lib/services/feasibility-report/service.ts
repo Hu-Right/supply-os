@@ -23,7 +23,6 @@ import {
   requirementItemFromRow,
   type CapabilityRowLike,
   type DiagnosisRowLike,
-  type OpportunityRowLike,
   type PublicNoticeRowLike,
   type SupplierRowLike,
 } from "./inputs";
@@ -39,7 +38,6 @@ export interface FeasibilityReportRepoLike {
   findSupplierById(supplierId: number): Promise<SupplierRowLike | null>;
   findDiagnosis(userId: number, supplierId: number): Promise<DiagnosisRowLike | null>;
   getNotice(noticePk: number): Promise<PublicNoticeRowLike | null>;
-  getOpportunityByNoticeId(noticeId: string | number): Promise<OpportunityRowLike | null>;
   listCapabilityRows(enterpriseId: number): Promise<CapabilityRowLike[]>;
   getLatestRequirements(noticePk: number): Promise<{ version: number; rows: unknown[] }>;
   getLatestReport(noticePk: number, enterpriseId: number): Promise<FeasibilityReportRow | null>;

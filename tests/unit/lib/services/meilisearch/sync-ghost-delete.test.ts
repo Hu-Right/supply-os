@@ -100,12 +100,10 @@ describe("syncNoticeIds 索引残留清理", () => {
     expect(deleteDocuments).not.toHaveBeenCalled();
   });
 
-  it("旧 pk 入参 → 按源站公告号解析到新 id 后写文档", async () => {
-    const { pool, query } = makePool({ noticeIds: [], legacyIds: [42], docs: [docRow({ id: 42 })] });
+  it("旧 pk 入参不再回查，直接视为未进新表", async () => {
+    const { pool } = makePool({ noticeIds: [], legacyIds: [42], docs: [docRow({ id: 42 })] });
     const r = await syncNoticeIds(pool, [1_793_606_085]);
-    expect(r.synced).toBe(1);
+    expect(r.synced).toBe(0);
     expect(r.deleted).toBe(0);
-    const sqls = query.mock.calls.map((c: unknown[]) => String(c[0]));
-    expect(sqls.some((s: string) => s.includes("JOIN notice n ON n.source_notice_id"))).toBe(true);
   });
 });
