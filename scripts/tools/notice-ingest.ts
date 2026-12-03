@@ -44,8 +44,52 @@ if (ids.length === 0 || DRY) {
   process.exit(0);
 }
 
+/**
+ * 从源库取「采集通道」——平台身份的唯一源头。
+ *
+ * 云端 `bid_notices` 不带 `source_channel`（内网私有列，ADR-0012 不镜像），而新主表
+ * `notice.platform_id` 是 NOT NULL。抓取行在源库与云端的 `id` 同口径（实测），
+ * 所以按 id 直查源库即可拿到通道，再交给写侧用 `platform.code` 精确匹配，
+ * 不再靠平台名/URL 域名去猜。
+ *
+ * 源库不可达时返回空 Map：写侧自动退回名字/域名兜底，不阻断同步。
+ */
+async function loadSourceChannels(noticeIds: number[]): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  if (noticeIds.length === 0) return map;
+  const conn = await mysql.createConnection({
+    host: process.env.SYNC_SOURCE_HOST ?? "192.168.1.14",
+    port: Number(process.env.SYNC_SOURCE_PORT ?? 3306),
+    user: process.env.SYNC_SOURCE_USER ?? "root",
+    password: process.env.SYNC_SOURCE_PASSWORD ?? "123456",
+    database: process.env.SYNC_SOURCE_DATABASE ?? process.env.DB_NAME ?? "crm",
+    connectTimeout: 5000,
+  });
+  try {
+    const table = `${process.env.SYNC_SOURCE_TABLE_PREFIX ?? ""}bid_notices`;
+    for (let i = 0; i < noticeIds.length; i += 1000) {
+      const chunk = noticeIds.slice(i, i + 1000);
+      const [rows] = await conn.query(
+        `SELECT id, source_channel FROM \`${table}\` WHERE id IN (${chunk.map(() => "?").join(",")})`,
+        chunk,
+      );
+      for (const r of rows as Array<{ id: number; source_channel: string | null }>) {
+        map.set(Number(r.id), String(r.source_channel ?? ""));
+      }
+    }
+  } finally {
+    await conn.end().catch(() => {});
+  }
+  return map;
+}
+
 const t0 = Date.now();
-const result = await ingestNoticeIds(pool, ids);
+const channels = await loadSourceChannels([...ids]).catch((err: Error) => {
+  console.warn(`[notice-ingest] 源库通道读取失败，退回名字/域名兜底: ${err.message}`);
+  return new Map<number, string>();
+});
+console.log(`[notice-ingest] 源库通道命中 ${channels.size}/${ids.length}`);
+const result = await ingestNoticeIds(pool, ids, channels);
 console.log(
   `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );

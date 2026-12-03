@@ -112,6 +112,12 @@ async function getPlatformIdMap(pool: Pool): Promise<{ map: Map<string, number>;
       if (host) hostMap.set(host, id);
     } catch { /* ignore */ }
   }
+  // 通道别名：notice_channel_platform 是「通道码 → 平台」的登记表（含 16 个别名写法）。
+  // 与 platform.code 共用同一个 map（键统一大写），命中任一种即可。
+  try {
+    const [chanRows] = await pool.query(`SELECT channel, platform_id FROM notice_channel_platform`);
+    for (const r of chanRows as RowDataPacket[]) put(r.channel, Number(r.platform_id));
+  } catch { /* 表未建时忽略 */ }
   _platformIdCache = { map, hostMap, at: Date.now() };
   return { map, hostMap };
 }
@@ -120,7 +126,12 @@ function resolvePlatformId(
   platforms: { map: Map<string, number>; hostMap: Map<string, number> },
   name: string,
   sourceUrl: string,
+  channel?: string | null,
 ): number {
+  // 源头优先：采集通道码 → 平台（platform.code 或 notice_channel_platform 别名）。
+  // 通道是采集程序的枚举标识，不是自由文本，命中即精确，不需要推断。
+  const byChannel = channel ? platforms.map.get(String(channel).trim().toUpperCase()) : undefined;
+  if (byChannel) return byChannel;
   const byName = platforms.map.get(name.trim().toUpperCase());
   if (byName) return byName;
   try {
@@ -239,7 +250,11 @@ async function insertNoticeChildrenBatch(
   }
 }
 
-async function upsertNoticeRows(pool: Pool, prepared: PreparedNotice[]): Promise<number[]> {
+async function upsertNoticeRows(
+  pool: Pool,
+  prepared: PreparedNotice[],
+  channels?: ReadonlyMap<number, string>,
+): Promise<number[]> {
   if (prepared.length === 0) return [];
   const platforms = await getPlatformIdMap(pool);
   const oldIds = prepared.map((p) => p.oldId);
@@ -262,6 +277,7 @@ async function upsertNoticeRows(pool: Pool, prepared: PreparedNotice[]): Promise
       platforms,
       platformName,
       String(p.byCol.get("source_url") ?? ""),
+      channels?.get(p.oldId) ?? null,
     );
     const values = noticeValues(p, platformId);
     const existingId = mapped.get(p.oldId);
@@ -269,19 +285,34 @@ async function upsertNoticeRows(pool: Pool, prepared: PreparedNotice[]): Promise
     else fresh.push({ oldId: p.oldId, values, byCol: p.byCol });
   }
 
+  // 只更新 notice 里真实存在的行；映射存在但 notice 已不存在时不再 INSERT 造孤儿行
+  const existingLive: typeof existing = [];
+  if (existing.length > 0) {
+    const [liveRows] = await pool.query(
+      `SELECT id FROM notice WHERE id IN (${existing.map(() => "?").join(",")})`,
+      existing.map((e) => e.id),
+    );
+    const live = new Set((liveRows as RowDataPacket[]).map((r) => Number(r.id)));
+    existingLive.push(...existing.filter((e) => live.has(e.id)));
+  }
+
   const noticeIds: number[] = [];
 
   // 已映射行：批量 INSERT ... ON DUPLICATE KEY UPDATE，把逐行 UPDATE 压成每 500 行一次
-  const UPDATE_COLS = NOTICE_UPDATE_COLS.map((c) => `\`${c}\` = VALUES(\`${c}\`)`);
-  const platformIdx = UPDATE_COLS.findIndex((s) => s.startsWith("`platform_id`"));
-  if (platformIdx >= 0) {
-    UPDATE_COLS[platformIdx] = "`platform_id` = IF(VALUES(`platform_id`) > 0, VALUES(`platform_id`), `platform_id`)";
-  }
-  for (let i = 0; i < existing.length; i += BATCH) {
-    const chunk = existing.slice(i, i + BATCH);
-    const cols = ["id", ...NOTICE_UPDATE_COLS];
+  const UPDATE_COLS = [
+    "`platform_id` = IF(VALUES(`platform_id`) > 0, VALUES(`platform_id`), `platform_id`)",
+    ...NOTICE_UPDATE_COLS.map((c) => `\`${c}\` = VALUES(\`${c}\`)`),
+  ];
+  for (let i = 0; i < existingLive.length; i += BATCH) {
+    const chunk = existingLive.slice(i, i + BATCH);
+    // platform_id NOT NULL 且无默认值：即使走 ON DUPLICATE，INSERT 分支也必须显式带上
+    const cols = ["id", "platform_id", ...NOTICE_UPDATE_COLS];
     const placeholders = chunk.map(() => `(${cols.map(() => "?").join(",")})`).join(",");
-    const params = chunk.flatMap(({ id, values }) => [id, ...NOTICE_UPDATE_COLS.map((c) => values[c] ?? null)]);
+    const params = chunk.flatMap(({ id, values }) => [
+      id,
+      Number(values.platform_id) > 0 ? values.platform_id : 0,
+      ...NOTICE_UPDATE_COLS.map((c) => values[c] ?? null),
+    ]);
     await pool.query(
       `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(",")})
        VALUES ${placeholders}
@@ -425,6 +456,7 @@ export async function backfillNoticeOnly(
 export async function ingestNoticeIds(
   pool: Pool,
   ids: readonly number[],
+  channels?: ReadonlyMap<number, string>,
 ): Promise<{
   written: number;
   deleted: number;
@@ -469,7 +501,7 @@ export async function ingestNoticeIds(
     }
 
     // 过渡期双写 notice；云上仍读 notice_public，两边都保留
-    noticeIds.push(...await upsertNoticeRows(pool, prepared));
+    noticeIds.push(...await upsertNoticeRows(pool, prepared, channels));
 
     if (rejected.length > 0) {
       const ph = rejected.map(() => "?").join(",");
