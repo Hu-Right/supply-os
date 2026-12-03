@@ -77,6 +77,35 @@ const REGISTRATION_LEVEL: Record<string, number> = {
   basic: 1, level1: 2, level2: 3, level3: 4, medium: 5, high: 6, standard: 7,
 };
 
+/**
+ * 旧 `notice_type_code`（一列混装方式/阶段/品类）→ 新表三列。
+ *
+ * - `procurement_type`：采购方式（PROCUREMENT_TYPE）
+ * - `notice_kind`：公告阶段（本表），只认阶段码；其余能识别为采购方式的落「招标公告」
+ * - `procurement_category`：标的类别（下一张表）
+ *
+ * 为什么必须拆：`AWARD`/`CONTRACT_NOTICE` 是阶段不是方式，只看方式码会被压成「其他」；
+ * 反过来 `SERVICES` 是品类，也不能当方式。三列语义正交，各填各的。
+ */
+const NOTICE_KIND: Record<string, number> = {
+  PIN: 1, GPN: 1, EOI: 1,   // 预告 / 意向
+  PQ: 3, QUAL_SYSTEM: 3,    // 资格预审
+  AMENDMENT: 4,             // 变更
+  AWARD: 5,                 // 结果
+  CONTRACT_NOTICE: 6,       // 合同
+};
+const PROCUREMENT_CATEGORY: Record<string, number> = {
+  SUPPLIES: 1, WORKS: 2, SERVICES: 3,
+};
+
+/** 旧码 → 公告阶段；阶段码直取，方式/品类码视为「招标公告」，「其他/空」保持未知 */
+function noticeKindOf(typeCode: string): number {
+  if (NOTICE_KIND[typeCode]) return NOTICE_KIND[typeCode];
+  const isMethod = !!PROCUREMENT_TYPE[typeCode] && typeCode !== "OTHER";
+  const isCategory = !!PROCUREMENT_CATEGORY[typeCode];
+  return isMethod || isCategory ? 2 : 0;
+}
+
 function parseJsonArray(v: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(v)) return v as Array<Record<string, unknown>>;
   if (typeof v === "string" && v.trim()) {
@@ -155,7 +184,7 @@ const NOTICE_INSERT_COLS = [
   "published_at", "published_precision", "deadline_at", "deadline_precision",
   "deadline_state", "deadline_type", "deadline_timezone", "timezone_source",
   "country_code", "country_codes", "buyer_id", "buyer_name_raw", "buyer_name_zh",
-  "procurement_type", "procurement_category", "platform_id",
+  "procurement_type", "procurement_category", "notice_kind", "platform_id",
   "amount_value", "amount_currency", "contacts", "industry_code",
   "registration_level", "is_opportunity", "lifecycle", "visibility", "entry_source",
   "first_fetched_at", "last_fetched_at",
@@ -166,6 +195,7 @@ const NOTICE_UPDATE_COLS = [
   "published_at", "deadline_at", "deadline_state", "deadline_type",
   "deadline_timezone", "timezone_source", "country_code", "country_codes",
   "buyer_id", "buyer_name_raw", "buyer_name_zh", "procurement_type",
+  "procurement_category", "notice_kind",
   "amount_value", "amount_currency", "contacts", "industry_code",
   "registration_level", "is_opportunity", "lifecycle", "visibility",
   "last_fetched_at",
@@ -177,6 +207,7 @@ function noticeValues(prepared: PreparedNotice, platformId: number): Record<stri
   const sourceUrl = String(c.get("source_url") ?? "").trim().slice(0, 1024);
   const titleOrig = String(c.get("title") ?? "").trim().slice(0, 500);
   const updatedAt = Number(c.get("updated_at")) || Math.floor(Date.now() / 1000);
+  const typeCode = String(c.get("notice_type_code") ?? "").trim().toUpperCase();
   return {
     source_notice_id: sourceNoticeId,
     source_url: sourceUrl,
@@ -197,8 +228,9 @@ function noticeValues(prepared: PreparedNotice, platformId: number): Record<stri
     buyer_id: c.get("buyer_id") ?? null,
     buyer_name_raw: c.get("buyer_name") ?? null,
     buyer_name_zh: c.get("buyer_name_cn") ?? null,
-    procurement_type: PROCUREMENT_TYPE[String(c.get("notice_type_code") ?? "").toUpperCase()] ?? 0,
-    procurement_category: 0,
+    procurement_type: PROCUREMENT_TYPE[typeCode] ?? 0,
+    procurement_category: PROCUREMENT_CATEGORY[typeCode] ?? 0,
+    notice_kind: noticeKindOf(typeCode),
     platform_id: platformId,
     amount_value: c.get("estimated_value") ?? null,
     amount_currency: c.get("currency_code") ?? null,
@@ -448,10 +480,9 @@ export async function backfillNoticeOnly(
 }
 
 /**
- * 按 id 增量写入服务表（原文 + 归一列）。
- * - 不可准入/无编号的行：若服务表已有行则删除（同 ghost 口径）；否则跳过
- * - 只更新 INGEST_OWNED_COLS，抽取/翻译列原样保留
- * - 过渡期同时双写 notice + notice_id_map，并返回新的 notice.id 供 Meili 同步
+ * 按 id 增量写入 notice（原文 + 归一列）。
+ * - 只写 notice + notice_id_map + 子表，不再写 notice_public
+ * - 不可准入/无编号的行：已映射的 notice 置 lifecycle=0
  */
 export async function ingestNoticeIds(
   pool: Pool,
@@ -479,7 +510,6 @@ export async function ingestNoticeIds(
   for (let i = 0; i < clean.length; i += BATCH) {
     const chunk = clean.slice(i, i + BATCH);
     const batch = await fetchPublicInputRows(pool, chunk);
-    const rows: unknown[][] = [];
     const prepared: PreparedNotice[] = [];
     const rejected: number[] = [];
 
@@ -491,28 +521,15 @@ export async function ingestNoticeIds(
       }
       const byCol = new Map<string, unknown>();
       PUBLIC_COLS.forEach((col, idx) => byCol.set(col, built[idx]));
-      rows.push([byCol.get("notice_pk"), ...INGEST_OWNED_COLS.map((col) => byCol.get(col) ?? null)]);
+      writtenIds.push(Number(r.id));
       prepared.push({ oldId: Number(r.id), byCol });
     }
 
-    if (rows.length > 0) {
-      await pool.query(buildIngestUpsertSql(rows.length), rows.flat());
-      writtenIds.push(...rows.map((row) => Number(row[0])));
-    }
-
-    // 过渡期双写 notice；云上仍读 notice_public，两边都保留
     noticeIds.push(...await upsertNoticeRows(pool, prepared, channels));
 
     if (rejected.length > 0) {
-      const ph = rejected.map(() => "?").join(",");
-      const [res] = await pool.query(
-        `DELETE FROM notice_public WHERE notice_pk IN (${ph})`,
-        rejected,
-      );
-      if (Number((res as { affectedRows?: number }).affectedRows ?? 0) > 0) {
-        deletedIds.push(...rejected);
-        deletedNoticeIds.push(...await deactivateNotices(pool, rejected));
-      }
+      deletedIds.push(...rejected);
+      deletedNoticeIds.push(...await deactivateNotices(pool, rejected));
     }
   }
 
