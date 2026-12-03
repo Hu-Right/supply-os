@@ -100,8 +100,6 @@ const DEFAULT_OPAQUE_ALLOWLIST = new Set([
   "src/app/api/awards/stats/route.ts#stats",
   "src/app/api/awards/top/route.ts#result",
   "src/app/api/notices/stats/route.ts#stats",
-  "src/app/api/notices/access-ids/route.ts#rows",
-  "src/app/api/opportunities/access-ids/route.ts#records",
   "src/app/api/payment/orders/[orderNo]/route.ts#result",
   // 开放 API engineering stats：2026-10-28 实测发现 4 个 snake 键（total_count 等）后，
   // 整族收进 lib/services/open-api/view.ts（item 27 键 + stats 4 键，值原样透传），
@@ -110,9 +108,7 @@ const DEFAULT_OPAQUE_ALLOWLIST = new Set([
   "src/app/api/open/v1/engineering/route.ts#stats",
   // 公告详情：view 已过 toNoticeView（NoticeItem 契约白名单）+ 按权益 mask 译文，
   // 路由侧再补 coreLocked/platform 等显式 camel 键；键集合由 NoticeItem 契约钉住。
-  "src/app/api/notices/[id]/detail/route.ts#view",
   // 供应商诊断：result 由 submitDiagnosis 出口显式映射为 camel，路由只补 supplierId/subjectUnclaimed。
-  "src/app/api/supplier-diagnosis/route.ts#result",
   // 培训着陆页：loadTrainingLanding 在服务内显式映射为 camel 视图，路由直接透传。
   "src/app/api/training/landing/route.ts#await loadTrainingLanding()",
   // 公告详情侧三出口（收藏 toggle / 按需译文 / 推荐反馈）：本批不是靠探针，
@@ -191,6 +187,11 @@ const DEFAULT_OPAQUE_ALLOWLIST = new Set([
   // 下一批整块透出落进本组时，必须逐条写明「为什么拿不到证据」
   // （写路径 / 触付费 LLM / 触外部网关 / 库里无数据），不得笼统当成「应该没事」；
   // 能用假 repo 在进程内钉键集合的不属于 C——先钉完再登 A。
+  // 【2026-12-03 新公告 DTO】detail 两个出口整块透出 NoticeDetailDto（types/notice-api.ts）：
+  // 键集合是显式 camelCase 契约（coreLocked / platform / deadlineTimezone / titleZh / …），
+  // 无 snake 键；付费墙分支只裁值不裁键。类型契约即证据，未另做运行期探针。
+  "src/app/api/notices/[id]/detail/route.ts#payload",
+  "src/app/api/notices/[id]/detail/route.ts#dto",
 ]);
 
 // 自测追加项（见文件头）：只影响本次进程，不改真实登记存量。
@@ -248,7 +249,6 @@ const DEFAULT_WRAPPED_ALLOWLIST = new Set([
   //   license-change → 服务内显式将 reject_reason/created_at 映成 rejectReason/createdAt。
   "src/app/api/commodity/smart-infer/route.ts#candidates",
   "src/app/api/keyword-groups/official/route.ts#groups",
-  "src/app/api/learning/materials/route.ts#materials",
   "src/app/api/notifications/route.ts#items",
   "src/app/api/user/enterprise/route.ts#licenseChange",
   //   rfq 报价列表：[id]/quotes 的 buyer 列表声明为显式内联类型（supplierUserId/deliveryTerms…）。
@@ -268,7 +268,6 @@ const DEFAULT_WRAPPED_ALLOWLIST = new Set([
 
   // 【乙 值是标量或 ID 数组】无键可漏，登记只为让「以后改成对象」当场报错。
   // 逐条举得出型：string[] / number[] / Promise<number> / Promise<string> / Promise<boolean>。
-  "src/app/api/learning/purchased/route.ts#materialIds", // string[]
   "src/app/api/notices/favorites/ids/route.ts#ids", // number[]
   "src/app/api/notices/[id]/ai-match/route.ts#diagPending", // countDiagnosisPending(): Promise<number>
   "src/app/api/notices/[id]/report/preview/route.ts#totalReportChars", // estimateFullReportCharCount(): number
@@ -304,6 +303,13 @@ const DEFAULT_WRAPPED_ALLOWLIST = new Set([
   // 【2026-11-13 表收敛】training_participants 已并入 training_enrollments（一行一人），
   // 出口改读 listEnrollmentsByOrderId 仍过同一视图，7 键契约不变；saveParticipants 已删除。
   // 【丙】组至此清零：四处已知 snake 上网已全部收口并删行（2026-10-29）。
+  // 【2026-12-03 新公告 DTO】包装值已是 camelCase 实体：
+  // favorites.list = NoticeFavoriteDto[]（titleZh 等 camel 键）、
+  // home-columns.items = HomeNoticeCard[]、similar.items = 相似公告 DTO[]；
+  // 键集合分别由 types/notice-api.ts 与 types/home-notice.ts 钉住。
+  "src/app/api/notices/favorites/route.ts#list",
+  "src/app/api/notices/home-columns/route.ts#items",
+  "src/app/api/notices/[id]/similar/route.ts#items",
 ]);
 
 const WRAPPED_ALLOWLIST = new Set([

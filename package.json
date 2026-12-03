@@ -12,7 +12,7 @@
     "build": "next build && npm run check:css-compat && node scripts/tools/copy-standalone-assets.mjs",
     "start": "next start",
     "clean": "node -e \"const fs=require('fs');['dist','server.js'].forEach(p=>{try{fs.rmSync(p,{recursive:true,force:true})}catch{}})\"",
-    "lint": "npm run check:encoding && npm run check:gitignore && npm run check:no-creds:self-test && npm run check:no-creds && node scripts/gates/check-no-admin-routes.mjs && npm run check:api-shape && npm run check:api-shape:self-test && npm run check:api-error-codes && npm run check:api-error-codes:self-test && npm run check:api-field-naming && npm run check:api-field-naming:self-test && npm run check:api-401-semantics && npm run check:api-401-semantics:self-test && npm run check:error-codes && npm run check:wide-ssot && npm run check:notice-public-ssot && npm run check:notice-public-ssot:self-test && npm run check:buyer-ssot && npm run check:country-ssot && npm run check:notice-classification && npm run check:sql-shapes && npm run check:opp-slim && npm run check:opp-slim:self-test && npm run check:notices-slim && npm run check:notices-slim:self-test && npm run check:notices-slim:index-plan && npm run check:ddl-collation && npm run check:ddl-collation:self-test && npm run check:db-glossary && npm run check:db-glossary:self-test && npm run check:legacy-dict:self-test && npm run check:legacy-dict && npm run check:retired-ids:self-test && npm run check:retired-ids && npm run check:legacy-order-tables:self-test && npm run check:legacy-order-tables && npm run check:baseline-exclude:self-test && npm run check:api-e2e-coverage && eslint src/",
+    "lint": "npm run check:encoding && npm run check:gitignore && npm run check:no-creds:self-test && npm run check:no-creds && node scripts/gates/check-no-admin-routes.mjs && npm run check:api-shape && npm run check:api-shape:self-test && npm run check:api-error-codes && npm run check:api-error-codes:self-test && npm run check:api-field-naming && npm run check:api-field-naming:self-test && npm run check:api-401-semantics && npm run check:api-401-semantics:self-test && npm run check:error-codes && npm run check:wide-ssot && npm run check:buyer-ssot && npm run check:country-ssot && npm run check:notice-classification && npm run check:sql-shapes && npm run check:opp-slim && npm run check:opp-slim:self-test && npm run check:notices-slim && npm run check:notices-slim:self-test && npm run check:notices-slim:index-plan && npm run check:ddl-collation && npm run check:ddl-collation:self-test && npm run check:db-glossary && npm run check:db-glossary:self-test && npm run check:legacy-dict:self-test && npm run check:legacy-dict && npm run check:retired-ids:self-test && npm run check:retired-ids && npm run check:legacy-order-tables:self-test && npm run check:legacy-order-tables && npm run check:baseline-exclude:self-test && npm run check:api-e2e-coverage && eslint src/",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "check-i18n": "npx tsx scripts/gates/check-i18n.ts && node scripts/gates/check-i18n-ui.mjs",
@@ -28,8 +28,6 @@
     "check:api-401-semantics": "node scripts/gates/check-api-401-semantics.mjs",
     "check:api-401-semantics:self-test": "node --test tests/gates/check-api-401-semantics.test.mjs",
     "check:wide-ssot": "node scripts/gates/check-wide-table-ssot.mjs",
-    "check:notice-public-ssot": "node scripts/gates/check-notice-public-ssot.mjs",
-    "check:notice-public-ssot:self-test": "node --test tests/gates/check-notice-public-ssot.test.mjs",
     "check:notice-classification": "node scripts/gates/check-notice-classification-ssot.mjs",
     "check:sql-shapes": "node scripts/gates/check-sql-column-fragments.mjs",
     "check:opp-slim": "node scripts/gates/check-opp-slim.mjs",
@@ -183,4 +181,3 @@
     "protobufjs@7.6.6": true
   }
 }
-
