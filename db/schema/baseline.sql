@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 167 张，导出 154 张，排除 13 张。
+--           源库共 168 张，导出 154 张，排除 14 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -1018,7 +1018,8 @@ CREATE TABLE `notice` (
   KEY `idx_opportunity` (`opportunity_id`),
   KEY `idx_notice_opportunity` (`is_opportunity`,`deadline_at`),
   KEY `idx_first_fetched` (`first_fetched_at`),
-  KEY `idx_source_notice` (`source_notice_id`)
+  KEY `idx_source_notice` (`source_notice_id`),
+  KEY `idx_lifecycle_country_deadline` (`lifecycle`,`country_code`,`deadline_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告主表：只存“现在是什么”；历史与多值进子表';
 
 -- ── notice_access_grants ──
