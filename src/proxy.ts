@@ -8,7 +8,8 @@
  *                 请求头（Server Component 只能读请求头）；
  *              2) 公告详情页的存在性判定前移：页面正文是流式输出的，等 page 里
  *                 await 完再 notFound()，200 已经随 shell 发出去了（软 404）。
- *                 这里先查一次 notice_public 主键，不存在直接 rewrite 到 /404 并带 404 状态码。
+ *                 这里先查一次 notice 主键（2026-12-03 起与 SEO 页同一 id 语义 =
+ *                 `notice.id`），不存在直接 rewrite 到 /404 并带 404 状态码。
  *
  *              查询带 10 分钟内存缓存 + 200ms 超时：DB 异常时一律放行（宁可退回软 404，
  *              也不能让公告页整体不可用）。
@@ -31,7 +32,7 @@ async function noticeExists(id: number): Promise<boolean | null> {
 
   try {
     const result = (await Promise.race([
-      getPool().query("SELECT 1 AS ok FROM notice_public WHERE notice_pk = ? LIMIT 1", [id]),
+      getPool().query("SELECT 1 AS ok FROM notice WHERE id = ? LIMIT 1", [id]),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("notice-exists-timeout")), 200),
       ),

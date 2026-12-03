@@ -16,7 +16,6 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db/pool";
-import { ACTIVE_NOTICE_WHERE } from "@/lib/utils/notice-expired";
 import {
   getNoticeCountries,
   getCountrySnapshot,
@@ -75,16 +74,23 @@ export async function fetchCountryNotices(
   const snapshot = getCountrySnapshot();
   const forms = snapshot ? expandCountryAliases(country, snapshot) : [country];
   const safeLimit = Math.min(Math.max(limit, 1), 50);
-  const placeholders = forms.map(() => "?").join(", ");
-  // 排序用 id 而非 update_time：大国的 update_time 排序需要 filesort（实测 Brazil 53s），
-  // id 是入库时间派生值，倒序扫主键 + country 过滤实测 142ms，语义仍是「最新公告」。
+  const codeForms = forms
+    .map((f) => String(f).trim().toUpperCase())
+    .filter((f) => /^[A-Z]{2}$/.test(f));
+  if (codeForms.length === 0) return [];
+  const placeholders = codeForms.map(() => "?").join(", ");
   const [rows] = await db.query(
-    `SELECT n.id, n.title, n.agency, n.country, n.notice_type, n.deadline_sec, n.published_date
-       FROM bid_notices n
-      WHERE ${ACTIVE_NOTICE_WHERE} AND n.country IN (${placeholders})
+    `SELECT n.id, n.title_orig AS title, n.buyer_name_raw AS agency,
+            n.country_code AS country, n.procurement_type AS notice_type,
+            n.deadline_at AS deadline_sec,
+            DATE_FORMAT(FROM_UNIXTIME(NULLIF(n.published_at, 0)), '%Y-%m-%d') AS published_date
+       FROM notice n
+      WHERE n.lifecycle = 1
+        AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())
+        AND n.country_code IN (${placeholders})
       ORDER BY n.id DESC
       LIMIT ${safeLimit}`,
-    forms,
+    codeForms,
   );
   return rows as CountryNoticeRow[];
 }

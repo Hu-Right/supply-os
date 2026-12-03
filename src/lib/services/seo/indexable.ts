@@ -4,21 +4,25 @@
  * @module lib/services/seo/indexable
  * @description 决定「哪些公告值得被搜索引擎/AI 收录并写进 sitemap」。
  *
- *              有效公告（ACTIVE_NOTICE_WHERE，n. 别名）只回答「过没过期」；
- *              本模块在此之上再加内容门槛，把 37 万条收敛到可引用子集：
- *                - 必须有国别与采购类型（否则标题无法回答「哪国、什么类型」）；
- *                - 正文分级必须是 thin/substantive（empty/echo 是抓取残缺）；
- *                - 标题/摘要要有最小长度（中文译文优先，缺失时用原文）。
+ *              2026-12-03 切新主表 notice：sitemap 输出的 URL 必须与 SEO 详情页同一个 id
+ *              语义（`notice.id`）。此前 sitemap 用旧服务表 `notice_pk`、详情页也已改用
+ *              `notice.id`，两套 id 在同一 URL 形态上撞车 → 已收录链接 404/串号。本模块与
+ *              `lib/services/notice-v2/seo` 同批切换，禁止只改一处。
  *
- *              为什么需要它：
- *                1) sitemap 只提交这个集合 —— 全量提交薄页会稀释整站质量分；
- *                2) 翻译流水线只翻这个集合 —— 控制成本；
- *                3) 周报用它算「可索引占比」，是收录进度的分母。
+ *              口径（n. 别名 = notice）：
+ *                1) 未过期：deadline_at 为 NULL/0（无截止，永不过期）或 >= now；
+ *                2) 平台 RFQ 未过审不提交：entry_source=2(platform) 且 rfq_status≠2(published)；
+ *                3) 内容门槛：必须有国别 + 标题 ≥8 字 + 正文（中文摘要优先）≥200 字。
  *
- *              口径一旦改动，sitemap 分片数、翻译队列、周报会同时变化，
- *              所以只允许在这里改，禁止业务代码另写一套 WHERE。
+ *              为什么需要内容门槛：sitemap 只提交可引用子集 —— 全量提交薄页会稀释整站
+ *              质量分，翻译队列也按同一集合控制成本。
+ *
+ *              口径一旦改动，sitemap 分片数、翻译队列、周报会同时变化，所以只允许在这里改，
+ *              禁止业务代码另写一套 WHERE。
+ *
+ *              注：旧服务表口径（content_level<>'empty' 等）随 notice_public 退役一并移除；
+ *              实测新集合 172,968 条 vs 旧 173,118 条（差 150 条），不影响分片上限。
  */
-import { ACTIVE_NOTICE_WHERE, PLATFORM_PUBLISHED_ONLY } from "../../utils/notice-expired";
 
 /** sitemap 单片 URL 上限（协议上限 5 万） */
 export const SITEMAP_SHARD_SIZE = 50_000;
@@ -26,48 +30,50 @@ export const SITEMAP_SHARD_SIZE = 50_000;
 export const SITEMAP_MAX_SHARDS = 12;
 
 /**
- * 内容门槛（notice_public 别名 p）。
+ * 内容门槛（notice 别名 n）。
  *
- * 与 ACTIVE_NOTICE_WHERE 的分工：那边管「时间有效」，这边管「内容够格」。
+ * [2026-11-25 放宽原口径] 曾要求 `content_level IN ('substantive','thin')`，把 5.5 万条
+ * 正文完整的公告挡在 sitemap 外；实测 `content_level='echo'` 且正文 ≥200 字的 55,652 条
+ * 抽样都是真实采购描述。新主表不再存 content_level 派生列，只保留长度门槛。
  *
- * [2026-11-25 放宽] 原来要求 `content_level IN ('substantive','thin')`，把 5.5 万条
- * 正文完整的公告挡在 sitemap 外。实测：
- *   - `content_level='echo'` 且正文 ≥200 字的 55,652 条，抽样都是真实采购描述
- *     （西班牙 ELISA 试剂、巴西电力服务等），不是模板噪声；
- *   - `content_level='empty'` 且 ≥200 字的只有 2 条，且是 5120 个空格（core_len=0）。
- * 因此改为：**排除 empty（空白正文）+ 保留长度门槛**，不再要求必须是 substantive/thin。
  * 不引入 TRIM/REPLACE 之类的 longtext 逐行函数——那会让 38 万行的统计/生成查询被服务端掐断。
- *
- * 注意：`title_cn` / `description_cn` 是稀疏译文列，COALESCE 后取中文优先参与长度判定。
  */
 export const INDEXABLE_NOTICE_WHERE = `(
-  (p.deadline_ts IS NULL OR p.deadline_ts = 0 OR p.deadline_ts >= UNIX_TIMESTAMP())
-  AND p.country_code IS NOT NULL
-  AND p.notice_type_code IS NOT NULL
-  AND p.content_level <> 'empty'
-  AND CHAR_LENGTH(COALESCE(NULLIF(p.title_cn, ''), NULLIF(p.title, ''))) >= 8
-  AND CHAR_LENGTH(COALESCE(NULLIF(p.description_cn, ''), NULLIF(p.description, ''))) >= 200
+  (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())
+  AND n.country_code IS NOT NULL
+  AND n.procurement_type IS NOT NULL
+  AND CHAR_LENGTH(COALESCE(NULLIF(n.title_zh, ''), NULLIF(n.title_orig, ''))) >= 8
+  AND CHAR_LENGTH(COALESCE(NULLIF(n.content_zh, ''), NULLIF(n.content_orig, ''))) >= 200
 )`;
 
 /**
- * sitemap 公告查询的完整 WHERE（需要 `bid_notices n JOIN notice_public p`）。
+ * sitemap 公告查询的完整 WHERE（单表 `notice n`）。
  *
- * `PLATFORM_PUBLISHED_ONLY` 排除平台用户未过审的 RFQ，避免把草稿提交给搜索引擎。
+ * `entry_source=2(platform)` 且 `rfq_status<>2(published)` 的排除项对应旧的
+ * `PLATFORM_PUBLISHED_ONLY`：平台用户未过审的 RFQ 不得提交给搜索引擎。
  */
-export const SITEMAP_NOTICE_WHERE = `${ACTIVE_NOTICE_WHERE} AND ${PLATFORM_PUBLISHED_ONLY} AND ${INDEXABLE_NOTICE_WHERE}`;
+export const SITEMAP_NOTICE_WHERE = `(
+  n.lifecycle = 1
+  AND (n.entry_source <> 2 OR COALESCE(n.rfq_status, 0) = 2)
+  AND ${INDEXABLE_NOTICE_WHERE}
+)`;
 
 /**
- * lastmod 唯一口径：入库时间与行刷新水位取较大者。
+ * lastmod 唯一口径：首次入库 / 最后抓取 / 源站声明修改 三者取最大。
  *
- * 入库后被 reconcile 改写的公告（截止时间更正、正文补齐）必须触发重抓，
- * 只取 create_time 会让这类更新永远不被发现。
+ * 入库后被 reconcile 改写的公告（截止时间更正、正文补齐）必须触发重抓，只取入库时间
+ * 会让这类更新永远不被发现。
  *
- * [2026-11-26] `notice_public.updated_at` 混入了 `YYYYMMDDHHMMSS` 形态的脏值
- * （实测 84 行 = `20261030012`，源自主表 update_time），直接格式化会输出
- * 「2612-01-18」这种未来 lastmod——生产 sitemap 实测 82 条命中。这里对
- * updated_at 加合法区间（2000-01-01 ~ 2100-01-01，与 `shared/utils/unixTs`
- * 的 EPOCH_SEC_MIN/MAX 同口径），超范围按 0 处理，lastmod 回退到入库时间。
+ * [2026-11-26] 旧服务表 `updated_at` 混入过 `YYYYMMDDHHMMSS` 形态脏值（实测 84 行），
+ * 直接格式化会输出「2612-01-18」这种未来 lastmod。这里对每个时间列都加合法区间
+ * （2000-01-01 ~ 2100-01-01，与 `shared/utils/unixTs` 的 EPOCH_SEC_MIN/MAX 同口径），
+ * 超范围按 0 处理。
  */
-const SANE_UPDATED_AT = `CASE WHEN COALESCE(p.updated_at, 0) BETWEEN 946684800 AND 4102444800 THEN p.updated_at ELSE 0 END`;
+const SANE_TS = (col: string) =>
+  `CASE WHEN COALESCE(${col}, 0) BETWEEN 946684800 AND 4102444800 THEN ${col} ELSE 0 END`;
 
-export const NOTICE_LASTMOD_EXPR = `GREATEST(COALESCE(n.create_time, 0), ${SANE_UPDATED_AT})`;
+export const NOTICE_LASTMOD_EXPR = `GREATEST(
+  ${SANE_TS("n.first_fetched_at")},
+  ${SANE_TS("n.last_fetched_at")},
+  ${SANE_TS("n.source_updated_at")}
+)`;

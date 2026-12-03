@@ -93,9 +93,8 @@ async function currentDigest(pool: Pool): Promise<{ digest: string; maxId: numbe
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS total,
             COALESCE(MAX(n.id), 0) AS max_id,
-            COALESCE(MAX(p.updated_at), 0) AS max_updated
-       FROM bid_notices n
-       STRAIGHT_JOIN notice_public p ON p.notice_pk = n.id
+            COALESCE(MAX(${NOTICE_LASTMOD_EXPR}), 0) AS max_updated
+       FROM notice n
       WHERE ${SITEMAP_NOTICE_WHERE}`,
   );
   const row = rows[0] ?? {};
@@ -133,8 +132,7 @@ export async function buildSitemapSnapshots(
   for (let shard = 0; shard < SITEMAP_MAX_SHARDS; shard += 1) {
     const [rows] = await pool.query<NoticeRow[]>(
       `SELECT n.id AS id, ${NOTICE_LASTMOD_EXPR} AS lastmod
-         FROM bid_notices n
-         STRAIGHT_JOIN notice_public p ON p.notice_pk = n.id
+         FROM notice n
         WHERE ${SITEMAP_NOTICE_WHERE}
           AND n.id < ?
         ORDER BY n.id DESC
@@ -177,8 +175,7 @@ export async function renderLiveNoticeShard(pool: Pool, shard: number): Promise<
   try {
     const [rows] = await pool.query<NoticeRow[]>(
       `SELECT n.id AS id, ${NOTICE_LASTMOD_EXPR} AS lastmod
-         FROM bid_notices n
-         STRAIGHT_JOIN notice_public p ON p.notice_pk = n.id
+         FROM notice n
         WHERE ${SITEMAP_NOTICE_WHERE}
         ORDER BY n.id DESC
         LIMIT ? OFFSET ?`,

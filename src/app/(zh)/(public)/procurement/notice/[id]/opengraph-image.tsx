@@ -2,7 +2,7 @@
  * 中文公告分享卡（OG image，1200×630）
  *
  * 首次被社交平台抓取时按需渲染，之后按 revalidate 缓存；不为全量公告预生成。
- * 数据只读 notice_public 公开字段；摘要优先 share_summary，空则现场回退。
+ * 数据只读新主表 notice 公开字段（按 notice.id）；摘要由正文现场生成。
  */
 import { OG_SIZE, renderNoticeShareCard, renderOgFallback } from "@/lib/services/seo/notice-og";
 import { loadNoticeShareCard } from "@/lib/services/seo/notice-og-data";

@@ -9,9 +9,8 @@
  *              /procurement 的重复页）。
  *
  *              付费边界（SSR HTML 对爬虫与未登录用户可见，必须守住）：
- *              仅渲染公开字段集 —— 主路径读服务表 notice_public（单表零 JOIN），
+ *              仅渲染公开字段集 —— 主路径读新主表 notice（单表零 JOIN，id = notice.id），
  *              描述与搜索列表同口径截断 LEFT(description, 300) teaser；
- *              服务表未命中（已清退的过期行/未投影的新行）才回退主表。
  *              全文描述/联系人/文档档位内容只存在于解锁后的 API 路径。
  *
  *              无 generateStaticParams：12.7 万条按需生成（dynamicParams
@@ -22,6 +21,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContext } from "@/lib/db/context";
+import { findSeoNotice } from "@/lib/services/notice-v2/seo";
 import { absoluteUrl } from "@/lib/services/seo/site";
 import { pickDisplayTitle, pickDisplaySummary, pickMetaTitle } from "@/lib/services/notice-public/display";
 import { countryParam } from "@/lib/services/seo/country-slug";
@@ -84,11 +84,14 @@ interface NoticeSeoRow extends RowDataPacket {
 }
 
 /**
- * 只读服务表 notice_public（单表零 JOIN，无回退）：与列表卡片、预览/详情接口同源，
- * 主表归一前的原始列在服务表都有等价列，页面侧推导即可。
+ * 只读新主表 notice（id 语义 = `notice.id`）。
+ *
+ * 2026-12-03 切换：此前读服务表 notice_public 的 notice_pk，而列表/分享/详情 API 已改用
+ * `notice.id`，同一 URL 里两套 id 会 404 或串号；现在全链路统一到 `notice.id`，
+ * 与 sitemap 同步切换（两处必须同批改，否则已收录 URL 全部失效）。
  */
 async function fetchNotice(id: number): Promise<NoticeSeoRow | null> {
-  return (await getContext().notice.detailRepo.findSeoDetailFromPublic(id)) as NoticeSeoRow | null;
+  return (await findSeoNotice(getContext().dbPool, id)) as unknown as NoticeSeoRow | null;
 }
 
 /** 国别展示：服务表只有 ISO2 码，按中文名渲染 */
