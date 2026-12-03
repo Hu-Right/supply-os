@@ -10,7 +10,6 @@
  */
 import type { Pool } from "mysql2/promise";
 import type { ProjectRow } from "./projects";
-import { deletePublicRows } from "@/lib/services/notice-public/build";
 import { purgeNoticeSearch } from "@/lib/services/search-visibility/purge";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
@@ -168,8 +167,15 @@ export async function markProjectionClosed(db: Pool, noticePk: number, at: numbe
 export async function removeProjection(db: Pool, noticePk: number | null): Promise<void> {
   if (!noticePk) return;
   await db.query("DELETE FROM bid_notices WHERE id = ? AND entry_source = 'platform'", [noticePk]);
-  // 服务表是物化投影，删主表不会级联；撤回后若不清，公告列表仍能读到旧行
-  await deletePublicRows(db, [noticePk]);
+  // 新主表是唯一检索面：撤回后把对应 notice 停用（服务表已停写，不再有物化行要清）
+  const [mapped] = (await db.query(
+    "SELECT notice_id FROM notice_id_map WHERE old_notice_pk = ?",
+    [noticePk],
+  )) as unknown as [Array<{ notice_id: number }>, unknown];
+  const noticeId = Number(mapped[0]?.notice_id ?? 0);
+  if (noticeId > 0) {
+    await db.query("UPDATE notice SET lifecycle = 0 WHERE id = ?", [noticeId]);
+  }
   // 检索侧同步下架（索引文档 + 节点码倒排 + 缓存），不再有宽表行可删
   await purgeNoticeSearch(db, [noticePk]).catch((err: unknown) => {
     console.warn("[procurement] 搜索侧下架失败（继续）:", (err as Error).message);
