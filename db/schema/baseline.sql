@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 169 张，导出 156 张，排除 13 张。
+--           源库共 170 张，导出 157 张，排除 13 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -1916,6 +1916,16 @@ CREATE TABLE `platform_aliases` (
   KEY `idx_code` (`platform_code`),
   KEY `idx_host` (`host`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='来源/采购平台归一化';
+
+-- ── platform_host ──
+CREATE TABLE `platform_host` (
+  `host` varchar(120) NOT NULL COMMENT 'URL host（小写、去端口）',
+  `platform_id` smallint unsigned NOT NULL COMMENT 'platform.id',
+  `source` tinyint NOT NULL DEFAULT '1' COMMENT '来源：1=存量公告反推 2=平台 base_url 3=人工',
+  `created_at` bigint NOT NULL DEFAULT '0' COMMENT 'epoch 秒',
+  PRIMARY KEY (`host`),
+  KEY `idx_platform` (`platform_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台域名字典：source_url host → platform.id；写侧解析平台的唯一依据（查不到则拒收，不猜）';
 
 -- ── platform_notice_guard ──
 CREATE TABLE `platform_notice_guard` (
