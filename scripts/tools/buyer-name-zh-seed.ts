@@ -7,8 +7,8 @@
  *
  * 口径（对齐门户口径，勿改）：
  *  - 只写 buyer.name_zh（译名唯一落位列表；旧翻译字典已退役，见 glossary 门禁说明）。
- *  - 绝不手写服务表 notice_public：红线 N1 规定服务表内容只能由唯一写入者链路重建，
- *    中文名落库后请跑 scripts/tools/notice-public-rebuild-buyers.ts 刷 buyer_name_cn。
+ *  - 绝不手写服务表 notice_public：红线 N1 规定服务表内容只能由唯一写入者链路重建。
+ *    （2026-12-03 起服务表逐步退役，中文名由新主表 notice.buyer_name_zh 承载，本脚本不再附带刷服务表步骤。）
  *  - 只填空值，不覆盖已有 name_zh（幂等：重复跑安全；库里已被人工改过的值以库为准）。
  *  - 双钥匙定位：id 命中且原名（空白归一后）一致才写；id 命中但原名实指不同 = ID 漂移，
  *    一律不自动写、只在报告里列出，交人工判读（机构归一化须逐条人工确认，不得脚本批量定名）。
@@ -117,7 +117,7 @@ try {
         WHERE b.name_zh IS NULL OR b.name_zh=''`,
     );
     console.log(`[seed] 已写 buyer.name_zh：id 口径 ${b1.affectedRows} 行 · 名称口径 ${b2.affectedRows} 行`);
-    console.log("[seed] 服务表未动。刷新 buyer_name_cn 请跑：npx tsx scripts/tools/notice-public-rebuild-buyers.ts");
+    console.log("[seed] 服务表未动（服务表退役中，无需再刷 buyer_name_cn）。");
   } else {
     console.log("[seed] DRY：加 --apply 才写 buyer.name_zh（本脚本不碰服务表）");
   }
