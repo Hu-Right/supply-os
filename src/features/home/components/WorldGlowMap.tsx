@@ -15,7 +15,6 @@
  *               - 画布按视口懒加载，世界地图 GeoJSON 模块级缓存，只取一次。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { getCountryDisplayName, initCountryNames } from "@/shared/data/countryNames";
 import { MARKET_ANCHORS } from "../data/market-anchors";
@@ -35,36 +34,12 @@ interface WorldGeo {
   features: GeoFeature[];
 }
 
-export interface Dot {
+interface Dot {
   x: number;
   y: number;
   name: string;
-  /** ISO2 码：点击跳转 `/procurement?country=<iso>` 用（列表按 country_code 过滤） */
-  iso: string;
   count: number;
   pct: number;
-}
-
-/** 命中半径（像素）：悬停气泡与点击共用同一套判定 */
-const DOT_HIT_RADIUS = 12;
-
-/** 找出离鼠标最近的可见数据点；超出命中半径返回 null（点海洋不触发） */
-export function findNearestDot(
-  dots: readonly Dot[],
-  mx: number,
-  my: number,
-  maxDistance = DOT_HIT_RADIUS,
-): Dot | null {
-  let best: Dot | null = null;
-  let bestDistance = maxDistance;
-  for (const d of dots) {
-    const dist = Math.hypot(d.x - mx, d.y - my);
-    if (dist < bestDistance) {
-      bestDistance = dist;
-      best = d;
-    }
-  }
-  return best;
 }
 
 interface LabelAnchor {
@@ -377,7 +352,7 @@ function drawChart(opts: {
     const name = getCountryDisplayName(c.country, locale);
     const pct = (c.count / total) * 100;
     for (const [lng, lat] of points) {
-      dots.push({ x: px(lng), y: py(lat), name, iso: feature.iso, count: c.count, pct });
+      dots.push({ x: px(lng), y: py(lat), name, count: c.count, pct });
     }
     const anchor = MARKET_ANCHORS[feature.iso];
     labels.push({
@@ -448,7 +423,6 @@ function drawChart(opts: {
 
 export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
   const { t, locale } = useLocale();
-  const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const geoRef = useRef<WorldGeo | null>(null);
@@ -517,32 +491,30 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
     const dots = dotsRef.current;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!dots.length || !rect) return;
-    const best = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
+    const mx = event.clientX - rect.left;
+    const my = event.clientY - rect.top;
+    let best: Dot | null = null;
+    let bestDistance = 12;
+    for (const d of dots) {
+      const dist = Math.hypot(d.x - mx, d.y - my);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        best = d;
+      }
+    }
     setTip(best ? { x: best.x, y: best.y, name: best.name, count: best.count, pct: best.pct } : null);
   }, []);
-
-  /** 点中国家 → 进该国公告列表（列表按 country_code 过滤，必须传 ISO2） */
-  const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    const dots = dotsRef.current;
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!dots.length || !rect) return;
-    const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
-    if (!hit?.iso) return;
-    setTip(null);
-    router.push(`/procurement?country=${encodeURIComponent(hit.iso)}`);
-  }, [router]);
 
   const total = useMemo(() => countries.reduce((s, c) => s + c.count, 0), [countries]);
 
   return (
     <div
       ref={wrapRef}
-      className="relative h-[420px] w-full cursor-pointer sm:h-[520px] lg:h-[600px]"
+      className="relative h-[420px] w-full sm:h-[520px] lg:h-[600px]"
       data-testid="world-glow-map"
       role="img"
       aria-label={t("homeWorldMapAria", { countries: countries.length, total })}
       onMouseMove={onMove}
-      onClick={onClick}
       onMouseLeave={() => setTip(null)}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
