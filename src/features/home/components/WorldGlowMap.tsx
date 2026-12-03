@@ -34,12 +34,36 @@ interface WorldGeo {
   features: GeoFeature[];
 }
 
-interface Dot {
+export interface Dot {
   x: number;
   y: number;
   name: string;
+  /** ISO2 码：点击高亮时用于定位国家多边形 */
+  iso: string;
   count: number;
   pct: number;
+}
+
+/** 命中半径（像素）：悬停气泡与点击选中共用同一套判定 */
+const DOT_HIT_RADIUS = 12;
+
+/** 找出离鼠标最近的可见数据点；超出命中半径返回 null（点海洋不选中） */
+export function findNearestDot(
+  dots: readonly Dot[],
+  mx: number,
+  my: number,
+  maxDistance = DOT_HIT_RADIUS,
+): Dot | null {
+  let best: Dot | null = null;
+  let bestDistance = maxDistance;
+  for (const d of dots) {
+    const dist = Math.hypot(d.x - mx, d.y - my);
+    if (dist < bestDistance) {
+      bestDistance = dist;
+      best = d;
+    }
+  }
+  return best;
 }
 
 interface LabelAnchor {
@@ -279,8 +303,10 @@ function drawChart(opts: {
   locale: string;
   width: number;
   height: number;
+  /** 点中选中的国家（ISO2）：该多边形高亮，其余保持原样 */
+  selectedIso?: string | null;
 }): Dot[] {
-  const { canvas, geo, countries, locale, width, height } = opts;
+  const { canvas, geo, countries, locale, width, height, selectedIso } = opts;
   const ctx = canvas.getContext("2d");
   if (!ctx) return [];
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -316,7 +342,7 @@ function drawChart(opts: {
   const px = (lng: number) => ox + mercX(lng) * scale;
   const py = (lat: number) => oy + mercY(lat) * scale;
 
-  // 陆地
+  // 陆地（选中国高亮：更深的填充 + 描边，其余保持中性浅灰）
   for (const f of geo.features) {
     const path = new Path2D();
     for (const ring of f.rings) {
@@ -326,10 +352,11 @@ function drawChart(opts: {
       });
       path.closePath();
     }
-    ctx.fillStyle = "#ececec";
+    const selected = Boolean(selectedIso) && f.iso === selectedIso;
+    ctx.fillStyle = selected ? "rgba(15,118,110,0.18)" : "#ececec";
     ctx.fill(path, "evenodd");
-    ctx.strokeStyle = "rgba(120,120,120,.30)";
-    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = selected ? "rgba(15,118,110,0.85)" : "rgba(120,120,120,.30)";
+    ctx.lineWidth = selected ? 1.2 : 0.5;
     ctx.stroke(path);
   }
 
@@ -352,7 +379,7 @@ function drawChart(opts: {
     const name = getCountryDisplayName(c.country, locale);
     const pct = (c.count / total) * 100;
     for (const [lng, lat] of points) {
-      dots.push({ x: px(lng), y: py(lat), name, count: c.count, pct });
+      dots.push({ x: px(lng), y: py(lat), name, iso: feature.iso, count: c.count, pct });
     }
     const anchor = MARKET_ANCHORS[feature.iso];
     labels.push({
@@ -432,6 +459,8 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tip, setTip] = useState<{ x: number; y: number; name: string; count: number; pct: number } | null>(null);
+  /** 点中选中的国家：高亮其多边形，并把同一份气泡固定显示 */
+  const [selected, setSelected] = useState<Dot | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -484,38 +513,47 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
     const canvas = canvasRef.current;
     const geo = geoRef.current;
     if (!ready || !canvas || !geo || !size.w || !size.h) return;
-    dotsRef.current = drawChart({ canvas, geo, countries, locale, width: size.w, height: size.h });
-  }, [ready, size, countries, locale]);
+    dotsRef.current = drawChart({
+      canvas, geo, countries, locale,
+      width: size.w, height: size.h,
+      selectedIso: selected?.iso ?? null,
+    });
+  }, [ready, size, countries, locale, selected?.iso]);
 
   const onMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const dots = dotsRef.current;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!dots.length || !rect) return;
-    const mx = event.clientX - rect.left;
-    const my = event.clientY - rect.top;
-    let best: Dot | null = null;
-    let bestDistance = 12;
-    for (const d of dots) {
-      const dist = Math.hypot(d.x - mx, d.y - my);
-      if (dist < bestDistance) {
-        bestDistance = dist;
-        best = d;
-      }
-    }
-    setTip(best ? { x: best.x, y: best.y, name: best.name, count: best.count, pct: best.pct } : null);
+    const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
+    setTip(hit);
   }, []);
+
+  /** 点中：高亮该国 + 固定同一份气泡；点空白清除选中 */
+  const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const dots = dotsRef.current;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!dots.length || !rect) return;
+    const hit = findNearestDot(dots, event.clientX - rect.left, event.clientY - rect.top);
+    setSelected(hit);
+    setTip(hit);
+  }, []);
+
+  const onLeave = useCallback(() => {
+    setTip(selected);
+  }, [selected]);
 
   const total = useMemo(() => countries.reduce((s, c) => s + c.count, 0), [countries]);
 
   return (
     <div
       ref={wrapRef}
-      className="relative h-[420px] w-full sm:h-[520px] lg:h-[600px]"
+      className="relative h-[420px] w-full cursor-pointer sm:h-[520px] lg:h-[600px]"
       data-testid="world-glow-map"
       role="img"
       aria-label={t("homeWorldMapAria", { countries: countries.length, total })}
       onMouseMove={onMove}
-      onMouseLeave={() => setTip(null)}
+      onClick={onClick}
+      onMouseLeave={onLeave}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
