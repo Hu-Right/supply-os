@@ -37,7 +37,6 @@ import {
 export async function selectChangedNoticeIds(pool: Pool): Promise<number[]> {
   const [rows] = await pool.query(`
     SELECT n.id FROM bid_notices n
-    JOIN notice_public p ON p.notice_pk = n.id
     LEFT JOIN notice_id_map m ON m.old_notice_pk = n.id
     LEFT JOIN notice nt ON nt.id = m.notice_id
      WHERE n.notice_id IS NOT NULL AND n.notice_id <> ''
@@ -50,6 +49,58 @@ export async function selectChangedNoticeIds(pool: Pool): Promise<number[]> {
        )
      ORDER BY n.id`);
   return (rows as RowDataPacket[]).map((r) => Number(r.id));
+}
+
+/** 水位键：记录已处理到的最大 bid_notices.id（新行按 id 递增，前缀即已处理） */
+const WATERMARK_KEY = "notice_ingest";
+
+/**
+ * 增量选行（秒级）：不再整表反连接。
+ *
+ * 三个条件取并集，全部走索引：
+ *  - `id > 水位`：新抓取的行（主键范围扫描）；
+ *  - `update_time` 近 lookback 秒：重新抓取导致的更新（idx_update_time）；
+ *  - `create_time` 近 lookback 秒：源库回填的旧 id 行（idx_create_time）。
+ *
+ * 顺序按 id、带上限：截断时只处理前缀，水位推进到「已处理的最大 id」仍然安全。
+ */
+export async function selectIncrementalNoticeIds(
+  pool: Pool,
+  opts: { lookbackSec?: number; limit?: number } = {},
+): Promise<number[]> {
+  const lookback = opts.lookbackSec ?? 3600;
+  const limit = opts.limit ?? 5000;
+  const [wmRows] = await pool.query(
+    `SELECT id_wm FROM sync_watermark WHERE table_name = ?`,
+    [WATERMARK_KEY],
+  );
+  const idWm = Number((wmRows as RowDataPacket[])[0]?.id_wm ?? 0);
+  const [rows] = await pool.query(
+    `SELECT n.id FROM bid_notices n
+      WHERE n.notice_id IS NOT NULL AND n.notice_id <> ''
+        AND ${PUBLIC_ADMIT_SQL}
+        AND (
+             n.id > ?
+          OR (n.update_time BETWEEN 946684800 AND 4102444800
+              AND n.update_time > UNIX_TIMESTAMP() - ?)
+          OR n.create_time > UNIX_TIMESTAMP() - ?
+        )
+      ORDER BY n.id LIMIT ?`,
+    [idWm, lookback, lookback, limit],
+  );
+  return (rows as RowDataPacket[]).map((r) => Number(r.id));
+}
+
+/** 写回水位：只前进不后退（多轮并发时取最大） */
+export async function saveNoticeIdWatermark(pool: Pool, processedIds: readonly number[]): Promise<void> {
+  if (processedIds.length === 0) return;
+  const maxId = processedIds.reduce((m, id) => (id > m ? id : m), 0);
+  if (maxId <= 0) return;
+  await pool.query(
+    `INSERT INTO sync_watermark (table_name, id_wm) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE id_wm = GREATEST(id_wm, VALUES(id_wm))`,
+    [WATERMARK_KEY, maxId],
+  );
 }
 
 const BATCH = 500;

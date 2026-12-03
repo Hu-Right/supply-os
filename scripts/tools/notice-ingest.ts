@@ -22,7 +22,8 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, "");
 }
 
-const { ingestNoticeIds, selectChangedNoticeIds } = await import("../../src/lib/services/notice-public/ingest");
+const { ingestNoticeIds, selectChangedNoticeIds, selectIncrementalNoticeIds, saveNoticeIdWatermark } =
+  await import("../../src/lib/services/notice-public/ingest");
 const { initMeilisearch, syncNoticeIds } = await import("../../src/lib/services/meilisearch/index");
 
 const pool = mysql.createPool({
@@ -36,7 +37,17 @@ const pool = mysql.createPool({
   enableKeepAlive: true,
 });
 
-const ids = (await selectChangedNoticeIds(pool)).slice(0, LIMIT);
+const BACKFILL = process.argv.includes("--backfill");
+if (!BACKFILL) {
+  // 首次运行：水位初始化为当前最大 id，只处理之后的新行（存量缺口用 --backfill 补）
+  await pool.query(
+    `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
+     SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
+  );
+}
+const ids = BACKFILL
+  ? (await selectChangedNoticeIds(pool)).slice(0, LIMIT)
+  : await selectIncrementalNoticeIds(pool, { limit: LIMIT });
 console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
 if (ids.length === 0 || DRY) {
   await pool.end();
@@ -92,6 +103,7 @@ const result = await ingestNoticeIds(pool, ids, channels);
 console.log(
   `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );
+if (!BACKFILL) await saveNoticeIdWatermark(pool, ids);
 
 if (process.env.MEILI_ENABLED !== "off" && result.noticeIds.length + result.deletedNoticeIds.length > 0) {
   try {
