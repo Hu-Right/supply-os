@@ -23,7 +23,7 @@ export class NoticeFavoriteRepo {
   /** 公告是否存在（收藏前校验，防孤儿收藏行） */
   async noticeExists(noticeId: number): Promise<boolean> {
     const [rows] = await this.pool.query(
-      "SELECT 1 AS x FROM bid_notices WHERE id = ? LIMIT 1",
+      "SELECT 1 AS x FROM notice WHERE id = ? LIMIT 1",
       [noticeId],
     );
     return (rows as RowDataPacket[]).length > 0;
@@ -55,9 +55,10 @@ export class NoticeFavoriteRepo {
   }
 
   /**
-   * 我的收藏分页（按收藏时间倒序）——只出有序 notice_pk 列表 + 总数。
-   * INNER JOIN 服务投影表 notice_public 自然过滤掉已下架/未发布收藏；
-   * 字段水合统一交由 search-orchestrator 的 fetchDetailsByIds + formatItems（与主列表同一条尾）。
+   * 我的收藏分页（按收藏时间倒序）——只出有序 `notice.id` 列表 + 总数。
+   *
+   * 2026-12-03 切新主表：`notice_favorites.notice_id` 已按 notice_id_map 一次性换算成
+   * `notice.id`（旧行），新写入本来就用新 id；JOIN notice 同时过滤已下架/已定标收藏。
    */
   async listFavorites(
     userId: number,
@@ -65,7 +66,7 @@ export class NoticeFavoriteRepo {
     offset: number,
   ): Promise<{ total: number; ids: number[] }> {
     const base = `FROM notice_favorites f
-       JOIN notice_public p ON p.notice_pk = f.notice_id
+       JOIN notice n ON n.id = f.notice_id AND n.lifecycle = 1
        WHERE f.user_id = ?`;
     const [countRows] = await this.pool.query(
       `SELECT COUNT(*) AS total ${base}`,

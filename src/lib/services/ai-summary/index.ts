@@ -31,23 +31,28 @@ export interface AiSummaryResult {
   outputTokens: number | null;
 }
 
-/** 公告分析所需字段（从主表获取） */
+/** 公告分析所需字段（新主表 notice + notice_doc） */
 async function fetchNoticeForPrompt(pool: Pool, noticeId: number): Promise<RowDataPacket | null> {
   const [rows] = await pool.query(
-    `SELECT n.id, n.title, n.notice_type, n.agency, n.country, n.deadline,
-            n.estimated_value, n.description, n.documents
-     FROM bid_notices n WHERE n.id = ? LIMIT 1`,
+    `SELECT n.id, n.title_orig AS title, n.procurement_type AS notice_type,
+            n.buyer_name_raw AS agency, n.country_code AS country,
+            DATE_FORMAT(FROM_UNIXTIME(NULLIF(n.deadline_at, 0)), '%Y-%m-%d') AS deadline,
+            CONCAT_WS(' ', n.amount_value, n.amount_currency) AS estimated_value,
+            n.content_orig AS description,
+            (SELECT JSON_ARRAYAGG(JSON_OBJECT('name', d.name, 'url', d.source_url))
+               FROM notice_doc d WHERE d.notice_id = n.id) AS documents
+       FROM notice n WHERE n.id = ? LIMIT 1`,
     [noticeId],
   );
   return (rows as RowDataPacket[])[0] ?? null;
 }
 
-/** 服务表补充字段：中文正文/采购方；资格条件改读 notice_requirement_items */
-async function enrichFromNoticePublic(pool: Pool, noticeId: number, notice: RowDataPacket): Promise<RowDataPacket> {
+/** 主表补充字段：中文正文/采购方原文；资格条件读 notice_requirement */
+async function enrichFromNotice(pool: Pool, noticeId: number, notice: RowDataPacket): Promise<RowDataPacket> {
   const [rows] = await pool.query(
-    `SELECT p.description_cn, p.buyer_name AS agency_full
-     FROM notice_public p
-     WHERE p.notice_pk = ?
+    `SELECT n.content_zh AS description_cn, n.buyer_name_raw AS agency_full
+     FROM notice n
+     WHERE n.id = ?
      LIMIT 1`,
     [noticeId],
   );
@@ -96,7 +101,7 @@ export async function getOrGenerateAiSummary(
 
   const noticeBase = await fetchNoticeForPrompt(pool, noticeId);
   if (!noticeBase) errNoticeNotFound();
-  const notice = await enrichFromNoticePublic(pool, noticeId, noticeBase);
+  const notice = await enrichFromNotice(pool, noticeId, noticeBase);
 
   // 附件文本提取（静默降级）
   const attachmentsText = await extractAttachmentsText(notice.documents).catch(() => "");
@@ -167,7 +172,7 @@ export async function* streamAiSummary(
 
   const noticeBase = await fetchNoticeForPrompt(pool, noticeId);
   if (!noticeBase) { yield JSON.stringify({ error: "NOTICE_NOT_FOUND" }); return; }
-  const notice = await enrichFromNoticePublic(pool, noticeId, noticeBase);
+  const notice = await enrichFromNotice(pool, noticeId, noticeBase);
 
   const attachmentsText = await extractAttachmentsText(notice.documents).catch(() => "");
   const supplier = await fetchSupplierProfile(pool, userId);

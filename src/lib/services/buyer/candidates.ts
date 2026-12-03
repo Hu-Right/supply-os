@@ -35,13 +35,13 @@ export async function syncBuyerCandidates(pool: Pool): Promise<number> {
             LEFT(LOWER(TRIM(x.raw_name)), 500),
             COUNT(*)
        FROM (
-         SELECT p.country_code, TRIM(n.agency_full) AS raw_name
-           FROM notice_public p JOIN bid_notices n ON n.id = p.notice_pk
-          WHERE p.buyer_id IS NULL AND n.agency_full IS NOT NULL AND TRIM(n.agency_full) <> ''
+         SELECT n.country_code, TRIM(n.buyer_name_raw) AS raw_name
+           FROM notice n
+          WHERE n.buyer_id IS NULL AND n.buyer_name_raw IS NOT NULL AND TRIM(n.buyer_name_raw) <> ''
          UNION ALL
-         SELECT p.country_code, TRIM(n.organization) AS raw_name
-           FROM notice_public p JOIN bid_notices n ON n.id = p.notice_pk
-          WHERE p.buyer_id IS NULL AND n.organization IS NOT NULL AND TRIM(n.organization) <> ''
+         SELECT n.country_code, TRIM(n.buyer_name_zh) AS raw_name
+           FROM notice n
+          WHERE n.buyer_id IS NULL AND n.buyer_name_zh IS NOT NULL AND TRIM(n.buyer_name_zh) <> ''
        ) x
       WHERE x.raw_name NOT REGEXP '^[a-z]{2,}_[a-z0-9_]+$'
         AND CHAR_LENGTH(x.raw_name) >= 2

@@ -11,6 +11,7 @@
  *              PaymentsRepo 负责写，PaymentHistoryRepo 负责读。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
+import { noticeTypeCodeFromNumbers } from "@/shared/utils/notice-v2";
 
 /**
  * 订单历史查询行（订单 LEFT JOIN 公告，供列表映射）。
@@ -125,9 +126,12 @@ export class PaymentHistoryRepo {
   }
 
   /**
-   * 查看历史分页（每公告取最近一次浏览，LEFT JOIN 公告 [+ 译文]）。
-   * withTranslation 为 true 时多取 n.description（仅供后台补翻用，不返回）与缓存译文标题。
-   * granted_at 别名 = user_notice_views.viewed_at，下游视图映射零改动。
+   * 查看历史分页（每公告取最近一次浏览，LEFT JOIN 新主表 notice）。
+   *
+   * 2026-12-03 切新主表：`user_notice_views.notice_id` 已按 notice_id_map 换算成 notice.id。
+   * 字段口径随之变化：国家取 ISO2 对应的英文规范名、截止取格式化时间、行业取行业码；
+   * 视图层字段名保持不变，账单页组件无需改动。
+   * withTranslation 非空时回传中文标题（下游「补翻」入口用），否则置 null 展示原文。
    */
   async listAccessRecords(
     userId: number,
@@ -136,42 +140,39 @@ export class PaymentHistoryRepo {
     withTranslation: { lang: string } | null,
   ): Promise<AccessHistoryRow[]> {
     const [rows] = await this.pool.query(
-      withTranslation
-        ? `SELECT
-             u.user_id, u.notice_id, u.viewed_at AS granted_at,
-             n.notice_id AS external_notice_id, n.reference, n.title,
-             n.notice_type, n.agency, n.agency_full, n.country, n.deadline, n.deadline_ts, n.url, n.industry,
-             n.description, np.title_cn AS title_i18n, np.title_cn
-           FROM (
-             SELECT user_id, notice_id, viewed_at,
-                    ROW_NUMBER() OVER (PARTITION BY notice_id ORDER BY viewed_at DESC, id DESC) AS rn
-             FROM user_notice_views
-             WHERE user_id = ? AND notice_id IS NOT NULL
-           ) u
-           LEFT JOIN bid_notices n ON n.id = u.notice_id
-           LEFT JOIN notice_public np ON np.notice_pk = u.notice_id
-           WHERE u.rn = 1
-           ORDER BY u.viewed_at DESC
-           LIMIT ? OFFSET ?`
-        : `SELECT
-             u.user_id, u.notice_id, u.viewed_at AS granted_at,
-             n.notice_id AS external_notice_id, n.reference, n.title,
-             n.notice_type, n.agency, n.agency_full, n.country, n.deadline, n.deadline_ts, n.url, n.industry,
-             np.title_cn
-           FROM (
-             SELECT user_id, notice_id, viewed_at,
-                    ROW_NUMBER() OVER (PARTITION BY notice_id ORDER BY viewed_at DESC, id DESC) AS rn
-             FROM user_notice_views
-             WHERE user_id = ? AND notice_id IS NOT NULL
-           ) u
-           LEFT JOIN bid_notices n ON n.id = u.notice_id
-           LEFT JOIN notice_public np ON np.notice_pk = u.notice_id
-           WHERE u.rn = 1
-           ORDER BY u.viewed_at DESC
-           LIMIT ? OFFSET ?`,
+      `SELECT
+         u.user_id, u.notice_id, u.viewed_at AS granted_at,
+         nt.source_notice_id AS external_notice_id, nt.buyer_reference AS reference, nt.title_orig AS title,
+         nt.notice_kind, nt.procurement_type, nt.procurement_category,
+         nt.buyer_name_zh AS agency, nt.buyer_name_raw AS agency_full,
+         (SELECT MIN(ca.canonical) FROM country_aliases ca WHERE ca.country_code = nt.country_code) AS country,
+         DATE_FORMAT(FROM_UNIXTIME(NULLIF(nt.deadline_at, 0)), '%Y-%m-%d %H:%i') AS deadline,
+         nt.deadline_at AS deadline_ts,
+         nt.source_url AS url, nt.industry_code AS industry,
+         LEFT(nt.content_orig, 300) AS description,
+         nt.title_zh AS title_i18n, nt.title_zh AS title_cn
+       FROM (
+         SELECT user_id, notice_id, viewed_at,
+                ROW_NUMBER() OVER (PARTITION BY notice_id ORDER BY viewed_at DESC, id DESC) AS rn
+         FROM user_notice_views
+         WHERE user_id = ? AND notice_id IS NOT NULL
+       ) u
+       LEFT JOIN notice nt ON nt.id = u.notice_id
+       WHERE u.rn = 1
+       ORDER BY u.viewed_at DESC
+       LIMIT ? OFFSET ?`,
       [userId, limit, offset],
     );
-    return rows as AccessHistoryRow[];
+    return (rows as RowDataPacket[]).map((r) => ({
+      ...r,
+      notice_type: noticeTypeCodeFromNumbers(
+        Number(r.notice_kind),
+        Number(r.procurement_type),
+        Number(r.procurement_category),
+      ),
+      title_i18n: withTranslation ? r.title_i18n : null,
+      title_cn: withTranslation ? r.title_cn : null,
+    })) as unknown as AccessHistoryRow[];
   }
 
 }

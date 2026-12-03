@@ -7,7 +7,7 @@
  *
  *              2026-11-18 产品调整：第二个 tab 从「可查看采购（解锁记录）」改为
  *              「我的收藏」，数据源 /api/notices/favorites（按收藏时间倒序；
- *              服务端 INNER JOIN notice_public，已下架公告不返回）。
+ *              服务端 INNER JOIN notice，已下架公告不返回）。
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";

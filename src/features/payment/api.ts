@@ -23,6 +23,8 @@ export type { OrderInfo } from "@/types/payment";
 
 import { api, apiCached, buildQuery } from "@/core/http";
 import { pickNoticeApiLang } from "@/shared/constants/langs";
+import type { NoticeCardDto } from "@/types/notice-api";
+import { toNoticeItemView } from "@/features/procurement/api/noticeCardAdapter";
 
 /**
  * 关联公告摘要（解锁记录内嵌）
@@ -174,7 +176,7 @@ export async function fetchAccessRecords(params: {
  * 查询用户收藏公告（分页，按收藏时间倒序）
  * Fetch user's favorite notices (paged, newest favorite first)
  *
- * @remarks 收藏列表走 /api/notices/favorites：服务端 INNER JOIN notice_public，
+ * @remarks 收藏列表走 /api/notices/favorites：服务端 INNER JOIN notice，
  *          已下架/清退的公告不会出现在列表里（与“可查看”语义一致）；
  *          传 locale 时后端附带当前语言标题译文。
  */
@@ -189,6 +191,26 @@ export async function fetchFavoriteRecords(params: {
     lang: pickNoticeApiLang(params.locale),
   });
   // 收藏是用户可写数据（随时取消收藏），不用 apiCached，避免取消后列表回显旧数据
-  return api<PagedResult<FavoriteRecord>>(`/api/notices/favorites?${qs}`);
+  const res = await api<{ total: number; page: number; limit: number; list: NoticeCardDto[] }>(
+    `/api/notices/favorites?${qs}`,
+  );
+  return {
+    ...res,
+    list: res.list.map((d) => {
+      const v = toNoticeItemView(d);
+      return {
+        noticePk: v.noticePk,
+        noticeId: v.noticeId,
+        title: v.title,
+        titleCn: v.titleCn,
+        reference: v.reference,
+        countryCode: v.countryCode,
+        buyerName: v.buyerName,
+        buyerNameCn: v.buyerNameCn,
+        noticeTypeCode: v.noticeTypeCode,
+        deadlineTs: v.deadlineTs,
+      };
+    }),
+  };
 }
 

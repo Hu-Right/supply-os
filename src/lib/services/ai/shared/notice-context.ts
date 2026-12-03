@@ -8,6 +8,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { WIDE_LIMITS } from "@/lib/utils/notice-field-limits";
 import { loadNoticeRequirements } from "@/lib/services/notice-public/requirements";
+import { noticeTypeCodeFromNumbers } from "@/shared/utils/notice-v2";
 
 /** 公告上下文（description 截断 2000 字，供匹配粗筛做词项匹配，不直接进 LLM prompt） */
 export interface NoticeContext {
@@ -24,9 +25,11 @@ export interface NoticeContext {
 
 export async function fetchNoticeContext(pool: Pool, noticeId: number): Promise<NoticeContext | null> {
   const [rows] = await pool.query(
-    `SELECT n.id, n.title, n.notice_type, n.country, n.deadline, n.estimated_value,
-            LEFT(n.description, ${WIDE_LIMITS.description}) AS description
-     FROM bid_notices n WHERE n.id = ? LIMIT 1`,
+    // 2026-12-03 切新主表：id 语义 = notice.id（与详情/摘要同一套 id）
+    `SELECT n.id, n.title_orig AS title, n.notice_kind, n.procurement_type, n.procurement_category,
+            n.country_code AS country, n.deadline_at AS deadline, n.amount_value AS estimated_value,
+            LEFT(n.content_orig, ${WIDE_LIMITS.description}) AS description
+       FROM notice n WHERE n.id = ? LIMIT 1`,
     [noticeId],
   );
   const base = (rows as RowDataPacket[])[0];
@@ -36,6 +39,11 @@ export async function fetchNoticeContext(pool: Pool, noticeId: number): Promise<
   const requirements = await loadNoticeRequirements(pool, noticeId);
   return {
     ...(base as Record<string, unknown>),
+    notice_type: noticeTypeCodeFromNumbers(
+      (base as Record<string, unknown>).notice_kind as number,
+      (base as Record<string, unknown>).procurement_type as number,
+      (base as Record<string, unknown>).procurement_category as number,
+    ),
     requirements_text: requirements.map((r) => r.title).join("\n"),
   } as NoticeContext;
 }

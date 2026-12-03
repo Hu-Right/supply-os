@@ -69,9 +69,9 @@ export async function loadMatchNodeData(
   const validIds = supplierIds.filter((id) => Number.isFinite(id) && id > 0);
   if (validIds.length === 0) return emptyData();
   try {
-    // 公告侧：宽表主键点查，列值拆只走 fromBackbonePathColumn（脏 token 进不了集合）
+    // 公告侧：新主表品目码（notice_item_code，一码一行）→ GROUP_CONCAT 成祖先链样式
     const [noticeRows] = await pool.query(
-      `SELECT backbone_path AS p FROM notice_public WHERE notice_pk = ? LIMIT 1`,
+      `SELECT GROUP_CONCAT(code ORDER BY code) AS p FROM notice_item_code WHERE notice_id = ?`,
       [noticeId],
     );
     const noticeNodes = new Set(fromBackbonePathColumn((noticeRows as RowDataPacket[])[0]?.p));

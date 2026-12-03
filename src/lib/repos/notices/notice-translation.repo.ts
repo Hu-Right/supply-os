@@ -1,22 +1,23 @@
 /**
- * 公告译文数据访问层（服务表口径，2026-11-30）
+ * 公告译文数据访问层（新主表 notice 口径，2026-12-03）
  *
  * @module server/repos/notices/notice-translation.repo
- * @description `notice_translations` 退役后，译文缓存改为**服务表列**：
- *              - `lang='zh'` → `title_cn` / `description_cn`
- *              - `lang='en'` → `title_en` / `description_en`
+ * @description `notice_translations` 退役后，译文缓存改为**主表列**：
+ *              - `lang='zh'` → `title_zh` / `content_zh`
+ *              - `lang='en'` → `title_en` / `content_en`
  *              - 其他语言：翻译表退役后不再维护，返回 null（由调用方回退原文）
  *
  *              对外方法名保持不变，便于 `translation/notice.ts` 与现有路由零改动。
  *              这里写的是「应用直写列」：只填空/更新目标列，不碰原文列。
+ *              id 语义 = `notice.id`（与详情/列表/SEO 同一套 id）。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 
 type Lang = "zh" | "en";
 
-function columnsOf(lang: string): { title: Lang extends never ? never : "title_cn" | "title_en"; desc: "description_cn" | "description_en" } | null {
-  if (lang === "zh") return { title: "title_cn", desc: "description_cn" };
-  if (lang === "en") return { title: "title_en", desc: "description_en" };
+function columnsOf(lang: string): { title: "title_zh" | "title_en"; desc: "content_zh" | "content_en" } | null {
+  if (lang === "zh") return { title: "title_zh", desc: "content_zh" };
+  if (lang === "en") return { title: "title_en", desc: "content_en" };
   return null;
 }
 
@@ -29,7 +30,7 @@ export class NoticeTranslationRepo {
     if (!cols) return null;
     const [rows] = await this.pool.query(
       `SELECT ${cols.title} AS title_tr, ${cols.desc} AS description_tr
-         FROM notice_public WHERE notice_pk = ? LIMIT 1`,
+         FROM notice WHERE id = ? LIMIT 1`,
       [noticeId],
     );
     const row = (rows as RowDataPacket[])[0] ?? null;
@@ -44,7 +45,7 @@ export class NoticeTranslationRepo {
     const cols = columnsOf(lang);
     if (!cols) return;
     await this.pool.query(
-      `UPDATE notice_public SET ${cols.desc} = ? WHERE notice_pk = ?`,
+      `UPDATE notice SET ${cols.desc} = ? WHERE id = ?`,
       [descriptionTr, noticeId],
     );
   }
@@ -60,10 +61,10 @@ export class NoticeTranslationRepo {
     const cols = columnsOf(lang);
     if (!cols) return;
     await this.pool.query(
-      `UPDATE notice_public
+      `UPDATE notice
           SET ${cols.title} = COALESCE(?, ${cols.title}),
               ${cols.desc} = COALESCE(?, ${cols.desc})
-        WHERE notice_pk = ?`,
+        WHERE id = ?`,
       [titleTr || null, descriptionTr, noticeId],
     );
   }
@@ -73,8 +74,8 @@ export class NoticeTranslationRepo {
     const cols = columnsOf(lang);
     if (!cols) return false;
     const [rows] = await this.pool.query(
-      `SELECT 1 FROM notice_public
-        WHERE notice_pk = ? AND (${cols.title} <> '' OR ${cols.desc} <> '') LIMIT 1`,
+      `SELECT 1 FROM notice
+        WHERE id = ? AND (COALESCE(${cols.title}, '') <> '' OR COALESCE(${cols.desc}, '') <> '') LIMIT 1`,
       [noticeId],
     );
     return (rows as RowDataPacket[]).length > 0;
@@ -88,10 +89,10 @@ export class NoticeTranslationRepo {
     _model: string,
   ): Promise<void> {
     await this.pool.query(
-      `UPDATE notice_public
+      `UPDATE notice
           SET title_en = COALESCE(?, title_en),
-              description_en = COALESCE(?, description_en)
-        WHERE notice_pk = ?`,
+              content_en = COALESCE(?, content_en)
+        WHERE id = ?`,
       [titleTr, descriptionTr, noticeId],
     );
   }

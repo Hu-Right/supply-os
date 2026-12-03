@@ -93,9 +93,13 @@ export class FeasibilityReportRepo {
 
   async getNotice(noticePk: number): Promise<PublicNoticeRowLike | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT notice_pk, notice_id, title, description, description_cn, country_code, notice_type_code,
-              buyer_name, deadline_ts, FROM_UNIXTIME(deadline_ts) AS deadline, attachments
-         FROM notice_public WHERE notice_pk = ? LIMIT 1`,
+      // 2026-12-03 切新主表：入参已是 notice.id（详情/报告链路同一 id 语义）；
+      // 字段名保持旧形（notice_pk/title/description/…）以免动报告引擎。
+      `SELECT n.id AS notice_pk, n.title_orig AS title,
+              n.content_orig AS description, n.content_zh AS description_cn,
+              n.country_code, n.buyer_name_raw AS buyer_name,
+              n.deadline_at AS deadline_ts, FROM_UNIXTIME(n.deadline_at) AS deadline
+         FROM notice n WHERE n.id = ? LIMIT 1`,
       [noticePk],
     );
     return rows[0] ? (rows[0] as unknown as PublicNoticeRowLike & { notice_id: string | number }) : null;
@@ -161,19 +165,28 @@ export class FeasibilityReportRepo {
     return [...certRows, ...(rows as unknown as CapabilityRowLike[])];
   }
 
-  /** 最新一版要求项（无记录返回空数组） */
-  async getLatestRequirements(noticePk: number): Promise<{ version: number; rows: RequirementRowLike[] }> {
+  /**
+   * 最新一版要求项（无记录返回空数组）。
+   *
+   * 入参是 `notice.id`（新链路统一 id），而 `notice_requirement_items.notice_pk` 仍存旧
+   * 服务表主键（由 notice-public/ingest 写入，尚未切新表），故经 notice_id_map 换算。
+   * 待要求项写入方切到 `notice_requirement` 后，这层映射随表一起删。
+   */
+  async getLatestRequirements(noticeId: number): Promise<{ version: number; rows: RequirementRowLike[] }> {
     const [versions] = await this.pool.query<RowDataPacket[]>(
-      "SELECT MAX(version) AS v FROM notice_requirement_items WHERE notice_pk = ?",
-      [noticePk],
+      `SELECT MAX(version) AS v FROM notice_requirement_items
+        WHERE notice_pk = (SELECT old_notice_pk FROM notice_id_map WHERE notice_id = ? LIMIT 1)`,
+      [noticeId],
     );
     const version = Number(versions[0]?.v ?? 0);
     if (!version) return { version: 0, rows: [] };
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT id, notice_pk, version, seq, requirement_type, importance, title, value_json, raw_text,
               source_json, extraction_method, confidence, prompt_version
-         FROM notice_requirement_items WHERE notice_pk = ? AND version = ? ORDER BY seq`,
-      [noticePk, version],
+         FROM notice_requirement_items
+        WHERE notice_pk = (SELECT old_notice_pk FROM notice_id_map WHERE notice_id = ? LIMIT 1)
+          AND version = ? ORDER BY seq`,
+      [noticeId, version],
     );
     return { version, rows: rows as unknown as RequirementRowLike[] };
   }
