@@ -23,6 +23,7 @@ export {
   getLastSyncedId,
   getDocCount,
   hasHasDeadlineField,
+  hasNoticeSchemaField,
 } from "./client";
 
 // sync.ts

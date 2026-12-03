@@ -1,67 +1,65 @@
 /**
- * Meili 文档构建 — 零映射口径（2026-11-28）
+ * Meili 文档构建 — 新主表 notice 口径（2026-12-03）
  *
- * 钉住四件事：
- * 1. 文档字段用服务表原生名（title_cn / deadline_ts / notice_type_code / buyer_name /
- *    has_attachments / estimated_value），不再出现宽表别名（title_zh / deadline_sec /
- *    notice_type_normalized / documents_count / is_featured / agency / country）；
- * 2. `deadline_ts` 文档内用 0 表示无截止（服务表 DB 是 NULL），`has_deadline` 只服务排序；
- * 3. `backbone_node` 由 `fromBackbonePathColumn` 解析，脏 token 挡在索引外，空列落空数组；
- * 4. 索引 settings 的 filterable 与文档字段一一对应。
+ * 钉住：
+ * 1. 文档字段用新主表名（title_orig/title_zh/content_orig/procurement_type/
+ *    deadline_at/buyer_name_raw/item_codes），不再出现服务表旧名；
+ * 2. `deadline_at` 文档内用 0 表示无截止，`has_deadline` 只服务排序；
+ * 3. `item_codes` 来自 notice_item_code，支持数组/JSON 串；
+ * 4. 索引 settings 的 filterable/searchable/sortable 与文档字段对齐。
  */
 import { describe, it, expect } from "vitest";
 import type { RowDataPacket } from "mysql2/promise";
-import { buildSyncDocFromPublic } from "@/lib/services/meilisearch/sync";
+import { buildSyncDocFromNotice } from "@/lib/services/meilisearch/sync";
 import { buildNoticeIndexSettings } from "@/lib/services/meilisearch/client";
 
 const doc = (over: Record<string, unknown>) =>
-  buildSyncDocFromPublic({ notice_pk: 1, notice_id: "X", ...over } as unknown as RowDataPacket);
+  buildSyncDocFromNotice({ id: 1, source_notice_id: "X", ...over } as unknown as RowDataPacket);
 
-describe("meili 文档零映射口径", () => {
-  it("字段名 = 服务表原生名，宽表别名一个不留", () => {
-    const d = doc({ title_cn: "标题", deadline_ts: 1790000000, has_attachments: 1 });
-    expect(d.title_cn).toBe("标题");
-    expect(d.deadline_ts).toBe(1790000000);
-    expect(d.has_attachments).toBe(1);
-    for (const legacy of ["title_zh", "deadline_sec", "notice_type_normalized", "documents_count", "is_featured", "agency", "country"]) {
+describe("meili 文档新 notice 口径", () => {
+  it("字段名 = 新主表名，旧服务表别名一个不留", () => {
+    const d = doc({ title_orig: "Title", title_zh: "标题", deadline_at: 1790000000 });
+    expect(d.title_orig).toBe("Title");
+    expect(d.title_zh).toBe("标题");
+    expect(d.deadline_at).toBe(1790000000);
+    for (const legacy of ["title", "title_cn", "description", "description_cn", "deadline_ts", "notice_type_code", "buyer_name", "buyer_name_cn", "backbone_node"]) {
       expect(d).not.toHaveProperty(legacy);
     }
   });
 
-  it("无截止：deadline_ts=0、has_deadline=0（文档内部约定，DB 仍是 NULL）", () => {
-    const d = doc({ deadline_ts: null });
-    expect(d.deadline_ts).toBe(0);
+  it("无截止：deadline_at=0、has_deadline=0", () => {
+    const d = doc({ deadline_at: null });
+    expect(d.deadline_at).toBe(0);
     expect(d.has_deadline).toBe(0);
   });
 
-  it("country_codes 支持 JSON 数组与逗号串两种来源", () => {
+  it("country_codes 支持 JSON 数组与逗号串", () => {
     expect(doc({ country_codes: ["BR", "AR"] }).country_codes).toEqual(["BR", "AR"]);
     expect(doc({ country_codes: '["BR","AR"]' }).country_codes).toEqual(["BR", "AR"]);
   });
 
-  it("backbone_node 来自 backbone_path，脏 token 不进索引；空列落空数组", () => {
-    expect(doc({ backbone_path: "UGT-07,UGT-0702,JUNK,UGT-XY" }).backbone_node).toEqual(["UGT-07", "UGT-0702"]);
-    expect(doc({}).backbone_node).toEqual([]);
-    expect(doc({ backbone_path: null }).backbone_node).toEqual([]);
-    expect(doc({ backbone_path: "" }).backbone_node).toEqual([]);
+  it("item_codes 支持 JSON 数组与 JSON 串", () => {
+    expect(doc({ item_codes: ["UGT-07", "UGT-0702"] }).item_codes).toEqual(["UGT-07", "UGT-0702"]);
+    expect(doc({ item_codes: '["UGT-07","UGT-0702"]' }).item_codes).toEqual(["UGT-07", "UGT-0702"]);
+    expect(doc({ item_codes: null }).item_codes).toEqual([]);
   });
 
-  it("索引 settings 与文档字段对齐（新属性在、旧别名不在）", () => {
-    const filt = buildNoticeIndexSettings().filterableAttributes ?? [];
-    for (const f of ["country_code", "country_codes", "buyer_name", "notice_type_code", "deadline_ts", "has_attachments", "estimated_value", "is_opportunity", "backbone_node"]) {
+  it("索引 settings 与文档字段对齐", () => {
+    const s = buildNoticeIndexSettings();
+    const filt = s.filterableAttributes ?? [];
+    for (const f of ["country_code", "country_codes", "buyer_name_raw", "buyer_name_zh", "procurement_type", "deadline_at", "has_deadline", "lifecycle", "is_opportunity", "amount_value", "item_codes", "platform_id"]) {
       expect(filt).toContain(f);
     }
-    for (const legacy of ["country", "agency", "notice_type_normalized", "deadline_sec", "documents_count", "is_featured"]) {
+    for (const legacy of ["country", "agency", "notice_type_code", "deadline_ts", "estimated_value", "backbone_node"]) {
       expect(filt).not.toContain(legacy);
     }
-    const searchable = buildNoticeIndexSettings().searchableAttributes ?? [];
-    for (const f of ["title_cn", "description_cn", "title_en", "description_en"]) {
+    const searchable = s.searchableAttributes ?? [];
+    for (const f of ["title_orig", "title_zh", "content_orig", "source_notice_id", "buyer_name_raw"]) {
       expect(searchable).toContain(f);
     }
-    expect(searchable).not.toContain("title_zh");
-    const sortable = buildNoticeIndexSettings().sortableAttributes ?? [];
-    expect(sortable).toContain("deadline_ts");
-    expect(sortable).not.toContain("deadline_sec");
+    expect(searchable).not.toContain("title_cn");
+    const sortable = s.sortableAttributes ?? [];
+    expect(sortable).toContain("deadline_at");
+    expect(sortable).not.toContain("deadline_ts");
   });
 });
-

@@ -246,30 +246,3 @@ export async function deleteNoticeNodes(pool: Pool, ids: readonly number[]): Pro
   return deleted;
 }
 
-/** 仅供门禁/对账使用：一批 id 里「列值 token 数 ≠ 桥表行数」的公告 id */
-export async function detectNoticeNodesMismatchIds(pool: Pool, ids: readonly number[]): Promise<number[]> {
-  const clean = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
-  if (clean.length === 0 || !(await noticeNodesTableReady(pool))) return [];
-  const bad: number[] = [];
-  for (let i = 0; i < clean.length; i += ID_CHUNK) {
-    const batch = clean.slice(i, i + ID_CHUNK);
-    const ph = batch.map(() => "?").join(",");
-    const [rows] = await pool.query(
-      `SELECT ns.notice_pk AS id,
-              IF(ns.backbone_path IS NULL OR ns.backbone_path = '', 0,
-                 CHAR_LENGTH(ns.backbone_path) - CHAR_LENGTH(REPLACE(ns.backbone_path, ',', '')) + 1) want,
-              IFNULL(t.got, 0) got
-       FROM notice_public ns
-       LEFT JOIN (SELECT notice_id, COUNT(*) got FROM ${NOTICE_NODES_TABLE}
-                  WHERE notice_id IN (${ph}) GROUP BY notice_id) t ON t.notice_id = ns.notice_pk
-       WHERE ns.notice_pk IN (${ph})`,
-      [...batch, ...batch],
-    );
-    for (const r of rows as RowDataPacket[]) {
-      const want = Number(r.want) > 0 ? Number(r.want) : 0;
-      if (want !== Number(r.got)) bad.push(Number(r.id));
-    }
-  }
-  return bad;
-}
-

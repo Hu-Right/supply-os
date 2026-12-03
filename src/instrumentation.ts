@@ -94,7 +94,6 @@ export async function register() {
   const { getContext } = await import("./lib/db/context");
   const {
     schemaPhase,
-    featuredPhase,
     paymentPhase,
     executePhase,
   } = await import("./lib/lifecycle/phases");
@@ -127,7 +126,7 @@ export async function register() {
 
   // 阶段 1-4：与 Express 启动完全一致（种子数据已禁用，不再对数据库进行任何读写）
   // schema 阶段已恢复：账本已是终态时它只做账本检查，不产生 DDL（从基线建库的环境需先补账本）。
-  const phases = [schemaPhase, featuredPhase, paymentPhase];
+  const phases = [schemaPhase, paymentPhase];
   for (const phase of phases) {
     const ok = await executePhase(phase, { dbPool });
     if (!ok && !phase.optional) {
@@ -195,12 +194,7 @@ export async function register() {
     // 同步唯一入口 = scripts/tools/daily-sync.cjs，消除双写入者）。主表落库后的
     // 下游生效（服务表重建/宽表/Meili）仍由上方 startWideTableSync 的对账循环自动覆盖。
 
-    // 精选状态变更 → 入同步队列（宽表 → Meilisearch 级联）
-    const { registerFeaturedSyncCallback } = await import("./lib/services/notices/featured");
-    const { enqueue } = await import("./lib/services/search-sync/sync-queue");
-    registerFeaturedSyncCallback((ids: number[]) => {
-      enqueue(dbPool, ids);
-    });
+    // 精选状态刷新已随旧 bid_notices 主表退役；新 notice.is_opportunity 由抽取确认写入。
 
     // sitemap 快照：默认每 4 小时重建（单次约 3 分钟，digest 未变直接跳过），用 syncPool 避免与 HTTP 抢连接。
     // 生成后 /sitemap/{id}.xml 只读文件，替代旧的逐请求深 OFFSET 扫库（单片 20–55 s）。

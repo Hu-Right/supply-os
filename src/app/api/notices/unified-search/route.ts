@@ -8,8 +8,8 @@ import { extractUserKey } from "@/lib/middleware/auth";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { extractClientIp } from "@/lib/utils/ip";
 import { searchUnified } from "@/lib/services/search-orchestrator";
-import { toNoticeListView } from "@/lib/services/notice-public/view";
-import { canReadNoticeTranslation, maskTranslationFieldList } from "@/lib/services/notice-public/translation-access";
+import { canReadNoticeTranslation } from "@/lib/services/notice-public/translation-access";
+import type { NoticeCardDto } from "@/types/notice-api";
 import type { RawSearchParams } from "@/lib/services/search-orchestrator/params";
 import { getPool } from "@/lib/db/pool";
 import { withRoute } from "@/lib/middleware/route-handler";
@@ -161,8 +161,10 @@ export const GET = withRoute(async (req: NextRequest) => {
   // 译文按权益下发（2026-11-24 口径 A+3）：没有 notice_translation 的账号只拿原文，
   // 避免「列表给中文标题、详情回原文」的半翻译状态（列表与详情必须同口径）。
   const translationReadable = await canReadNoticeTranslation(ctx.benefitSystemRepo, auth.userId);
-  const items = toNoticeListView(result.items);
-  if (!translationReadable) maskTranslationFieldList(items);
+  const items = result.items as unknown as NoticeCardDto[];
+  if (!translationReadable) {
+    for (const item of items) item.titleZh = null;
+  }
 
   return NextResponse.json({
     // 行→视图：列表项不再以 notice_public 列名对外（红线②）。

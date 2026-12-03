@@ -64,9 +64,6 @@ export const SSE_POLL_INTERVAL_MS = 2_000;
 /** SSE 最大空闲超时（5 分钟） */
 export const SSE_MAX_IDLE_MS = 5 * ONE_MINUTE_MS;
 
-/** 精选公告刷新间隔（30 分钟） */
-export const FEATURED_REFRESH_INTERVAL_MS = 30 * ONE_MINUTE_MS;
-
 /** 统计刷新间隔（10 分钟） */
 export const STATS_REFRESH_INTERVAL_MS = 10 * ONE_MINUTE_MS;
 

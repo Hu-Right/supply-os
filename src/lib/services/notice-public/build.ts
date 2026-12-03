@@ -890,42 +890,6 @@ export async function deletePublicRows(pool: Pool, ids: number[]): Promise<numbe
   return pruned;
 }
 
-
-/** 展示缓存写回：仅 build.ts 可写 notice_public（N1 红线）。
- *  列表页只读 title_cn；详情命中旧译文缓存/异步标题翻译时回写一次，避免列表仍显示原文。 */
-export async function syncNoticeTitleCn(pool: Pool, noticePk: number, titleCn: string): Promise<void> {
-  const value = String(titleCn ?? "").trim();
-  if (!value) return;
-  await pool.execute("UPDATE notice_public SET title_cn = LEFT(?, 1000) WHERE notice_pk = ?", [value, noticePk]);
-}
-
-/**
- * 写服务表英文整理字段（N1：notice_public 唯一写入者仍是本模块）。
- *
- * 语义（2026-11-30 起）：`description_en` **不是**"源站原文的英文译文"，而是
- * 「中文平台整理（description_cn）的英文机器翻译」——外文环境下「平台整理」视图取的就是它。
- * `title_en` 同理，是标题的英文版。
- *
- * 只补空不覆盖：存量已按新语义清空（见 scripts/tools/notice-public-description-en-reset.ts），
- * 之后同一公告的英文整理内容只由首次按需翻译写入。
- * @param titleEn 英文标题（可空）
- * @param descEn 英文版平台整理（可空）
- */
-export async function updatePublicEnglish(
-  pool: Pool,
-  noticePk: number,
-  titleEn: string | null,
-  descEn: string | null,
-): Promise<void> {
-  await pool.execute(
-    `UPDATE notice_public
-        SET title_en = COALESCE(NULLIF(title_en, ''), ?),
-            description_en = COALESCE(NULLIF(description_en, ''), ?)
-      WHERE notice_pk = ?`,
-    [titleEn, descEn, noticePk],
-  );
-}
-
 /**
  * 清空 `description_en`（2026-11-30 语义改造，一次性数据清洗）。
  *

@@ -80,7 +80,7 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
               （实测搜索结果页 href="/procurement/notice/" 计数为 0）。
               点击仍走原 onClick（登录态判定、埋点、详情路由均不变），只拦浏览器默认跳转。 */}
           <a
-            href={`/procurement/notice/${item.noticePk}`}
+            href={`/procurement/notice/${item.noticePk}/detail`}
             onClick={(event) => {
               event.preventDefault();
               onClick(item);

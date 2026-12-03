@@ -11,7 +11,7 @@
  *              第一段 MySQL → 宽表由 sync-scheduler.ts 承担）
  */
 import type { Pool } from "mysql2/promise";
-import { fullSync, incrementalSync, getLastSyncedId, getDocCount, hasHasDeadlineField } from "../meilisearch";
+import { fullSync, incrementalSync, getLastSyncedId, getDocCount, hasHasDeadlineField, hasNoticeSchemaField } from "../meilisearch";
 import { getWideTableCount } from "../meilisearch/sync";
 import { isHealthy, tryRecover } from "../meilisearch/client";
 import { tryRunPendingRebuild, requestIndexRebuild } from "../search-common/rebuild-trigger";
@@ -166,6 +166,11 @@ async function detectIndexIssues(pool: Pool): Promise<string[]> {
   // 检测 has_deadline 字段缺失（排序修复后新增的字段，旧索引需要全量重建）
   const hasDeadlineField = await hasHasDeadlineField();
   if (hasDeadlineField === false) issues.push("缺少 has_deadline 字段");
+
+  // 检测是否还是服务表 schema 的旧索引（2026-12-03 切 notice）：
+  // 旧索引没有 procurement_type / item_codes，查询侧 filter 会直接 invalid filter。
+  const hasNoticeSchema = await hasNoticeSchemaField();
+  if (hasNoticeSchema === false) issues.push("索引仍是旧 schema（缺 procurement_type）");
 
   // 检测 ghost IDs：索引文档数应等于宽表行数（索引同步的事实源）。
   // 注：不能用 bid_notices 总行数作基线——该表在外部迁移时会被临时清空，

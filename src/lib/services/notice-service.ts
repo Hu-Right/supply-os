@@ -5,26 +5,21 @@
  * @module lib/services/notice-service
  * @description 封装公告浏览/意向/收藏等高频操作，供 API 路由薄壳调用。
  *              消除路由层直接 import NoticeInteractionRepo 的架构违规。
- *              同时为已有 service 函数（submitInterest/processFeedback/
- *              getNoticeTranslation）提供免 DI 的便捷包装。
  *              2026-11-27 解锁列表/解锁动作包装随次数体系下线删除。
  */
 import { getPool } from "@/lib/db/pool";
 import { NoticeInteractionRepo } from "@/lib/repos/notices/notice-interaction.repo";
 import { NoticeDetailRepo } from "@/lib/repos/notices/notice-detail.repo";
-import { NoticeTranslationRepo } from "@/lib/repos/notices/notice-translation.repo";
-import { syncNoticeTitleCn } from "./notice-public/build";
 import { NoticeFeedbackRepo } from "@/lib/repos/notices/notice-feedback.repo";
 import { NoticeFavoriteRepo } from "@/lib/repos/notices/notice-favorite.repo";
-import { fetchDetailsByIds } from "./search-orchestrator/detail-fetch";
-import { formatItems } from "./search-orchestrator/format";
+import { getNoticeCardsByIds } from "./notice-v2/unified-search";
+import type { NoticeCardDto } from "@/types/notice-api";
 import {
   submitInterest,
   processFeedback,
   NoticeNotFoundError,
   type FeedbackResult,
 } from "./notice-actions";
-import { getNoticeTranslation, type NoticeTranslationPayload } from "./translation/translation-flow";
 import { loadNoticeNodeCodes, persistInterestNodeCodes } from "./commodity/interest";
 import type { RecoFeedbackItem } from "@/lib/repos/notices/notice-feedback.repo";
 export type { RecoFeedbackItem } from "@/lib/repos/notices/notice-feedback.repo";
@@ -88,42 +83,22 @@ export async function listNoticeFavoriteIds(userId: number): Promise<number[]> {
   return new NoticeFavoriteRepo(getPool()).listNoticeIds(userId);
 }
 
-/** 我的收藏分页列表：repo 只出有序 notice_pk，字段水合走主列表同一条 SSOT 尾（服务表宽表名 + 多语言）。
- *  items 是列名口径的内部行（formatItems 产出），对外契约由路由侧 toNoticeListView 统一收；
- *  本层不得再返回 unknown[]（被抹平后 tsc 与门禁都看不见键名）。 */
+/** 我的收藏分页列表：repo 只出有序 notice.id，卡片字段统一走 notice 主表 DTO。 */
 export async function listNoticeFavorites(params: {
   userId: number; limit: number; offset: number; lang?: string | null;
-}): Promise<{ total: number; items: Array<Record<string, unknown>> }> {
+}): Promise<{ total: number; items: NoticeCardDto[] }> {
   const pool = getPool();
-  const lang = params.lang || "en";
+  void params.lang;
   const { total, ids } = await new NoticeFavoriteRepo(pool).listFavorites(
     params.userId, params.limit, params.offset,
   );
-  const details = await fetchDetailsByIds(pool, ids, lang);
-  const items = formatItems(details);
-  return { total, items: items as Array<Record<string, unknown>> };
+  const items = await getNoticeCardsByIds(pool, ids);
+  return { total, items };
 }
 
-// ── 翻译获取（包装 getNoticeTranslation） ──
+// ── 翻译获取已切 notice-v2/translation（旧 translation-flow 已退役） ──
 
 export { NoticeNotFoundError };
-
-/** 获取公告翻译（含付费墙前置校验由路由负责）；返回类型即 wire 契约，全 camelCase */
-export async function fetchNoticeTranslation(noticeId: number, lang: string, userId: number): Promise<NoticeTranslationPayload> {
-  const pool = getPool();
-  const translationRepo = new NoticeTranslationRepo(pool);
-  const result = await getNoticeTranslation(
-    { pool, detailRepo: new NoticeDetailRepo(pool), translationRepo },
-    noticeId,
-    lang,
-    userId,
-  );
-  // 详情很可能命中旧译文缓存（不经过 upsert）；列表只读服务表，必须在这里回写一次。
-  if (lang === "zh" && result.title) {
-    await syncNoticeTitleCn(pool, noticeId, result.title).catch(() => undefined);
-  }
-  return result;
-}
 
 // ── 推荐反馈（包装 processFeedback） ──
 

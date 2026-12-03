@@ -21,7 +21,7 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
 const { initMeilisearch, getIndexName, buildNoticeIndexSettings } = await import(
   "../../src/lib/services/meilisearch/client"
 );
-const { buildSyncDocFromPublic, WIDE_TABLE_SYNC_ADMISSION, PUBLIC_SYNC_SQL } = await import(
+const { buildSyncDocFromNotice, NOTICE_SYNC_ADMISSION, NOTICE_SYNC_SQL } = await import(
   "../../src/lib/services/meilisearch/sync"
 );
 
@@ -66,7 +66,7 @@ const state = existsSync(STATE_PATH)
 
 if (DRY) {
   const rows = (await queryWithRetry(
-    `SELECT COUNT(*) AS c FROM notice_public WHERE ${WIDE_TABLE_SYNC_ADMISSION}`,
+    `SELECT COUNT(*) AS c FROM notice n WHERE ${NOTICE_SYNC_ADMISSION}`,
     [],
   )) as Array<{ c: number }>;
   console.log("eligible rows:", rows[0].c);
@@ -88,20 +88,20 @@ console.log(`[rebuild] 目标索引 ${state.index}，从 cursor=${state.cursor} 
 let lastLog = Date.now();
 for (;;) {
   const rows = (await queryWithRetry(
-    PUBLIC_SYNC_SQL +
-      ` WHERE notice_pk > ? AND ${WIDE_TABLE_SYNC_ADMISSION} ORDER BY notice_pk ASC LIMIT ?`,
+    NOTICE_SYNC_SQL +
+      ` WHERE n.id > ? AND ${NOTICE_SYNC_ADMISSION} ORDER BY n.id ASC LIMIT ?`,
     [state.cursor, CHUNK],
   )) as Array<Record<string, unknown>>;
   if (rows.length === 0) break;
 
-  const docs = rows.map((r) => buildSyncDocFromPublic(r as never));
+  const docs = rows.map((r) => buildSyncDocFromNotice(r as never));
   await idx.addDocumentsInBatches(docs, 500, { primaryKey: "id" });
 
-  const lastPk = Number(rows[rows.length - 1].notice_pk);
-  if (!Number.isFinite(lastPk) || lastPk <= state.cursor) {
-    throw new Error(`notice_pk 未前进：cursor=${state.cursor} last=${String(rows[rows.length - 1].notice_pk)}`);
+  const lastId = Number(rows[rows.length - 1].id);
+  if (!Number.isFinite(lastId) || lastId <= state.cursor) {
+    throw new Error(`notice.id 未前进：cursor=${state.cursor} last=${String(rows[rows.length - 1].id)}`);
   }
-  state.cursor = lastPk;
+  state.cursor = lastId;
   state.total += docs.length;
   writeFileSync(STATE_PATH, JSON.stringify(state));
 

@@ -20,7 +20,6 @@
  *                 上线日由一次性迁移件 user-interest-ugt-migrate 批量转写（该件已随迁移完成删除、不入库）。
  */
 import type { Pool } from "mysql2/promise";
-import { NOTICE_NODES_TABLE } from "../search-sync/notice-nodes";
 import { backboneNodeLevel } from "./backbone-path";
 
 // 与旧版一致的来源白名单（T-E3）：白名单外来源拒写防脏数据
@@ -39,7 +38,7 @@ const INTEREST_SOURCE_WHITELIST = new Set([
 // T-E3 单码 weight 软上限——写入端 LEAST 封顶，现有超上限存量不回改（只封新增）
 const INTEREST_WEIGHT_CAP = 500;
 
-/** 批量取公告的 UGT 归属节点码（倒排镜像行 = backbone_path 行化：自身 + 全部祖先） */
+/** 批量取公告的 UGT 归属节点码（新表 notice_item_code） */
 export async function loadNoticeNodeCodes(
   pool: Pool,
   noticeIds: number[],
@@ -48,7 +47,7 @@ export async function loadNoticeNodeCodes(
   const map = new Map<number, string[]>();
   if (ids.length === 0) return map;
   const [rows] = await pool.query(
-    `SELECT notice_id, node FROM ${NOTICE_NODES_TABLE} WHERE notice_id IN (${ids.map(() => "?").join(",")})`,
+    `SELECT notice_id, code AS node FROM notice_item_code WHERE notice_id IN (${ids.map(() => "?").join(",")})`,
     ids,
   );
   for (const row of rows as Array<{ notice_id: number | string; node: string }>) {
@@ -124,18 +123,17 @@ export async function decayInterestNodeCodes(
   );
 }
 
-/** 商机解锁链取节点码：商机无归属列，经其关联公告（source_notice_id → 主表内部 id）取倒排行 */
+/** 商机解锁链取节点码：新主表按 opportunity_id 关联 notice_item_code */
 export async function loadOpportunityNoticeNodeCodes(
   pool: Pool,
   opportunityId: number,
 ): Promise<string[]> {
   if (!Number.isInteger(opportunityId) || opportunityId <= 0) return [];
   const [rows] = await pool.query(
-    `SELECT cand.node
-       FROM bid_opportunities o
-       JOIN bid_notices n ON n.notice_id = o.source_notice_id
-       JOIN ${NOTICE_NODES_TABLE} cand ON cand.notice_id = n.id
-      WHERE o.id = ?`,
+    `SELECT c.code AS node
+       FROM notice n
+       JOIN notice_item_code c ON c.notice_id = n.id
+      WHERE n.opportunity_id = ?`,
     [opportunityId],
   );
   return (rows as Array<{ node: string }>).map((r) => String(r.node ?? "")).filter(Boolean);

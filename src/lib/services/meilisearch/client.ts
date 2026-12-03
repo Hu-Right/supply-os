@@ -167,7 +167,7 @@ export function getIndexName(): string {
 
 /**
  * 从公告索引删除指定文档（撤回/到期下架时同步清理，避免列表仍能搜到）。
- * 主键 = bid_notices.id = notice_public.notice_pk。
+ * 主键 = notice.id（2026-12-03 起与站点所有链接同一 id 语义）。
  */
 export async function deleteNoticeDocuments(ids: number[]): Promise<void> {
   const valid = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
@@ -183,37 +183,48 @@ export async function deleteNoticeDocuments(ids: number[]): Promise<void> {
  * 保证 swapIndexes 切换后新索引设置与旧索引完全一致。
  */
 export function buildNoticeIndexSettings(): Settings {
-  // 2026-11-28 零映射：文档字段名统一为服务表原生列名（title_cn / deadline_ts / has_attachments…），
-  // 不再保留宽表时代的 title_zh / deadline_sec / documents_count 等别名。
-  // 内容语言只有「原文 + 中文 + 英文」三组，写死枚举（不要用 SUPPORTED_LANGS 生成，
-  // 它的 zh 会拼成 title_zh —— 文档里根本没有这个字段，中文检索会整块失联）。
+  // 2026-12-03 切新主表 notice：文档字段 = 新主表语义（procurement_type / notice_kind 数字枚举、
+  // deadline_at、item_codes 数组），不再有服务表的字符串类型码与 backbone_path。
+  // 查询侧 `notice-v2/unified-search` 的 filter 用到的每个字段都必须在 filterableAttributes 里，
+  // 否则 Meili 直接返回 invalid filter（不会降级）。
   const contentFields = [
-    "title_cn", "description_cn",
-    "title_en", "description_en",
+    "title_orig", "title_zh", "content_orig",
   ];
   return {
     searchableAttributes: [
+      "source_notice_id",
       "reference",
-      "title",
-      "description",
       ...contentFields,
+      "buyer_name_raw",
+      "buyer_name_zh",
     ],
     filterableAttributes: [
       "country_code",
       "country_codes",
-      "buyer_name",
-      "notice_type_code",
-      "deadline_ts",
+      "buyer_name_raw",
+      "buyer_name_zh",
+      // 采购方式 / 公告阶段：数字枚举，查询侧直接 filter procurement_type = 3 之类
+      "procurement_type",
+      "notice_kind",
+      // 截止：deadline_at（0=无截止）+ has_deadline（只服务排序/「有截止优先」）
+      "deadline_at",
+      "deadline_state",
+      "deadline_type",
+      "has_deadline",
+      // 生命周期与精选：查询侧固定过滤 lifecycle = 1
+      "lifecycle",
       "is_opportunity",
       "reference",
-      // 预算区间筛选（filter-builder 生成 estimated_value >= / <= 过滤）
-      "estimated_value",
-      // 「含原始文件」筛选依据（服务表生成列 has_attachments）
+      // 预算区间筛选
+      "amount_value",
+      "amount_currency",
+      // 「含原始文件」筛选依据（notice_doc 存在性）
       "has_attachments",
-      // 品目树五级下拉与可见性判定的参与过滤属性（由 backbone_path 拆数组，见 sync.ts）
-      "backbone_node",
+      // 品目码数组（notice_item_code）：品目树下拉与行业墙可见性判定
+      "item_codes",
+      "platform_id",
     ],
-    sortableAttributes: ["deadline_ts", "id", "has_deadline"],
+    sortableAttributes: ["deadline_at", "id", "has_deadline", "published_at", "amount_value"],
     rankingRules: [
       "words",
       "typo",
@@ -374,6 +385,28 @@ export async function hasHasDeadlineField(): Promise<boolean | null> {
   try {
     const stats = await client.index(INDEX_NAME).getStats();
     return !!(stats as { fieldDistribution?: Record<string, unknown> }).fieldDistribution?.has_deadline;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 检测索引是否已是「notice 新 schema」（2026-12-03 切新主表）。
+ *
+ * 新文档带 `procurement_type` / `item_codes` 等字段，旧索引没有；而查询侧
+ * `notice-v2/unified-search` 的 filter 直接用这些字段，旧索引会返回
+ * `invalid filter`（Meili 不降级）。所以必须在启动时探测一次，缺就触发全量重建。
+ *
+ * @returns null 表示读不到 stats（不健康/异常），不可据此判定缺字段
+ */
+export async function hasNoticeSchemaField(): Promise<boolean | null> {
+  const client = getClient();
+  if (!client || !isHealthy()) return null;
+  try {
+    const stats = await client.index(INDEX_NAME).getStats();
+    const dist = (stats as { fieldDistribution?: Record<string, unknown> }).fieldDistribution;
+    if (!dist) return null;
+    return "procurement_type" in dist;
   } catch {
     return null;
   }

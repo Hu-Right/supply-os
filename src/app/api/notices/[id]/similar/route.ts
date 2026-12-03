@@ -10,9 +10,8 @@ import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { extractClientIp } from "@/lib/utils/ip";
 import { withRoute, routeError } from "@/lib/middleware/route-handler";
 import { EC_INVALID_PARAMS } from "@/shared/constants/api";
-import { findSimilarNotices } from "@/lib/services/notices/similar";
-import { toNoticeListView } from "@/lib/services/notice-public/view";
-import { canReadNoticeTranslation, maskTranslationFieldList } from "@/lib/services/notice-public/translation-access";
+import { getSimilarNoticesV2 } from "@/lib/services/notice-v2/similar";
+import { canReadNoticeTranslation } from "@/lib/services/notice-public/translation-access";
 
 export const GET = withRoute<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   const rl = checkRateLimit(req, { windowMs: 60_000, maxAttempts: 60 }, () => `similar:${extractClientIp(req)}`);
@@ -25,15 +24,11 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(async (req, { 
 
   const sp = new URL(req.url).searchParams;
   const limit = Math.min(12, Math.max(1, Number(sp.get("limit")) || 6));
-  const locale = sp.get("locale") || undefined;
 
   const ctx = getContext();
-  const items = await findSimilarNotices(ctx.dbPool, noticeId, limit, locale);
-  // 与 unified-search / detail 同一口径：行先过 view mapper 再对外（红线②），
-  // 译文再按权益裁剪（2026-11-24 口径 A+3）
-  const list = toNoticeListView(items);
+  const items = await getSimilarNoticesV2(ctx.dbPool, noticeId, limit);
   if (!(await canReadNoticeTranslation(ctx.benefitSystemRepo, auth.userId))) {
-    maskTranslationFieldList(list);
+    for (const item of items) item.titleZh = null;
   }
-  return NextResponse.json({ items: list });
+  return NextResponse.json({ items });
 });

@@ -6,20 +6,24 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { TasksOrBatchesQuery } from "meilisearch";
-import { normalizeNoticeType } from "../../utils/notice-type";
 import { WIDE_LIMITS, truncate } from "../../utils/notice-field-limits";
-import { isStablyExpired, STABLE_EXPIRED_WHERE_PUBLIC } from "../../utils/notice-expired";
-import { fromBackbonePathColumn } from "../commodity/backbone-path";
-import { getClient, isHealthy, getIndexName, buildNoticeIndexSettings } from "./client";
+import { PIPELINE_EXPIRY_GRACE_SECONDS, isStablyExpired } from "../../utils/notice-expired";
+import { getClient, isHealthy, tryRecover, getIndexName, buildNoticeIndexSettings } from "./client";
 
 
 /**
- * 宽表读取准入片段（2026-11-13 构建时摘除闭环）：全量/增量同步不灌稳定过期行——
- * 过期行由 ghost 链清退、查询侧 MEILI_ACTIVE_FILTER 只管结果过滤，读取侧若不过滤
- * 就会「先灌 42 万死行再删」两段式空转。口径 = utils/notice-expired（30 天清退余量），
- * 与宽表 ghost 清退同一谓词，不在此重写第二份。
+ * 索引准入片段（2026-12-03 切新主表 notice）：只灌「查询侧能命中」的文档。
+ *
+ * 查询侧 `notice-v2/unified-search` 的固定过滤是 `lifecycle = 1`，所以：
+ *   · `lifecycle <> 1`（awarded / withdrawn）不进索引——就算灌进去也永远搜不到，
+ *     只会占索引体积（当前 30,565 条）；
+ *   · 稳定过期（有截止且超过 30 天清退余量）不灌——口径与 `utils/notice-expired`
+ *     同源，避免「先灌死行再删」两段式空转；
+ *   · `visibility <> 1`（targeted）不进公开索引。
  */
-export const WIDE_TABLE_SYNC_ADMISSION = "NOT " + STABLE_EXPIRED_WHERE_PUBLIC;
+export const NOTICE_SYNC_ADMISSION =
+  `(n.lifecycle = 1 AND n.visibility = 1 ` +
+  `AND NOT (n.deadline_at > 0 AND n.deadline_at < UNIX_TIMESTAMP() - ${PIPELINE_EXPIRY_GRACE_SECONDS}))`;
 
 // ── 机构归一：Meili 从宽表读已归好的 buyer_name（buyer_group 维度 2026-10-31 退役）。
 //（2026-10-31 机构口径收敛：买家实体匹配唯一入口见 buyer/entity-index；旧 agency_aliases 已退役）──
@@ -28,53 +32,99 @@ export const WIDE_TABLE_SYNC_ADMISSION = "NOT " + STABLE_EXPIRED_WHERE_PUBLIC;
 //（#8：normalizeNoticeType 已迁至 utils/notice-type.ts，本文件仅保留同步职责）
 
 /**
- * 构建同步文档（从服务表行，零映射）
+ * 构建同步文档（2026-12-03 切新主表 notice）
  *
- * 2026-11-28：宽表退役第一阶段——Meili 文档字段改服务表原生名：
- * `title_cn/description_cn`、`deadline_ts`、`notice_type_code`、`buyer_name`、
- * `country_code`、`has_attachments`、`estimated_value`，不再有 title_zh / deadline_sec /
- * notice_type_normalized / documents_count / is_featured 这些宽表别名。
- * 文档 `id` 仍是 Meili primaryKey 契约（= 服务表 notice_pk），由构建处显式赋予。
+ * 文档字段 = 新主表语义，不再有服务表的字符串类型码：
+ *   · `procurement_type` / `notice_kind` 数字枚举直接进索引（查询侧 filter 用数字）；
+ *   · `deadline_at` 沿用「0 = 无截止」的索引内部约定，`has_deadline` 只服务排序；
+ *   · `item_codes` 是公告级品目码数组（notice_item_code），替代旧 backbone_path 拆数组；
+ *   · `id` = notice.id（Meili primaryKey 契约，与站点所有链接同一 id 语义）。
  */
-export function buildSyncDocFromPublic(r: RowDataPacket) {
-  // 内容语言只有原文 + 中/英（ADR-0024 单语言站 + 供给现实：只有 zh/en 有译文）
+export function buildSyncDocFromNotice(r: RowDataPacket) {
+  // 国别：ISO2 主国家 + 多国 facet（展示国名由前端按码查表）
   const countryCodes = Array.isArray(r.country_codes)
     ? (r.country_codes as unknown[]).map((c) => String(c))
-    : String(r.country_codes ?? "").replace(/^\[|\]$/g, "").split(",").map((s) => s.replace(/["'\s]/g, "")).filter(Boolean);
+    : String(r.country_codes ?? "")
+        .replace(/^\[|\]$/g, "")
+        .split(",")
+        .map((s) => s.replace(/["'\s]/g, ""))
+        .filter(Boolean);
+  // 品目码：JSON_ARRAYAGG 返回数组（mysql2 已解析）或 JSON 字符串
+  const itemCodes = Array.isArray(r.item_codes)
+    ? (r.item_codes as unknown[]).map((c) => String(c))
+    : String(r.item_codes ?? "")
+        .replace(/^\[|\]$/g, "")
+        .split(",")
+        .map((s) => s.replace(/["'\s]/g, ""))
+        .filter(Boolean);
+  const deadlineAt = Number(r.deadline_at) || 0;
 
   return {
-    id: Number(r.notice_pk),
-    notice_id: String(r.notice_id || ""),
+    id: Number(r.id),
+    source_notice_id: String(r.source_notice_id || ""),
     reference: String(r.reference || ""),
-    title: String(r.title || ""),
-    description: truncate(r.description, WIDE_LIMITS.description),
-    title_cn: String(r.title_cn || ""),
-    description_cn: truncate(r.description_cn ?? "", WIDE_LIMITS.description),
-    title_en: String(r.title_en || ""),
-    description_en: truncate(r.description_en ?? "", WIDE_LIMITS.description),
-    // 国别：ISO2 主国家 + 多国 facet（展示国名由前端按码查表，不在索引里冗余原始写法）
+    title_orig: String(r.title_orig || ""),
+    content_orig: truncate(r.content_orig, WIDE_LIMITS.description),
+    title_zh: String(r.title_zh || ""),
+    content_zh: truncate(r.content_zh ?? "", WIDE_LIMITS.description),
     country_code: String(r.country_code || ""),
     country_codes: countryCodes,
-    buyer_name: String(r.buyer_name || ""),
-    notice_type_code: normalizeNoticeType(r.notice_type_code),
-    // 截止：文档用 0 表示「无截止」的索引内部约定（服务表 DB 仍是 NULL）；
-    // has_deadline 只服务排序（无截止排末尾），不是业务字段。
-    deadline_ts: r.deadline_ts ? Number(r.deadline_ts) : 0,
-    has_deadline: r.deadline_ts ? 1 : 0,
-    is_opportunity: r.is_opportunity ? 1 : 0,
-    estimated_value: Number(r.estimated_value) || 0,
-    has_attachments: Number(r.has_attachments) || 0,
-    backbone_node: fromBackbonePathColumn(r.backbone_path),
+    buyer_name_raw: String(r.buyer_name_raw || ""),
+    buyer_name_zh: String(r.buyer_name_zh || ""),
+    procurement_type: Number(r.procurement_type) || 0,
+    notice_kind: Number(r.notice_kind) || 0,
+    deadline_at: deadlineAt,
+    has_deadline: deadlineAt ? 1 : 0,
+    deadline_precision: Number(r.deadline_precision) || 0,
+    deadline_state: Number(r.deadline_state) || 0,
+    deadline_type: Number(r.deadline_type) || 0,
+    published_at: Number(r.published_at) || 0,
+    lifecycle: Number(r.lifecycle) || 0,
+    is_opportunity: Number(r.is_opportunity) ? 1 : 0,
+    amount_value: Number(r.amount_value) || 0,
+    amount_currency: String(r.amount_currency || ""),
+    platform_id: Number(r.platform_id) || 0,
+    has_attachments: Number(r.has_attachments) ? 1 : 0,
+    item_codes: itemCodes,
   };
 }
 
-/** 服务表同步 SQL（单表查询，零 JOIN、零别名映射） */
-export const PUBLIC_SYNC_SQL = `
-  SELECT notice_pk, notice_id, reference, title, description,
-         title_cn, description_cn, title_en, description_en,
-         country_code, country_codes, buyer_name, notice_type_code,
-         deadline_ts, is_opportunity, estimated_value, has_attachments, backbone_path
-  FROM notice_public
+/**
+ * 新主表同步 SQL（单表 + 两个按主键点查的子查询）。
+ *
+ * `item_codes` / `has_attachments` 用相关子查询而非 JOIN：两者都走
+ * `notice_item_code.uk_notice_code(notice_id, code)` / `notice_doc.idx_notice` 前缀，
+ * 787K 行全量重建时是索引点查；JOIN + GROUP BY 反而会物化大中间结果。
+ */
+export const NOTICE_SYNC_SQL = `
+  SELECT n.id AS id,
+         n.source_notice_id AS source_notice_id,
+         n.buyer_reference AS reference,
+         n.title_orig AS title_orig,
+         n.title_zh AS title_zh,
+         n.content_orig AS content_orig,
+         n.content_zh AS content_zh,
+         n.country_code AS country_code,
+         n.country_codes AS country_codes,
+         n.buyer_name_raw AS buyer_name_raw,
+         n.buyer_name_zh AS buyer_name_zh,
+         n.procurement_type AS procurement_type,
+         n.notice_kind AS notice_kind,
+         n.deadline_at AS deadline_at,
+         n.deadline_precision AS deadline_precision,
+         n.deadline_state AS deadline_state,
+         n.deadline_type AS deadline_type,
+         n.published_at AS published_at,
+         n.lifecycle AS lifecycle,
+         n.visibility AS visibility,
+         n.is_opportunity AS is_opportunity,
+         n.amount_value AS amount_value,
+         n.amount_currency AS amount_currency,
+         n.platform_id AS platform_id,
+         n.last_fetched_at AS last_fetched_at,
+         EXISTS (SELECT 1 FROM notice_doc d WHERE d.notice_id = n.id) AS has_attachments,
+         (SELECT JSON_ARRAYAGG(c.code) FROM notice_item_code c WHERE c.notice_id = n.id) AS item_codes
+    FROM notice n
 `;
 
 /**
@@ -173,11 +223,11 @@ export async function fullSync(pool: Pool): Promise<{ synced: number; elapsed: n
     while (true) {
       const [rows] = await queryWithTransientRetry<RowDataPacket[]>(
         pool,
-        PUBLIC_SYNC_SQL + " WHERE notice_pk > ? AND " + WIDE_TABLE_SYNC_ADMISSION + " ORDER BY notice_pk ASC LIMIT ?",
+        NOTICE_SYNC_SQL + " WHERE n.id > ? AND " + NOTICE_SYNC_ADMISSION + " ORDER BY n.id ASC LIMIT ?",
         [lastId, BATCH]
       );
 
-      const docs = (rows as RowDataPacket[]).map((r) => buildSyncDocFromPublic(r));
+      const docs = (rows as RowDataPacket[]).map((r) => buildSyncDocFromNotice(r));
       if (docs.length === 0) break;
 
       // addDocumentsInBatches 返回 Promise 数组，需 Promise.all 正确等待全部入队
@@ -272,12 +322,12 @@ export async function fullSync(pool: Pool): Promise<{ synced: number; elapsed: n
  * 增量同步：从宽表同步 id > watermark 的新增记录
  */
 
-/** 增量水位推进：只认 notice_pk（宽表没有 id 列），并吞掉历史 NaN 水位 */
+/** 增量水位推进：只认 notice.id（与索引主键、站点链接同一 id 语义），并吞掉历史 NaN 水位 */
 export function nextIncrementalWatermark(rows: readonly RowDataPacket[], watermark: number): number {
   let next = Number.isFinite(watermark) ? watermark : 0;
   for (const r of rows) {
-    const pk = Number(r.notice_pk);
-    if (Number.isFinite(pk) && pk > next) next = pk;
+    const id = Number(r.id);
+    if (Number.isFinite(id) && id > next) next = id;
   }
   return next;
 }
@@ -294,68 +344,39 @@ export async function incrementalSync(
 
   try {
     const [newRows] = await pool.query(
-      PUBLIC_SYNC_SQL + " WHERE notice_pk > ? AND " + WIDE_TABLE_SYNC_ADMISSION + " ORDER BY notice_pk ASC LIMIT 5000",
+      NOTICE_SYNC_SQL + " WHERE n.id > ? AND " + NOTICE_SYNC_ADMISSION + " ORDER BY n.id ASC LIMIT 5000",
       [safeWatermark]
     );
 
+    // 近 10 分钟被重抓/归一的行：新主表用 last_fetched_at 当刷新水位
+    // （旧服务表的 updated_at 是「各输入水位最大值」，notice 上没有该派生列）
     let updatedRaw: RowDataPacket[] = [];
     try {
       const [updatedRows] = await pool.query(
-        PUBLIC_SYNC_SQL +
-        " WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 10 MINUTE) ORDER BY notice_pk ASC LIMIT 2000",
+        NOTICE_SYNC_SQL +
+          " WHERE n.last_fetched_at >= UNIX_TIMESTAMP() - 600 AND " +
+          NOTICE_SYNC_ADMISSION +
+          " ORDER BY n.id ASC LIMIT 2000",
         []
       );
       updatedRaw = updatedRows as RowDataPacket[];
     } catch {
-      // updated_at 列可能不存在
+      // last_fetched_at 查询失败（瞬时）不阻断新增同步
     }
 
-    // 合并去重（宽表列名是 notice_pk；早前误用 r.id 会让 Map 只有一个 undefined 键，
-    // 进而 Math.max(watermark, undefined) 得到 NaN，下一轮 `notice_pk > NaN` 直接报 SQL 错）
-    const pkOf = (r: RowDataPacket): number => Number(r.notice_pk);
+    // 合并去重（文档主键是 notice.id；早前误用不存在的列会让 Map 只有一个 undefined 键，
+    // 进而 Math.max(watermark, undefined) 得到 NaN，下一轮 `id > NaN` 直接报 SQL 错）
+    const idOf = (r: RowDataPacket): number => Number(r.id);
     const rawMap = new Map<number, RowDataPacket>();
-    for (const r of newRows as RowDataPacket[]) rawMap.set(pkOf(r), r);
-    for (const r of updatedRaw) rawMap.set(pkOf(r), r);
+    for (const r of newRows as RowDataPacket[]) rawMap.set(idOf(r), r);
+    for (const r of updatedRaw) rawMap.set(idOf(r), r);
 
-    const allRaw = Array.from(rawMap.values()).sort((a, b) => pkOf(a) - pkOf(b));
+    const allRaw = Array.from(rawMap.values()).sort((a, b) => idOf(a) - idOf(b));
     if (allRaw.length === 0) return { synced: 0, newWatermark: safeWatermark };
 
-    // 权威值覆盖（仅对 updatedRaw 行）：
-    // newRows 来自宽表增量同步（每 5s），其 is_featured/deadline_sec 由宽表构建器
-    // 从主表直接读取，值已是最新；updatedRaw 是近 10 分钟内被更新的行，
-    // 宽表可能尚未对账（deadline 对账 60s，featured 对账 5min），存在陈旧窗口。
-    // 仅对 updatedRaw 查询主表权威值，减少不必要的 DB 往返。
-    const updatedIdSet = new Set(updatedRaw.map((r) => pkOf(r)));
-    if (updatedIdSet.size > 0) {
-      const updatedIds = Array.from(updatedIdSet);
-      try {
-        const BATCH = 1000;
-        const statusMap = new Map<number, { is_featured: number; deadline_sec: number }>();
-        for (let i = 0; i < updatedIds.length; i += BATCH) {
-          const batch = updatedIds.slice(i, i + BATCH);
-          const ph = batch.map(() => "?").join(",");
-          const [statusRows] = await pool.query(
-            `SELECT id, is_featured, COALESCE(deadline_sec, 0) AS deadline_sec FROM bid_notices WHERE id IN (${ph})`,
-            batch,
-          );
-          for (const row of statusRows as RowDataPacket[]) {
-            statusMap.set(Number(row.id), {
-              is_featured: row.is_featured ? 1 : 0,
-              deadline_sec: Number(row.deadline_sec) || 0,
-            });
-          }
-        }
-        for (const r of allRaw) {
-          const status = statusMap.get(pkOf(r));
-          if (status) {
-            r.is_featured = status.is_featured;
-            r.deadline_sec = status.deadline_sec;
-          }
-        }
-      } catch (e) {
-        console.warn("[meilisearch] 权威值覆盖失败（静默降级）:", (e as Error).message);
-      }
-    }
+    // 权威值覆盖已删除（2026-12-03）：索引现在直接以 notice 为唯一事实源，
+    // 不再需要「宽表行 + 主表权威值」两段拼装——旧实现要回查 bid_notices 的
+    // is_featured / deadline_sec，正是因为宽表是派生快照、会滞后。
 
     // [F17] fullSync 进行中：此刻直写主索引的变更会被 swap 快照整体回滚，
     // 且水位推进后这些行不再被增量选中——变更永久丢失。
@@ -364,14 +385,14 @@ export async function incrementalSync(
     // 每 5 秒重复拉取同一批行。
     if (_fullSyncRunning) {
       for (const r of allRaw) {
-        const id = pkOf(r);
+        const id = idOf(r);
         if (Number.isFinite(id) && id > 0) _pendingDuringFullSync.add(id);
       }
       const newWatermark = nextIncrementalWatermark(allRaw, safeWatermark);
       return { synced: 0, newWatermark };
     }
 
-    const docs = allRaw.map((r) => buildSyncDocFromPublic(r));
+    const docs = allRaw.map((r) => buildSyncDocFromNotice(r));
     await Promise.all(client.index(INDEX_NAME).addDocumentsInBatches(docs, 500, { primaryKey: "id" }));
     // P1-24 安全修复：水位不可回退，取 Math.max 防止低 ID 更新导致周期性全量重灌
     const newWatermark = nextIncrementalWatermark(allRaw, safeWatermark);
@@ -383,25 +404,21 @@ export async function incrementalSync(
 }
 
 /**
- * 按 ID 重新同步指定公告到 Meilisearch（从宽表）
+ * 按 ID 重新同步指定公告到 Meilisearch（2026-12-03 起事实源 = notice）
  * 内部分批处理，支持大批量 ID（如 is_active 刷新产生的数万条变更）
  *
- * 修复：is_active/is_featured 从 bid_notices 主表读取（权威数据源），
- *       不依赖宽表（宽表更新可能失败或被增量同步覆盖，导致 Meilisearch 状态不一致）
+ * ⚠ 入参当前仍是旧 `notice_pk`（宽表/主表/平台侧的既有口径），内部经 `notice_id_map`
+ *   换成 `notice.id` 后再取行；业务模块全部迁到新 id 后，删掉这层映射。
  *
- * 索引残留清理：宽表缺行的公告，按四档口径决定是否删除索引文档：
- *       主表也不存在 → 删（公告已真删除）；
- *       主表存在但不满足平台公告公开可见口径（entry_source='platform' 且非 published）→ 删；
- *       主表存在且已稳定过期（截止已过且超清退余量 30 天，isStablyExpired）→ 删
- *         （2026-11-13 构建时摘除：宽表 ghost 清退后，过期文档若不在此删除会永久残留
- *          索引占体量——查询侧 MEILI_ACTIVE_FILTER 只在查询时过滤，不回收索引空间）；
- *       主表存在且可见未过期 → 不删，属宽表同步不一致，交由对账修复，不误删索引文档。
- *       （D1 修复：旧实现要求「同时缺席宽表与主表」才删，导致已撤回/待审核的平台公告
- *        在 ghost 对账删除宽表行后，索引文档永久残留可搜。）
+ * 索引残留清理（按 admission 判据，一次查询决定）：
+ *   映射到的新 id 不满足准入（lifecycle≠1 / 不可见 / 稳定过期）→ 删文档；
+ *   映射不到（从未进过新表，如新发布的平台 RFQ）→ 无文档可删，跳过。
+ *   旧实现是「宽表缺行 + 主表四档判定」，两段拼装在新模型下已无必要。
  */
 export async function syncNoticeIds(pool: Pool, ids: number[]): Promise<{ synced: number; deleted: number }> {
   const client = getClient();
-  if (!client || !isHealthy() || ids.length === 0) return { synced: 0, deleted: 0 };
+  if (!client || ids.length === 0) return { synced: 0, deleted: 0 };
+  if (!isHealthy() && !(await tryRecover())) return { synced: 0, deleted: 0 };
 
   // [P1-A] fullSync 进行中：此刻直写主索引的变更会被 swap 快照整体回滚，
   // 改为暂存到 _pendingDuringFullSync，fullSync 结束后由其 finally 统一补写。
@@ -424,53 +441,48 @@ export async function syncNoticeIds(pool: Pool, ids: number[]): Promise<{ synced
       const batch = ids.slice(i, i + SQL_BATCH_SIZE);
       const placeholders = batch.map(() => "?").join(",");
 
-      // 并行查询：宽表（主要字段）+ 主表（is_featured/deadline_sec 权威值 + 可见性判定列）
-      const [wideRows, statusRows] = await Promise.all([
-        pool.query(PUBLIC_SYNC_SQL + ` WHERE notice_pk IN (${placeholders}) ORDER BY notice_pk ASC`, batch),
-        pool.query(
-          `SELECT id, is_featured, COALESCE(deadline_sec, 0) AS deadline_sec,
-                  entry_source, IFNULL(rfq_status, '') AS rfq_status
-           FROM bid_notices WHERE id IN (${placeholders})`,
-          batch,
-        ),
-      ]);
+      // 入参可能是旧 `notice_pk` 或新 `notice.id`：两种都接受。
+      // 旧 id 经 notice_id_map 换成 notice.id；新 id 直接按 notice.id 命中。
+      const [mapRows] = await pool.query(
+        `SELECT old_notice_pk AS pk, notice_id AS id
+           FROM notice_id_map WHERE old_notice_pk IN (${placeholders})`,
+        batch,
+      );
+      const idByPk = new Map<number, number>(
+        (mapRows as RowDataPacket[]).map((r) => [Number(r.pk), Number(r.id)]),
+      );
+      const [directRows] = await pool.query(
+        `SELECT id FROM notice WHERE id IN (${placeholders})`,
+        batch,
+      );
+      const directIds = (directRows as RowDataPacket[]).map((r) => Number(r.id));
+      const mappedIds = [...new Set([...idByPk.values(), ...directIds])];
+      // 没有任何一条进过新表（例如新发布的平台 RFQ）：无文档可写，也无文档可删
+      if (mappedIds.length === 0) continue;
+      const mappedPh = mappedIds.map(() => "?").join(",");
 
-      // 构建主表状态映射；visible 与 lib/utils/notice-expired 的 PLATFORM_PUBLISHED_ONLY
-      // + 稳定过期清退（isStablyExpired）同口径（2026-11-13 构建时摘除第四档）
-      const statusMap = new Map<number, { is_featured: number; deadline_sec: number; visible: boolean }>();
-      for (const row of (statusRows[0] as RowDataPacket[])) {
-        const entrySource = String(row.entry_source ?? "crawl");
-        statusMap.set(Number(row.id), {
-          is_featured: row.is_featured ? 1 : 0,
-          deadline_sec: Number(row.deadline_sec) || 0,
-          visible: (entrySource !== "platform" || row.rfq_status === "published")
-            && !isStablyExpired(row.deadline_sec),
-        });
-      }
-
-      const docs = (wideRows[0] as RowDataPacket[]).map((r) => {
-        const doc = buildSyncDocFromPublic(r);
-        // 用主表权威值覆盖（截止时间可能与服务表快照不一致；精选已由 is_opportunity 表达）
-        const status = statusMap.get(doc.id);
-        if (status) {
-          doc.deadline_ts = status.deadline_sec;
-          doc.has_deadline = status.deadline_sec > 0 ? 1 : 0;
-        }
-        return doc;
-      });
+      const [rows] = await pool.query(
+        NOTICE_SYNC_SQL + ` WHERE n.id IN (${mappedPh}) ORDER BY n.id ASC`,
+        mappedIds,
+      );
+      const rawRows = rows as RowDataPacket[];
+      const admittedRows = rawRows.filter(
+        (r) =>
+          Number(r.lifecycle) === 1 &&
+          Number(r.visibility) === 1 &&
+          !isStablyExpired(r.deadline_at),
+      );
+      const docs = admittedRows.map((r) => buildSyncDocFromNotice(r));
+      const admittedIdSet = new Set(admittedRows.map((r) => Number(r.id)));
 
       if (docs.length > 0) {
         await Promise.all(client.index(INDEX_NAME).addDocumentsInBatches(docs, 500, { primaryKey: "id" }));
         totalSynced += docs.length;
       }
 
-      // ── 索引残留清理（D1）：宽表缺行时，按主表存在性与公开可见口径决定是否删文档 ──
-      const wideIdSet = new Set((wideRows[0] as RowDataPacket[]).map((r) => Number(r.notice_pk)));
-      const ghostBatchIds = batch.filter((id) => {
-        if (wideIdSet.has(id)) return false;
-        const st = statusMap.get(id);
-        return !st || !st.visible;
-      });
+      // ── 索引残留清理：映射到的 id 里没进 admitted 集合的文档一律删 ──
+      // 三种情况都该删：已定标或撤回（lifecycle≠1）/ 稳定过期 / 不可见。
+      const ghostBatchIds = mappedIds.filter((id) => !admittedIdSet.has(id));
       if (ghostBatchIds.length > 0) {
         await client.index(INDEX_NAME).deleteDocuments(ghostBatchIds);
         totalDeleted += ghostBatchIds.length;
@@ -486,15 +498,15 @@ export async function syncNoticeIds(pool: Pool, ids: number[]): Promise<{ synced
 }
 
 /**
- * 索引孤儿清理：删掉「宽表已不存在、索引仍留着」的文档。
+ * 索引孤儿清理：删掉「notice 已不存在、索引仍留着」的文档。
  *
- * 为什么必须有：删除类变更（ghost 清退、平台撤下）靠 syncNoticeIds 级联删索引，
+ * 为什么必须有：删除类变更（停采、平台撤下、硬删）靠 syncNoticeIds 级联删索引，
  * 而级联的重试队列是进程内 Map（重启即丢），Meili 不健康时也会整批跳过、
- * 只留一个 requestIndexRebuild 标记。于是「宽表删了、索引还能搜到」会缓慢累积——
- * 2026-11 实测索引 560,972 条 vs 宽表 550,733 条，多出 10,239 条。
+ * 只留一个 requestIndexRebuild 标记。于是「库里删了、索引还能搜到」会缓慢累积——
+ * 2026-11 实测索引 560,972 条 vs 事实源 550,733 条，多出 10,239 条。
  *
- * 成本：N/1000 次索引分页 + N 个 id 的宽表点查，55 万条约 1 分钟，
- * 故只在「索引条数明显多于宽表」时由全量对账触发（见 sync-scheduler），不做常驻。
+ * 成本：N/1000 次索引分页 + N 个 id 的点查，55 万条约 1 分钟，
+ * 故只在「索引条数明显多于事实源」时由全量对账触发（见 sync-scheduler），不做常驻。
  */
 export async function pruneOrphanIndexDocs(
   pool: Pool,
@@ -524,8 +536,8 @@ export async function pruneOrphanIndexDocs(
     const ids = rows.map((r) => Number(r.id)).filter((id) => Number.isFinite(id) && id > 0);
     if (ids.length > 0) {
       const ph = ids.map(() => "?").join(",");
-      const [existing] = await pool.query(`SELECT notice_pk FROM notice_public WHERE notice_pk IN (${ph})`, ids);
-      const live = new Set((existing as RowDataPacket[]).map((r) => Number(r.notice_pk)));
+      const [existing] = await pool.query(`SELECT id FROM notice WHERE id IN (${ph})`, ids);
+      const live = new Set((existing as RowDataPacket[]).map((r) => Number(r.id)));
       for (const id of ids) if (!live.has(id)) orphans.push(id);
     }
 
@@ -542,20 +554,20 @@ export async function pruneOrphanIndexDocs(
   return { scanned, deleted, orphans: orphans.length };
 }
 
-/** 获取 MySQL 中公告总数 */
+/** 获取 MySQL 中公告总数（新主表 notice） */
 export async function getMysqlActiveCount(pool: Pool): Promise<number> {
   try {
-    const [rows] = await pool.query("SELECT COUNT(*) AS cnt FROM bid_notices");
+    const [rows] = await pool.query("SELECT COUNT(*) AS cnt FROM notice");
     return Number((rows as RowDataPacket[])[0]?.cnt || 0);
   } catch {
     return 0;
   }
 }
 
-/** 获取宽表行数（索引同步的事实源） */
+/** 获取索引准入行数（事实源 = notice；与 fullSync 同一准入谓词，才具备可比性） */
 export async function getWideTableCount(pool: Pool): Promise<number> {
   try {
-    const [rows] = await pool.query(`SELECT COUNT(*) AS cnt FROM notice_public`);
+    const [rows] = await pool.query(`SELECT COUNT(*) AS cnt FROM notice n WHERE ${NOTICE_SYNC_ADMISSION}`);
     return Number((rows as RowDataPacket[])[0]?.cnt || 0);
   } catch {
     return 0;

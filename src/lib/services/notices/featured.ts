@@ -3,7 +3,7 @@
  * Featured Notice Logic
  *
  * @module server/services/notices/featured
- * @description 精选公告池判定、合格机会查询、标题相似度校验、is_featured 预计算列刷新。
+ * @description 合格机会查询、标题相似度校验；is_featured 刷新已随旧主表退役。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { LRUCache } from "lru-cache";
@@ -14,26 +14,6 @@ import { CACHE_TTL_MEDIUM_MS } from "@/shared/constants/time";
 // 合格机会口径已下沉至 utils/notice-qualified（repos 与 services 共用，避免反向依赖），
 // 本文件重导出以兼容既有消费方，口径仍为单一事实源。
 export { qualifiedOppWhere };
-
-// ── [精选功能重新启用 2026-07-31] ──
-// FEATURED_NOTICE_EXISTS 判定常量恢复启用（原 2026-07-29 临时注释停用）。
-// 同批恢复的消费点：/api/notices 的 featured=1 过滤与 is_featured 页级标注、
-// /api/notices/stats 的 featured 指标；前端开关/徽标/参数同步恢复。
-// 注意：qualifiedOppWhere 被付费解锁详情（findQualifiedOpportunityForNotice）共用。
-// 精选公告判定：两路精确子查询（converted_opp_id / source_notice_id）。
-// [2026-08-01] 移除 reference 路径：全球招标编号体系不统一，同一 reference 可被多个
-// 无关项目复用（如菲律宾 DA/DPWH 独立编号撞号），reference 路径无法校验标题相似度，
-// 导致未精细化处理的公告被错误标为精选、详情页无拆解报告。仅保留精确关联路径，
-// 确保精选徽标与报告可用性完全一致。
-// 用非相关 IN 子查询（MySQL 物化一次 + 逐行 hash 查找）而非相关 EXISTS：
-// 生产库实测 OR 连接两路相关 EXISTS 会阻止半连接转换、5.5 万行基线上超时，
-// IN 物化且语义等价。
-// 依赖外层查询别名 n = bid_notices；可投标期限由列表既有 is_expired/deadline_ts 条件保障
-export const FEATURED_NOTICE_EXISTS = `(
-  n.converted_opp_id IN (SELECT o1.id FROM bid_opportunities o1 WHERE ${qualifiedOppWhere("o1")})
-  OR n.notice_id IN (SELECT o2.source_notice_id FROM bid_opportunities o2
-    WHERE ${qualifiedOppWhere("o2")} AND o2.source_notice_id IS NOT NULL AND o2.source_notice_id <> '')
-)`;
 
 // ── 标题相似度校验（reference 撞号防御）──
 // 全球招标编号体系不统一，同一 reference 可能被多个不相关项目复用（如菲律宾农业部/公共工程部
@@ -164,61 +144,3 @@ async function queryQualifiedOpportunity(dbPool: Pool, notice: NoticeIdentity) {
   return null;
 }
 
-// ── P6 性能优化：is_featured 预计算列刷新 ──
-// 用 FEATURED_NOTICE_EXISTS 实时计算结果同步到 bid_notices.is_featured 列
-// 启动时执行一次初始回填，之后每 30 分钟增量刷新
-// 回滚：删除 refreshFeaturedColumn 函数，移除 bootstrap.ts 中的调用
-
-// ── 精选状态变更联动回调（修复 G3）──
-// 当 refreshFeaturedColumn 更新了 is_featured 后，需通知同步模块将变更
-// 级联到宽表 → Meilisearch 索引。使用回调注册机制避免循环依赖。
-let _onFeaturedChanged: ((ids: number[]) => void) | null = null;
-
-/** 注册精选状态变更的同步回调（由 bootstrap 在启动时调用） */
-export function registerFeaturedSyncCallback(cb: (ids: number[]) => void): void {
-  _onFeaturedChanged = cb;
-}
-
-export async function refreshFeaturedColumn(dbPool: Pool): Promise<{ marked: number; unmarked: number; changedIds: number[] }> {
-  // 步骤 1：查询即将被标记为 featured 的 ID（当前 is_featured=0 但符合条件）
-  const [toMarkRows] = await dbPool.query(
-    `SELECT n.id FROM bid_notices n WHERE ${FEATURED_NOTICE_EXISTS} AND n.is_featured = 0`
-  );
-  const toMarkIds = (toMarkRows as RowDataPacket[]).map(r => Number(r.id));
-
-  // 步骤 2：查询即将被取消 featured 的 ID（当前 is_featured=1 但不再符合条件）
-  const [toUnmarkRows] = await dbPool.query(
-    `SELECT n.id FROM bid_notices n WHERE n.is_featured = 1 AND NOT (${FEATURED_NOTICE_EXISTS})`
-  );
-  const toUnmarkIds = (toUnmarkRows as RowDataPacket[]).map(r => Number(r.id));
-
-  // 步骤 3：执行 UPDATE
-  if (toMarkIds.length > 0) {
-    const placeholders = toMarkIds.map(() => "?").join(",");
-    await dbPool.query(
-      `UPDATE bid_notices SET is_featured = 1 WHERE id IN (${placeholders})`,
-      toMarkIds
-    );
-  }
-  if (toUnmarkIds.length > 0) {
-    const placeholders = toUnmarkIds.map(() => "?").join(",");
-    await dbPool.query(
-      `UPDATE bid_notices SET is_featured = 0 WHERE id IN (${placeholders})`,
-      toUnmarkIds
-    );
-  }
-
-  const marked = toMarkIds.length;
-  const unmarked = toUnmarkIds.length;
-  const changedIds = [...toMarkIds, ...toUnmarkIds];
-
-  if (marked > 0 || unmarked > 0) {
-    console.log(`[featured-refresh] marked=${marked} unmarked=${unmarked}`);
-    // 修复 G3：精选状态变更后触发级联同步（宽表 → Meilisearch），
-    // 确保 is_featured 字段在搜索索引中及时更新
-    if (changedIds.length > 0 && _onFeaturedChanged) {
-      _onFeaturedChanged(changedIds);
-    }
-  }
-  return { marked, unmarked, changedIds };
-}

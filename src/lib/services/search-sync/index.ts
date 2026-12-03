@@ -6,11 +6,9 @@
  *              不再导出宽表构建/对账/指纹相关的任何入口。
  */
 
-// 服务表增量重建 + 平台漂移检测（宽表退役后的同步回路）
+// 服务表增量重建（平台漂移对账已随旧 notice_public 平台写入口退役）
 export { startPublicSync } from "./sync-scheduler";
 export type { PublicSyncOptions } from "./sync-scheduler";
-export { detectPlatformStatusDrift } from "../notice-public/platform-drift";
-export type { PlatformDrift } from "../notice-public/platform-drift";
 
 // Meili 索引同步层（#8：自顶层 searchSync.ts 迁入，统一域名消除混淆）
 export { startSearchSync } from "./meili-index-sync";

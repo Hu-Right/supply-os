@@ -2,9 +2,9 @@
  * 服务表 ingest CLI —— 把主表变更搬进服务表（主存储）
  *
  * @module scripts/tools/notice-ingest
- * @description 2026-11-30 架构切换：`notice_public` 是主存储，不再由构建器整表生成。
+ * @description 2026-12-03 过渡期：`notice_public` 与 `notice` 双写。
  *              本脚本挑选「主表/商机/标题侧比服务表新」的公告，走 ingest 写入原文与归一列；
- *              抽取/翻译拥有的列不会被覆盖。
+ *              抽取/翻译拥有的列不会被覆盖。新 notice 的 id 用于 Meili 同步。
  *
  *              用法：
  *                npx tsx scripts/tools/notice-ingest.ts              # 应用（cron 模式）
@@ -50,10 +50,10 @@ console.log(
   `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );
 
-if (process.env.MEILI_ENABLED !== "off" && result.writtenIds.length + result.deletedIds.length > 0) {
+if (process.env.MEILI_ENABLED !== "off" && result.noticeIds.length + result.deletedNoticeIds.length > 0) {
   try {
     initMeilisearch();
-    const synced = await syncNoticeIds(pool, [...result.writtenIds, ...result.deletedIds]);
+    const synced = await syncNoticeIds(pool, [...result.noticeIds, ...result.deletedNoticeIds]);
     console.log(`[notice-ingest] 索引同步 ${synced.synced} 条`);
   } catch (err) {
     console.warn("[notice-ingest] 索引同步失败（下轮对账兜底）:", (err as Error).message);

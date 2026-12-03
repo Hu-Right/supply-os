@@ -3,6 +3,9 @@
  * Notice search and detail API functions
  */
 import type { NoticeResponse, NoticeItem, NoticeTranslation } from "../types";
+import type { NoticeListDto, NoticeDetailDto, NoticeCardDto } from "@/types/notice-api";
+import { toNoticeDetailView } from "./noticeDetailAdapter";
+import { toNoticeItemView } from "./noticeCardAdapter";
 import { api, apiCached, buildQuery, downloadFile } from "@/core/http";
 import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
 
@@ -29,14 +32,16 @@ export const expressInterest = (
 /** 详情/预览的机构名与平台名按界面语言下发（统一中文 2026-10-28）：
  *  locale 走查询参而非请求头，因为 apiCached 以 URL 为键——不进 URL 就会
  *  在切换语言后继续复用上一语言的 10 分钟缓存。 */
-export const fetchNoticeDetail = (noticeId: number, locale?: string): Promise<NoticeItem> => {
+export const fetchNoticeDetail = async (noticeId: number, locale?: string): Promise<NoticeItem> => {
   const qs = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-  return apiCached<NoticeItem>(`/api/notices/${noticeId}/detail${qs}`, 10 * 60 * 1000);
+  const dto = await apiCached<NoticeDetailDto>(`/api/notices/${noticeId}/detail${qs}`, 10 * 60 * 1000);
+  return toNoticeDetailView(dto);
 };
 
-export const fetchNoticePreview = (noticeId: number, locale?: string): Promise<Partial<NoticeItem>> => {
+export const fetchNoticePreview = async (noticeId: number, locale?: string): Promise<Partial<NoticeItem>> => {
   const qs = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-  return apiCached<Partial<NoticeItem>>(`/api/notices/${noticeId}/preview${qs}`, 10 * 60 * 1000);
+  const dto = await apiCached<NoticeCardDto>(`/api/notices/${noticeId}/preview${qs}`, 10 * 60 * 1000);
+  return toNoticeItemView(dto);
 };
 
 /** 公告全文端点的响应（命名红线②：响应键 camelCase；与 NoticeItem 内部 snake 字段不同名） */
@@ -95,7 +100,7 @@ export const fetchUnifiedSearch = (params: {
   budgetMax?: number;
   /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
   matchMode?: "all" | "any";
-}, signal?: AbortSignal): Promise<NoticeResponse> => {
+}, signal?: AbortSignal): Promise<NoticeListDto> => {
   // B1 legacy 退役（2026-08-19）：user_key 兜底参数已删除，身份由 JWT 承载（api() 自动携带）
   const qs = buildQuery({
     mode: params.mode,
@@ -119,17 +124,19 @@ export const fetchUnifiedSearch = (params: {
   // 原先写 60s，而列表翻页的预取只向前一页（useSearchResults 预取 page+1），
   // 于是只要在一页停留超过 1 分钟，预取条目就过期，下一跳又回到冷路径 ——
   // 用户感知为「1-2、3-4 成对快，其余长加载」。两端对齐后预取链才能连续。
-  return apiCached<NoticeResponse>(`/api/notices/unified-search?${qs}`, CACHE_TTL_STANDARD_MS, signal);
+  return apiCached<NoticeListDto>(`/api/notices/unified-search?${qs}`, CACHE_TTL_STANDARD_MS, signal);
 };
 
 /**
  * 相似公告（按 旧品类品类语义相似，最多 limit 条；无同类返回空数组，服务端不做兜底）
  */
-export const fetchSimilarNotices = (
+export const fetchSimilarNotices = async (
   noticeId: number, limit = 6, locale?: string, signal?: AbortSignal,
 ): Promise<NoticeResponse> => {
   const qs = buildQuery({ limit, locale });
-  return apiCached<NoticeResponse>(`/api/notices/${noticeId}/similar?${qs}`, 60 * 1000, signal);
+  const dto = await apiCached<{ items: NoticeCardDto[] }>(`/api/notices/${noticeId}/similar?${qs}`, 60 * 1000, signal);
+  const items = (dto.items ?? []).map(toNoticeItemView);
+  return { items, total: items.length, page: 1, page_size: items.length };
 };
 
 // ── 收藏（用户私有书签） ──
@@ -142,8 +149,10 @@ export const toggleNoticeFavorite = (noticeId: number) =>
 export const fetchNoticeFavoriteIds = () =>
   api<{ ids: number[] }>("/api/notices/favorites/ids");
 
-/** 我的收藏（分页，按收藏时间倒序）——条目与搜索列表同一视图口径（noticePk / countryCode / buyerName / deadlineTs…） */
-export const fetchNoticeFavorites = (params: { page?: number; limit?: number } = {}) =>
-  api<{ total: number; page: number; limit: number; list: NoticeItem[] }>(
+/** 我的收藏（分页，按收藏时间倒序）——接口返回 NoticeCardDto，客户端转现有卡片视图 */
+export const fetchNoticeFavorites = async (params: { page?: number; limit?: number } = {}) => {
+  const res = await api<{ total: number; page: number; limit: number; list: NoticeCardDto[] }>(
     `/api/notices/favorites?page=${params.page ?? 1}&limit=${params.limit ?? 20}`,
   );
+  return { ...res, list: res.list.map(toNoticeItemView) };
+};

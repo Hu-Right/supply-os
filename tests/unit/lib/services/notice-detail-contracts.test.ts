@@ -20,30 +20,6 @@ const { poolStub } = vi.hoisted(() => ({
 
 vi.mock("@/lib/db/pool", () => ({ getPool: () => poolStub }));
 
-vi.mock("@/lib/repos/notices/notice-detail.repo", () => ({
-  NoticeDetailRepo: class {
-    async findDetail() {
-      return { id: 1, title: "Construction of a solar park", notice_type: "WORKS", country: "Egypt" };
-    }
-  },
-}));
-
-// zh 快速路径只需要「标题已缓存」这一件事成立，就能拿到确定形态的返回
-vi.mock("@/lib/repos/notices/notice-translation.repo", () => ({
-  NoticeTranslationRepo: class {
-    async findTranslationCache() {
-      return { title_tr: "光伏电站施工招标", description_tr: null };
-    }
-    async upsertTranslation() {
-      return undefined;
-    }
-  },
-}));
-
-vi.mock("@/lib/services/notices/index", () => ({
-  findQualifiedOpportunityForNotice: async () => ({ description_cn: "中文采购内容概述" }),
-}));
-
 vi.mock("@/lib/repos/notices/notice-favorite.repo", () => ({
   NoticeFavoriteRepo: class {
     async noticeExists() {
@@ -73,15 +49,10 @@ vi.mock("@/lib/repos/notices/notice-feedback.repo", () => ({
 }));
 
 import {
-  fetchNoticeTranslation,
   submitNoticeFeedback,
   toggleNoticeFavorite,
 } from "@/lib/services/notice-service";
-import { getNoticeTranslation } from "@/lib/services/translation/translation-flow";
-import type { NoticeTranslationPayload } from "@/lib/services/translation/translation-flow";
 import type { FeedbackResult } from "@/lib/services/notice-actions";
-import { NoticeDetailRepo } from "@/lib/repos/notices/notice-detail.repo";
-import { NoticeTranslationRepo } from "@/lib/repos/notices/notice-translation.repo";
 
 /** 深扫键名：返回所有 snake_case 键（本域没有 JSON 列，嵌套也一并查） */
 function snakeKeys(value: unknown, path = "$", acc: string[] = []): string[] {
@@ -95,33 +66,6 @@ function snakeKeys(value: unknown, path = "$", acc: string[] = []): string[] {
   }
   return acc;
 }
-
-describe("notices/[id]/translation 的 wire 契约", () => {
-  it("返回类型是具名载荷（不是 unknown），且键全 camel", async () => {
-    // 这个「具名类型」标注就是编译期闸门：fetchNoticeTranslation 一旦退回 Promise<unknown>，
-    // unknown 不可赋给 NoticeTranslationPayload，tsc --noEmit（tsconfig 含 tests/）当场报错。
-    const payload: NoticeTranslationPayload = await fetchNoticeTranslation(1, "zh", 7);
-    expect(payload).toEqual({
-      lang: "zh",
-      title: "光伏电站施工招标",
-      description: "中文采购内容概述",
-      cached: true,
-      source: "description_cn",
-    });
-    expect(Object.keys(payload).sort()).toEqual(["cached", "description", "lang", "source", "title"]);
-    expect(snakeKeys(payload)).toEqual([]);
-  });
-
-  it("编排层与包装层给出同一个形状（契约不因包装而漂移）", async () => {
-    const deps = {
-      pool: poolStub as never,
-      detailRepo: new NoticeDetailRepo(poolStub as never),
-      translationRepo: new NoticeTranslationRepo(poolStub as never),
-    };
-    const direct: NoticeTranslationPayload = await getNoticeTranslation(deps, 1, "zh", 7);
-    expect(Object.keys(direct).sort()).toEqual(Object.keys(await fetchNoticeTranslation(1, "zh", 7)).sort());
-  });
-});
 
 describe("notices/[id]/favorite 的 wire 契约", () => {
   it("收藏 toggle 只出一个布尔键 favorited", async () => {

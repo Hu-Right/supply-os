@@ -8,12 +8,14 @@ import { useState, useEffect, useRef } from "react";
 import { useLocale } from "@/core/i18n";
 import { calcTotalPages } from "@/shared/constants/pagination";
 import type { NoticeItem } from "../../types";
+import type { NoticeCardDto } from "@/types/notice-api";
+import { toNoticeItemView } from "../../api/noticeCardAdapter";
 import { fetchUnifiedSearch } from "../../api";
 import { NOTICE_PAGE_SIZE } from "../../constants";
 import type { SearchQuery } from "./useSearchQuery";
 
 export interface SearchResultsInitial {
-  items: NoticeItem[];
+  items: NoticeCardDto[];
   total: number;
   pageSize: number;
 }
@@ -43,7 +45,7 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
   const { query, page, userId, variantRef, initial } = options;
   const { locale, t } = useLocale();
 
-  const [items, setItems] = useState<NoticeItem[]>(initial?.items ?? []);
+  const [items, setItems] = useState<NoticeItem[]>(() => (initial?.items ?? []).map(toNoticeItemView));
   const [total, setTotal] = useState(initial?.total ?? 0);
   const [matchRelaxed, setMatchRelaxed] = useState(false);
   const [serverPageSize, setServerPageSize] = useState(initial?.pageSize ?? NOTICE_PAGE_SIZE);
@@ -162,7 +164,7 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
           // 分页元数据只认 page_size（服务端已不双发 pageSize；同值别名就是 camel↔snake 桥）。
           const nextPageSize = Number(json.page_size || NOTICE_PAGE_SIZE);
           variantRef.current = typeof json.variant === "string" ? json.variant : undefined;
-          setItems(Array.isArray(json.items) ? json.items : []);
+          setItems(Array.isArray(json.items) ? json.items.map(toNoticeItemView) : []);
           setTotal(Number(json.total || 0));
           setMatchRelaxed(json.matchRelaxed === true);
           setServerPageSize(nextPageSize);

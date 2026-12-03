@@ -9,9 +9,7 @@ import { normalizeContactRows, normalizeDocumentRows } from "../../utils/normali
 
 // Re-export 精选逻辑
 export {
-  FEATURED_NOTICE_EXISTS,
   findQualifiedOpportunityForNotice,
-  refreshFeaturedColumn,
 } from "./featured";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 多源异构 payload 归一化：notice/access/opportunity 来自不同表的松散行，返回体字段随来源变化，收敛会连锁 route 与测试 cast

@@ -19,8 +19,6 @@
 import type { Pool } from "mysql2/promise";
 import { ensureProcurementSchema } from "../db/schema";
 import { hydratePaymentEnvFromDb } from "../db/backfills";
-import { refreshFeaturedColumn } from "../services/notices/index";
-import { isHealthy as isMeiliHealthy, syncNoticeIds } from "../services/meilisearch/index";
 
 export interface PhaseContext {
   dbPool: Pool;
@@ -47,18 +45,9 @@ export const schemaPhase: Phase = {
 // 本阶段不再有恢复的可能，保留此注仅为说明阶段编号为何从 1 跳到 3。
 
 /**
- * 阶段 3: 精选列回填
+ * 阶段 3（featured 回填）已随旧 bid_notices 主表退役；新 notice 的 is_opportunity
+ * 由抽取确认直接写，不再启动时回填旧列。
  */
-export const featuredPhase: Phase = {
-  name: "featured",
-  optional: true,
-  async run(ctx) {
-    const result = await refreshFeaturedColumn(ctx.dbPool);
-    if (result.changedIds.length > 0 && isMeiliHealthy()) {
-      await syncNoticeIds(ctx.dbPool, result.changedIds);
-    }
-  },
-};
 
 /**
  * 阶段 4: 支付环境回填

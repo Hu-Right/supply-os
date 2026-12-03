@@ -18,7 +18,6 @@ import {
   noticeNodesTableReady,
   upsertNoticeNodes,
   deleteNoticeNodes,
-  detectNoticeNodesMismatchIds,
   __resetNoticeNodesCache,
 } from "@/lib/services/search-sync/notice-nodes";
 
@@ -197,24 +196,5 @@ describe("deleteNoticeNodes", () => {
     const { pool, calls } = makePool({ tableExists: false });
     expect(await deleteNoticeNodes(pool, [1, 2])).toBe(0);
     expect(calls.some((c) => /^\s*DELETE/i.test(c.sql.trim()))).toBe(false);
-  });
-});
-
-describe("detectNoticeNodesMismatchIds", () => {
-  it("数量不等的那个 id 被抓出来", async () => {
-    const { pool } = makePool({
-      mismatches: [
-        { id: 1, want: 2, got: 2 },
-        { id: 2, want: 3, got: 1 },
-      ],
-    });
-    expect(await detectNoticeNodesMismatchIds(pool, [1, 2])).toEqual([2]);
-  });
-
-  it("空列值 want=0（SQL 已把 NULL/空串归零，不该误报）", async () => {
-    const { pool, calls } = makePool({ mismatches: [{ id: 5, want: 0, got: 0 }] });
-    expect(await detectNoticeNodesMismatchIds(pool, [5])).toEqual([]);
-    const sql = calls.find((c) => c.sql.includes("want"))?.sql ?? "";
-    expect(sql).toContain("ns.backbone_path = '', 0");
   });
 });

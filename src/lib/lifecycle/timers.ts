@@ -3,14 +3,10 @@
  * Centralized timer management for periodic background tasks
  *
  * @module server/lifecycle/timers
- * @description 将所有定时任务（is_featured 刷新、国家/机构缓存刷新）
- *              集中管理，返回统一的 stop 函数。
+ * @description 将所有周期任务（国家/机构缓存刷新等）集中管理，返回统一的 stop 函数。
  */
 import type { Pool } from "mysql2/promise";
-import { refreshFeaturedColumn } from "../services/notices/index";
 import { refreshNoticeCountries } from "../services/notice-search/index";
-import { syncNoticeIds, isHealthy as isMeiliHealthy } from "../services/meilisearch/index";
-import { classifyMissingDeadlines } from "../services/notice-deadline/backfill";
 import { cleanupOldSearchLogs } from "../services/search-analytics";
 import { reconcilePlatformNoticeGuard } from "../services/rfq-guard";
 import { openDueTenders, expireUnawardedTenders } from "../services/procurement/opening";
@@ -19,7 +15,6 @@ import { BenefitWriteRepo } from "../repos/benefit-write.repo";
 import { releaseExpiredClaims } from "../services/supplier-claim";
 import { notifyAccountDeletionResults, processDueCoolingDeletions } from "../services/account-deletion";
 import {
-  FEATURED_REFRESH_INTERVAL_MS,
   PAYMENT_MAINTENANCE_INTERVAL_MS,
 } from "@/shared/constants/time";
 
@@ -67,16 +62,8 @@ export interface TimersHandle {
 export function startAllTimers(deps: TimersDeps): TimersHandle {
   const { dbPool } = deps;
 
-  // 1. is_featured 每 30 分钟刷新
-  const featuredRefreshTimer = setInterval(async () => {
-    try {
-      const result = await refreshFeaturedColumn(dbPool);
-      if (result.changedIds.length > 0 && isMeiliHealthy()) {
-        // 同步 Meilisearch 索引（宽表退役后不再有中间一跳）
-        await syncNoticeIds(dbPool, result.changedIds);
-      }
-    } catch { /* 静默降级 */ }
-  }, FEATURED_REFRESH_INTERVAL_MS);
+  // 1. is_featured 刷新已随旧 bid_notices 主表退役：新 notice 的 is_opportunity
+  //    由抽取确认直接写入，不再定时回填旧列。
 
   // 2.（已删，2026-10-15）统计表刷新管线无读取方（getNoticeStats 直接 COUNT + 自缓存），
   //    crm_notice_stats 表随 DDL 批次 DROP——见 notice-search/stats.ts 头注释。
@@ -241,29 +228,8 @@ export function startAllTimers(deps: TimersDeps): TimersHandle {
     }, rfqGuardIntervalMin * 60_000);
   }
 
-  // 8. 截止语义分类补漏（DEADLINE_CLASSIFY_ENABLED=off 关闭，默认每 10 分钟、单轮 3000 条）：
-  //    入库链路不写 notice_deadline，新公告若漏分类就会走 `deadline_sec>0?known:unknown` 老兜底，
-  //    绕过哨兵/框架 30 年/年份笔误规则。这里把缺口持续收敛到 0，只处理未分类行、幂等。
-  let deadlineClassifyTimer: NodeJS.Timeout | null = null;
-  if (String(process.env.DEADLINE_CLASSIFY_ENABLED ?? "on").toLowerCase() !== "off") {
-    const intervalMin = Math.max(1, Number(process.env.DEADLINE_CLASSIFY_INTERVAL_MIN || 10));
-    const perRun = Math.max(100, Number(process.env.DEADLINE_CLASSIFY_LIMIT || 3000));
-    const runClassify = async () => {
-      try {
-        const r = await classifyMissingDeadlines(dbPool, { limit: perRun });
-        if (r.classified > 0) {
-          console.log(`[deadline-classify] 补分类 ${r.classified} 条`, r.byState);
-        }
-      } catch (e) {
-        console.error("[deadline-classify] 补分类失败（不影响下次扫描）:", (e as Error).message);
-      }
-    };
-    // 启动延迟 20s 跑一次，与桥接表/清理任务错开
-    setTimeout(() => { void runClassify(); }, 20_000);
-    deadlineClassifyTimer = setInterval(() => {
-      void runClassify();
-    }, intervalMin * 60_000);
-  }
+  // 8. 截止语义分类补漏已随旧 notice_public/notice_deadline 链路退役：
+  //    新 notice 的 deadline_state/type 由入库/迁移直接写，不再定时扫旧服务表。
 
   // 11. RFQ 时间驱动流转（published→evaluation→closed(expired)）。
   //     默认开启、每 10 分钟一轮：published 且截标已过 → closed/expired，撤下搜索投影。
@@ -319,14 +285,12 @@ export function startAllTimers(deps: TimersDeps): TimersHandle {
 
   return {
     stop() {
-      clearInterval(featuredRefreshTimer);
       clearTimeout(dailyRefreshTimer);
       if (dataCleanupTimer) clearInterval(dataCleanupTimer);
       if (paymentMaintenanceTimer) clearInterval(paymentMaintenanceTimer);
       if (paymentTierSyncTimer) clearTimeout(paymentTierSyncTimer);
       if (claimExpiryTimer) clearInterval(claimExpiryTimer);
       if (rfqGuardTimer) clearInterval(rfqGuardTimer);
-      if (deadlineClassifyTimer) clearInterval(deadlineClassifyTimer);
       if (rfqLifecycleTimer) clearInterval(rfqLifecycleTimer);
       if (accountDeletionNotifyTimer) clearInterval(accountDeletionNotifyTimer);
     },

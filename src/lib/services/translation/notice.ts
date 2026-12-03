@@ -10,11 +10,15 @@ import type { NoticeTranslationRepo } from "../../repos/notices/notice-translati
 import { preferValue } from "../../utils/json";
 import { findQualifiedOpportunityForNotice } from "../notices";
 import { syncNoticeIds } from "../meilisearch";
-import { syncNoticeTitleCn } from "../notice-public/build";
 import { TRANSLATION_MODEL } from "../../utils/notice-field-limits";
 import { resolveLlmCredentials } from "../ai/shared/llm-credentials";
 import type { Pool } from "mysql2/promise";
 import type { TranslationCredentials } from "./chain";
+
+/** 翻译结果写新主表 notice.title_zh（旧 notice_public 链路已退役） */
+async function syncNoticeTitleZh(pool: Pool, noticeId: number, titleZh: string): Promise<void> {
+  await pool.execute("UPDATE notice SET title_zh = LEFT(?, 1000) WHERE id = ?", [titleZh, noticeId]);
+}
 
 export const NOTICE_TRANSLATION_LANGS: Record<string, string> = {
   zh: "Simplified Chinese",
@@ -299,7 +303,7 @@ async function handleFullTranslation(
   if (zhDescCn && detectedSourceLang === "zh") {
     // 标题已是中文，无需翻译；仅缓存标题（description_cn 不存入翻译缓存表）
     await translationRepo.upsertTranslation(noticeId, "zh", String(notice.title || ""), null, TRANSLATION_MODEL.SAME_LANG);
-  await syncNoticeTitleCn(dbPool, noticeId, String(notice.title || "")).catch(() => undefined);
+  await syncNoticeTitleZh(dbPool, noticeId, String(notice.title || "")).catch(() => undefined);
     // 通过统一路径同步宽表（宽表写入单一路径：syncWideIds）
     void syncNoticeIds(dbPool, [noticeId]).catch(() => {});
     return { lang: "zh", title: String(notice.title || ""), description: zhDescCn, cached: false, source: "description_cn", passthrough: true };
@@ -345,14 +349,14 @@ async function handleFullTranslation(
     // 原文已是目标语言，缓存后下次搜索直接命中分支 1（缓存命中），不再进入翻译链。
     const descToCachePass = cacheSourceDescription && !zhDescCn ? (translations[1] || null) : null;
     await translationRepo.upsertTranslation(noticeId, lang, translations[0], descToCachePass, provider);
-    if (lang === "zh") await syncNoticeTitleCn(dbPool, noticeId, translations[0]).catch(() => undefined);
+    if (lang === "zh") await syncNoticeTitleZh(dbPool, noticeId, translations[0]).catch(() => undefined);
     void syncNoticeIds(dbPool, [noticeId]).catch(() => {});
     return { lang, title: translations[0], description: zhDescCn || translations[1] || mergedDescription, cached: false, passthrough: true };
   }
   // 有 description_cn 时仅缓存标题翻译，描述走 description_cn 直出；en 的 description_en 另有写入方
   const descToCache = cacheSourceDescription && !zhDescCn ? translations[1] : null;
   await translationRepo.upsertTranslation(noticeId, lang, translations[0], descToCache, provider);
-  if (lang === "zh") await syncNoticeTitleCn(dbPool, noticeId, translations[0]).catch(() => undefined);
+  if (lang === "zh") await syncNoticeTitleZh(dbPool, noticeId, translations[0]).catch(() => undefined);
 
   // 英文中枢兗底：小语种公告自动补齐英文译文
   if (lang !== "en" && detectedSourceLang && detectedSourceLang !== "en" && detectedSourceLang !== "zh") {
@@ -382,5 +386,6 @@ async function handleFullTranslation(
 
   return { lang, title: translations[0], description: zhDescCn || translations[1] || mergedDescription, cached: false, source: zhDescCn ? "description_cn" : "chain" };
 }
+
 
 

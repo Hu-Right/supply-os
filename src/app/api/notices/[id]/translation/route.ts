@@ -11,12 +11,11 @@ import { NextResponse } from "next/server";
 import { getContext } from "@/lib/db/context";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError } from "@/lib/middleware/route-handler";
-import { EC_INVALID_PARAMS } from "@/shared/constants/api";
+import { EC_INVALID_PARAMS, EC_TRANSLATION_UNAVAILABLE, EC_NOTICE_NOT_FOUND } from "@/shared/constants/api";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { NOTICE_TRANSLATION_LANGS } from "@/lib/services/translation/notice";
-import { getCuratedTranslation } from "@/lib/services/translation/translation-flow";
+import { getCuratedTranslationV2, getNoticeTranslationV2 } from "@/lib/services/notice-v2/translation";
 import { NOTICE_TRANSLATION_BENEFIT } from "@/lib/services/benefit-matrix";
-import { fetchNoticeTranslation } from "@/lib/services/notice-service";
 import { assertNoticeContentAccess } from "@/lib/services/notice-access";
 
 // ── GET /api/notices/[id]/translation — 公告翻译 ──
@@ -49,11 +48,17 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       benefitMessage: "当前套餐不包含译文，仅可查看原文",
     });
 
-    // source=curated：翻译「平台整理」的中文内容（外文环境兜底），与公告原文翻译分开
     const source = req.nextUrl.searchParams.get("source")?.toLowerCase() || "";
-    const result = source === "curated"
-      ? await getCuratedTranslation(ctx.dbPool, noticeId, auth.userId)
-      : await fetchNoticeTranslation(noticeId, lang, auth.userId);
-    return NextResponse.json(result);
+    try {
+      const result = source === "curated"
+        ? await getCuratedTranslationV2(ctx.dbPool, noticeId)
+        : await getNoticeTranslationV2(ctx.dbPool, noticeId, lang);
+      return NextResponse.json(result);
+    } catch (e) {
+      const message = String((e as Error).message || "");
+      if (message === "NOTICE_NOT_FOUND") routeError(404, EC_NOTICE_NOT_FOUND, "公告不存在");
+      if (message === "NO_CURATED_CONTENT") routeError(503, EC_TRANSLATION_UNAVAILABLE, "本公告暂无平台整理内容");
+      throw e;
+    }
   },
 );

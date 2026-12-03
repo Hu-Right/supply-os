@@ -36,7 +36,6 @@ const I3_WRITE = /\b(INSERT\s+INTO|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+`?noti
 const I2_SCOPE = [
   "src/lib/services/search-sync/",
   "src/lib/services/meilisearch/",
-  "src/lib/services/search-orchestrator/detail-fetch.ts",
   "src/lib/services/translation/",
   "src/lib/repos/notices/",
   "src/features/rfq/",

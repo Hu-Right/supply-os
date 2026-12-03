@@ -202,8 +202,8 @@ function buildCountryJsonLd(
       itemListElement: initial.items.slice(0, 10).map((item, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: absoluteUrl(`/procurement/notice/${item.noticePk}`),
-        name: item.title,
+        url: absoluteUrl(`/procurement/notice/${item.id}`),
+        name: item.titleOrig,
       })),
     },
   };
