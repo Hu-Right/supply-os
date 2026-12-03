@@ -246,3 +246,27 @@ export function resolveBuyerEntity(
   }
   return null;
 }
+
+/**
+ * 买家改名/合并后，把新主表的买家名快照刷新（UPDATE ... JOIN buyer）。
+ *
+ * 放在本模块而不是 refresh 编排里，是为了让「buyer / buyer_alias 只有 entity-index
+ * 一个读入口」这条门禁（B2）成立：refresh.ts 只负责编排，不直接写 buyer 表 SQL。
+ */
+export async function refreshNoticeBuyerNames(pool: Pool, noticeIds: number[]): Promise<number> {
+  let rewritten = 0;
+  const CHUNK = 500;
+  for (let i = 0; i < noticeIds.length; i += CHUNK) {
+    const chunk = noticeIds.slice(i, i + CHUNK);
+    const [res] = await pool.query(
+      `UPDATE notice n
+         JOIN buyer b ON b.buyer_id = n.buyer_id
+          SET n.buyer_name_raw = COALESCE(NULLIF(b.canonical_name, ''), n.buyer_name_raw),
+              n.buyer_name_zh = COALESCE(NULLIF(b.name_zh, ''), n.buyer_name_zh)
+        WHERE n.id IN (${chunk.map(() => "?").join(",")})`,
+      chunk,
+    );
+    rewritten += Number((res as { affectedRows?: number }).affectedRows ?? 0);
+  }
+  return rewritten;
+}

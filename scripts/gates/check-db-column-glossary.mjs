@@ -104,6 +104,25 @@ const FROZEN_SUFFIX = new Set([
   "procurement_tenders.deadline_at",
   "procurement_tenders.published_at",
   // 买家中文翻译字典已退役：翻译落到 buyer.name_zh。
+  // 2026-12-03 公告新模型（notice 主表 + notice_doc/notice_extract/notice_revision 子表）
+  // 与来源平台表统一用 BIGINT epoch 秒 + `_at`，与本门禁 `_ts` 承诺不符；属该模型定稿前的
+  // 命名债，正确修法是全模型改名 `_ts` 并同步 DDL + 写入层 + 读层，属独立批次。
+  // 在那之前如实冻结，不靠改后缀掩盖（改后缀会动 15 列 / 6 表与全部读写点）。
+  "notice.published_at",
+  "notice.deadline_at",
+  "notice.withdrawn_at",
+  "notice.first_fetched_at",
+  "notice.last_fetched_at",
+  "notice.source_updated_at",
+  "notice.status_at",
+  "notice_doc.fetched_at",
+  "notice_extract.created_at",
+  "notice_extract.confirmed_at",
+  "notice_revision.applied_at",
+  "platform.created_at",
+  "platform.updated_at",
+  "platform_run.started_at",
+  "platform_run.finished_at",
 ]);
 
 const TYPE_INT = /^(BIGINT|INT|INTEGER|TINYINT|SMALLINT|MEDIUMINT)\b/i;

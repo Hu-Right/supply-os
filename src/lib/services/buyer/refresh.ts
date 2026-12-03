@@ -7,6 +7,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { syncNoticeIds } from "../meilisearch";
+import { refreshNoticeBuyerNames } from "./entity-index";
 
 /** 单次 IN 查询上限（notice_pk 无 buyer_id 索引时也避免构造超长语句） */
 const BUYER_IDS_CHUNK = 1000;
@@ -54,20 +55,8 @@ export async function refreshBuyerProjection(
     return { noticeIds: [], rewritten: 0, wideSynced: 0 };
   }
 
-  // ① 新主表快照：买家改名/合并后刷新 notice.buyer_name_raw/zh
-  let rewritten = 0;
-  for (let i = 0; i < ids.length; i += BUYER_IDS_CHUNK) {
-    const chunk = ids.slice(i, i + BUYER_IDS_CHUNK);
-    const [res] = await pool.query(
-      `UPDATE notice n
-         JOIN buyer b ON b.buyer_id = n.buyer_id
-          SET n.buyer_name_raw = COALESCE(NULLIF(b.canonical_name, ''), n.buyer_name_raw),
-              n.buyer_name_zh = COALESCE(NULLIF(b.name_zh, ''), n.buyer_name_zh)
-        WHERE n.id IN (${chunk.map(() => "?").join(",")})`,
-      chunk,
-    );
-    rewritten += Number((res as { affectedRows?: number }).affectedRows ?? 0);
-  }
+  // ① 新主表快照：买家改名/合并后刷新 notice.buyer_name_raw/zh（buyer 表 SQL 收在 entity-index）
+  const rewritten = await refreshNoticeBuyerNames(pool, ids);
   // ② Meili 增量同步（读 notice 新文档）
   const { synced } = await syncNoticeIds(pool, ids);
 
