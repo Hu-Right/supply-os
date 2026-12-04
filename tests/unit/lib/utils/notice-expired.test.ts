@@ -48,7 +48,7 @@ describe("管线清退口径（稳定过期，2026-11-13 构建时摘除）", ()
   const NOW = 1_800_000_000;
 
   it("清退余量为 30 天", () => {
-    expect(PIPELINE_EXPIRY_GRACE_SECONDS).toBe(30 * 24 * 60 * 60);
+    expect(PIPELINE_EXPIRY_GRACE_SECONDS).toBe(7 * 24 * 60 * 60);
   });
 
   it("STABLE_EXPIRED_WHERE 有 n. 别名、含余量常量；无别名版不带 n.", () => {

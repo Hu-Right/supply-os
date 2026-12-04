@@ -17,7 +17,7 @@ import { getClient, isHealthy, tryRecover, getIndexName, buildNoticeIndexSetting
  * 查询侧 `notice-v2/unified-search` 的固定过滤是 `lifecycle = 1`，所以：
  *   · `lifecycle <> 1`（awarded / withdrawn）不进索引——就算灌进去也永远搜不到，
  *     只会占索引体积（当前 30,565 条）；
- *   · 稳定过期（有截止且超过 30 天清退余量）不灌——口径与 `utils/notice-expired`
+ *   · 稳定过期（有截止且超过 7 天清退余量）不灌——口径与 `utils/notice-expired`
  *     同源，避免「先灌死行再删」两段式空转；
  *   · `visibility <> 1`（targeted）不进公开索引。
  *

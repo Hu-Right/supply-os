@@ -26,7 +26,7 @@ import { RFQ_STATUS } from "@/shared/constants/procurement";
  *              - MEILI_ACTIVE_FILTER  Meilisearch 索引侧等价 filter
  *
  *              管线清退口径（2026-11-13 新增）：STABLE_EXPIRED_WHERE / isStablyExpired
- *              定义「过期超过清退余量（30 天）才退出构建管线」——查询侧严格 now、构建侧
+ *              定义「过期超过清退余量（7 天）才退出构建管线」——查询侧严格 now、构建侧
  *              留余量，两者刻意不同，见下方常量处注释。服务表准入/宽表 ghost/Meili 残留
  *              清理三处共用本口径，禁止在业务代码另写过期表达式。
  */
@@ -134,8 +134,8 @@ export const MEILI_ACTIVE_FILTER =
 // 行被清退后若源站延期复活：主表行从未移动，update_time 变新 → 服务表 missing 分支
 // 重选重建 → 宽表存在性对账回补 → Meili 级联。数据零丢失，主表始终不动。
 
-/** 清退余量（秒）：过期超过该时长才退出构建管线（30 天） */
-export const PIPELINE_EXPIRY_GRACE_SECONDS = 30 * 24 * 60 * 60;
+/** 清退余量（秒）：过期超过该时长才退出构建管线（7 天；2026-12-04 由 30 天收紧，30 天时索引多囤 22 万条已过期公告） */
+export const PIPELINE_EXPIRY_GRACE_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * 稳定过期谓词（n. 别名）—— 构建管线清退口径
