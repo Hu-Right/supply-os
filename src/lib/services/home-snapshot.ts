@@ -111,8 +111,23 @@ export interface HomeContentSnapshot {
  * 组装首页三栏内容快照（ISR 渲染期直出，客户端 ContentColumns 挂载后后台刷新保新鲜）。
  * 三个列表彼此独立：任一路失败该列落空数组并留 warn，不拖垮其余两列
  * （数字墙快照的「整体抛出」语义在这里不适用——内容列缺一列不该全站降级）。
+ *
+ * 进程缓存 60 秒：三栏内容没有强时效（客户端挂载后本来就会再刷新一次），
+ * 而每次 SSR 现查要 3 次库往返（供应商 count/page/证书文本），在库往返偏高的
+ * 环境里这是首页最大的固定开销。
  */
+const HOME_CONTENT_TTL_MS = 60_000;
+let homeContentCache: { data: HomeContentSnapshot; expires: number } | null = null;
+
+/** 测试/部署后强制刷新用 */
+export function clearHomeContentSnapshotCache(): void {
+  homeContentCache = null;
+}
+
 export async function getHomeContentSnapshot(pool: Pool): Promise<HomeContentSnapshot> {
+  if (homeContentCache && homeContentCache.expires > Date.now()) {
+    return homeContentCache.data;
+  }
   const [hot, rfq, suppliers, hotTopicsR, hotSearchesR] = await Promise.allSettled([
     // 2026-12-03 起：热门商机 / 最新 RFQ 直接读新主表 notice（不再经 unified-search/Meili；
     // 首页曝光也不再写 user_search_log 污染热门搜索统计）
@@ -135,7 +150,7 @@ export async function getHomeContentSnapshot(pool: Pool): Promise<HomeContentSna
   const hotTopicsResult = settled(hotTopicsR, "hotTopics", null);
   const hotSearchesResult = settled(hotSearchesR, "hotSearches", null);
 
-  return {
+  const result: HomeContentSnapshot = {
     // 首页是公开面（RSC 直出 + ISR 缓存，无法按账号个性化）：卡片只取 title_orig，
     // 不取 title_zh，避免公开面泄漏付费译文（与旧 maskTranslationFieldList 同口径）。
     hotNotices: hotResult,
@@ -153,4 +168,6 @@ export async function getHomeContentSnapshot(pool: Pool): Promise<HomeContentSna
         }
       : null,
   };
+  homeContentCache = { data: result, expires: Date.now() + HOME_CONTENT_TTL_MS };
+  return result;
 }
