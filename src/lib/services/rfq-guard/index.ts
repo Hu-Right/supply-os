@@ -69,7 +69,8 @@ export async function reconcilePlatformNoticeGuard(
        LEFT JOIN notice n ON n.id = g.notice_id
       WHERE n.id IS NULL
          OR n.entry_source <> 2
-         OR COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) <> g.expected_notice_type
+         OR COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR) COLLATE utf8mb4_0900_ai_ci)
+            <> g.expected_notice_type
          OR NOT (n.publisher_account_id <=> g.user_id)`,
   );
   const violations = (rows as RowDataPacket[]).map((r) => ({
