@@ -201,8 +201,9 @@ pm2 list; pm2 logs supply-os --lines 100 --nostream
 
 ```cron
 SHELL=/bin/bash
-# cron 不加载 nvm：把 `command -v npx` 的目录硬写进 PATH
-PATH=/root/.nvm/versions/node/v24.22.1/bin:/usr/local/bin:/usr/bin:/bin
+# cron 不加载登录 shell 的 PATH：把 `command -v npx` 的目录硬写进 PATH
+# （2026-12-05 实测本机没有 nvm，node/npx 在 /usr/bin；换机器先用 `command -v npx` 核对）
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # IndexNow：无配额，10 分钟一轮（每轮约 46 条新公告）
 */10 * * * * cd /root/supply-os && npx tsx --env-file=.env scripts/tools/push-new-notices.mts --channel=indexnow >> runtime/logs/seo-push.log 2>&1
@@ -255,3 +256,4 @@ curl -s -o /dev/null -w "%{http_code}\n" https://osneosmart.com/procurement/noti
 | 2026-11-29 21:29 | a122e8fc | MY02OtmGntdcQjEgRNxAC | 85a34e2f91394645 | 53.7 MB | 苏御凡(AI) | HTTP 200 / BUILD_ID 更新（O-ezYxhZ→MY02OtmG）/ pm2 重启 0 / bootstrap schema 83ms·featured 69.9s·payment 83ms ✓ / ledger 93 / CI 4/4（run 46266220537）/ 构建 run 46266715023·artifact 15312716269 / 产物 sha256 本机↔服务器一致 / 公告详情·搜索页 200（搜索 10 条结果）/ /downloads 资源 200 | runtime/standalone-bak |
 | 2026-11-30 11:10 | de4e31a4 | xl43dftCzxgAMbZNYsTdE | f03fbdf7c7d78015 | 53.7 MB | 苏御凡(AI) | HTTP 200 / BUILD_ID 更新（MY02OtmG→xl43dftC）/ pm2 重启 0 / bootstrap schema 35ms·featured 58.1s·payment 14ms ✓ / ledger 94 / CI 4/4（run 46343905847）/ 构建 run 46344504211·artifact 15343931453 / 产物 sha256 本机↔服务器一致 / 供应商主页 en·zh 双语言实测 / 采购·公告·供应商目录 200（搜索 10 条结果） | runtime/standalone-bak |
 | 2026-12-05 11:16 | a3bd046c | wSnIKRsEcN6Kqsuhn6Ejf | 680199cd298c4e00 | 55.4 MB | 苏御凡(AI) | HTTP 200 / BUILD_ID 更新（→wSnIKRsE）/ pm2 重启 0 / bootstrap schema·payment ✓ / ledger 96 / Meili 全量重建 543,633 条（19min，7 天清退口径）→ 搜索 total 429,370、只看精选 1,996，与 /api/notices/stats 一致 / 首页 0.53s | runtime/standalone-bak |
+| 2026-12-05 15:07 | cfb56c75 | NnNsuG9rmpyo5nUAlahGu | 19056ded0973f582 | 55.5 MB | 苏御凡(AI) | HTTP 200 / BUILD_ID 更新（wSnIKRsE→NnNsuG9r）/ pm2 重启 0 / bootstrap schema 22ms·payment 8ms ✓（featured 阶段已随旧主表退役）/ ledger 96 / 构建 run 47491682692·artifact 15920617237 / 产物 sha256 本机↔服务器一致 / 含 a3bd046c..cfb56c75 共 42 个提交；服务器仓库同步 4dcdaf2b→cfb56c75 / canonical 自指修复实测（/terms·/privacy·/complaint 与公告详情页，根 layout 不再输出站点级 canonical）/ 公告页 JSON-LD publisher @id=#organization、isPartOf @id=#website / Meili 545,373 vs 7 天准入 545,061（100.06%，schema 含 procurement_type·has_deadline）→ 无需重建 / SEO 推送 cron 三条上线（旧 */15 单条已替换；游标 v2 重置 833290，dry-run→status ok） | runtime/standalone-bak |
