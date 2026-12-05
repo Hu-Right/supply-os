@@ -6,16 +6,20 @@
  * 1. 复用 lifecycle/phases.ts 的启动阶段流程
  * 2. 初始化 AppContext（触发 PaymentService.initDefault）
  * 3. Meilisearch 健康检查与索引初始化（非阻塞）
- * 4. 启动第一档后台任务（autoTranslate/reportCacheCleanup/timers）
- * 5. 启动第二档 5s 级任务（searchSync/syncRetryQueue/wideTableSync/featuredSync）
+ * 4. 启动第一档后台任务（reportCacheCleanup/timers）
+ * 5. 启动第二档任务（searchSync 每 5 秒 / sitemap 快照每 4 小时）
  * 6. 预热（后台异步）
  * 7. 注册 SIGTERM 处理器
  *
+ * 后台任务在开发环境默认全部跳过（见 backgroundJobsEnabled）：开发机经 SSH 隧道
+ * 访问远端库，单次查询固定 ~350ms，后台任务会把页面请求一起拖慢。
+ *
  * 二档任务说明（2026-08-28 根治性回归）：
  *   原计划外置独立 worker，但 compose/Dockerfile 均无 worker 入口，导致
- *   生产环境宽表与 Meilisearch 增量同步完全不运行（外部管道新数据陈旧）。
+ *   生产环境 Meilisearch 增量同步完全不运行（外部管道新数据陈旧）。
  *   现默认在本进程启动（SYNC_WORKER_IN_APP=on），单实例部署零额外成本；
  *   未来多实例部署时设 SYNC_WORKER_IN_APP=off 并另行部署 worker 进程。
+ *   （宽表 notice_search 已于 2026-11-28 退役，二档任务里不再有宽表同步。）
  */
 import type { Pool } from "mysql2/promise";
 
@@ -60,11 +64,17 @@ export async function register() {
    *
    * [2026-12-05] 开发环境默认关闭。
    * 开发机连的是经 SSH 隧道的远端生产库，实测每次查询固定约 350ms 往返
-   * （TCP 到远端仅 31ms，慢在链路往返而非查询本身）。而后台任务是重负载：
-   * 宽表对账单轮 80 秒+、每 10 分钟一轮；搜索增量同步每 5 秒一轮；
-   * sitemap 快照单轮数分钟、每 4 小时一轮。它们会与页面请求抢同一条隧道
-   * 和同一个远端库，把「偶发慢」放大成「每个接口都慢」。
+   * （TCP 到远端仅 31ms，慢在链路往返而非查询本身）。
    *
+   * 本进程实际会起的定时任务（宽表已于 2026-11-28 退役，`startPublicSync` 现为空实现，
+   * 这里不再有宽表对账）：
+   *   - Meilisearch 增量同步：每 5 秒一轮；
+   *   - sitemap 快照：启动 30 秒后预热一次，之后每 4 小时一轮，单轮是 18 万行的窗口查询；
+   *   - 一档定时器：检索日志清理（启动 10 秒后 + 每 24 小时）、支付维护（每 60 分钟）、
+   *     供应商认领过期释放（启动 25 秒后 + 每小时）、国家缓存（每日 05:00）；
+   *   - 报告缓存清理。
+   *
+   * 这些任务会与页面请求抢同一条隧道和同一个远端库，把「偶发慢」放大成「每个接口都慢」。
    * 生产维持原默认（开启）。需要在开发环境调试后台任务时设 `BACKGROUND_JOBS=on`。
    */
   function backgroundJobsEnabled(): boolean {
@@ -207,20 +217,20 @@ export async function register() {
   }
 
   if (jobsEnabled && String(process.env.SYNC_WORKER_IN_APP ?? "on").toLowerCase() !== "off") {
-    // [2026-11-15 事故根治] 宽表同步改走独立小池（syncPool，2 连接）：
-    // deadline 对账是无索引全表 JOIN（96 万 × 53 万，单轮 80 秒+），与 HTTP 请求
-    // 共用业务池会把它吃满 → 登录请求无限排队挂死。现后台与业务互不侵占。
+    // startPublicSync 现为兼容空实现：宽表（notice_search）已于 2026-11-28 退役，
+    // 平台对账器 2026-12-03 一并退役（notice_public 里 platform 行为 0）。
+    // 保留调用只为不移除既有 stop 句柄结构，本身不再产生任何轮询。
     const { startPublicSync } = await import("./lib/services/search-sync/index");
     stops.push(startPublicSync(syncPool, { reconcileIntervalMs: 10 * 60 * 1000 }));
 
     // 爬虫库 → 主表增量同步：应用内 crawler-sync 已于 2026-11-13 摘除（用户拍板：
-    // 同步唯一入口 = scripts/tools/daily-sync.cjs，消除双写入者）。主表落库后的
-    // 下游生效（服务表重建/宽表/Meili）仍由上方 startWideTableSync 的对账循环自动覆盖。
+    // 同步唯一入口 = scripts/tools/daily-sync.cjs，消除双写入者）。
 
     // 精选状态刷新已随旧 bid_notices 主表退役；新 notice.is_opportunity 由抽取确认写入。
 
-    // sitemap 快照：默认每 4 小时重建（单次约 3 分钟，digest 未变直接跳过），用 syncPool 避免与 HTTP 抢连接。
-    // 生成后 /sitemap/{id}.xml 只读文件，替代旧的逐请求深 OFFSET 扫库（单片 20–55 s）。
+    // sitemap 快照：默认每 4 小时重建（单轮是 18 万行的窗口查询，digest 未变直接跳过），
+    // 用 syncPool 避免与 HTTP 抢连接。生成后 /sitemap/{id}.xml 只读文件，
+    // 替代旧的逐请求深 OFFSET 扫库（单片 20–55 s）。
     const { startSitemapSnapshotScheduler } = await import("./lib/services/seo/sitemap-snapshot");
     const seoSnapshotIntervalMs = Number(process.env.SEO_SITEMAP_INTERVAL_MS ?? 4 * 60 * 60 * 1000);
     stops.push(startSitemapSnapshotScheduler(syncPool, seoSnapshotIntervalMs));
