@@ -277,7 +277,7 @@
   "homeStatDaily": "每日新增机会",
   "homeStatDailySub": "今日新增",
   "homeStatSources": "覆盖国家/地区",
-  "homeStatSourcesSub": "有有效公告的国家",
+  "homeStatSourcesSub": "有未过期有效公告的国家",
   "homeStatSuppliers": "已收录企业",
   "homeStatSuppliersSub": "含未审核档案",
   "homeHotTitle": "今日热门商机",
@@ -321,11 +321,11 @@
   "aboutM1Label": "实时采购公告",
   "aboutM1Sub": "每日持续更新",
   "aboutM2Label": "覆盖国家/地区",
-  "aboutM2Sub": "联合国 & 国际组织",
+  "aboutM2Sub": "有未过期有效公告",
   "aboutM3Label": "认证供应商",
   "aboutM3Sub": "企业资质已核验",
-  "aboutM4Label": "全球采购规模",
-  "aboutM4Sub": "2026 年全球统计",
+  "aboutM4Label": "全球公共采购规模",
+  "aboutM4Sub": "占全球 GDP 约 12%",
   "aboutAdvTitle": "为什么选择云境",
   "aboutAdvSubtitle": "从商机发现到合同履约，提供全链路数字化服务",
   "aboutAdv1Title": "全球覆盖",
@@ -450,4 +450,3 @@
   "settingsMembershipMoved": "会员权益已迁移至「会员套餐」页，可查看/升级/续费",
   "settingsMyFavorites": "我的收藏"
 }
-

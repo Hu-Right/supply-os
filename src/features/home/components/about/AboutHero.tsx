@@ -11,13 +11,31 @@ import { useHomeStats, type HomeStatsData } from "../../hooks/useHomeStats";
 
 export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData> } = {}) {
   const { t } = useLocale();
-  const { noticeActive, countryCount, certifiedSupplierCount, resolved } = useHomeStats(initialHome);
+  const { noticeActive, countryCount, certifiedSupplierCount, resolved } =
+    useHomeStats(initialHome);
 
   const metrics = [
-    { value: resolved ? formatCompactNumber(noticeActive) : "—", label: t("aboutM1Label"), sub: t("aboutM1Sub") },
-    { value: resolved ? `${countryCount}+` : "—", label: t("aboutM2Label"), sub: t("aboutM2Sub") },
-    { value: resolved ? formatCompactNumber(certifiedSupplierCount) : "—", label: t("aboutM3Label"), sub: t("aboutM3Sub") },
-    { value: "13.5万亿$", label: t("aboutM4Label"), sub: t("aboutM4Sub") },
+    {
+      value: resolved ? formatCompactNumber(noticeActive) : "—",
+      label: t("aboutM1Label"),
+      sub: t("aboutM1Sub"),
+    },
+    // 不再拼 "+"：countryCount 已是精确计数（首页数字墙同一个数）。
+    // 拼加号会把「正好 200」说成「超过 200」，与数字墙的 200 自相矛盾。
+    {
+      value: resolved ? countryCount.toLocaleString("zh-CN") : "—",
+      label: t("aboutM2Label"),
+      sub: t("aboutM2Sub"),
+    },
+    {
+      value: resolved ? formatCompactNumber(certifiedSupplierCount) : "—",
+      label: t("aboutM3Label"),
+      sub: t("aboutM3Sub"),
+    },
+    // 第三方可核查口径，不再自算：全球公共采购年支出约 13 万亿美元
+    // （Open Contracting Partnership 估算），占全球 GDP 约 12%
+    // （世界银行 Bosio & Djankov 2020 对 190 国的测算）。注释见数据墙下方脚注。
+    { value: "13万亿$", label: t("aboutM4Label"), sub: t("aboutM4Sub") },
   ];
 
   return (
@@ -41,7 +59,10 @@ export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData
       <div className="max-w-4xl mx-auto px-6 sm:px-8 lg:px-8 pb-20 md:pb-24">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {metrics.map((m) => (
-            <div key={m.label} className="rounded-2xl border border-neutral-100 bg-white p-6 md:p-7 text-center shadow-sm">
+            <div
+              key={m.label}
+              className="rounded-2xl border border-neutral-100 bg-white p-6 md:p-7 text-center shadow-sm"
+            >
               <p className="text-2xl md:text-3xl font-bold text-teal-600 tracking-tight">
                 {m.value}
               </p>
@@ -50,6 +71,14 @@ export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData
             </div>
           ))}
         </div>
+        {/* 数据口径脚注：13 万亿$ 原为站内自算值，AI 无法核对会被判为「无来源数字」。
+            改为第三方可查口径后，把来源直接印在页面上（ADR-0023：结构化数据只描述页面
+            已展示的事实，所以来源必须可见，不能只写进 JSON-LD）。 */}
+        <p className="mt-8 text-xs leading-relaxed text-neutral-400">
+          数据口径：全球公共采购年度支出约 13 万亿美元（Open Contracting Partnership
+          估算），约占全球 GDP 的 12%（世界银行 Bosio &amp; Djankov，2020 年对 190
+          个国家的测算）；平台规模数字为站内实时统计，口径见「常见问题」。
+        </p>
       </div>
     </>
   );
