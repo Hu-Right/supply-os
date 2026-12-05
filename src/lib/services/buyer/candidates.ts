@@ -48,6 +48,19 @@ export async function syncBuyerCandidates(pool: Pool): Promise<number> {
         AND x.raw_name REGEXP '[[:alpha:]]'
         AND x.raw_name NOT REGEXP '^(https?://|www\\.)'
         AND x.raw_name NOT REGEXP '^Error[[:space:]]*[0-9]{3}'
+        -- 2026-12-05（P2）：噪声名不进人工队列（确定性规则，与 buyer/name-quality 同口径）
+        AND TRIM(x.raw_name) NOT REGEXP '^[[:punct:][:space:]]+$'
+        AND TRIM(x.raw_name) NOT REGEXP '^[0-9[:space:][:punct:]]+$'
+        AND UPPER(TRIM(x.raw_name)) NOT IN
+            ('OFFICE','DEPARTMENT','PROCUREMENT','TENDER','TENDERS','CONTRACT','CONTRACTS',
+             'SUPPLY','SUPPLIES','PURCHASE','PURCHASING','ADMIN','ADMINISTRATION',
+             'FINANCE','ACCOUNTS','STORES','STORE','WAREHOUSE','UNIT','SECTION',
+             'DIVISION','BRANCH','HEADQUARTERS','HQ','COMMITTEE','BOARD','AUTHORITY','AGENCY',
+             'DET','HO','NCR','CG','UP','NA','NIL')
+        AND NOT (x.raw_name REGEXP
+                     '(FLOOR|TOWER|PLOT|SECTOR|BLOCK|PINCODE)[[:space:]]*[-]?[[:space:]]*[A-Za-z]?[[:space:]]*[-]?[[:space:]]*[0-9]')
+        AND NOT (x.raw_name REGEXP
+                     '^[0-9]+(ST|ND|RD|TH)?[[:space:]]*(FLOOR|TOWER|PLOT|SECTOR|BLOCK|MARG|NAGAR|ROAD|STREET)')
         AND NOT EXISTS (
           SELECT 1 FROM buyer_alias a
            WHERE a.alias_key = SHA2(CONCAT(COALESCE(x.country_code, ''), '|', x.raw_name), 256)

@@ -30,13 +30,23 @@ const pool: Pool = mysql.createPool({
   connectTimeout: 20_000,
 });
 
-/** 噪声模式：只收「确定性不是机构名」的形态（宁可少删，不误删真机构） */
+/** 噪声模式：只收「确定性不是机构名」的形态（宁可少删，不误删真机构；与 buyer/name-quality 同口径） */
 const NOISE_WHERE = `
   TRIM(raw_name) REGEXP '^Error[[:space:]]*[0-9]{3}'
   OR TRIM(raw_name) REGEXP '^(https?://|www\\.)'
   OR TRIM(raw_name) REGEXP '^[[:punct:][:space:]]+$'
   OR TRIM(raw_name) REGEXP '^[0-9[:space:][:punct:]]+$'
   OR TRIM(raw_name) IN ('.', '..', 'N/A', 'NA', 'NULL', 'UNKNOWN', 'TBD', '-', '--')
+  OR UPPER(TRIM(raw_name)) IN
+     ('OFFICE','DEPARTMENT','PROCUREMENT','TENDER','TENDERS','CONTRACT','CONTRACTS',
+      'SUPPLY','SUPPLIES','PURCHASE','PURCHASING','ADMIN','ADMINISTRATION',
+      'FINANCE','ACCOUNTS','STORES','STORE','WAREHOUSE','UNIT','SECTION',
+      'DIVISION','BRANCH','HEADQUARTERS','HQ','COMMITTEE','BOARD','AUTHORITY','AGENCY',
+      'DET','HO','NCR','CG','UP','NA','NIL')
+  OR (TRIM(raw_name) REGEXP
+      '(FLOOR|TOWER|PLOT|SECTOR|BLOCK|PINCODE)[[:space:]]*[-]?[[:space:]]*[A-Za-z]?[[:space:]]*[-]?[[:space:]]*[0-9]')
+  OR (TRIM(raw_name) REGEXP
+      '^[0-9]+(ST|ND|RD|TH)?[[:space:]]*(FLOOR|TOWER|PLOT|SECTOR|BLOCK|MARG|NAGAR|ROAD|STREET)')
 `;
 
 const [[countRow]] = await pool.query<RowDataPacket[]>(
