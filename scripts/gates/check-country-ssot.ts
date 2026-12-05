@@ -88,7 +88,7 @@ try {
   // 是合法形态（构建期落 ZZ 多国码），不算缺口——与 notice-core 的口径一致。
   const writings = await q<{ raw: string; cnt: number }>(
     `SELECT n.country AS raw, COUNT(*) cnt FROM bid_notices n
-      JOIN notice_public p ON p.notice_pk = n.id
+      JOIN notice p ON p.source_notice_id = n.notice_id
       WHERE ${ACTIVE_SRC} AND n.country <> ''
       GROUP BY n.country`,
   );
@@ -104,7 +104,7 @@ try {
   }
 
   // CS2 回填一致：主表原始写法 → 现算码集 vs 服务表投影的 country_codes。
-  //   宽表退役后服务表是唯一投影，比较对象改为 notice_public.country_codes（JSON 数组）。
+  //   主表迁移后比较对象改为 notice.country_codes（JSON 数组），经 source_notice_id 关联。
   const splitCodes = (s: unknown) =>
     new Set(
       String(s ?? "")
@@ -116,7 +116,7 @@ try {
   const isSubset = (sub: Set<string>, sup: Set<string>) => [...sub].every((c) => sup.has(c));
   const dist = await q<{ raw: string; codes_stored: string; cnt: number }>(
     `SELECT n.country AS raw, p.country_codes AS codes_stored, COUNT(*) cnt
-       FROM bid_notices n JOIN notice_public p ON p.notice_pk = n.id
+       FROM bid_notices n JOIN notice p ON p.source_notice_id = n.notice_id
       WHERE ${ACTIVE_SRC} AND n.country <> ''
       GROUP BY n.country, p.country_codes`,
   );
