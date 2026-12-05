@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-unused-vars -- 控制器入参整包解构；未用字段是契约的一部分 */
+
 /**
  * 公告详情页的状态与访问判定（控制器 hook）
  *
