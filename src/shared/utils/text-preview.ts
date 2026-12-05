@@ -2,13 +2,15 @@
  * 公告摘要预览（纯函数）
  *
  * @module shared/utils/text-preview
- * @description 锁定态详情页只给一段公开 teaser：上游 SQL 已按 300 字截断，
- *              但硬截经常落在词/句中间，看起来像坏了。本函数把截断点收敛到
- *              「句末标点 > 空格 > 硬切」三级回退，并补省略号。
+ * @description 锁定态详情页只给一段公开 teaser：上游现在取**全文**（2026-12-05 起
+ *              SQL 不再按 300 字截断），截断点由本函数决定——硬截经常落在词/句中间，
+ *              看起来像坏了，所以收敛到「句末标点 > 空格 > 硬切」三级回退，并补省略号。
  *
  *              与 notice-public/display.pickDisplaySummary 的分工：
  *              - 服务端 pickDisplaySummary 决定「给哪一份」（中文优先）与「多长」（300）；
  *              - 本函数只决定「切在哪」，不改内容来源，可在客户端复用。
+ *
+ *              两道闸已收敛为一道：源码里若再出现「SQL 已截断」的说法，以本注释为准。
  */
 
 export interface NoticeTeaserOptions {

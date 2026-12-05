@@ -6,6 +6,12 @@
  *              （此前是旧服务表 `notice_pk`，与列表/分享链接的新 id 不一致，导致 404/串号）。
  *              返回仍是旧 `NoticeSeoRow` 命名（title / agency / deadline_state …），
  *              让页面渲染逻辑零改动；新枚举在这里转回旧字符串。
+ *
+ *              [2026-12-05] 正文改为**取全文、不在 SQL 截断**。
+ *              原来 SQL 与展示层各截 300 字，形成两道闸：SQL 那道是硬切（常切在词/句中间），
+ *              展示层那道才做句末收敛。现在只保留展示层一道闸（`buildNoticeTeaser`），
+ *              好处是「显示多少字」只有一个决定点，将来放开到全文只改一个数字。
+ *              代价是单条查询多传一段 longtext——主键查询，可忽略。
  */
 import "server-only";
 import type { Pool, RowDataPacket } from "mysql2/promise";
@@ -42,6 +48,11 @@ export interface NoticeSeoRowV2 {
   updated_at: number | null;
   description: string | null;
   description_cn: string | null;
+  /**
+   * 正文是否被截断。2026-12-05 起恒为 0：SQL 不再截断，改由展示层的
+   * `buildNoticeTeaser` 按 `src.length > limit` 自行判断。字段保留只为
+   * 不扩散类型改动，勿再依赖。
+   */
   description_truncated: number;
 }
 
@@ -73,7 +84,6 @@ interface RawRow extends RowDataPacket {
   description_cn: string | null;
   description_truncated: number;
 }
-
 /**
  * 按 `notice.id` 取 SEO 详情行。
  * 只读 notice（可见性 public），不 JOIN 子表：公开页只渲染公开字段集。
@@ -105,14 +115,13 @@ export async function findSeoNotice(pool: Pool, id: number): Promise<NoticeSeoRo
             END AS published_date,
             n.published_at AS published_ts,
             n.last_fetched_at AS updated_at,
-            LEFT(n.content_orig, 300) AS description,
-            LEFT(n.content_zh, 300) AS description_cn,
-            CASE WHEN CHAR_LENGTH(n.content_orig) > 300 OR CHAR_LENGTH(n.content_zh) > 300
-                 THEN 1 ELSE 0 END AS description_truncated
+            n.content_orig AS description,
+            n.content_zh AS description_cn,
+            0 AS description_truncated
        FROM notice n
       WHERE n.id = ? AND n.visibility = 1
       LIMIT 1`,
-    [id],
+    [id]
   );
   const row = rows[0];
   if (!row) return null;
@@ -126,7 +135,7 @@ export async function findSeoNotice(pool: Pool, id: number): Promise<NoticeSeoRo
     notice_type: noticeTypeCodeFromNumbers(
       row.notice_kind,
       row.procurement_type,
-      row.procurement_category,
+      row.procurement_category
     ),
     agency: row.agency ?? null,
     agency_full: row.agency_full ?? null,
