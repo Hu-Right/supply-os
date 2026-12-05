@@ -232,12 +232,16 @@ const SOURCE = {
 const TARGET = {
   // 目标库 = 应用主库：默认整体取 .env 的 DB_*（单一事实源），SYNC_TARGET_* 仅用于临时改指向
   host: readEnv('TARGET.host', ['SYNC_TARGET_HOST', 'DB_HOST'], '127.0.0.1'),
-  port: readPort('TARGET.port', ['SYNC_TARGET_PORT', 'DB_PORT'], '3307'),
+  port: readPort('TARGET.port', ['SYNC_TARGET_PORT', 'DB_PORT_JOBS', 'DB_PORT'], '3307'),
   user: readEnv('TARGET.user', ['SYNC_TARGET_USER', 'DB_USER'], 'root'),
   password: readRequired('TARGET.password', ['SYNC_TARGET_PASSWORD', 'DB_PASSWORD']),
   database: readEnv('TARGET.database', ['SYNC_TARGET_DATABASE', 'DB_NAME'], 'crm'),
   charset: 'utf8mb4',
 };
+
+// 2026-12-04：后台任务统一走作业隧道（DB_PORT_JOBS，默认 3309），避免与门户 3307 争抢
+// 同一条 SSH 通道造成队头阻塞。子进程（notice-ingest 等）继承 process.env，故这里回写 DB_PORT。
+process.env.DB_PORT = String(TARGET.port);
 
 assertValidConfig('SOURCE', SOURCE);
 assertValidConfig('TARGET', TARGET);
@@ -1135,48 +1139,6 @@ function spawnTrackedCli(args, label, retries = 0) {
   }
 }
 
-function runServiceNormalization(appliedIdsFile) {
-  const repoRoot = path.join(__dirname, '..', '..');
-  const tsxCli = path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-  const script = path.join(repoRoot, 'scripts', 'tools', 'notice-public-rebuild.ts');
-  log('  [服务表] 归一化选行=--changed（只重算缺行与交付层落后的行）');
-  const builderArgs = [tsxCli, script, '--apply'];
-  // 只有开了源撤回下传，才附带 ghost 清理：普通轮次绝不删服务表一行
-  if (!PRUNE_SOURCE_DELETED) builderArgs.push('--no-prune');
-  // 2026-11-23 退出码 134 事故：瞬时崩溃（重放即过），故 --changed 棒原地重试一次
-  spawnTrackedCli(builderArgs, 'notice-public-rebuild', 1);
-
-  const ids = readAppliedIdsFile(appliedIdsFile);
-  if (ids.length === 0) {
-    fs.rmSync(appliedIdsFile, { force: true });
-    return;
-  }
-  // 按 id 重算：不清理 ghost（--no-prune），ghost 归上一棒 --changed（仅开源撤回时才清）
-  log(`  [服务表] 按 id 重算对账补写行 ${ids.length} 条（--changed 只看水位，接不住「内容变但 update_time 不变」）`);
-  // ids 棒不原地重试：失败时补写 id 保留在文件里，可手动按 documented 姿势重跑
-  spawnTrackedCli(
-    [tsxCli, script, '--apply', '--no-prune', `--ids-file=${appliedIdsFile}`],
-    `notice-public-rebuild --ids-file（补写 id 保留在 ${appliedIdsFile}，可手动重跑）`,
-  );
-  fs.rmSync(appliedIdsFile, { force: true });
-}
-
-/** 读补写 id 文件：JSONL（每行一个 id）为主，兼容 JSON 数组；文件缺失/损坏返回空数组并告警 */
-function readAppliedIdsFile(file) {
-  try {
-    if (!fs.existsSync(file)) return [];
-    const text = fs.readFileSync(file, 'utf8').trim();
-    if (!text) return [];
-    if (text.startsWith('[')) {
-      return [...new Set(JSON.parse(text).map(Number).filter(n => Number.isFinite(n) && n > 0))];
-    }
-    return [...new Set(text.split(/\r?\n/).map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0))];
-  } catch (err) {
-    log(`  ⚠ 补写 id 文件读取失败（${file}）：${err.message}`);
-    return [];
-  }
-}
-
 async function runSyncOnce() {
   const t0 = Date.now();
   const syncStartedAt = Math.floor(Date.now() / 1000);
@@ -1230,15 +1192,7 @@ async function runSyncOnce() {
     }
 
     // ── 内容对账：接住「documents 等被补写但不推 update_time」的漏同步行 ──
-    // 2026-11-18 起默认写回差异（--reconcile-dry 只预览）；原先默认 DRY ⇒ 每轮报 10 万行却永不收敛。
-    // 补写 id 边写边落盘（JSONL）：进程中途崩溃/被杀也不丢，可事后按 --ids-file 重建服务表
-    // （2026-11-18 实测踩过：185k 行补写完成后在汇总处爆栈，内存里的 id 全丢、服务表没法按 id 重算）。
-    const appliedIdsFile = path.join(__dirname, '..', '..', 'runtime', 'tmp', `sync-applied-ids-${Date.now()}.jsonl`);
-    fs.mkdirSync(path.dirname(appliedIdsFile), { recursive: true });
-    const appendAppliedIds = (ids) => {
-      if (ids.length === 0) return;
-      fs.appendFileSync(appliedIdsFile, `${ids.join('\n')}\n`);
-    };
+    // 2026-11-18 起默认写回差异（--reconcile-dry 只预览）。
     if (!NO_RECONCILE) {
       const dryReconcile = DRY_RECONCILE;
       log(`  ── 内容对账（按全列行指纹）${dryReconcile ? '· DRY 预览' : '· 写入差异'} ──`);
@@ -1247,7 +1201,6 @@ async function runSyncOnce() {
         const r = await reconcileTable(source, target, table, sourceTableName(table), {
           dry: dryReconcile,
           sliceSize: RECONCILE_SLICE,
-          onAppliedIds: table === 'bid_notices' && !dryReconcile ? appendAppliedIds : undefined,
         });
         const entries = Object.entries(r.colCounts).sort((a, b) => b[1] - a[1]);
         log(`  [对账] ${table}: 扫描 ${r.scanned} 行 · 差异 ${r.drift} 行 · ${dryReconcile ? '未写入' : `已补同步 ${r.applied} 行`} | 耗时 ${fmtDuration(Date.now() - t2)}`);
@@ -1268,19 +1221,9 @@ async function runSyncOnce() {
       }
     }
 
-    // ── 服务表归一化：主表同步/对账完成后，只重算「输入比交付层新/服务表缺行」的行 ──
-    if (DRY_RUN) {
-      log('  [服务表] DRY：跳过归一化（--dry-run 不写服务表）');
-    } else if (!process.argv.includes('--no-service')) {
-      try {
-        runServiceNormalization(appliedIdsFile);
-        saveServiceWatermark(syncStartedAt);
-        log(`  [服务表] 归一化完成（本轮时刻 ${new Date(syncStartedAt * 1000).toISOString()}）`);
-      } catch (err) {
-        log(`  [服务表] 归一化失败（下轮重试）: ${err.message}`);
-      }
-      // 品类归属候选登记已随 taxonomy_intake 退役。
-    }
+    // 旧 notice-public-rebuild 归一化已随 notice 主表切换退役；
+    // notice 新表统一由 notice-ingest 写。
+    if (!DRY_RUN) saveServiceWatermark(syncStartedAt);
 
     await target.execute('SET FOREIGN_KEY_CHECKS=1');
 
@@ -1303,10 +1246,16 @@ async function runSyncOnce() {
 const { execFileSync } = require("node:child_process");
 const { resolve: resolvePath } = require("node:path");
 function runNoticeIngest() {
+  if (DRY_RUN) {
+    log('  [notice-ingest] DRY：跳过（--dry-run 不写 notice）');
+    return;
+  }
   if (String(process.env.NOTICE_INGEST ?? "on").toLowerCase() === "off") return;
   try {
-    execFileSync("npx", ["tsx", "scripts/tools/notice-ingest.ts"], {
-      cwd: resolvePath(__dirname, "../.."),
+    const repoRoot = resolvePath(__dirname, "../..");
+    const tsxCli = resolvePath(repoRoot, "node_modules/tsx/dist/cli.mjs");
+    execFileSync(process.execPath, [tsxCli, "scripts/tools/notice-ingest.ts"], {
+      cwd: repoRoot,
       stdio: "inherit",
       timeout: 30 * 60 * 1000,
       env: process.env,
