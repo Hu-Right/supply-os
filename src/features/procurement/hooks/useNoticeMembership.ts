@@ -81,7 +81,9 @@ export function useNoticeMembership({
   }, [paidPlans]);
 
   useEffect(() => {
-    refreshMembership(true);
+    // 权益门槛必须按当前账号实时判定：这里若走 apiCached，会复用登录前/旧套餐的
+    // membership.gates，出现“套餐已有译文权但平台整理仍置灰”。toggle 仍可手动刷新。
+    refreshMembership(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isVip]);
 
