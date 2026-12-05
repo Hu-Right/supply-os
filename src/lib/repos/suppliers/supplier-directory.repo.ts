@@ -28,6 +28,17 @@ function subtreeExists(codes: readonly string[]): { sql: string; values: string[
 
 import { DEFAULT_SORT, SORT_ORDERS, type BoundSubjectRow, type ClaimOwnership, type CompanyCandidateRow, type SupplierBackboneInterestRow, type SupplierDirectoryRow } from "./supplier-directory-types";
 export * from "./supplier-directory-types";
+import {
+  insertEnterpriseRow,
+  updateEnterpriseRow,
+  updateLicenseUrlFor,
+} from "./supplier-directory-write";
+import {
+  EDITABLE_COLUMNS as EDITABLE,
+  INTERNAL_WRITE_COLUMNS as INTERNAL_WRITE,
+  PORTAL_COLUMNS as PORTAL,
+  TYPED_NULLABLE_COLS as TYPED_NULLABLE,
+} from "./supplier-directory-columns";
 
 export class SupplierDirectoryRepo {
   constructor(private pool: Pool) {}
@@ -330,71 +341,11 @@ export class SupplierDirectoryRepo {
     return ((rows as Record<string, unknown>[])[0]) ?? null;
   }
 
-  /** 强类型可空列：空串必须转 NULL 写入，避免 STRICT 模式 ''→DATE/DECIMAL 报错（列型变更见影子表迁移） */
-  static readonly TYPED_NULLABLE_COLS = new Set<string>(["established_at", "registered_capital"]);
-
-  /** 企业信息可编辑列白名单（与 supplier 最终表结构一致；type/name_confirmed 已退役）
-   *  certification 已于 2026-11-19 移出：证书唯一事实源是能力档案，本列停写。 */
-  static readonly EDITABLE_COLUMNS = [
-    "company", "country", "country_code", "province", "city",
-    "address", "contact", "position", "phone", "email",
-    "website", "legal_rep",
-    "established_at", "registered_capital", "credit_code", "credit_code_type",
-    "products",
-  ] as const;
-
-  /** 仅服务端派生写入、不对外下发（PORTAL_COLUMNS 不含）：注册标识归一号码 */
-  static readonly INTERNAL_WRITE_COLUMNS = ["credit_code_norm"] as const;
-
-  /**
-   * 门户读列白名单 = EDITABLE_COLUMNS（表单可编辑列，编辑回填必需）
-   *                 + 6 个门户另外要用的状态/展示列。
-   *
-   * 追加理由逐个可查：
-   *   id / verify_status / info_review_status / data_quality_score / addtime
-   *     —— EnterpriseInfoCard 的状态徽章、完整度与录入时间；
-   *   license_url —— 企业详情展示执照 + 保存时协调旧文件；
-   * claim_status 已于 2026-11-11 退役（ADR-0017）：认领状态由 supplier_claims 派生，
-   *   不再作为 supplier 列下发（企业 GET 的 hasPendingClaim 由认领仓储单独派生）。
-   * coop_status / info_checked / business_scope / source_url 已于 2026-11 影子表迁移
-   *   物理删除（全无写入方），本白名单同步移除，避免引用已删列。
-   * 2026-09 影子表重建时本表删 6 列（merged_id / english_name / webcheck_status /
-   *   webcheck_at / last_match_at / 旧匹配时间），重复档案物理清除，
-   *   历史上的 `merged_id IS NULL` 假门禁随之全部摘除；english_name 全库恒空已退役。
-   *   完整台账见 docs/数据库设计/supplier-供应商目录主表.md。
-   */
-  static readonly PORTAL_COLUMNS = [
-    ...SupplierDirectoryRepo.EDITABLE_COLUMNS,
-    "id", "verify_status", "info_review_status",
-    "data_quality_score", "addtime", "license_url",
-    /**
-     * 行业主码（UGT-I 行业树）：仅供设置页回填/展示与详情页读取。
-     * 不进 EDITABLE_COLUMNS——写入走 saveSupplierIndustrySelfReport（同步行业挂靠、
-     * 且不把已审核主体打回 unreviewed），不经通用 updateEnterprise。
-     */
-    "industry_code",
-  ] as const;
-
-  /** 过滤输入到白名单列（忽略未知键；未提供/显式 null→null，空串保留 ''）。
-   *  ★ 空串不得塌成 null：supplier.email / website 是 NOT NULL DEFAULT ''，而表单里是选填；
-   *    STRICT_TRANS_TABLES 下向 NOT NULL 列绑定 NULL 会直接 1048（企业信息新建/编辑失败）。
-   *    data_quality_score 由后台按「非空且 TRIM(col) <> ''」重新计算落库，'' 与 null 同样计为空，保留 '' 不影响评分。 */
-  private pickEditable(input: Record<string, unknown>): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    for (const col of [...SupplierDirectoryRepo.EDITABLE_COLUMNS, ...SupplierDirectoryRepo.INTERNAL_WRITE_COLUMNS]) {
-      if (!(col in input)) continue;
-      const v = input[col];
-      if (v === undefined || v === null) {
-        out[col] = null;
-        continue;
-      }
-      const s = String(v);
-      // established_at(DATE)/registered_capital(DECIMAL) 为强类型可空列：空串落 NULL，
-      // 否则 STRICT 模式把 '' 绑进 DATE/DECIMAL 直接报错；其余可空文本列维持 '' 语义不变。
-      out[col] = s === "" && SupplierDirectoryRepo.TYPED_NULLABLE_COLS.has(col) ? null : s;
-    }
-    return out;
-  }
+  /** 列白名单唯一事实源在 ./supplier-directory-columns；此处保留静态别名以兼容既有调用 */
+  static readonly TYPED_NULLABLE_COLS = TYPED_NULLABLE;
+  static readonly EDITABLE_COLUMNS = EDITABLE;
+  static readonly INTERNAL_WRITE_COLUMNS = INTERNAL_WRITE;
+  static readonly PORTAL_COLUMNS = PORTAL;
 
   /** 新建企业行（企业信息填写），返回自增 id；addtime 记当前 epoch 秒。
    *  meta 可携带非用户编辑列 verify_status 供注册审核流程使用。 */
@@ -402,21 +353,7 @@ export class SupplierDirectoryRepo {
     input: Record<string, unknown>,
     meta: { verify_status?: string; info_review_status?: string } = {},
   ): Promise<number> {
-    const data = this.pickEditable(input);
-    const cols = Object.keys(data);
-    const extraCols: string[] = [];
-    const extraVals: unknown[] = [];
-    if (meta.verify_status) { extraCols.push("verify_status"); extraVals.push(meta.verify_status); }
-    if (meta.info_review_status) { extraCols.push("info_review_status"); extraVals.push(meta.info_review_status); }
-    const allCols = [...cols, ...extraCols];
-    if (allCols.length === 0) return 0;
-    const placeholders = allCols.map(() => "?").join(", ");
-    const nowSec = Math.floor(Date.now() / 1000);
-    const [result] = await this.pool.query(
-      `INSERT INTO supplier (${allCols.join(", ")}, addtime) VALUES (${placeholders}, ?)`,
-      [...cols.map((c) => data[c]), ...extraVals, nowSec],
-    );
-    return Number((result as RowDataPacket).insertId);
+    return insertEnterpriseRow(this.pool, input, meta);
   }
 
   /**
@@ -437,15 +374,7 @@ export class SupplierDirectoryRepo {
 
   /** 更新企业行可编辑列（企业信息编辑） */
   async updateEnterprise(id: number, input: Record<string, unknown>): Promise<void> {
-    const data = this.pickEditable(input);
-    const cols = Object.keys(data);
-    if (cols.length === 0) return;
-    const sets = cols.map((c) => `${c} = ?`).join(", ");
-    // 资料一变，信息审核结论即失效：回退 unreviewed；认证状态不在这里改写（只由认领通过写入）。
-    await this.pool.query(
-      `UPDATE supplier SET ${sets}, info_review_status = 'unreviewed' WHERE id = ?`,
-      [...cols.map((c) => data[c]), id],
-    );
+    return updateEnterpriseRow(this.pool, id, input);
   }
 
   /**
@@ -763,16 +692,6 @@ export class SupplierDirectoryRepo {
    * 更新供应商的营业执照 URL（传 null 表示移除），返回旧的 license_url（用于清理旧文件）
    */
   async updateLicenseUrl(supplierId: number, licenseUrl: string | null): Promise<string | null> {
-    const [rows] = await this.pool.query(
-      `SELECT license_url FROM supplier WHERE id = ?`,
-      [supplierId],
-    );
-    const oldUrl = (rows as RowDataPacket[])[0]?.license_url || null;
-
-    await this.pool.execute(
-      `UPDATE supplier SET license_url = ? WHERE id = ?`,
-      [licenseUrl, supplierId],
-    );
-    return oldUrl;
+    return updateLicenseUrlFor(this.pool, supplierId, licenseUrl);
   }
 }
