@@ -23,7 +23,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { normalizeBuyerKey } from "./normalize";
-import { buyerNameKeys } from "./name-variants";
+import { buyerLooseKeys, buyerNameKeys } from "./name-variants";
 
 /** 解析出的买家实体（服务表投影所需的全部字段） */
 export interface BuyerEntity {
@@ -48,6 +48,10 @@ export interface BuyerEntityIndex {
   byCountry: Map<string, BuyerEntity | null>;
   /** 归一键 → 实体列表（供“全局唯一”回退） */
   byName: Map<string, BuyerEntity[]>;
+  /** `${国家码}|${宽松键}` → 实体；null 表示宽松键冲突（不解析） */
+  byCountryLoose: Map<string, BuyerEntity | null>;
+  /** 宽松键 → 实体列表（供“全局唯一”回退） */
+  byNameLoose: Map<string, BuyerEntity[]>;
   /** `${国家码}|${canonical_name 归一键}` → 实体（歧义时的确定性收敛依据） */
   byCanonical: Map<string, BuyerEntity[]>;
   stats: BuyerEntityIndexStats;
@@ -57,6 +61,8 @@ const EMPTY_INDEX: BuyerEntityIndex = {
   byCountry: new Map(),
   byName: new Map(),
   byCanonical: new Map(),
+  byCountryLoose: new Map(),
+  byNameLoose: new Map(),
   stats: { aliasRows: 0, entities: 0, ambiguousKeys: 0 },
 };
 
@@ -123,6 +129,8 @@ export async function loadBuyerEntityIndex(pool: Pool): Promise<BuyerEntityIndex
   const byCountry = new Map<string, BuyerEntity | null>();
   const byName = new Map<string, BuyerEntity[]>();
   const byCanonical = new Map<string, BuyerEntity[]>();
+  const byCountryLoose = new Map<string, BuyerEntity | null>();
+  const byNameLoose = new Map<string, BuyerEntity[]>();
   const entityIds = new Set<number>();
   let ambiguousKeys = 0;
 
@@ -148,6 +156,26 @@ export async function loadBuyerEntityIndex(pool: Pool): Promise<BuyerEntityIndex
     }
   };
 
+  /** 宽松键登记：去注释/标点/法律形式后的键；同国冲突或全局多名一律视为不可判定。 */
+  const addLoose = (rawAlias: string | null, countryCode: string | null, entity: BuyerEntity): void => {
+    for (const key of buyerLooseKeys(rawAlias)) {
+      const cc = String(countryCode ?? "").trim().toUpperCase();
+      const countryKey = `${cc}|${key}`;
+      const existing = byCountryLoose.get(countryKey);
+      if (existing === undefined) {
+        byCountryLoose.set(countryKey, entity);
+      } else if (existing === null || existing.buyerId !== entity.buyerId) {
+        byCountryLoose.set(countryKey, null);
+      }
+      const list = byNameLoose.get(key);
+      if (!list) {
+        byNameLoose.set(key, [entity]);
+      } else if (!list.some((e) => e.buyerId === entity.buyerId)) {
+        list.push(entity);
+      }
+    }
+  };
+
   /** canonical_name 归一键（歧义时用于确定性收敛：实体名本身命中者优先）。 */
   const addCanonical = (countryCode: string | null, entity: BuyerEntity): void => {
     const key = normalizeBuyerKey(entity.canonical);
@@ -168,6 +196,7 @@ export async function loadBuyerEntityIndex(pool: Pool): Promise<BuyerEntityIndex
     entityIds.add(entity.buyerId);
     // canonical_name 作为命中键：无别名行的实体也能被「实体名本身」命中
     addAlias(entity.canonical, row.country_code, entity);
+    addLoose(entity.canonical, row.country_code, entity);
     addCanonical(row.country_code, entity);
   }
   for (const row of aliasRows) {
@@ -175,12 +204,15 @@ export async function loadBuyerEntityIndex(pool: Pool): Promise<BuyerEntityIndex
     if (!entity.buyerId || !entity.canonical) continue;
     entityIds.add(entity.buyerId);
     addAlias(row.alias, row.country_code, entity);
+    addLoose(row.alias, row.country_code, entity);
   }
 
   return {
     byCountry,
     byName,
     byCanonical,
+    byCountryLoose,
+    byNameLoose,
     stats: { aliasRows: aliasRows.length, entities: entityIds.size, ambiguousKeys },
   };
 }
@@ -234,17 +266,59 @@ function resolveByKey(index: BuyerEntityIndex, key: string, cc: string): BuyerEn
  * 返回 null 表示「不猜」：调用方保留原始名、不写 buyer_id，由 `syncBuyerCandidates`
  * 登记候选，人工核验后补 buyer_alias 再重建。
  */
+/** 命中来源：exact = 归一后精确命中；loose = 去注释/标点/法律形式后的唯一命中 */
+export type BuyerMatchSource = "exact" | "loose";
+
+export interface BuyerResolution {
+  entity: BuyerEntity;
+  matchedBy: BuyerMatchSource;
+}
+
+/** 宽松键判定：同国唯一优先；否则全局恰好一个实体才算数（宁缺勿假）。 */
+function resolveByLooseKey(index: BuyerEntityIndex, key: string, cc: string): BuyerEntity | null {
+  if (cc) {
+    const hit = index.byCountryLoose.get(`${cc}|${key}`);
+    if (hit) return hit;
+  }
+  const list = index.byNameLoose.get(key);
+  return list?.length === 1 ? list[0] : null;
+}
+
+/**
+ * 解析原始机构写法 → 实体 + 命中来源。
+ *
+ * 顺序：① 归一后精确键（含路径末段候选）；② 宽松键（去括号/标点/尾部法律形式）。
+ * 宽松键只在「同国唯一」或「全局唯一」时返回，冲突一律放弃——宽松匹配的置信度
+ * 低于别名登记，不能因为“看起来像”就把公告挂错机构。
+ */
+export function resolveBuyerEntityDetailed(
+  index: BuyerEntityIndex,
+  rawName: unknown,
+  countryCode: string | null | undefined,
+): BuyerResolution | null {
+  const cc = String(countryCode ?? "").trim().toUpperCase();
+  for (const key of buyerNameKeys(rawName)) {
+    const hit = resolveByKey(index, key, cc);
+    if (hit) return { entity: hit, matchedBy: "exact" };
+  }
+  // 原始名本身也作为宽松键候选：索引侧把「Ministry of Health (MoH)」登记成宽松键
+  // 「MINISTRY OF HEALTH」，查询侧是「Ministry of Health」时它自己不会产出变体，
+  // 只能拿 base 键去宽松表里找。
+  const looseKeys = [normalizeBuyerKey(rawName), ...buyerLooseKeys(rawName)].filter(Boolean);
+  for (const key of looseKeys) {
+    const hit = resolveByLooseKey(index, key, cc);
+    if (hit) return { entity: hit, matchedBy: "loose" };
+  }
+  return null;
+}
+
+/** 兼容旧调用：只关心实体时用它；需要审计命中来源用 resolveBuyerEntityDetailed。 */
 export function resolveBuyerEntity(
   index: BuyerEntityIndex,
   rawName: unknown,
   countryCode: string | null | undefined,
 ): BuyerEntity | null {
-  const cc = String(countryCode ?? "").trim().toUpperCase();
-  for (const key of buyerNameKeys(rawName)) {
-    const hit = resolveByKey(index, key, cc);
-    if (hit) return hit;
-  }
-  return null;
+  return resolveBuyerEntityDetailed(index, rawName, countryCode)?.entity ?? null;
 }
 
 /**

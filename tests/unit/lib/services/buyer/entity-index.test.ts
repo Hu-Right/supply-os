@@ -147,7 +147,7 @@ describe("loadBuyerEntityIndex", () => {
 
   it("空名 / 空索引 → null", () => {
     const empty: BuyerEntityIndex = {
-      byCountry: new Map(), byName: new Map(), byCanonical: new Map(),
+      byCountry: new Map(), byName: new Map(), byCanonical: new Map(), byCountryLoose: new Map(), byNameLoose: new Map(),
       stats: { aliasRows: 0, entities: 0, ambiguousKeys: 0 },
     };
     expect(resolveBuyerEntity(empty, "   ", "BR")).toBeNull();

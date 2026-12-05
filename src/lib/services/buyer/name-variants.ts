@@ -86,3 +86,77 @@ export function buyerNameKeys(raw: unknown): string[] {
   }
   return keys;
 }
+
+// ── 宽松变体（P1，2026-12-05）──────────────────────────────────────────────
+//
+// 精确匹配之外再给一层「去注释/去标点/去法律形式」的宽松键，解决同一机构
+// `Ministry of Health (MoH)` / `Ministry of Health, Ghana` / `Ministry of Health Ltd`
+// 这类写法差异。宽松键**只做确定性的格式清理**，不做词序重排、不做缩写展开、
+// 不做语种识别——语义等价仍由 buyer_alias 人工登记，这里宁多漏不误合。
+//
+// 宽松键必须配合「唯一性」使用：命中多个实体时一律放弃（见 entity-index）。
+
+/** 尾部法律形式词（只从末尾剥离，避免误伤名字中间的词） */
+const LEGAL_FORM_TOKENS = new Set([
+  "LTD", "LIMITED", "INC", "INCORPORATED", "LLC", "LLP", "GMBH", "SA", "S.A", "BV", "NV",
+  "PLC", "CORP", "CORPORATION", "COMPANY", "CO", "PTY", "AG", "OY", "SPA", "S.P.A", "SRL",
+  "SDN", "BHD", "JSC", "PJSC", "OJSC", "CJSC", "KFT", "ZRT", "DOO", "OOO", "PAO", "AO",
+  "SARL", "SAS", "SASU", "AB", "AS", "ASA", "APS", "KK", "KG", "OHG", "EG", "SRO",
+  "ZOO", "PT", "TBK", "CV", "UD", "PD", "PERSERO", "LTDA", "EIRL", "SAC", "SAB",
+]);
+
+/** 宽松键最短长度：太短的名字（含去标点后）不做宽松匹配，避免 "MINISTRY" 之类的误合 */
+const MIN_LOOSE_KEY_LENGTH = 8;
+
+/** 去中英文括号注释（含嵌套，迭代到稳定） */
+function stripBrackets(s: string): string {
+  let out = s;
+  for (let i = 0; i < 4; i += 1) {
+    const next = out.replace(/[（(][^（）()]*[）)]/g, " ");
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/**
+ * 原始机构名 → 宽松候选键（有序，均不等于精确键）。
+ *
+ * 产物不含整串精确键（由 buyerNameKeys 负责），只返回「清理后的变体」：
+ *   ① 去括号注释；② 去标点（变空格）；③ 去尾部法律形式词；④ 去开头 THE。
+ * 任一环节结果与精确键相同或过短则丢弃。
+ */
+export function buyerLooseKeys(raw: unknown): string[] {
+  const base = normalizeBuyerKey(raw);
+  if (!base) return [];
+
+  const out: string[] = [];
+  const push = (value: string): void => {
+    const key = value.replace(/\s+/g, " ").trim();
+    if (key.length < MIN_LOOSE_KEY_LENGTH || key === base || out.includes(key)) return;
+    out.push(key);
+  };
+
+  const noBrackets = stripBrackets(base);
+  push(noBrackets);
+
+  const noPunct = noBrackets.replace(/[.,;:'"’“”`·\-—–_/\\&+*]/g, " ").replace(/\s+/g, " ").trim();
+  push(noPunct);
+
+  const tokens = noPunct.split(" ").filter(Boolean);
+  let changed = true;
+  while (changed && tokens.length > 1) {
+    changed = false;
+    while (tokens.length > 1 && LEGAL_FORM_TOKENS.has(tokens[tokens.length - 1] ?? "")) {
+      tokens.pop();
+      changed = true;
+    }
+    if (tokens.length > 1 && tokens[0] === "THE") {
+      tokens.shift();
+      changed = true;
+    }
+  }
+  push(tokens.join(" "));
+
+  return out;
+}
