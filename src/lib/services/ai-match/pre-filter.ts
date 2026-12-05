@@ -29,7 +29,7 @@ export interface PreFilterSupplier {
 
 /** 粗筛所需的层级匹配数据：两侧都是骨架节点码集合（`UGT-*`，均含全部祖先） */
 export interface PreFilterMatchData {
-  /** 公告侧：宽表 backbone_path 拆出的节点码 */
+  /** 公告侧：notice_item_code 换算出的节点码 */
   noticeNodes: Set<string>;
   /** 供应商侧：supplier_id → 兴趣码换算出的节点码 */
   supplierNodes: Map<number, Set<string>>;

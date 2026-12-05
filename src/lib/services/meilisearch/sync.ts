@@ -32,7 +32,7 @@ export const NOTICE_SYNC_ADMISSION =
   `AND (n.deadline_at IS NULL OR n.deadline_at = 0 ` +
   `OR n.deadline_at >= UNIX_TIMESTAMP() - ${PIPELINE_EXPIRY_GRACE_SECONDS}))`;
 
-// ── 机构归一：Meili 从宽表读已归好的 buyer_name（buyer_group 维度 2026-10-31 退役）。
+// ── 机构归一：Meili 从主表读已归好的 buyer_name（buyer_group 维度 2026-10-31 退役）。
 //（2026-10-31 机构口径收敛：买家实体匹配唯一入口见 buyer/entity-index；旧 agency_aliases 已退役）──
 
 // ── 支持的语言列表：唯一来源 utils/languages ──

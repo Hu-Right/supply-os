@@ -29,7 +29,7 @@ export interface UnifiedSearchParams {
   featuredOnly: boolean;
   sort: "deadline" | "latest" | "deadline_farthest";
   /** 品目骨架树筛选键（URL commodity=UGT-01 / -0101 / -010101 / -01010101 / -0101010101）。
-   *  谓词落在宽表 backbone_path 的等值节点项 / Meili backbone_node 数组属性：
+   *  谓词落在 notice_item_code 的等值节点项 / Meili backbone_node 数组属性：
    *  backbone_path 存的是该公告归属的骨架节点码（含全部祖先，由
    *  lib/services/commodity/backbone-path 换算后灌入），所以「选到哪一层就命中哪一层」。
    *  传 L1 码（UGT-xx）即命中整个大类（2026-10-15 G 码退役，大类 chip 并入此参数）。 */

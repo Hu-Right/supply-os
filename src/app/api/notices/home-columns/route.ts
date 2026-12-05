@@ -7,7 +7,7 @@
  *              只取卡片字段，不 JOIN、不走 Meili、不写检索日志。公开面只给 title_orig。
  *
  *              响应：裸载荷 { items: NoticeItem[] }（与 unified-search 的 items 同契约）。
- *              缓存：公开聚合，HTTP 5 分钟（服务端数据源本身有 30 分钟重建/5s 级宽表同步节奏）。
+ *              缓存：公开聚合，HTTP 5 分钟（服务端数据源本身有 30 分钟重建/5s 级索引同步节奏）。
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";

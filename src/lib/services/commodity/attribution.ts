@@ -4,7 +4,7 @@
  *
  * @module lib/services/commodity/attribution
  * @description 退役旧品类码之后的分工：`notice_attribution_nodes.node_code` 存**最深落点**
- *              （AI 打标产出，或存量由 `backbone_path` 反推的 legacy 落点），宽表 `backbone_path`
+ *              （AI 打标产出，或存量由 `backbone_path` 反推的 legacy 落点），`notice_item_code`
  *              仍是派生列，由本模块 `pathOfLandingNodes()` 补全祖先产出，`buildWideRow`
  *              依旧是唯一写入方 —— 事实源换input，ADR-0007「派生列由构建方算」的前提不废。
  *
@@ -44,7 +44,7 @@ export function leafNodesOfPathColumn(value: unknown): string[] {
 }
 
 /**
- * 落点集 → 含全部祖先的节点码集（升序去重），即宽表列值的形状。
+ * 落点集 → 含全部祖先的节点码集（升序去重），即节点码串的形状。
  * 非法形制直接跳过（不猜层级）；空集返回空集，调用方据此写 NULL。
  */
 export function pathOfLandingNodes(nodes: Iterable<string>): string[] {

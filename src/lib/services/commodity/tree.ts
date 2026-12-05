@@ -6,7 +6,7 @@
  * @description 商机页五级下拉的取数口：大类(L1) → 中类(L2) → 小类(L3) → 子类(L4) → 品目(L5)，
  *              全部读 `commodity_backbone`（一张表，83,033 行，门禁 BB1~BB15 守着）。
  *              本层不再读 `crm_commodity_nodes`（旧树）——公告归属已由
- *              `lib/services/commodity/backbone-path` 换算进宽表 `backbone_path`。
+ *              `lib/services/commodity/backbone-path` 换算成节点码串（落到 `notice_item_code`）。
  *
  *              四条形制规则（2026-10-11 实测，temp/probe64）：
  *              1. **筛选键就是节点码 `UGT-…`**（码长即层级：2/4/6/8/10 位）。公告侧

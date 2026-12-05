@@ -4,7 +4,7 @@
  *
  * @module lib/lifecycle/db-readiness
  * @description 【2026-10-08 事故根治】服务器开机时 mysqld 与 PM2 拉起的应用几乎同时启动，
- *              而 InnoDB crash recovery（生产宽表 46 万行 + 全文索引）可持续数分钟——
+ *              而 InnoDB crash recovery（生产库大表 + 全文索引）可持续数分钟——
  *              此窗口内 3306 尚未 bind，任何启动期查询都会以 ECONNREFUSED 秒失败。
  *              原启动流程「撞一次即抛」，而 Next.js 对 instrumentation 抛错只记日志、
  *              **不退出进程**，导致应用永久停在「对外 online 但同步任务/预热/关闭钩子
