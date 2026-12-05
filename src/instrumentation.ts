@@ -55,6 +55,25 @@ export async function register() {
   if (started) return;
   started = true;
 
+  /**
+   * 是否在本进程启动后台任务。
+   *
+   * [2026-12-05] 开发环境默认关闭。
+   * 开发机连的是经 SSH 隧道的远端生产库，实测每次查询固定约 350ms 往返
+   * （TCP 到远端仅 31ms，慢在链路往返而非查询本身）。而后台任务是重负载：
+   * 宽表对账单轮 80 秒+、每 10 分钟一轮；搜索增量同步每 5 秒一轮；
+   * sitemap 快照单轮数分钟、每 4 小时一轮。它们会与页面请求抢同一条隧道
+   * 和同一个远端库，把「偶发慢」放大成「每个接口都慢」。
+   *
+   * 生产维持原默认（开启）。需要在开发环境调试后台任务时设 `BACKGROUND_JOBS=on`。
+   */
+  function backgroundJobsEnabled(): boolean {
+    const explicit = String(process.env.BACKGROUND_JOBS ?? "").toLowerCase();
+    if (explicit === "on") return true;
+    if (explicit === "off") return false;
+    return process.env.NODE_ENV !== "development";
+  }
+
   // instrumentation 只应在 Node.js runtime 执行
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
@@ -68,7 +87,7 @@ export async function register() {
     abortStartup(
       "生产环境必须显式配置 PAYMENT_MODE=live（当前值：" +
         (process.env.PAYMENT_MODE || "(未配置)") +
-        "），拒绝以 mock 支付模式启动",
+        "），拒绝以 mock 支付模式启动"
     );
   }
 
@@ -79,31 +98,35 @@ export async function register() {
     if (smsProvider === "mock") {
       console.error(
         "[bootstrap] ⚠ 生产环境 SMS_PROVIDER 为 mock：短信验证码仅打印日志、不会真实发送，" +
-          "注册/手机找回流程将不可用！请配置 SMS_PROVIDER=aliyun 及对应密钥",
+          "注册/手机找回流程将不可用！请配置 SMS_PROVIDER=aliyun 及对应密钥"
       );
     }
     if (!process.env.SMTP_HOST) {
       console.error(
         "[bootstrap] ⚠ 生产环境未配置 SMTP_HOST：邮箱验证码/找回密码邮件将无法发送，" +
-          "请配置 SMTP 连接信息",
+          "请配置 SMTP 连接信息"
       );
     }
   }
 
   const { getPool, getSyncPool } = await import("./lib/db/pool");
   const { getContext } = await import("./lib/db/context");
-  const {
-    schemaPhase,
-    paymentPhase,
-    executePhase,
-  } = await import("./lib/lifecycle/phases");
+  const { schemaPhase, paymentPhase, executePhase } = await import("./lib/lifecycle/phases");
   const { runWarmup } = await import("./lib/lifecycle/warmup");
   const { waitForDatabase } = await import("./lib/lifecycle/db-readiness");
-  const { startBackgroundTasks, registerShutdownHooks } = await import("./lib/lifecycle/background");
+  const { startBackgroundTasks, registerShutdownHooks } =
+    await import("./lib/lifecycle/background");
 
   const dbPool: Pool = getPool();
   // 后台同步专用池（2 连接）：所有定时任务只用它，永不与 HTTP 请求争业务池连接
   const syncPool: Pool = getSyncPool();
+
+  const jobsEnabled = backgroundJobsEnabled();
+  if (!jobsEnabled) {
+    console.log(
+      "[instrumentation] 后台任务已跳过（开发环境默认关闭；需要时设 BACKGROUND_JOBS=on）"
+    );
+  }
 
   // ── 阶段 0：等待数据库就绪 ──
   // 服务器开机时 mysqld 与 PM2 拉起的应用几乎同时启动，而 InnoDB crash recovery
@@ -112,12 +135,12 @@ export async function register() {
   const ready = await waitForDatabase(dbPool, {
     onWait: ({ attempt, waitedMs, nextDelayMs, reason }) =>
       console.warn(
-        `[bootstrap] 等待数据库就绪：第 ${attempt} 次探测失败（已等 ${waitedMs}ms，${nextDelayMs}ms 后重试）${reason}`,
+        `[bootstrap] 等待数据库就绪：第 ${attempt} 次探测失败（已等 ${waitedMs}ms，${nextDelayMs}ms 后重试）${reason}`
       ),
   });
   if (!ready.ok) {
     abortStartup(
-      `数据库在 ${ready.budgetMs}ms 预算内始终不可用（共探测 ${ready.attempts} 次），放弃启动。最后一次失败：${ready.lastError}`,
+      `数据库在 ${ready.budgetMs}ms 预算内始终不可用（共探测 ${ready.attempts} 次），放弃启动。最后一次失败：${ready.lastError}`
     );
   }
   if (ready.attempts > 1) {
@@ -131,19 +154,19 @@ export async function register() {
     const ok = await executePhase(phase, { dbPool });
     if (!ok && !phase.optional) {
       // 提供更详细的错误信息，帮助诊断数据库连接问题
-      const dbHost = process.env.DB_HOST || '127.0.0.1';
-      const dbUser = process.env.DB_USER || 'root';
-      const dbName = process.env.DB_NAME || 'crm';
+      const dbHost = process.env.DB_HOST || "127.0.0.1";
+      const dbUser = process.env.DB_USER || "root";
+      const dbName = process.env.DB_NAME || "crm";
       console.error(
         `\n[bootstrap] 启动失败诊断信息：\n` +
-        `  - 失败阶段：${phase.name}\n` +
-        `  - 数据库配置：${dbUser}@${dbHost}/${dbName}\n` +
-        `  - 可能原因：\n` +
-        `    1. 数据库服务未运行\n` +
-        `    2. 数据库凭据错误（DB_USER/DB_PASSWORD）\n` +
-        `    3. 数据库主机不可达（网络问题）\n` +
-        `    4. 数据库不存在（DB_NAME=${dbName}）\n` +
-        `  - 请检查 .next/standalone/.env 文件中的数据库配置\n`
+          `  - 失败阶段：${phase.name}\n` +
+          `  - 数据库配置：${dbUser}@${dbHost}/${dbName}\n` +
+          `  - 可能原因：\n` +
+          `    1. 数据库服务未运行\n` +
+          `    2. 数据库凭据错误（DB_USER/DB_PASSWORD）\n` +
+          `    3. 数据库主机不可达（网络问题）\n` +
+          `    4. 数据库不存在（DB_NAME=${dbName}）\n` +
+          `  - 请检查 .next/standalone/.env 文件中的数据库配置\n`
       );
       abortStartup(`启动阶段 ${phase.name} 失败，进程退出（exit 1）等待数据库恢复后重试`);
     }
@@ -157,7 +180,7 @@ export async function register() {
   const meiliEnabled = String(process.env.MEILI_ENABLED ?? "off").toLowerCase() === "on";
 
   // Meilisearch 初始化（非阻塞）；就绪后拉起 Meili 同步与重试队列
-  if (meiliEnabled) {
+  if (meiliEnabled && jobsEnabled) {
     void (async () => {
       try {
         const { initMeilisearch, ensureIndex } = await import("./lib/services/meilisearch/index");
@@ -171,7 +194,9 @@ export async function register() {
         // tryRecover() 在服务到位后自动接上。
         const ready = await ensureIndex();
         if (!ready) {
-          console.warn("[meilisearch] 启动时索引未就绪，搜索先降级；同步循环照常启动，服务恢复后自动接上");
+          console.warn(
+            "[meilisearch] 启动时索引未就绪，搜索先降级；同步循环照常启动，服务恢复后自动接上"
+          );
         }
         const { startSearchSync } = await import("./lib/services/search-sync/index");
         stops.push(startSearchSync(syncPool, { intervalMs: 5 * 1000 }));
@@ -181,7 +206,7 @@ export async function register() {
     })();
   }
 
-  if (String(process.env.SYNC_WORKER_IN_APP ?? "on").toLowerCase() !== "off") {
+  if (jobsEnabled && String(process.env.SYNC_WORKER_IN_APP ?? "on").toLowerCase() !== "off") {
     // [2026-11-15 事故根治] 宽表同步改走独立小池（syncPool，2 连接）：
     // deadline 对账是无索引全表 JOIN（96 万 × 53 万，单轮 80 秒+），与 HTTP 请求
     // 共用业务池会把它吃满 → 登录请求无限排队挂死。现后台与业务互不侵占。
@@ -199,17 +224,21 @@ export async function register() {
     const { startSitemapSnapshotScheduler } = await import("./lib/services/seo/sitemap-snapshot");
     const seoSnapshotIntervalMs = Number(process.env.SEO_SITEMAP_INTERVAL_MS ?? 4 * 60 * 60 * 1000);
     stops.push(startSitemapSnapshotScheduler(syncPool, seoSnapshotIntervalMs));
-  } else {
-    console.log("[instrumentation] SYNC_WORKER_IN_APP=off：二档同步任务未在本进程启动（预期由独立 worker 承担）");
+  } else if (jobsEnabled) {
+    // 只有「后台任务开关是开的、但 SYNC_WORKER_IN_APP=off」时才是这条语义；
+    // 开发环境整体关闭后台任务时不该打印「SYNC_WORKER_IN_APP=off」造成误导。
+    console.log(
+      "[instrumentation] SYNC_WORKER_IN_APP=off：二档同步任务未在本进程启动（预期由独立 worker 承担）"
+    );
   }
 
   // 启动第一档后台任务（同样只走 syncPool：清理类任务在 96 万行表上同样是分钟级，
   // 让它与 HTTP 请求共享业务池会把「偶尔慢」放大成「登录排队」）
-  const backgroundHandle = startBackgroundTasks(syncPool);
+  const backgroundHandle = jobsEnabled ? startBackgroundTasks(syncPool) : { stop: () => {} };
 
   // 预热（后台异步，不阻塞）
   void runWarmup({ dbPool, directoryRepo: ctx.supplier.directoryRepo }).catch((e) =>
-    console.error("[warmup] 失败:", (e as Error).message),
+    console.error("[warmup] 失败:", (e as Error).message)
   );
 
   // 注册优雅关闭
@@ -220,5 +249,3 @@ export async function register() {
     // 如需显式关闭，可在此调用 dbPool.end()。
   });
 }
-
-
