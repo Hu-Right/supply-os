@@ -13,7 +13,7 @@
   "supplierContactEmailLabel": "Эл. почта",
   "supplierContactPhoneLabel": "Телефон",
   "supplierContactUpgradeBtn": "Войти / Повысить членство",
-  "supplierStatSearchable": "поставщиков для поиска",
+  "supplierStatTotal": "поставщиков в базе",
   "supplierStatVerified": "проверены / сертифицированы",
   "supplierStatCommodity": "совпадают по категориям",
   "supplierStatUpdated": "Обновлено в {time}",

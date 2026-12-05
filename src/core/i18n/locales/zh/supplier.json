@@ -13,7 +13,7 @@
   "supplierContactEmailLabel": "邮箱",
   "supplierContactPhoneLabel": "电话",
   "supplierContactUpgradeBtn": "登录 / 升级会员",
-  "supplierStatSearchable": "家可检索供应商",
+  "supplierStatTotal": "家已收录企业",
   "supplierStatVerified": "已核验/认证",
   "supplierStatCommodity": "已完成品目匹配",
   "supplierStatUpdated": "更新于 {time}",

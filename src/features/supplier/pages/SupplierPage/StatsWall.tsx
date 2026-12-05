@@ -31,7 +31,7 @@ interface SubStat {
 }
 
 interface StatsWallProps {
-  /** 主指标：库内可检索供应商总数 */
+  /** 主指标：库内收录供应商总数（含未审核档案，口径与首页「已收录企业」一致） */
   total: number;
   /** 主指标说明短语 */
   totalLabel: string;
@@ -43,7 +43,13 @@ interface StatsWallProps {
   loading?: boolean;
 }
 
-export function StatsWall({ total, totalLabel, subs, updatedText, loading = false }: StatsWallProps) {
+export function StatsWall({
+  total,
+  totalLabel,
+  subs,
+  updatedText,
+  loading = false,
+}: StatsWallProps) {
   if (loading) {
     return (
       <section

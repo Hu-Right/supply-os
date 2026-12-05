@@ -13,7 +13,7 @@
   "supplierContactEmailLabel": "Email",
   "supplierContactPhoneLabel": "Phone",
   "supplierContactUpgradeBtn": "Log In / Upgrade Membership",
-  "supplierStatSearchable": "searchable suppliers",
+  "supplierStatTotal": "listed suppliers",
   "supplierStatVerified": "verified / certified",
   "supplierStatCommodity": "commodity-matched",
   "supplierStatUpdated": "Updated {time}",

@@ -13,7 +13,7 @@
   "supplierContactEmailLabel": "البريد الإلكتروني",
   "supplierContactPhoneLabel": "الهاتف",
   "supplierContactUpgradeBtn": "تسجيل الدخول / ترقية العضوية",
-  "supplierStatSearchable": "موردًا قابلًا للبحث",
+  "supplierStatTotal": "موردون مسجلون",
   "supplierStatVerified": "تم التحقق / معتمدون",
   "supplierStatCommodity": "تمت مطابقتهم بالفئات",
   "supplierStatUpdated": "آخر تحديث {time}",

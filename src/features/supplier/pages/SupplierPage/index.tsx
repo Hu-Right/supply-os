@@ -20,7 +20,11 @@ import { SupplierCardSkeleton } from "../../components/SupplierCardSkeleton";
 import { SupplierContactModal } from "@/shared/components/SupplierContactModal";
 import { EmptyState, LoadingOverlay } from "@/shared/ui";
 import { Button } from "@/shared/ui";
-import { fetchSupplierContact, type SupplierContact, type SupplierContactStatus } from "@/shared/api/supplier";
+import {
+  fetchSupplierContact,
+  type SupplierContact,
+  type SupplierContactStatus,
+} from "@/shared/api/supplier";
 import { useSupplierSearch } from "../../hooks/useSupplierSearch";
 import { useIndustryCascade } from "../../hooks/useIndustryCascade";
 import { useSupplierStats } from "../../hooks/useSupplierStats";
@@ -30,7 +34,9 @@ import { StatsWall } from "./StatsWall";
 import { SearchPanel } from "./SearchPanel";
 import { ResultHeader } from "./ResultHeader";
 
-export default function SupplierPage({ initial }: { initial?: { suppliers: Supplier[]; total: number } } = {}) {
+export default function SupplierPage({
+  initial,
+}: { initial?: { suppliers: Supplier[]; total: number } } = {}) {
   const { t, locale } = useLocale();
   const { isVip } = useAuth();
   const userId = useUserId();
@@ -56,17 +62,24 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
   // ── 行业级联下拉：门类→大类→中类→小类，最深选中码回灌 industryCode 即筛 ──
   const industry = useIndustryCascade({
     selectedCode: industryCode,
-    onSelect: (v) => { setIndustryCode(v); setPage(1); },
+    onSelect: (v) => {
+      setIndustryCode(v);
+      setPage(1);
+    },
   });
 
   // ── 弹窗状态 ──
   const [contactModal, setContactModal] = useState<{
-    supplier: Supplier; status: SupplierContactStatus; contact: SupplierContact | null;
+    supplier: Supplier;
+    status: SupplierContactStatus;
+    contact: SupplierContact | null;
   } | null>(null);
 
   // ── 性能监控 ──
   const firstLoadDoneRef = useRef(false);
-  useEffect(() => { markPageStart("supplier"); }, []);
+  useEffect(() => {
+    markPageStart("supplier");
+  }, []);
   useEffect(() => {
     if (!firstLoadDoneRef.current && !loading && suppliers.length > 0) {
       firstLoadDoneRef.current = true;
@@ -77,25 +90,43 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
 
   // ── 操作处理 ──
   const handleAiMatch = (supplier: Supplier) => {
-    try { sessionStorage.setItem("__route_state__", JSON.stringify({ aiMatchSupplier: supplier })); } catch {}
+    try {
+      sessionStorage.setItem("__route_state__", JSON.stringify({ aiMatchSupplier: supplier }));
+    } catch {}
     router.push("/crm");
   };
 
   const handleContact = async (supplier: Supplier) => {
-    if (!userId || !isVip) { setContactModal({ supplier, status: "vipOnly", contact: null }); return; }
+    if (!userId || !isVip) {
+      setContactModal({ supplier, status: "vipOnly", contact: null });
+      return;
+    }
     setContactModal({ supplier, status: "loading", contact: null });
     try {
       const contact = await fetchSupplierContact(supplier.id);
       setContactModal({ supplier, status: "success", contact });
-    } catch { setContactModal({ supplier, status: "error", contact: null }); }
+    } catch {
+      setContactModal({ supplier, status: "error", contact: null });
+    }
   };
 
-  const handleSearch = () => { setPage(1); };
-  const handleReset = () => { setSearchTerm(""); setIndustryCode(""); setPage(1); };
+  const handleSearch = () => {
+    setPage(1);
+  };
+  const handleReset = () => {
+    setSearchTerm("");
+    setIndustryCode("");
+    setPage(1);
+  };
 
   // ── 统计数据带：真实数据 + 数字动画 ─
   const realStats = useSupplierStats();
-  const animSearchable = useCountUp(realStats.searchable);
+  // 主指标用「收录总数」而不是 searchable（2026-12-04）：SQL 里
+  // verified 与 searchable 是同一个表达式（都是 info_review_status='reviewed'），
+  // 主指标若取 searchable，这一条统计带会把同一个数字印两遍
+  // （「6,728 家可检索供应商 … 6,728 已核验/认证」）。改用 total 后三者互不重复：
+  // 收录总数 ⊃ 已核验 ⊃ 已完成品目匹配，读起来是一条包含链。
+  const animTotal = useCountUp(realStats.total);
   const animVerified = useCountUp(realStats.verified);
   const animCommodity = useCountUp(realStats.commodityMatched);
   /** 取数失败时 updatedAt 为 null，整段不渲染（不用假时刻冒充新鲜度） */
@@ -108,8 +139,8 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
       <LoadingOverlay visible={loading && firstLoadDoneRef.current} />
 
       <StatsWall
-        total={animSearchable}
-        totalLabel={t("supplierStatSearchable")}
+        total={animTotal}
+        totalLabel={t("supplierStatTotal")}
         subs={[
           { value: animVerified, label: t("supplierStatVerified"), icon: ShieldCheck },
           { value: animCommodity, label: t("supplierStatCommodity"), icon: Tags },
@@ -122,21 +153,33 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
           后落定），停在第 3 页或刚点过「加载更多」（appendMode）时直接打字，hook 会拿新条件的
           第 2 页去追加旧结果，得到一份新旧混排的列表。 */}
       <SearchPanel
-        searchTerm={searchTerm} setSearchTerm={(v) => { setSearchTerm(v); setPage(1); }}
+        searchTerm={searchTerm}
+        setSearchTerm={(v) => {
+          setSearchTerm(v);
+          setPage(1);
+        }}
         industry={industry}
-        onSearch={handleSearch} onReset={handleReset} t={t}
+        onSearch={handleSearch}
+        onReset={handleReset}
+        t={t}
       />
 
       <ResultHeader
-        total={total} sortBy={sortBy} setSortBy={setSortBy}
-        viewMode={viewMode} setViewMode={setViewMode} t={t}
+        total={total}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        t={t}
         loading={loading && suppliers.length === 0}
       />
 
       {/* ═══ 供应商展示区 ═══ */}
       {loading && suppliers.length === 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }, (_, i) => <SupplierCardSkeleton key={i} />)}
+          {Array.from({ length: 8 }, (_, i) => (
+            <SupplierCardSkeleton key={i} />
+          ))}
         </div>
       ) : suppliers.length === 0 ? (
         <EmptyState
@@ -151,8 +194,12 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
       ) : viewMode === "card" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {suppliers.map((sup) => (
-            <SupplierCard key={sup.id} supplier={sup}
-              onAiMatch={handleAiMatch} onContact={handleContact} />
+            <SupplierCard
+              key={sup.id}
+              supplier={sup}
+              onAiMatch={handleAiMatch}
+              onContact={handleContact}
+            />
           ))}
         </div>
       ) : (
@@ -164,42 +211,75 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
             const country = pickLocale(locale, sup.countryZh, sup.countryEn);
             const industryName = pickLocale(locale, sup.industryZh, sup.industryEn);
             return (
-              <div key={sup.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors">
+              <div
+                key={sup.id}
+                className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+              >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                     <h4 className="text-sm font-extrabold text-slate-900 truncate">{name}</h4>
                     {sup.membershipTier && (
-                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-2xs font-bold text-white ${
-                        sup.membershipTier === "gold" ? "bg-amber-500" :
-                        sup.membershipTier === "recommended" ? "bg-rose-500" : "bg-teal-500"
-                      }`}>
-                        {sup.membershipTier === "gold" ? t("supplierGoldMember") :
-                         sup.membershipTier === "recommended" ? t("supplierRecommended") : t("supplierCertifiedMember")}
+                      <span
+                        className={`shrink-0 px-1.5 py-0.5 rounded text-2xs font-bold text-white ${
+                          sup.membershipTier === "gold"
+                            ? "bg-amber-500"
+                            : sup.membershipTier === "recommended"
+                              ? "bg-rose-500"
+                              : "bg-teal-500"
+                        }`}
+                      >
+                        {sup.membershipTier === "gold"
+                          ? t("supplierGoldMember")
+                          : sup.membershipTier === "recommended"
+                            ? t("supplierRecommended")
+                            : t("supplierCertifiedMember")}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
-                    <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{country}</span>
-                    <span className="flex items-center gap-1"><Briefcase className="w-3 h-3" />{industryName}</span>
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {country}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Briefcase className="w-3 h-3" />
+                      {industryName}
+                    </span>
                   </div>
                 </div>
-                <div className="sm:w-48 text-xs text-slate-600 truncate" title={products.join(", ")}>
+                <div
+                  className="sm:w-48 text-xs text-slate-600 truncate"
+                  title={products.join(", ")}
+                >
                   <span className="font-bold text-slate-400 me-1">{t("supplierCoreProducts")}</span>
                   {products.slice(0, 3).join("、")}
                 </div>
                 <div className="sm:w-36 flex flex-wrap gap-1">
                   {certs.slice(0, 3).map((c, i) => (
-                    <span key={i} className="px-1.5 py-0.5 rounded bg-slate-100 text-2xs text-slate-600 font-medium">{c}</span>
+                    <span
+                      key={i}
+                      className="px-1.5 py-0.5 rounded bg-slate-100 text-2xs text-slate-600 font-medium"
+                    >
+                      {c}
+                    </span>
                   ))}
                 </div>
                 <div className="flex gap-2 shrink-0">
-                  <Button onClick={() => router.push(`/supplier/${sup.id}`)} variant="outline" size="sm"
-                    className="text-xs font-bold text-slate-700 border-slate-300 hover:border-teal-400 hover:text-teal-700">
+                  <Button
+                    onClick={() => router.push(`/supplier/${sup.id}`)}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs font-bold text-slate-700 border-slate-300 hover:border-teal-400 hover:text-teal-700"
+                  >
                     {t("supplierViewProfile")}
                   </Button>
-                  <Button onClick={() => handleContact(sup)} variant="primary" size="sm" className="text-xs font-bold">
+                  <Button
+                    onClick={() => handleContact(sup)}
+                    variant="primary"
+                    size="sm"
+                    className="text-xs font-bold"
+                  >
                     {t("supplierSendInquiry")}
                   </Button>
                 </div>
@@ -212,8 +292,11 @@ export default function SupplierPage({ initial }: { initial?: { suppliers: Suppl
       {/* ═══ 加载更多（追加模式） ═══ */}
       {!loading && suppliers.length > 0 && suppliers.length < total && (
         <div className="flex justify-center">
-          <Button onClick={appendPage} variant="outline"
-            className="gap-2 font-bold text-slate-600 border-slate-300 hover:border-teal-400 hover:text-teal-700">
+          <Button
+            onClick={appendPage}
+            variant="outline"
+            className="gap-2 font-bold text-slate-600 border-slate-300 hover:border-teal-400 hover:text-teal-700"
+          >
             {loading ? t("supplierContactLoading") : t("supplierLoadMore")}
             <ChevronDown className="w-4 h-4" />
           </Button>
