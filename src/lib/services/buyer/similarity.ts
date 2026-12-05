@@ -21,13 +21,16 @@ const STOP_TOKENS = new Set([
   "NV", "BV", "AG", "KG", "SRO", "KFT", "ZRT", "DOO", "LTDA", "SAC", "SARL", "SAS",
 ]);
 
+/** 非身份字符（保留字母/数字与各 Unicode 文字区段，其余压成空格） */
+// eslint-disable-next-line no-misleading-character-class -- 按文字区段整体保留非拉丁机构名，与 normalize.ts 同口径
+const NON_IDENTITY_CHARS = /[^0-9A-Z\u00c0-\u024f\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af\u4e00-\u9fff]+/g;
+
 /** 名字 → 身份 token（大写、去标点、去虚词/法律形式、长度 >= 2） */
 export function buyerNameTokens(raw: unknown): string[] {
-  // eslint-disable-next-line no-misleading-character-class -- 按 Unicode 文字区段整体保留非拉丁机构名，与 normalize.ts 同口径
   const s = String(raw ?? "")
     .normalize("NFKC")
     .toUpperCase()
-    .replace(/[^0-9A-Z\u00c0-\u024f\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af\u4e00-\u9fff]+/g, " ");
+    .replace(NON_IDENTITY_CHARS, " ");
   return [...new Set(s.split(" ").map((t) => t.trim()).filter((t) => t.length >= 2 && !STOP_TOKENS.has(t)))];
 }
 
