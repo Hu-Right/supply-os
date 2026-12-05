@@ -20,35 +20,9 @@ import { loadLatestTender, loadProjectRow } from "./responses";
 import { removeProjection } from "./projection";
 import { deleteNoticeDocuments } from "@/lib/services/meilisearch/client";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+export * from "./awards-types";
+import type { AwardResult, AwardView, ShortlistEntryView, ShortlistResult } from "./awards-types";
 
-export interface AwardRow extends RowDataPacket {
-  id: number;
-  project_id: number;
-  version_no: number;
-  tender_id: number;
-  kind: string;
-  response_id: number | null;
-  supplier_id: number;
-  amount: string | null;
-  currency: string | null;
-  reason: string;
-  decided_by: number;
-  created_ts: number;
-}
-
-export type AwardResult =
-  | { ok: true; awardId: number; supplierId: number; amount: string | null }
-  | {
-      ok: false;
-      reason:
-        | "not_found"
-        | "forbidden"
-        | "not_opened"
-        | "award_exists"
-        | "response_invalid"
-        | "state_invalid"
-        | "use_shortlist";
-    };
 
 async function notifySupplier(
   db: Pool,
@@ -260,16 +234,6 @@ export async function awardResponse(
   }
 }
 
-export interface AwardView {
-  projectId: number;
-  supplierId: number;
-  company: string;
-  amount: string | null;
-  currency: string | null;
-  reason: string;
-  decidedAt: number;
-  reference: string;
-}
 
 /** 定标结果（采购方/参与供应商可见） */
 export async function getAward(db: Pool, projectId: number): Promise<AwardView | null> {
@@ -306,28 +270,6 @@ export async function getPublicAward(db: Pool, projectId: number): Promise<Award
 
 // ── EOI 短名单（《全案》F12：EOI 的最终结果是潜在供应商名单，不是确认中标）──────────
 
-export interface ShortlistEntryView {
-  awardId: number;
-  supplierId: number;
-  company: string;
-  reason: string;
-  decidedAt: number;
-}
-
-export type ShortlistResult =
-  | { ok: true; awardIds: number[]; supplierIds: number[] }
-  | {
-      ok: false;
-      reason:
-        | "not_found"
-        | "forbidden"
-        | "state_invalid"
-        | "not_opened"
-        | "shortlist_exists"
-        | "response_invalid"
-        | "reason_required"
-        | "empty_selection";
-    };
 
 /**
  * 形成 EOI 短名单（批量定入围）：意向截止收口（tender closed）后由采购方执行。
