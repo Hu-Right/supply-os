@@ -27,11 +27,9 @@ import { GuaranteeEditor } from "./GuaranteeEditor";
 import {
   guaranteeTypes,
   parseGuarantees,
-  type GuaranteeRequirement,
 } from "@/shared/constants/guarantees";
 import {
   parseCertRequirements,
-  type CertRequirement,
 } from "@/shared/constants/procurement-cert-requirements";
 import {
   PROCUREMENT_CURRENCIES,
@@ -70,125 +68,20 @@ import {
   type ProjectDetail,
 } from "./api";
 
-interface FormState {
-  titleZh: string;
-  titleEn: string;
-  background: string;
-  purpose: string;
-  internalProjectNo: string;
-  objectTypes: string[];
-  /** 采购方式（P0 仅 rfq 开放；服务端按 PROCUREMENT_METHOD_AVAILABLE 校验） */
-  method: string;
-  usageEnv: string;
-  certRequirements: CertRequirement[];
-  categoryL1: string;
-  categoryL2: string;
-  categoryL3: string;
-  budgetAmount: string;
-  budgetCurrency: string;
-  budgetPublic: boolean;
-  deliveryCountry: string;
-  deliveryCity: string;
-  deliveryAddress: string;
-  deadlineDate: string;
-  installNeeds: string[];
-  incoterm: string;
-  incotermPlace: string;
-  incotermVersion: string;
-  paymentTerms: string;
-  guarantees: GuaranteeRequirement[];
-  batchDelivery: boolean;
-  batchNote: string;
-  logisticsNote: string;
-  supplierType: string;
-  supplierQuals: string;
-  supplierConfirmDate: string;
-  contractDate: string;
-  quoteDeadlineDate: string;
-  complianceFlags: string[];
-  complianceNote: string;
-  authorizePublish: boolean;
-  contactDisclosure: string;
-  fundingSource: string;
-  contractingMode: string;
-  qtyTolerance: string;
-}
-
-const DEFAULT_FORM: FormState = {
-  titleZh: "",
-  titleEn: "",
-  background: "",
-  purpose: "real",
-  internalProjectNo: "",
-  objectTypes: ["goods"],
-  method: "rfq",
-  usageEnv: "",
-  certRequirements: [],
-  categoryL1: "",
-  categoryL2: "",
-  categoryL3: "",
-  budgetAmount: "",
-  budgetCurrency: "CNY",
-  budgetPublic: false,
-  deliveryCountry: "",
-  deliveryCity: "",
-  deliveryAddress: "",
-  deadlineDate: "",
-  installNeeds: [],
-  incoterm: "",
-  incotermPlace: "",
-  incotermVersion: "2020",
-  paymentTerms: "",
-  guarantees: [],
-  batchDelivery: false,
-  batchNote: "",
-  logisticsNote: "",
-  supplierType: "any",
-  supplierQuals: "",
-  supplierConfirmDate: "",
-  contractDate: "",
-  quoteDeadlineDate: "",
-  complianceFlags: [],
-  complianceNote: "",
-  authorizePublish: true,
-  contactDisclosure: "org_only",
-  fundingSource: "",
-  contractingMode: "",
-  qtyTolerance: "",
-};
-
-const PURPOSE_OPTIONS = ["real", "budgeting", "research", "future_plan"];
-const OBJECT_OPTIONS = ["goods", "engineering", "service", "solution"];
-/** 采购方式选项（P0 仅 rfq 可选，其余禁用展示；可用集 = PROCUREMENT_METHOD_AVAILABLE） */
-const METHOD_OPTIONS = ["rfq", "itb", "rfp", "eoi", "lta"] as const;
-const COMPLIANCE_OPTIONS = ["export_control", "dangerous", "medical", "dual_use", "other"];
-const INSTALL_NEEDS = ["installation", "commissioning", "training"];
-const CONTACT_DISCLOSURE = ["none", "org_only", "budget_all"];
-const ATTACHMENT_KINDS = ["requirement", "tech_doc", "drawing", "bom", "sample", "other"];
-
-/** 付款方式快捷预设：点一下填入，仍可在文本框里改比例/账期 */
-const PAYMENT_PRESET_KEYS = [
-  "pc_pay_100",
-  "pc_pay_30_70",
-  "pc_pay_50_50",
-  "pc_pay_delivery",
-  "pc_pay_net30",
-  "pc_pay_net60",
-  "pc_pay_lc",
-  "pc_pay_milestone",
-] as const;
-
-interface ItemRow {
-  lotNo: string;
-  nameZh: string;
-  spec: string;
-  quantity: string;
-  qtyUnit: string;
-  alternativesAllowed: boolean;
-}
-
-const EMPTY_ITEM: ItemRow = { lotNo: "", nameZh: "", spec: "", quantity: "", qtyUnit: "件", alternativesAllowed: true };
-
+import {
+  ATTACHMENT_KINDS,
+  COMPLIANCE_OPTIONS,
+  CONTACT_DISCLOSURE,
+  DEFAULT_FORM,
+  EMPTY_ITEM,
+  INSTALL_NEEDS,
+  METHOD_OPTIONS,
+  OBJECT_OPTIONS,
+  PAYMENT_PRESET_KEYS,
+  PURPOSE_OPTIONS,
+  type FormState,
+  type ItemRow,
+} from "./wizard-model";
 export function ProcurementWizard(props: { editId?: number; onSubmitted?: () => void }) {
   const { t, locale } = useLocale();
   const router = useRouter();
