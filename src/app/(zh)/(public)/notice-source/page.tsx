@@ -6,8 +6,10 @@ import type { Metadata } from "next";
 import { LegalPageContent } from "../legal-page";
 
 export const metadata: Metadata = {
-  title: "标讯来源与使用说明",
-  description: "云境·国际采购平台标讯来源、更新时效、准确性与官方投标渠道说明",
+  // 2026-12-05：标题改为搜索词口径（词表 L1「数据来源 / 数据更新频率 / 数据覆盖多少个国家」）
+  title: "数据来源、覆盖国家与更新频率",
+  description:
+    "云境·国际采购平台的标讯来源清单、覆盖国家和地区、数据更新频率、准确性说明与官方投标渠道。",
 };
 
 export default function NoticeSourcePage() {

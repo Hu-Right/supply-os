@@ -28,12 +28,14 @@ import {
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "常见问题",
+  // 2026-12-05：标题改为搜索词口径（词表 L1「数据来源 / 覆盖多少个国家 / 收费标准 / 注册」）。
+  // 只写页面名片段，网站名由根 layout 的 title.template 拼在首位。
+  title: "常见问题：数据来源、覆盖国家、收费标准与注册流程",
   description:
-    "云境·国际采购平台常见问题：数据来源、覆盖范围、公告查看权限、会员与价格、UNGM 注册、投标资质、供应商入驻、采购需求发布与联系方式。",
+    "云境·国际采购平台常见问题：数据来源与覆盖范围、公告查看权限、会员收费标准、UNGM 注册、投标资质、供应商入驻流程与联系方式。",
   alternates: { canonical: absoluteUrl("/faq") },
   openGraph: {
-    title: "云境·国际采购平台 | 常见问题",
+    title: "云境·国际采购平台 | 常见问题：数据来源、覆盖国家、收费标准与注册流程",
     description: "数据来源、会员权限、投标资质、入驻与联系方式等常见问题。",
     url: absoluteUrl("/faq"),
     type: "website",

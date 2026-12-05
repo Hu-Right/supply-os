@@ -14,7 +14,11 @@
 import type { Metadata } from "next";
 import { absoluteUrl } from "@/lib/services/seo/site";
 import { getPool } from "@/lib/db/pool";
-import { getHomeSnapshot, getHomeContentSnapshot, type HomeContentSnapshot } from "@/lib/services/home-snapshot";
+import {
+  getHomeSnapshot,
+  getHomeContentSnapshot,
+  type HomeContentSnapshot,
+} from "@/lib/services/home-snapshot";
 import { buildCountryNameMaps } from "@/lib/services/country/alias-store";
 import PageClient from "./page-client";
 import type { HomeStatsData } from "@/features/home";
@@ -23,9 +27,12 @@ import type { HomeStatsData } from "@/features/home";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "全球采购公告与国际招标标讯 · 中国供应商出海平台",
+  // 只写页面名片段：网站名由根 layout 的 title.template 拼在首位
+  // 2026-12-05：标题改为搜索词口径（原「全球采购公告与国际招标标讯 · 中国供应商出海平台」
+  // 不含「采购信息平台」「商机订阅」等高意图词，见词表 L2）
+  title: "全球采购信息平台 · 国际招标公告查询与商机订阅",
   description:
-    "汇聚联合国、世界银行及各国政府采购公告与国际招标标讯：商机拆解、准入合规、投标赋能，连接中国优质供应链与全球采购方。",
+    "聚合联合国、世界银行及各国政府采购公告与国际招标标讯，提供商机检索、商机订阅、准入合规与投标赋能，连接中国优质供应链与全球采购方。",
   alternates: {
     canonical: absoluteUrl("/"),
     languages: {
@@ -47,7 +54,7 @@ function withSnapshotTimeout<T>(p: Promise<T>, label: string): Promise<T | undef
       setTimeout(() => {
         console.warn(`[${label}] 快照装载超过 ${SNAPSHOT_TIMEOUT_MS}ms，降级为客户端取数`);
         resolve(undefined);
-      }, SNAPSHOT_TIMEOUT_MS),
+      }, SNAPSHOT_TIMEOUT_MS)
     ),
   ]);
 }
@@ -80,5 +87,11 @@ export default async function HomePage() {
     // ★ 国名映射 SSR 快照（同 procurement/page.tsx 的水合修复）：alias-store 带 TTL 内存缓存
     buildCountryNameMaps(getPool()),
   ]);
-  return <PageClient initialHome={initialHome} initialContent={initialContent} countryMaps={countryMaps} />;
+  return (
+    <PageClient
+      initialHome={initialHome}
+      initialContent={initialContent}
+      countryMaps={countryMaps}
+    />
+  );
 }

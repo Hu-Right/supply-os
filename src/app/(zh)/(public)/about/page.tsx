@@ -13,15 +13,15 @@ import { COMPANY } from "@/lib/services/seo/company";
 import { absoluteUrl } from "@/lib/services/seo/site";
 
 export const metadata: Metadata = {
-  title: "关于我们",
-  description: `云境·国际采购平台运营主体${COMPANY.name}：主体信息、联系方式与服务边界。`,
+  // 2026-12-05：标题改为搜索词口径（词表 L1「怎么样 / 靠谱吗 / 是正规的吗」）。
+  // 只写页面名片段，网站名由根 layout 的 title.template 拼在首位。
+  title: "平台怎么样？运营主体、资质与定位说明",
+  description: `云境·国际采购平台的运营主体是${COMPANY.name}：工商与资质信息、平台定位、联系方式与服务边界。`,
   alternates: { canonical: absoluteUrl("/about") },
 };
 
 export default function AboutPage() {
-  const rows: Array<[string, React.ReactNode]> = [
-    ["运营主体", COMPANY.name],
-  ];
+  const rows: Array<[string, React.ReactNode]> = [["运营主体", COMPANY.name]];
   if (COMPANY.creditCode) rows.push(["统一社会信用代码", COMPANY.creditCode]);
   if (COMPANY.address) rows.push(["注册地址", COMPANY.address]);
   if (COMPANY.legalRep) rows.push(["法定代表人", COMPANY.legalRep]);
@@ -42,7 +42,11 @@ export default function AboutPage() {
   if (COMPANY.supportEmail) {
     rows.push([
       "客服邮箱",
-      <a key="mail" href={`mailto:${COMPANY.supportEmail}`} className="text-teal-700 hover:underline">
+      <a
+        key="mail"
+        href={`mailto:${COMPANY.supportEmail}`}
+        className="text-teal-700 hover:underline"
+      >
         {COMPANY.supportEmail}
       </a>,
     ]);
@@ -67,11 +71,15 @@ export default function AboutPage() {
         </p>
         <p>
           本平台是信息聚合与增值服务提供方，<strong>不是任何官方采购平台</strong>，
-          不代供应商报名、投标或缴纳保证金。投标与报名请以官方电子采购系统为准，
-          详见
-          <Link href="/notice-source" className="mx-1 text-teal-700 hover:underline">《标讯来源与使用声明》</Link>
+          不代供应商报名、投标或缴纳保证金。投标与报名请以官方电子采购系统为准， 详见
+          <Link href="/notice-source" className="mx-1 text-teal-700 hover:underline">
+            《标讯来源与使用声明》
+          </Link>
           与
-          <Link href="/terms" className="mx-1 text-teal-700 hover:underline">《用户服务协议》</Link>。
+          <Link href="/terms" className="mx-1 text-teal-700 hover:underline">
+            《用户服务协议》
+          </Link>
+          。
         </p>
       </section>
 
@@ -87,7 +95,9 @@ export default function AboutPage() {
         </dl>
         <p className="mt-3 text-xs text-slate-400">
           营业执照、行政许可等未在页面公示的主体资料，可应要求核验，请通过
-          <Link href="/contact" className="mx-1 text-teal-700 hover:underline">联系我们</Link>
+          <Link href="/contact" className="mx-1 text-teal-700 hover:underline">
+            联系我们
+          </Link>
           索取。
         </p>
       </section>
@@ -96,15 +106,21 @@ export default function AboutPage() {
         <h2 className="mb-3 text-lg font-bold text-slate-900">联系我们</h2>
         <p className="mb-2">
           客服与商务：
-          <Link href="/contact" className="text-teal-700 hover:underline">《联系我们》</Link>
+          <Link href="/contact" className="text-teal-700 hover:underline">
+            《联系我们》
+          </Link>
           &nbsp;|&nbsp; 投诉与建议：
-          <Link href="/complaint" className="text-teal-700 hover:underline">《投诉与争议解决》</Link>
+          <Link href="/complaint" className="text-teal-700 hover:underline">
+            《投诉与争议解决》
+          </Link>
         </p>
         <p className="text-slate-500">服务时间：{COMPANY.serviceHours}。</p>
       </section>
 
       <footer className="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-400">
-        <p>© 2026 {COMPANY.name} &nbsp;|&nbsp; {COMPANY.site}</p>
+        <p>
+          © 2026 {COMPANY.name} &nbsp;|&nbsp; {COMPANY.site}
+        </p>
       </footer>
     </article>
   );

@@ -6,8 +6,11 @@ import type { Metadata } from "next";
 import { LegalPageContent } from "../legal-page";
 
 export const metadata: Metadata = {
-  title: "投诉、争议与联系方式",
-  description: "OS NEO SMART 投诉受理范围、提交渠道与争议解决方式",
+  // 2026-12-05：标题改为搜索词口径（词表 L1「投诉 / 联系方式」）；
+  // 原描述写作「OS NEO SMART」，与中文站品牌口径不一致，一并改掉。
+  title: "投诉处理流程与联系方式",
+  description:
+    "云境·国际采购平台投诉受理范围、提交渠道、处理时效与争议解决方式，以及客服联系方式与服务时间。",
 };
 
 export default function ComplaintPage() {

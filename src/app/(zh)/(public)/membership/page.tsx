@@ -7,7 +7,6 @@
  */
 import type { Metadata } from "next";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
-import { BROWSER_TITLE } from "@/lib/i18n/metadata";
 import { getContext } from "@/lib/db/context";
 import { tieredComparisonViewOf } from "@/lib/services/membership/view";
 import type { ComparisonView } from "@/types";
@@ -25,10 +24,12 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   // 只写页面名：网站名由根 layout 的 title.template 拼在首位
-  title: "会员套餐与权益",
-  description: "云境·国际采购平台会员套餐：解锁完整采购公告与标讯详情、供应商数据与 AI 投标工具，助力企业高效拓展全球采购业务。",
+  // 2026-12-05：标题改为搜索词口径（词表 L1「收费标准 / 会员价格 / 会员套餐 / 付费权益」）
+  title: "收费标准与会员套餐价格",
+  description:
+    "云境·国际采购平台收费标准、会员套餐与付费权益：解锁完整采购公告与标讯详情、供应商数据与 AI 投标工具，助力企业高效拓展全球采购业务。",
   openGraph: {
-    title: BROWSER_TITLE.zh,
+    title: "云境·国际采购平台 | 收费标准与会员套餐价格",
     description: "解锁完整标讯与供应商数据、AI 投标工具，助力全球业务拓展。",
     url: absoluteUrl("/membership"),
     type: "website",
@@ -50,7 +51,7 @@ async function loadInitialComparison(): Promise<ComparisonView | undefined> {
         setTimeout(() => {
           console.warn("[membership] 对比矩阵装载超过 8s，降级为客户端取数");
           resolve(undefined);
-        }, 8_000),
+        }, 8_000)
       ),
     ]);
     return table ? tieredComparisonViewOf(table) : undefined;
