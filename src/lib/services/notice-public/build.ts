@@ -247,7 +247,6 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
     });
   }
 
-  const noticeIds = (rows as RowDataPacket[]).map((r) => String(r.notice_id ?? "")).filter(Boolean);
   // 品目骨架路径：从 notice_item_code 装载，不再经旧商机/归属表。
   const backboneMap = await loadBackboneMap(
     pool,
