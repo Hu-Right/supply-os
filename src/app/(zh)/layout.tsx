@@ -33,10 +33,19 @@ export const metadata: Metadata = {
   },
   description: "云境·国际采购平台：联合国及全球政府采购公告搜索、供应商目录、CRM 客户管理、投标服务、学习培训一站式平台。助力中国企业连接全球采购机遇。",
   keywords: ["云境", "国际采购", "政府采购", "联合国采购", "供应商管理", "招标", "投标", "CRM", "海外展厅", "UN procurement", "global sourcing"],
-  alternates: {
-    canonical: absoluteUrl("/"),
-    languages: { "x-default": absoluteUrl("/") },
-  },
+  // ★ 站点级 canonical **不在根 layout 声明** ★
+  //
+  // metadata 是按字段「浅合并 + 继承」的：页面没写 alternates，就整块继承父级 layout 的
+  // （node_modules/next/dist/docs/01-app/03-api-reference/04-functions/generate-metadata.md
+  //   § "Inheriting fields"）。这里一旦写 canonical: "/"，所有没自己声明 canonical 的页面
+  // 都会输出 <link rel="canonical" href="https://osneosmart.com/">——等于告诉搜索引擎
+  // 「本页是首页的副本」，与 sitemap 的「请收录本页」直接打架。
+  //
+  // 2026-12-05 修复前受影响的是 7 个仍在 /sitemap/static.xml 里的页面：
+  // /terms /privacy /copyright /refund-policy /account-cancellation /notice-source /complaint。
+  //
+  // 正确默认是「不输出 canonical」——搜索引擎按自指处理。首页与各国别/详情页
+  // 各自在 generateMetadata 里声明 self-canonical，谁需要谁写。
   // 站点图标：标签页用透明底 favicon（深色浏览器主题下不出现白框），
   // PWA/主屏图标（manifest 里的 white 版）与 iOS 图标保留白底（系统合成需要不透明底）。
   icons: {

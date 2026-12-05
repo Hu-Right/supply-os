@@ -4,6 +4,7 @@
  */
 import type { Metadata } from "next";
 import { LegalPageContent } from "../legal-page";
+import { absoluteUrl } from "@/lib/services/seo/site";
 
 export const metadata: Metadata = {
   // 只写文档名：网站名由根 layout 的 title.template 拼在首位
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
   title: "退款政策与付费会员规则",
   description:
     "云境·国际采购平台付费会员与增值服务的退款政策、付费权益范围与退款流程，版本 V1.2，2026年11月23日生效。",
+  // self-canonical 必须逐页声明，不能靠根 layout 继承（会继承成首页 canonical，
+  // 而本页在 /sitemap/static.xml 里被提交收录）——见 app/(zh)/layout.tsx 的说明
+  alternates: { canonical: absoluteUrl("/refund-policy") },
 };
 
 export default function RefundPolicyPage() {

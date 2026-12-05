@@ -4,11 +4,15 @@
  */
 import type { Metadata } from "next";
 import { LegalPageContent } from "../legal-page";
+import { absoluteUrl } from "@/lib/services/seo/site";
 
 export const metadata: Metadata = {
   // 只写文档名：网站名由根 layout 的 title.template 拼在首位
   title: "用户服务协议",
   description: "云境·国际采购平台用户服务协议（Terms of Service），版本 V2.0，2026年9月2日生效",
+  // self-canonical 必须逐页声明，不能靠根 layout 继承（会继承成首页 canonical，
+  // 而本页在 /sitemap/static.xml 里被提交收录）——见 app/(zh)/layout.tsx 的说明
+  alternates: { canonical: absoluteUrl("/terms") },
 };
 
 export default function TermsPage() {
