@@ -24,6 +24,7 @@ import { notFound } from "next/navigation";
 import { getContext } from "@/lib/db/context";
 import { findSeoNotice } from "@/lib/services/notice-v2/seo";
 import { absoluteUrl } from "@/lib/services/seo/site";
+import { SITE_ENTITY, WEBSITE_ID } from "@/lib/services/seo/json-ld";
 import { pickDisplayTitle, pickDisplaySummary, pickMetaTitle } from "@/lib/services/notice-public/display";
 import { countryParam } from "@/lib/services/seo/country-slug";
 import { noticeTypeCodeLabel } from "@/shared/utils/notice-type";
@@ -331,14 +332,15 @@ export default async function NoticeSeoPage({ params }: PageProps) {
       ...(noticeTypeLabel ? { genre: noticeTypeLabel } : {}),
       ...(deadlineIso ? { expires: deadlineIso } : {}),
       ...(industry ? { about: { "@type": "Thing", name: industry } } : {}),
+      // 发布方接回全站实体（json-ld.ts 的 SITE_ENTITY / ORGANIZATION_ID）：
+      // 页面自己拼一个不带 @id 的 Organization，AI 看到的是 N 个匿名实体，
+      // 无法把「这条公告」与「根 layout 里那张有工商信息的名片」合成同一条链。
       publisher: {
-        "@type": "Organization",
-        name: "云境·国际采购平台",
-        url: absoluteUrl(""),
+        ...SITE_ENTITY,
         logo: absoluteUrl("/logo.png"),
       },
       mainEntityOfPage: url,
-      isPartOf: { "@type": "WebSite", name: "云境·国际采购平台", url: absoluteUrl("") },
+      isPartOf: { "@type": "WebSite", "@id": WEBSITE_ID, name: "云境·国际采购平台", url: absoluteUrl("") },
     },
   ];
 

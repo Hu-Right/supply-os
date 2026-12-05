@@ -21,6 +21,14 @@ export function jsonLdScript(data: unknown): string {
 /** 实体 ID：中英文站点、各页 provider/publisher 都指向同一个 Organization */
 export const ORGANIZATION_ID = `${ROOT}#organization`;
 
+/**
+ * 站点实体 ID：根 layout 的 WebSite JSON-LD 与各页 `isPartOf` 共用。
+ *
+ * 与 ORGANIZATION_ID 同理——页面自己拼一个 `{"@type":"WebSite", url}` 的话，
+ * 生成式引擎看到的是 N 个匿名站点实体，无法把公告页归到同一个站点名下。
+ */
+export const WEBSITE_ID = `${ROOT}#website`;
+
 /** 站点实体（多处 JSON-LD 的 provider/publisher 共用，避免名字与 URL 各写一份） */
 export const SITE_ENTITY = {
   "@type": "Organization" as const,

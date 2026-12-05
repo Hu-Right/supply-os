@@ -15,7 +15,7 @@ import "../globals.css";
 import { getLocaleDir } from "@/core/i18n/bundles";
 import { BROWSER_TITLE, BROWSER_TITLE_TEMPLATE } from "@/lib/i18n/metadata";
 import { SITE_URL, absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
-import { organizationJsonLd } from "@/lib/services/seo/json-ld";
+import { organizationJsonLd, WEBSITE_ID } from "@/lib/services/seo/json-ld";
 import Providers from "../providers";
 
 export const metadata: Metadata = {
@@ -97,6 +97,8 @@ const jsonLd = {
   website: {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    // 与各页 isPartOf 共用的稳定实体 ID（json-ld.ts 的 WEBSITE_ID）
+    "@id": WEBSITE_ID,
     name: "云境·国际采购平台",
     url: SITE_URL,
     description: "外贸员的全球采购订单雷达 — 联合国、世界银行、各国政府招标信息一站式搜索与管理", // i18n-allow: JSON-LD 结构化数据，同上
