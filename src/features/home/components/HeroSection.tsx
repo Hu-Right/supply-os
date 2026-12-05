@@ -63,9 +63,10 @@ export const HeroSection = memo(function HeroSection({
         <h1 className="text-3xl md:text-4xl font-extrabold text-white mb-2">
           {t("homeHeroTitle")}
         </h1>
-        <p className="text-slate-400 text-sm mb-8 max-w-2xl">
-          {t("homeHeroDesc")}
-        </p>
+        {/* 宽度：这句话约 735px 宽（50 个全角字符 + UNGM），原 max-w-2xl（672px）在桌面上
+            必定折成两行。放到 max-w-4xl（896px）后，1280px 及以上视口可单行显示；
+            窄屏仍正常换行，不加 whitespace-nowrap（会在 1024px 视口溢出）。 */}
+        <p className="text-slate-400 text-sm mb-8 max-w-4xl">{t("homeHeroDesc")}</p>
 
         {/* 搜索入口 */}
         <div className="bg-[#162236] rounded-xl border border-[#1e3a5f] p-6 max-w-3xl">
@@ -106,7 +107,9 @@ export const HeroSection = memo(function HeroSection({
                     }}
                     className="text-xs text-slate-300 hover:text-teal-300 transition-colors"
                   >
-                    <span className="inline-block max-w-[200px] truncate align-bottom">{tag.label}</span>
+                    <span className="inline-block max-w-[200px] truncate align-bottom">
+                      {tag.label}
+                    </span>
                   </button>
                 </span>
               ))}
