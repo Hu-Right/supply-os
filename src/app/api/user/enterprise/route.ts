@@ -48,6 +48,7 @@ import type { AppContext } from "@/lib/db/context";
 import { loadIndustryTag } from "@/lib/services/industry/infer";
 import { saveSupplierIndustrySelfReport } from "@/lib/services/industry/supplier-industry";
 import { isIndustryCode } from "@/shared/constants/industry-code";
+import { industryTagViewOf } from "@/lib/services/industry/view";
 import { EC_INVALID_PARAMS, EC_INTERNAL_ERROR, EC_ENTERPRISE_NOT_BOUND, EC_ENTERPRISE_CLAIMED_BY_OTHER } from "@/shared/constants/api";
 
 /** 企业信息填写/编辑 body：全部可选字符串，键为 supplier 列名 */
@@ -327,7 +328,7 @@ export const GET = withRoute(async (req) => {
     enterprise: supplierEnterpriseViewOf(row, hasPendingClaim),
     licenseChange,
     commodityNodes,
-    industry,
+    industry: industryTagViewOf(industry),
     certificationNames,
   });
 });
