@@ -12,7 +12,7 @@ import { UnsubscribeForm } from "./unsubscribe-form";
 
 export const metadata: Metadata = {
   title: "邮件退订",
-  description: "停止接收 OS NEO SMART 的商机推荐与采购通知邮件",
+  description: "停止接收云境·国际采购平台的商机推荐与采购通知邮件",
   robots: { index: false, follow: false },
 };
 

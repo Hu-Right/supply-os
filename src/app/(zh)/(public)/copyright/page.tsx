@@ -7,7 +7,7 @@ import { LegalPageContent } from "../legal-page";
 
 export const metadata: Metadata = {
   title: "版权与数据库使用说明",
-  description: "OS NEO SMART 标讯原文版权、平台编排权利、转载与下载使用规则",
+  description: "云境·国际采购平台标讯原文版权、平台编排权利、转载与下载使用规则",
 };
 
 export default function CopyrightPage() {

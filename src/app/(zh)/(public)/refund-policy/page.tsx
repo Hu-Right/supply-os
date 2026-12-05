@@ -7,17 +7,23 @@ import { LegalPageContent } from "../legal-page";
 
 export const metadata: Metadata = {
   // 只写文档名：网站名由根 layout 的 title.template 拼在首位
-  title: "付费会员及退款规则",
-  description: "OS NEO SMART 付费会员及退款规则，版本 V1.2，2026年11月23日生效",
+  // 2026-12-05：标题改为搜索词口径（词表 L1「退款政策」）；
+  // 原描述写作「OS NEO SMART」，与中文站品牌口径不一致，一并改掉。
+  title: "退款政策与付费会员规则",
+  description:
+    "云境·国际采购平台付费会员与增值服务的退款政策、付费权益范围与退款流程，版本 V1.2，2026年11月23日生效。",
 };
 
 export default function RefundPolicyPage() {
   return (
     <article className="mx-auto max-w-4xl px-4 py-10 text-sm leading-relaxed text-slate-700">
       <header className="mb-8 border-b border-slate-200 pb-6">
-        <h1 className="text-2xl font-bold text-slate-900">OS NEO SMART 付费会员及退款规则</h1>
+        <h1 className="text-2xl font-bold text-slate-900">
+          云境·国际采购平台（OS NEO SMART）付费会员及退款规则
+        </h1>
         <p className="mt-1 text-xs text-slate-500">
-          版本：V1.2 &nbsp;|&nbsp; 生效日期：2026年11月23日 &nbsp;|&nbsp; 运营主体：杭州云境智展科技有限公司
+          版本：V1.2 &nbsp;|&nbsp; 生效日期：2026年11月23日 &nbsp;|&nbsp;
+          运营主体：杭州云境智展科技有限公司
         </p>
       </header>
       <LegalPageContent filename="refund-policy.txt" />
