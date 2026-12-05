@@ -23,7 +23,7 @@ import PageClient from "./page-client";
 import { loadProcurementInitial, type ProcurementInitialFilters } from "./initial-data";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { BROWSER_TITLE } from "@/lib/i18n/metadata";
-import { countryName, guessCountryCode } from "@/shared/constants/countries";
+import { countryName } from "@/shared/constants/countries";
 import { countryParam } from "@/lib/services/seo/country-slug";
 import { getContext } from "@/lib/db/context";
 import { buildCountryNameMaps } from "@/lib/services/country/alias-store";
@@ -53,15 +53,17 @@ type SearchParamsRecord = Record<string, string | string[] | undefined>;
 /**
  * 判定这一页算不算「国别页」，是则返回 ISO2 码。
  *
- * 用静态别名表 `guessCountryCode` 归一（德国 / DE / Germany → DE），不查库：
- * generateMetadata 里加一次 DB 往返会让每个请求都多一跳，而这张表已覆盖中英与 ISO 码。
- * 归一不出国家（如德国语的 Deutschland）一律返回 null —— 宁可当泛化页，也不编造 canonical。
+ * [2026-12-05] 只认 ISO2 码，不再把国家名归一进来。国家筛选已全链路统一用码
+ * （下拉框 / URL / sitemap / canonical），带名字的旧链接搜索侧会直接返回空结果；
+ * 若这里仍按名字生成国别标题，会出现「标题写着韩国、结果 0 条」的自相矛盾。
+ * 只校验形态、不查库，避免 generateMetadata 多一次 DB 往返。
  */
 function soleCountryOf(params: SearchParamsRecord): string | null {
   if (OTHER_FILTER_KEYS.some((key) => params[key])) return null;
   const raw = params.country;
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  return guessCountryCode(raw);
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  return /^[A-Za-z]{2}$/.test(s) ? s.toUpperCase() : null;
 }
 
 /** 国别化 metadata 的标题后缀：根 layout 的 title.template 会把站名拼在前面 */
@@ -113,7 +115,8 @@ function filtersFromParams(params: SearchParamsRecord): ProcurementInitialFilter
 const BASE_METADATA: Metadata = {
   // 只写页面名：网站名由根 layout 的 title.template 拼在首位
   title: "全球采购公告搜索",
-  description: "云境·国际采购平台：搜索联合国机构、各国政府及国际组织的招标与采购公告，支持按国家、行业（品目分类）、机构筛选。",
+  description:
+    "云境·国际采购平台：搜索联合国机构、各国政府及国际组织的招标与采购公告，支持按国家、行业（品目分类）、机构筛选。",
   openGraph: {
     title: BROWSER_TITLE.zh,
     description: "联合国、世界银行、各国政府招标信息一站式搜索，按国家/行业/机构精准筛选。",
@@ -188,7 +191,7 @@ function buildCountryJsonLd(
   nameZh: string,
   code: string,
   initial: SearchResultsInitial,
-  url: string,
+  url: string
 ): string {
   const payload = {
     "@context": "https://schema.org",
@@ -238,17 +241,14 @@ export default async function ProcurementPage({
           nameZh,
           code,
           initialResults,
-          absoluteUrl(`/procurement?country=${encodeURIComponent(countryParam(code))}`),
+          absoluteUrl(`/procurement?country=${encodeURIComponent(countryParam(code))}`)
         )
       : null;
 
   return (
     <>
       {jsonLd ? (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: jsonLd }}
-        />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       ) : null}
       <PageClient initialResults={initialResults} countryMaps={countryMaps} />
     </>

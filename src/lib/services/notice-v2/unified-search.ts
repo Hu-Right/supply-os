@@ -14,10 +14,6 @@ import type { UnifiedSearchParams, UnifiedSearchResult } from "../search-orchest
 import type { NoticeCardDto } from "@/types/notice-api";
 import { getClient, initMeilisearch, tryRecover, getIndexName } from "../meilisearch/client";
 import { normalizeNoticeType, type NoticeTypeStdCode } from "@/shared/constants/notice-type";
-import { getCountrySnapshot } from "@/lib/services/notice-search/countries";
-import { countryCodeForName } from "@/lib/services/country/resolve";
-import type { CountryAliasSnapshot } from "@/lib/services/country/alias-store";
-import { guessCountryCode } from "@/shared/constants/countries";
 
 const OLD_TO_NEW: Record<string, number> = {
   ITB: 1,
@@ -116,36 +112,19 @@ function mapCardRow(row: RowDataPacket): NoticeCardDto {
 }
 
 /**
- * 把 `country` 入参解析成 ISO2 码。
+ * 校验 `country` 入参：**只接受 ISO2 码**，其余一律视为非法（返回 null）。
  *
- * [2026-12-05] 修一个把国家筛成另一个国家的缺陷：原实现直接
- * `p.country.toUpperCase().slice(0, 2)` 当前两位当国家码，
- * 于是 `"South Korea"` → **"SO"（索马里）**，比对的却是韩国入口
- * （线上实测：`?country=South Korea` 返回 42 条索马里公告）；
- * 而中文名 `"韩国"` 取前两位还是 `"韩国"`，匹配不到任何码 → 0 条。
+ * 历史：[2026-12-05 之前] 这里 `p.country.toUpperCase().slice(0, 2)` 拿前两位当国家码，
+ * 于是 `"South Korea"` → "SO"（索马里）——线上实测 `?country=South Korea` 返回 42 条
+ * 索马里公告。随后改为「名字 → 码」的两级解析，作为老链接的兼容层。
  *
- * 现在按 country_aliases 表归一（'South Korea' / '韩国' / 'KOREA, REPUBLIC OF' → KR）；
- * 已是两位字母码的直接透传。解析不出来时返回 null——宁可空结果，
- * 也不能再拿前两个字母去猜一个国家。
+ * [2026-12-05 收口] 兼容层已删除：国家筛选全链路（下拉框、URL、sitemap、canonical）
+ * 统一使用 ISO2 码，名字只存在于展示层。带国家名的老链接现在返回空结果，
+ * 而不是被悄悄解析成某个国家——宁可空，也不猜。
  */
-export function resolveCountryCode(
-  raw: string | null | undefined,
-  snapshot: CountryAliasSnapshot | null = getCountrySnapshot()
-): string | null {
+export function resolveCountryCode(raw: string | null | undefined): string | null {
   const s = String(raw ?? "").trim();
-  if (!s) return null;
-  if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase();
-
-  // 第一优先：country_aliases 表（业务口径权威，含历史脏别名）。
-  if (snapshot) {
-    const fromTable = countryCodeForName(s, snapshot);
-    if (fromTable) return fromTable.toUpperCase();
-  }
-
-  // 第二优先：静态映射（中文名/英文名/常见写法）。快照未预热时也必须能解析——
-  // 否则接口层会因 getCountrySnapshot() 为空而把所有国家名筛成 0 条。
-  const fromStatic = guessCountryCode(s);
-  return fromStatic ? fromStatic.toUpperCase() : null;
+  return /^[A-Za-z]{2}$/.test(s) ? s.toUpperCase() : null;
 }
 
 function buildFilter(p: UnifiedSearchParams): string | null {
