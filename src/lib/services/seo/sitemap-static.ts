@@ -5,7 +5,11 @@
  *
  * @description 固定页面 + 国别入口 + 供应商详情。与公告分片分开：
  *              公告分片由快照任务重建（5 万/片），静态片每次请求实时拼装
- *              （22 个固定页 + ≤200 国别 + ≤2000 供应商，实测 ~0.2 s）。
+ *              （21 个固定页 + ≤200 国别 + ≤2000 供应商，实测 ~0.2 s）。
+ *
+ *              2026-12-04：移除 `/learning`。学习资料业务已于 2026-11-26 下线
+ *              （见 training.repo.ts 注释），页面已删但路径仍留在本表，导致
+ *              sitemap 长期对外声明一个 404。固定页 22 → 21。
  *
  *              只输出 loc + lastmod：changefreq/priority 已被 Google 忽略，
  *              写进协议只会增大体积。
@@ -26,7 +30,6 @@ const STATIC_PATHS = [
   "/supplier",
   "/award-intelligence",
   "/training",
-  "/learning",
   "/membership",
   "/services",
   "/ecosystem",

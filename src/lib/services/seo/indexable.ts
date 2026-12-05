@@ -47,16 +47,56 @@ export const INDEXABLE_NOTICE_WHERE = `(
 )`;
 
 /**
- * sitemap 公告查询的完整 WHERE（单表 `notice n`）。
+ * sitemap 公告查询的基础 WHERE（单表 `notice n`）。
  *
  * `entry_source=2(platform)` 且 `rfq_status<>2(published)` 的排除项对应旧的
  * `PLATFORM_PUBLISHED_ONLY`：平台用户未过审的 RFQ 不得提交给搜索引擎。
+ *
+ * 注意：本常量**不再决定最终提交集合**。最终集合由「按国家配额」在
+ * `sitemap-snapshot.ts` 的 `selectSitemapNoticeRows()` 里从本集合中截取，
+ * 每个国家最多 `SITEMAP_PER_COUNTRY_LIMIT` 条。理由见 ADR-0027。
  */
 export const SITEMAP_NOTICE_WHERE = `(
   n.lifecycle = 1
   AND (n.entry_source <> 2 OR COALESCE(n.rfq_status, 0) = 2)
   AND ${INDEXABLE_NOTICE_WHERE}
 )`;
+
+/**
+ * 每个国家向 sitemap 提交的公告上限（默认 30，可用 `SEO_SITEMAP_PER_COUNTRY` 覆盖）。
+ *
+ * [2026-12-04] 为什么按国家配额，而不是全局条数上限：
+ *   线上百度索引量 3 条、抓取频次 5–50 次/天，而 sitemap 提交 15 万条 → 约 8,400 天
+ *   才能爬完一遍，是负反馈。但单纯「取全站最新 N 条」会把提交集合压成大国的排序结果，
+ *   小国一个 URL 都没有；而商业模式要求主要市场都有可被发现的长尾入口。
+ *   实测（2026-12-04）：169 个国家过内容门槛，每国 30 条 → 共 3,209 条，
+ *   单分片、约 64 天可抓完；每国 50 条 → 4,854 条。
+ *
+ *   为什么不用 `is_opportunity = 1` 收紧（曾试过，已废弃）：
+ *   该标记严重偏向保加利亚/南非/拉脱维亚等来源，美国 10,464 条在招里只有 2 条商机、
+ *   墨西哥 1,129 条里只有 1 条，收紧后会变成「小国精选」，与目标市场完全错位。
+ */
+export const SITEMAP_PER_COUNTRY_LIMIT_DEFAULT = 30;
+
+/** 配额上限保护：防止配置失误把集合放大回全量 */
+const SITEMAP_PER_COUNTRY_LIMIT_MAX = 500;
+
+/** 解析 `SEO_SITEMAP_PER_COUNTRY`：非法值回落默认，超上限截断 */
+export function resolveSitemapPerCountryLimit(raw = process.env.SEO_SITEMAP_PER_COUNTRY): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return SITEMAP_PER_COUNTRY_LIMIT_DEFAULT;
+  return Math.min(Math.floor(n), SITEMAP_PER_COUNTRY_LIMIT_MAX);
+}
+
+/**
+ * 同国候选取舍排序：先看信息完整度，再看正文长度，最后按 id 新。
+ *
+ * 用于 `ROW_NUMBER() OVER (PARTITION BY country_code ORDER BY ...)`。
+ * 排序项不能套外层括号（MySQL 语法错误），各项自带 DESC。
+ */
+export const SITEMAP_RANK_ORDER = `(CASE WHEN n.amount_value IS NOT NULL AND n.amount_value <> '' THEN 1 ELSE 0 END) DESC,
+  CHAR_LENGTH(COALESCE(NULLIF(n.content_zh, ''), n.content_orig)) DESC,
+  n.id DESC`;
 
 /**
  * lastmod 唯一口径：首次入库 / 最后抓取 / 源站声明修改 三者取最大。
