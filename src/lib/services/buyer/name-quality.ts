@@ -26,7 +26,7 @@ const JUNK_PATTERNS: RegExp[] = [
 ];
 
 /** 强地址词：只有和数字同时出现才判噪声（"District Hospital" 这类机构名不算） */
-const ADDRESS_WORD_RE = /(floor|tower|plot|sector|block|pincode|p\.?o\.?\s*box)[\s\-]*[a-z]?[\s\-]*\d/i;
+const ADDRESS_WORD_RE = /(floor|tower|plot|sector|block|pincode|p\.?o\.?\s*box)[\s-]*[a-z]?[\s-]*\d/i;
 
 /** 以门牌/楼层/地块开头（如 `3rd Floor ...`、`4 A Gokhale Marg ...`、`10110009-heep, ...`） */
 const LEADING_ADDRESS_RE =
