@@ -1,10 +1,15 @@
 /**
- * 相似机会 Tab：按 旧品类品类语义相似的真实公告推荐
- * Similar Opportunities Tab — 旧品类码 category similarity
+ * 相似机会 Tab：按品目码判定相似，取共同码最多的活跃公告
+ * Similar Opportunities Tab — item-code overlap
  *
  * @module features/procurement/components/NoticeDetail/SimilarTab
- * @description 调 /api/notices/:id/similar 取共享 旧品类类目的活跃公告（最多 6 条）。
- *              无同类时服务端返回空数组，前端展示引导回列表的空态（不做兜底、不补齐）。
+ * @description 调 /api/notices/:id/similar 取与当前公告共享品目码的活跃公告（最多 6 条）。
+ *
+ *              [2026-12-05] 判定依据改为**只有品目码**（原先带「同国家」兜底）。
+ *              线上实测品目码覆盖率 9%，带国家兜底时 91% 的公告会退化成
+ *              「同国家最新 6 条」，把修路工程推给医疗设备标书。
+ *              源公告无品目码时服务端返回空数组，前端展示引导回列表的空态
+ *              （不做同国家兜底、不补齐）。
  */
 import { useEffect, useState } from "react";
 import { ArrowRight, Globe } from "lucide-react";
@@ -32,7 +37,12 @@ export function SimilarTab({ notice, onOpen }: SimilarTabProps) {
   const [exhausted, setExhausted] = useState(false);
 
   useEffect(() => {
-    if (notice.noticePk == null) { setItems([]); setExhausted(true); setLoading(false); return; }
+    if (notice.noticePk == null) {
+      setItems([]);
+      setExhausted(true);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setExhausted(false);
@@ -45,16 +55,27 @@ export function SimilarTab({ notice, onOpen }: SimilarTabProps) {
         setItems(hits);
         setExhausted(hits.length === 0);
       })
-      .catch(() => { if (!cancelled) setExhausted(true); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .catch(() => {
+        if (!cancelled) setExhausted(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [notice.noticePk, locale]);
 
   const metaLine = (item: NoticeItem) => {
     const country = getCountryDisplayName(item.countryCode || "", locale);
     const deadline = formatNoticeDeadline(
-      item.deadlineTs, item.deadlineType, item.deadlineTimezone, locale, t, item.timezoneSource,
+      item.deadlineTs,
+      item.deadlineType,
+      item.deadlineTimezone,
+      locale,
+      t,
+      item.timezoneSource
     );
     return [country, deadline].filter(Boolean).join(" · ");
   };
@@ -103,7 +124,7 @@ export function SimilarTab({ notice, onOpen }: SimilarTabProps) {
                 dir="auto"
                 className="text-sm font-bold text-slate-800 line-clamp-2 group-hover:text-teal-700 transition-colors"
               >
-                {locale === "zh" ? (item.titleCn || item.title) : item.title}
+                {locale === "zh" ? item.titleCn || item.title : item.title}
               </p>
               {metaLine(item) && (
                 <p className="text-2xs text-slate-400 mt-1 truncate">{metaLine(item)}</p>
@@ -115,6 +136,3 @@ export function SimilarTab({ notice, onOpen }: SimilarTabProps) {
     </section>
   );
 }
-
-
-
