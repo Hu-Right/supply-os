@@ -9,16 +9,6 @@ import { formatCompactNumber } from "@/shared/utils/format";
 import { useLocale } from "@/core/i18n";
 import { useHomeStats, type HomeStatsData } from "../../hooks/useHomeStats";
 
-/**
- * 全球公共采购规模的数据口径脚注。
- *
- * 不放进 i18n：这是引用第三方统计的报告口径句，站点为单语中文（ADR-0024），
- * 修改需要同步数据来源与法务口径，不该跟着界面语言走。
- */
-// i18n-allow: 第三方统计来源引用，中文站单语，改动需同步数据来源与法务口径
-const DATA_SOURCE_NOTE =
-  "数据口径：全球公共采购年度支出约 13 万亿美元（Open Contracting Partnership 估算），约占全球 GDP 的 12%（世界银行 Bosio & Djankov，2020 年对 190 个国家的测算）；平台规模数字为站内实时统计，口径见「常见问题」。";
-
 export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData> } = {}) {
   const { t } = useLocale();
   const { noticeActive, countryCount, certifiedSupplierCount, resolved } =
@@ -42,9 +32,10 @@ export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData
       label: t("aboutM3Label"),
       sub: t("aboutM3Sub"),
     },
-    // 第三方可核查口径，不再自算：全球公共采购年支出约 13 万亿美元
-    // （Open Contracting Partnership 估算），占全球 GDP 约 12%
-    // （世界银行 Bosio & Djankov 2020 对 190 国的测算）。注释见数据墙下方脚注。
+    // 口径：全球公共采购年支出约 13 万亿美元（Open Contracting Partnership 估算），
+    // 占全球 GDP 约 12%（世界银行 Bosio & Djankov 2020 对 190 国的测算）。
+    // 2026-12-05：原先在数据墙下方印了一行来源脚注，按产品要求已移除；
+    // 下面这段注释仅作为内部口径备忘，页面上不再展示来源。
     { value: "13万亿$", label: t("aboutM4Label"), sub: t("aboutM4Sub") },
   ];
 
@@ -81,10 +72,6 @@ export function AboutHero({ initialHome }: { initialHome?: Partial<HomeStatsData
             </div>
           ))}
         </div>
-        {/* 数据口径脚注：13 万亿$ 原为站内自算值，AI 无法核对会被判为「无来源数字」。
-            改为第三方可查口径后，把来源直接印在页面上（ADR-0023：结构化数据只描述页面
-            已展示的事实，所以来源必须可见，不能只写进 JSON-LD）。 */}
-        <p className="mt-8 text-xs leading-relaxed text-neutral-400">{DATA_SOURCE_NOTE}</p>
       </div>
     </>
   );
