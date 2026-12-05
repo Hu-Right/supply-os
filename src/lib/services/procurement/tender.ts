@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 export * from "./tender-types";
-import type { ExtendDeadlineResult, PublishBlocker, PublishDecision, ReviewDecisionInput, ReviewDecisionResult } from "./tender-types";
+import type { ExtendDeadlineResult, PublishBlocker, ReviewDecisionInput, ReviewDecisionResult } from "./tender-types";
 import {
   PROJECT_STATUS,
   PROJECT_CLOSE_REASON,
