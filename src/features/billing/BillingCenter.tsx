@@ -17,7 +17,7 @@ import {
 import { Badge, Button, Input, Modal, Select } from "@/shared/ui";
 import { cn } from "@/shared/utils";
 import { useAuth } from "@/core/auth";
-import { api } from "@/core/http";
+import { apiCached } from "@/core/http";
 import { fetchOrders } from "@/features/payment/api";
 import type { OrderRecord } from "@/features/payment/api";
 import { fetchMembershipStatus } from "@/core/api/membership";
@@ -120,7 +120,8 @@ export function BillingCenter() {
     const [orderRes, statusRes, entRes, invoiceRes] = await Promise.allSettled([
       fetchOrders({ limit: 50 }),
       fetchMembershipStatus(true),
-      api<EnterpriseResult>("/api/user/enterprise"),
+      // 与 useEnterpriseInfo 共用飞行中去重：同一页面上两处都会读企业信息
+      apiCached<EnterpriseResult>("/api/user/enterprise", 0),
       fetchInvoiceRequests(),
     ]);
     if (orderRes.status === "fulfilled") setOrders(orderRes.value.list ?? []);

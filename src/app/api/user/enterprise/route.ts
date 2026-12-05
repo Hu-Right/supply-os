@@ -304,25 +304,20 @@ export const GET = withRoute(async (req) => {
     return NextResponse.json({ bound: false, linkStatus, enterprise: null });
   }
 
-  // 换照审核进展（闭环的前台状态源）：先审后生效期间前台据此展示「审核中/被驳回」，
-  // 后台通过/驳回后本字段随刷新翻转，不再只靠保存时的瞬时 toast。
-  const licenseChange = await latestLicenseChangeForSupplier(supplierId).catch(() => null);
-
-  // 自报主营品目（编辑页回填）：读失败兜底空数组，不阻断企业页展示（与行业面装配失败退回自填文本同风格）。
-  const commodityNodes = await listSupplierSelfReport(ctx.dbPool, supplierId).catch(() => []);
-
-  // 所属行业（UGT-I）：编辑页回填与卡片展示都要名称/路径，不只回码
+  // 以下 5 项互不依赖（只需 supplierId 与已取到的 row），必须并行：
+  // 开发机经 SSH 隧道访问远端库，单次往返固定 ~350ms，串行 5 次就是 1.7 秒起步。
   const industryCode = String(row.industry_code ?? "").trim();
-  const industry = industryCode ? await loadIndustryTag(ctx.dbPool, industryCode).catch(() => null) : null;
-
-  // 认领处理中改为关系派生（supplier.claim_status 已退役，ADR-0017）：由 supplier_claims 的
-  // pending 事实供给分类器。读失败按 false 兜底——企业页展示不应被一次派生查询拖垮。
-  const hasPendingClaim = await ctx.supplier.claimRepo.hasPendingClaim(supplierId).catch(() => false);
-
-  // 证书（认证资质）已改为只读聚合：单一事实源是能力档案，读失败兜底空数组（不拖垮整页）
-  const certificationNames = certificationNamesViewOf(
-    await listCertificationNames(ctx.dbPool, supplierId).catch(() => []),
-  );
+  const [licenseChange, commodityNodes, industry, hasPendingClaim, certificationNamesRaw] =
+    await Promise.all([
+      latestLicenseChangeForSupplier(supplierId).catch(() => null),
+      listSupplierSelfReport(ctx.dbPool, supplierId).catch(() => []),
+      industryCode
+        ? loadIndustryTag(ctx.dbPool, industryCode).catch(() => null)
+        : Promise.resolve(null),
+      ctx.supplier.claimRepo.hasPendingClaim(supplierId).catch(() => false),
+      listCertificationNames(ctx.dbPool, supplierId).catch(() => []),
+    ]);
+  const certificationNames = certificationNamesViewOf(certificationNamesRaw);
 
   return NextResponse.json({
     bound: true,

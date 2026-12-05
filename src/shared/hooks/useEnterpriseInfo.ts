@@ -10,7 +10,7 @@
  *              多方共享，消除 home→auth 跨 feature 硬依赖（红线 #3）。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/core/http";
+import { apiCached } from "@/core/http";
 import type { IndustryBrief } from "@/core/api/industryInfer";
 import { onAppEvent } from "@/core/events";
 import { useUserId } from "@/core/auth/useUserId";
@@ -144,7 +144,10 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    api<EnterpriseResponse>("/api/user/enterprise")
+    // TTL=0：只做「飞行中请求去重」，不缓存结果。同一页面上多个组件都会挂这个 hook，
+    // 会并发打同一个接口（dev 日志里同一秒出现 3–4 次 GET /api/user/enterprise，
+    // 每次经 SSH 隧道要 5–11 秒）。TTL=0 意味着串行调用永远读到最新值（写完立刻可见）。
+    apiCached<EnterpriseResponse>("/api/user/enterprise", 0)
       .then((res) => {
         if (cancelled) return;
         // 2026-10 信封迁移：GET /api/user/enterprise 已返裸载荷，res 即 EnterpriseResponse 本体
@@ -190,5 +193,16 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
     };
   }, []);
 
-  return { bound, linkStatus, enterprise, licenseChange, commodityNodes, industry, certificationNames, loading, error, retry };
+  return {
+    bound,
+    linkStatus,
+    enterprise,
+    licenseChange,
+    commodityNodes,
+    industry,
+    certificationNames,
+    loading,
+    error,
+    retry,
+  };
 }
