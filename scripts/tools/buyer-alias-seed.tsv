@@ -1,0 +1,20 @@
+# 买家实体/别名种子（P0）：国家码 ⇥ 原始写法 ⇥ 规范名 ⇥ 中文名
+# 只收「明确能判定」的高频未归一写法；原始写法必须与 notice.buyer_name_raw 逐字一致。
+CA	NATO - North Atlantic Treaty Organization	NATO	北约
+BH	Bapco Energies	Bapco Energies	巴普科能源公司
+BH	BAPCO UPSTREAM W.L.L	Bapco Upstream	巴普科上游公司
+BH	Bapco Refining	Bapco Refining	巴普科炼油公司
+BH	Ministry of Works	Ministry of Works	工程部
+BH	Electricity and Water Authority	Electricity and Water Authority	电力与水资源管理局
+BH	Central Stores Directorate - EWA	Central Stores Directorate	中央仓储管理局
+BH	Gulf Air Group	Gulf Air Group	海湾航空集团
+BH	Bahrain International Circuit	Bahrain International Circuit	巴林国际赛车场
+MT	Central Procurement and Supplies Unit (MFH)	Central Procurement and Supplies Unit	中央采购与供应单位
+CZ	Statutární město Havířov	Statutární město Havířov	哈维若夫市
+PH	PROVINCE OF ZAMBOANGA DEL NORTE	Province of Zamboanga del Norte	北三宝颜省
+PH	MUNICIPALITY OF SANTA MARIA BULACAN	Municipality of Santa Maria, Bulacan	布拉干省圣玛丽亚市
+PH	CITY OF SAN FERNANDO PAMPANGA	City of San Fernando, Pampanga	邦板牙省圣费尔南多市
+PH	CITY GOVERNMENT OF LUCENA	City Government of Lucena	卢塞纳市政府
+OM	وزارة التعليم	Ministry of Education	教育部
+LT	Viešoji įstaiga CPO LT - 302913276, Ukmergės g. 219-1, Vilnius, 07152, LT	Viešoji įstaiga CPO LT	立陶宛公共采购办公室
+LT	Viešoji įstaiga CPO LT - Ukmergės g. 219-1, 07152, Vilnius, Lietuva	Viešoji įstaiga CPO LT	立陶宛公共采购办公室
