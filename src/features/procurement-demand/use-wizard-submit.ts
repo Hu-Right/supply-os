@@ -1,0 +1,111 @@
+"use client";
+
+/**
+ * 向导提交（校验 → 建单/保存草稿 → 提交）
+ *
+ * @module features/procurement-demand/use-wizard-submit
+ * @description 从 ProcurementWizard 拆出：六步校验、草稿保存（含附件）、
+ *              正式提交与提交后跳转。只做编排，不持有 UI 状态。
+ */
+import { useRouter } from "next/navigation";
+import { api } from "@/core/http";
+import { validateWizardStep } from "./wizard-validation";
+import { createProject, submitProject } from "./api";
+import type { FormState, ItemRow } from "./wizard-model";
+
+export interface WizardSubmitParams {
+  form: FormState;
+  items: ItemRow[];
+  derivedUgt: string;
+  files: File[];
+  attachKind: string;
+  projectId: number | null;
+  loadFailed: string;
+  t: (key: string) => string;
+  /** 保存/提交前写入项目 id 与 ref（自动保存与 URL 绑定同源） */
+  setProjectId: (id: number) => void;
+  projectIdRef: { current: number | null };
+  persist: (pid: number) => Promise<void>;
+  syncUrl: (pid: number) => void;
+  setStep: (step: number) => void;
+  setError: (message: string) => void;
+  setSubmitting: (value: boolean) => void;
+  setNotice: (message: string) => void;
+  setLastSavedAt: (ts: number) => void;
+  setSaveState: (state: "idle" | "saving" | "saved" | "error") => void;
+  setSaveError: (message: string) => void;
+  onSubmitted?: () => void;
+}
+
+export function useWizardSubmit(p: WizardSubmitParams) {
+  const router = useRouter();
+  const {
+    form, items, derivedUgt, files, attachKind, projectId, loadFailed, t,
+    setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
+    setNotice, setLastSavedAt, setSaveState, setSaveError, onSubmitted,
+  } = p;
+  const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt }, t);
+
+  const saveDraft = async (): Promise<number | null> => {
+    let pid = projectId;
+    if (!pid) {
+      const created = await createProject();
+      pid = created.id;
+      setProjectId(pid);
+      projectIdRef.current = pid;
+    }
+    await persist(pid);
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("kind", attachKind);
+      await api(`/api/procurement/projects/${pid}/attachments`, { method: "POST", body: fd });
+    }
+    return pid;
+  };
+
+  const onSubmit = async () => {
+    if (loadFailed) return; // 回填失败时禁止提交：空表单提交会整包覆盖原有需求
+    for (let i = 0; i < 6; i++) {
+      const msg = validateStep(i);
+      if (msg) { setStep(i); setError(msg); return; }
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      const pid = await saveDraft();
+      if (!pid) throw new Error(t("pc_err_generic"));
+      await submitProject(pid);
+      // 提交后仍停在同一发布页：由状态壳切到"授权书 + 核验进度"，不再跳设置中心
+      if (onSubmitted) onSubmitted();
+      else router.replace(`/rfq/${pid}/publish`);
+    } catch (err) {
+      setError((err as Error).message || t("pc_err_generic"));
+      setSubmitting(false);
+    }
+  };
+
+  const onSaveDraft = async () => {
+    setSubmitting(true);
+    setError("");
+    setNotice("");
+    try {
+      const pid = await saveDraft();
+      if (!pid) throw new Error(t("pc_err_generic"));
+      setLastSavedAt(Date.now());
+      setSaveState("saved");
+      setSaveError("");
+      setNotice(t("pc_save_draft_ok"));
+      // 首次保存后绑定 URL；**不跳走**（填到一半被带到工作台是旧行为）
+      syncUrl(pid);
+    } catch (err) {
+      setError((err as Error).message || t("pc_err_generic"));
+      setSaveState("error");
+      setSaveError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return { validateStep, saveDraft, onSubmit, onSaveDraft };
+}
