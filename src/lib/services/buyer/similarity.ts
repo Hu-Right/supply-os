@@ -23,6 +23,7 @@ const STOP_TOKENS = new Set([
 
 /** 名字 → 身份 token（大写、去标点、去虚词/法律形式、长度 >= 2） */
 export function buyerNameTokens(raw: unknown): string[] {
+  // eslint-disable-next-line no-misleading-character-class -- 按 Unicode 文字区段整体保留非拉丁机构名，与 normalize.ts 同口径
   const s = String(raw ?? "")
     .normalize("NFKC")
     .toUpperCase()
