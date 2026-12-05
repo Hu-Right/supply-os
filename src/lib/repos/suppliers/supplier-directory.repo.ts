@@ -29,6 +29,12 @@ function subtreeExists(codes: readonly string[]): { sql: string; values: string[
 import { DEFAULT_SORT, SORT_ORDERS, type BoundSubjectRow, type ClaimOwnership, type CompanyCandidateRow, type SupplierBackboneInterestRow, type SupplierDirectoryRow } from "./supplier-directory-types";
 export * from "./supplier-directory-types";
 import {
+  countAllSuppliers,
+  countApprovedSuppliers,
+  getSupplierStats,
+  type SupplierStats,
+} from "./supplier-directory-stats";
+import {
   insertEnterpriseRow,
   updateEnterpriseRow,
   updateLicenseUrlFor,
@@ -538,58 +544,19 @@ export class SupplierDirectoryRepo {
     };
   }
 
-  /** 供应商统计（用于统计墙） */
-  async getStats(): Promise<{
-    /** 库内供应商总数（全部审核状态，排除测试记录） */
-    total: number;
-    searchable: number;
-    verified: number;
-    commodityMatched: number;
-  }> {
-    // 四个计数合并为 1 条条件聚合（2026-11-24 裁剪：withCertification / international /
-    // registered 三个字段全站无消费方，随 SQL 一并删除，省掉两次 SUM 扫描）。
-    // commodityMatched 是跨表 DISTINCT，写成**非相关**标量子查询（只求值一次），
-    // 这样仍然只占一次往返；不能再 JOIN 进主查询——会按挂靠行数放大主表计数。
-    // 注：SUM(bool) 在 MySQL 里是 DECIMAL，mysql2 返回字符串，必须 Number()。
-    const [rows] = await this.pool.query(
-      `SELECT
-         COUNT(*) AS total,
-         SUM(s.info_review_status = 'reviewed') AS searchable,
-         SUM(s.info_review_status = 'reviewed') AS verified,
-         (SELECT COUNT(DISTINCT u.supplier_id)
-            FROM supplier_backbone_interests u
-            JOIN supplier s2 ON s2.id = u.supplier_id
-           WHERE s2.info_review_status = 'reviewed' AND s2.company <> '测试') AS commodityMatched
-       FROM supplier s
-       WHERE s.company <> '测试'`,
-    );
-    const r = (rows as RowDataPacket[])[0] ?? {};
-    const n = (v: unknown): number => {
-      const parsed = Number(v ?? 0);
-      return Number.isFinite(parsed) ? parsed : 0;
-    };
-    return {
-      total: n(r.total),
-      searchable: n(r.searchable),
-      verified: n(r.verified),
-      commodityMatched: n(r.commodityMatched),
-    };
+  /** 供应商统计（用于统计墙）：实现见 ./supplier-directory-stats */
+  async getStats(): Promise<SupplierStats> {
+    return getSupplierStats(this.pool);
   }
 
-  /** 库内供应商总数（全部审核状态，排除测试记录）：首页数字墙「供应商总数」口径 */
+  /** 库内供应商总数（首页数字墙口径） */
   async countAll(): Promise<number> {
-    const [rows] = await this.pool.query(
-      "SELECT COUNT(*) as total FROM supplier WHERE company <> '测试'",
-    );
-    return Number((rows as RowDataPacket[])[0]?.total ?? 0);
+    return countAllSuppliers(this.pool);
   }
 
-  /** 已通过后台审核的供应商总数（registered 统计口径：info_review_status='reviewed'，排除测试记录） */
+  /** 已通过后台审核的供应商总数 */
   async countApproved(): Promise<number> {
-    const [rows] = await this.pool.query(
-      "SELECT COUNT(*) as total FROM supplier WHERE info_review_status = 'reviewed' AND company <> '测试'",
-    );
-    return Number((rows as RowDataPacket[])[0]?.total ?? 0);
+    return countApprovedSuppliers(this.pool);
   }
 
   /** 按 id 查供应商行业（auth 响应组装用，不受审核状态过滤；industry 列已退役，改取 products） */
