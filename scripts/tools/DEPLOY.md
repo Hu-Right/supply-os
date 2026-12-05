@@ -193,7 +193,45 @@ pm2 list; pm2 logs supply-os --lines 100 --nostream
 - 代码回滚：服务器 `git reset --hard <上一提交>` 后按 §3 重新下发；
 - 数据库/结构回滚见各 ADR（与部署独立）。
 
-## 8. 部署记录（每次部署后填写）
+## 8. 定时任务：公告推送（SEO）
+
+新公告的「发布 → 被搜索引擎发现」靠这条 cron 压到分钟级（不装它就只能等 sitemap 的 4 小时周期 + 每天 5–50 次抓取）。
+取数口径与 sitemap 同源，由 `npm run check:seo-where-sync` 门禁强制；失效模式（跑了但推错 URL）与阈值设计见
+`docs/deploy/seo-push-cron.md`（本地文档，按 `.gitignore` 规则不入库——**crontab 以本节为准**）。
+
+```cron
+SHELL=/bin/bash
+# cron 不加载 nvm：把 `command -v npx` 的目录硬写进 PATH
+PATH=/root/.nvm/versions/node/v24.22.1/bin:/usr/local/bin:/usr/bin:/bin
+
+# IndexNow：无配额，10 分钟一轮（每轮约 46 条新公告）
+*/10 * * * * cd /root/supply-os && npx tsx --env-file=.env scripts/tools/push-new-notices.mts --channel=indexnow >> runtime/logs/seo-push.log 2>&1
+
+# 百度：配额≈10/天，一天两次（上面是北京时间 09:00/21:00；服务器若为 UTC 改成 0 1,13）
+0 9,21 * * * cd /root/supply-os && npx tsx --env-file=.env scripts/tools/push-new-notices.mts --channel=baidu >> runtime/logs/seo-push.log 2>&1
+
+# 健康检查：心跳 + 游标落后度，异常时退出码 1
+*/30 * * * * cd /root/supply-os && npx tsx --env-file=.env scripts/tools/push-new-notices.mts --status >> runtime/logs/seo-push-health.log 2>&1
+```
+
+三条铁律：
+
+1. **不要用一条 `*/10` 跑 `--channel=both`**：百度那一路每轮都会因配额耗尽返回 400，日志全是「未受理」，真失败会被淹掉。
+2. **首次启用必须先 dry-run**：旧游标（`bid_notices` id 空间）会被识别并作废，真跑一次只做「重置游标 + 写心跳」，**不推存量**；确认 `--status` 返回 `"ok":true` 后再装 cron。
+3. **日志只落 `runtime/logs/seo-push*.log`**（已 gitignore），不要写进 `.next` 或仓库目录。
+
+验收（装 cron 后 15 分钟内）：
+
+```bash
+cd /root/supply-os
+tail -n 20 runtime/logs/seo-push.log                                   # 应出现「游标 → N」
+npx tsx --env-file=.env scripts/tools/push-new-notices.mts --status    # 期望 "ok":true 且 lagIds 不持续增长
+curl -s -o /dev/null -w "%{http_code}\n" https://osneosmart.com/procurement/notice/<最近推送的 id>   # 期望 200
+```
+
+回滚：注释掉以上三行即可；`runtime/seo/push-cursor.json` 保留，重开时接着推。
+
+## 9. 部署记录（每次部署后填写）
 
 | 日期时间 | 提交 | BUILD_ID | 产物 sha256（前 16 位） | 产物大小 | 操作人 | 验证结果 | 回滚点 |
 |---|---|---|---|---|---|---|---|
