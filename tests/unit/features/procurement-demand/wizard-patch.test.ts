@@ -1,0 +1,49 @@
+/**
+ * 向导落库映射（纯函数）：表单 → 项目 PATCH 载荷。
+ */
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_FORM } from "@/features/procurement-demand/wizard-model";
+import { buildProjectPatch } from "@/features/procurement-demand/wizard-patch";
+
+describe("buildProjectPatch", () => {
+  it("字符串 trim、空串转 null、默认值保持", () => {
+    const patch = buildProjectPatch({ ...DEFAULT_FORM, titleZh: "  采购服务器  " }, "zh");
+    expect(patch.titleZh).toBe("采购服务器");
+    expect(patch.titleEn).toBeNull();
+    expect(patch.objectTypes).toBe("goods");
+    expect(patch.budgetAmount).toBeNull();
+    expect(patch.deliveryCountry).toBeNull();
+    expect(patch.deliveryCountryCode).toBeNull();
+  });
+
+  it("预算解析成数字；交付国家同时出中文名与 ISO 码", () => {
+    const patch = buildProjectPatch(
+      { ...DEFAULT_FORM, budgetAmount: "1,000", deliveryCountry: "CN", deliveryCity: "上海" },
+      "zh",
+    );
+    expect(patch.budgetAmount).toBe(1000);
+    expect(patch.deliveryCountryCode).toBe("CN");
+    expect(patch.deliveryCountry).toBe("中国");
+    expect(patch.deliveryCity).toBe("上海");
+  });
+
+  it("Incoterm 未填时不落版本与地点", () => {
+    const patch = buildProjectPatch(
+      { ...DEFAULT_FORM, incoterm: "", incotermPlace: "上海港", incotermVersion: "2020" },
+      "zh",
+    );
+    expect(patch.incoterm).toBeNull();
+    expect(patch.incotermPlace).toBeNull();
+    expect(patch.incotermVersion).toBeNull();
+  });
+
+  it("合规旗标序列化为 JSON；报价截止转时间戳", () => {
+    const patch = buildProjectPatch(
+      { ...DEFAULT_FORM, complianceFlags: ["medical"], complianceNote: "需许可", quoteDeadlineDate: "2026-12-31" },
+      "zh",
+    );
+    expect(JSON.parse(String(patch.compliance))).toEqual({ flags: ["medical"], note: "需许可" });
+    expect(typeof patch.quoteDeadlineAt).toBe("number");
+  });
+});

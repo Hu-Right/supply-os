@@ -21,11 +21,12 @@ import { fetchCommodityTreeChildren, type CommodityTreeOption } from "@/core/api
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import { api } from "@/core/http";
 import { FlowStepper } from "./FlowStepper";
+import { buildProjectPatch } from "./wizard-patch";
+import { validateWizardStep } from "./wizard-validation";
 import { FileDropzone } from "./FileDropzone";
 import { CertRequirementsEditor } from "./CertRequirementsEditor";
 import { GuaranteeEditor } from "./GuaranteeEditor";
 import {
-  guaranteeTypes,
   parseGuarantees,
 } from "@/shared/constants/guarantees";
 import {
@@ -33,10 +34,8 @@ import {
 } from "@/shared/constants/procurement-cert-requirements";
 import {
   PROCUREMENT_CURRENCIES,
-  parseBudgetAmount,
 } from "@/shared/constants/procurement-currencies";
 import {
-  countryName,
   countryOptions,
   guessCountryCode,
 } from "@/shared/constants/countries";
@@ -285,48 +284,7 @@ export function ProcurementWizard(props: { editId?: number; onSubmitted?: () => 
     [locale],
   );
 
-  const buildPatch = useCallback((): Record<string, unknown> => ({
-    titleZh: form.titleZh.trim(),
-    titleEn: form.titleEn.trim() || null,
-    background: form.background.trim() || null,
-    purpose: form.purpose,
-    internalProjectNo: form.internalProjectNo.trim() || null,
-    objectTypes: form.objectTypes.join(",") || "goods",
-    method: form.method,
-    usageEnv: form.usageEnv.trim() || null,
-    certRequirements: form.certRequirements,
-    budgetAmount: parseBudgetAmount(form.budgetAmount),
-    budgetCurrency: form.budgetCurrency,
-    budgetPublic: form.budgetPublic ? 1 : 0,
-    deliveryCountry: form.deliveryCountry ? countryName(form.deliveryCountry, locale) : null,
-    deliveryCountryCode: form.deliveryCountry || null,
-    deliveryCity: form.deliveryCity.trim() || null,
-    deliveryAddress: form.deliveryAddress.trim() || null,
-    deadlineDate: form.deadlineDate || null,
-    installNeeds: form.installNeeds.join(",") || null,
-    logisticsNote: form.logisticsNote.trim() || null,
-    incoterm: form.incoterm || null,
-    incotermPlace: form.incoterm ? form.incotermPlace.trim() || null : null,
-    incotermVersion: form.incoterm ? form.incotermVersion || "2020" : null,
-    paymentTerms: form.paymentTerms.trim() || null,
-    guarantees: guaranteeTypes(form.guarantees) || null,
-    guaranteeConfig: form.guarantees,
-    batchDelivery: form.batchDelivery ? 1 : 0,
-    batchNote: form.batchNote.trim() || null,
-    fundingSource: form.fundingSource || null,
-    contractingMode: form.contractingMode || null,
-    qtyTolerance: form.qtyTolerance.trim() || null,
-    supplierQuals: form.supplierQuals.trim() || null,
-    supplierType: form.supplierType,
-    quoteDeadlineAt: form.quoteDeadlineDate
-      ? Math.floor(new Date(`${form.quoteDeadlineDate}T23:59:59+08:00`).getTime() / 1000)
-      : null,
-    supplierConfirmDate: form.supplierConfirmDate || null,
-    contractDate: form.contractDate || null,
-    compliance: JSON.stringify({ flags: form.complianceFlags, note: form.complianceNote.trim() || null }),
-    authorizePublish: form.authorizePublish ? 1 : 0,
-    contactDisclosure: form.contactDisclosure,
-  }), [form, locale]);
+  const buildPatch = useCallback(() => buildProjectPatch(form, locale), [form, locale]);
 
   /** 主表 + 明细落库（不含附件；附件只在显式保存/提交时上传） */
   const persist = useCallback(async (pid: number) => {
@@ -419,33 +377,7 @@ export function ProcurementWizard(props: { editId?: number; onSubmitted?: () => 
     };
   }, [form, items, loading, submitting, persist, syncUrl, t]);
 
-  const validateStep = (index: number): string => {
-    if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
-    if (index === 1 && !derivedUgt) return t("pc_err_category");
-    if (index === 2 && items.filter((it) => it.nameZh.trim()).length === 0) return t("pc_err_items");
-    if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
-    if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
-      return t("pc_err_budget");
-    }
-    if (index === 4) {
-      if (!form.deliveryCountry.trim() || !form.deliveryCity.trim()) return t("pc_err_delivery");
-      if (!form.quoteDeadlineDate) return t("pc_err_deadline");
-      if (form.incoterm && !form.incotermVersion) return t("pc_err_incoterm_version");
-      if (form.incoterm && !form.incotermPlace.trim()) return t("pc_err_incoterm_place");
-      for (const guarantee of form.guarantees) {
-        if (guarantee.type === "other" && !guarantee.otherName.trim()) return t("pc_err_guarantee_other");
-        if (guarantee.value != null) {
-          if (guarantee.value <= 0) return t("pc_err_guarantee_value");
-          if (guarantee.basis === "percent" && guarantee.value > 100) return t("pc_err_guarantee_value");
-        }
-      }
-    }
-    if (index === 5 && !form.authorizePublish) return t("pc_err_authorize");
-    if (index === 5 && form.complianceFlags.includes("other") && !form.complianceNote.trim()) {
-      return t("pc_err_compliance_note");
-    }
-    return "";
-  };
+  const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt }, t);
 
   const saveDraft = async (): Promise<number | null> => {
     let pid = projectId;

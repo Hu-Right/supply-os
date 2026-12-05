@@ -1,0 +1,50 @@
+/**
+ * RFQ 发布向导的步骤校验（纯函数，可单测）
+ *
+ * @module features/procurement-demand/wizard-validation
+ * @description 从 ProcurementWizard 拆出：每步进入下一步/提交前的必填校验。
+ *              返回错误文案 key（调用方翻译），空串表示通过。
+ */
+import { parseBudgetAmount } from "@/shared/constants/procurement-currencies";
+import type { FormState, ItemRow } from "./wizard-model";
+
+export interface WizardValidationState {
+  form: FormState;
+  items: ItemRow[];
+  /** 品目三级节点的推导码；空表示未选类目 */
+  derivedUgt: string;
+}
+
+/** 步骤索引的语义：0 基本信息 / 1 类目 / 2 品目与资质 / 3 预算 / 4 交付 / 5 确认 */
+export function validateWizardStep(
+  index: number,
+  state: WizardValidationState,
+  t: (key: string) => string,
+): string {
+  const { form, items, derivedUgt } = state;
+  if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
+  if (index === 1 && !derivedUgt) return t("pc_err_category");
+  if (index === 2 && items.filter((it) => it.nameZh.trim()).length === 0) return t("pc_err_items");
+  if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
+  if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
+    return t("pc_err_budget");
+  }
+  if (index === 4) {
+    if (!form.deliveryCountry.trim() || !form.deliveryCity.trim()) return t("pc_err_delivery");
+    if (!form.quoteDeadlineDate) return t("pc_err_deadline");
+    if (form.incoterm && !form.incotermVersion) return t("pc_err_incoterm_version");
+    if (form.incoterm && !form.incotermPlace.trim()) return t("pc_err_incoterm_place");
+    for (const guarantee of form.guarantees) {
+      if (guarantee.type === "other" && !guarantee.otherName.trim()) return t("pc_err_guarantee_other");
+      if (guarantee.value != null) {
+        if (guarantee.value <= 0) return t("pc_err_guarantee_value");
+        if (guarantee.basis === "percent" && guarantee.value > 100) return t("pc_err_guarantee_value");
+      }
+    }
+  }
+  if (index === 5 && !form.authorizePublish) return t("pc_err_authorize");
+  if (index === 5 && form.complianceFlags.includes("other") && !form.complianceNote.trim()) {
+    return t("pc_err_compliance_note");
+  }
+  return "";
+}
