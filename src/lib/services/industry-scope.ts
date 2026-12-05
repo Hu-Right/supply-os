@@ -16,7 +16,7 @@
  *              行为保持全量；迁移 SQL 执行后 free 列=1 ⇒ 未订阅用户同样收窄。
  *              未绑行业的"暂不限 + 引导"与演示档旁路原样保留。
  *
- *              2026-10-11 backbone 化：公告侧不再 JOIN 桥表，改读宽表 backbone_path（主键点查）；
+ *              公告侧节点码来自 `notice_item_code`（按 notice_id 点查；宽表 notice_search 已于 2026-11-28 退役）；
  *              口径从旧字典 level=1 行 id 改成骨架节点码。
  *
  *              2026-10-15 G 码退役：大类身份 = L1 树码本身（UGT-01…UGT-32），由偏好的
@@ -66,7 +66,7 @@ const UNSCOPED: IndustryScope = { scoped: false, l1Code: null, l1Nodes: [], need
 export async function resolveIndustryScope(
   pool: Pool,
   catalog: BenefitSystemRepo,
-  userId: number | null | undefined,
+  userId: number | null | undefined
 ): Promise<IndustryScope> {
   if (!userId) return UNSCOPED; // 匿名不限
   const plan = await catalog.findActivePlanForUser(userId);
@@ -82,7 +82,9 @@ export async function resolveIndustryScope(
   if (!industryCode) return { scoped: false, l1Code: null, l1Nodes: [], needsIndustry: true };
   const l1Code = l1CodeOfNode(industryCode);
   if (!l1Code || l1Code !== industryCode) {
-    console.warn(`[industry-scope] subscription industry ${industryCode} 不是合法 L1 大类 ⇒ 本轮按空结果处理（不放开全量）`);
+    console.warn(
+      `[industry-scope] subscription industry ${industryCode} 不是合法 L1 大类 ⇒ 本轮按空结果处理（不放开全量）`
+    );
     return { scoped: true, l1Code: null, l1Nodes: [], needsIndustry: false };
   }
   return { scoped: true, l1Code, l1Nodes: [l1Code], needsIndustry: false };
@@ -90,7 +92,7 @@ export async function resolveIndustryScope(
 
 /** 公告类目命中情况：有无类目数据、是否命中绑定的大类 */
 export interface NoticeCategoryCheck {
-  /** 该公告在宽表 backbone_path 里是否有任何节点（无节点 = 无类目数据） */
+  /** 该公告在 notice_item_code 里是否有任何节点（无节点 = 无类目数据） */
   hasCategoryData: boolean;
   /** 公告的祖先链是否含目标大类的 L1 节点 */
   inCategory: boolean;
@@ -99,8 +101,8 @@ export interface NoticeCategoryCheck {
 /**
  * 公告与大类的命中检查（一次点查同时给出「有无类目数据」与「是否命中」）。
  *
- * 2026-10-11 backbone 化：读 `notice_search.backbone_path`（列值解析只走
- * `fromBackbonePathColumn`），不再 JOIN 桥表。宽表 `ns.id` 与主表内部 id 同域
+ * 公告侧节点码读 `notice_item_code`（一公告多码，GROUP_CONCAT 后解析只走
+ * `fromBackbonePathColumn`）。`notice_item_code.notice_id` 与主表内部 id 同域
  * （BB7 逐行核对），点查即终点。
  *
  * 用的是 `backbone_path`（全量派生）而不是 `precise_backbone_path`（人工审核候选码派生）：
@@ -110,12 +112,14 @@ export interface NoticeCategoryCheck {
  * 即**不放开**：调用方据此收窄，而不是当成「没限定」。
  */
 export async function checkNoticeCategory(
-  pool: Pool, noticeDbId: number, l1Nodes: readonly string[],
+  pool: Pool,
+  noticeDbId: number,
+  l1Nodes: readonly string[]
 ): Promise<NoticeCategoryCheck> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT GROUP_CONCAT(code ORDER BY code) AS p
        FROM notice_item_code WHERE notice_id = ?`,
-    [noticeDbId],
+    [noticeDbId]
   );
   const nodes = fromBackbonePathColumn(rows[0]?.p);
   const wall = new Set(l1Nodes);
@@ -126,7 +130,11 @@ export async function checkNoticeCategory(
 }
 
 /** 公告是否属于指定大类的 L1 节点（入参为主表内部 id；无类目数据返回 false，放行语义由 canAccessNotice 承担）。 */
-export async function noticeInCategory(pool: Pool, noticeDbId: number, l1Nodes: readonly string[]): Promise<boolean> {
+export async function noticeInCategory(
+  pool: Pool,
+  noticeDbId: number,
+  l1Nodes: readonly string[]
+): Promise<boolean> {
   return (await checkNoticeCategory(pool, noticeDbId, l1Nodes)).inCategory;
 }
 
@@ -134,7 +142,7 @@ export async function noticeInCategory(pool: Pool, noticeDbId: number, l1Nodes: 
  * 商机是否属于指定品目大类。
  *
  * 小表剥离（2026-10-14）：不再读商机桥表（旧商机桥表，旧品类码本身大量失真）。
- * 商机经关联公告（source_notice_id → 主表 → 宽表 backbone_path）取 UGT 节点，
+ * 商机经关联公告（source_notice_id → 主表 → notice_item_code）取 UGT 节点，
  * 与公告侧**同一份归属口径**。
  *
  * 与公告侧**有意相同**的一处沿用：无类目数据返回 false（拒绝解锁），不像公告详情
@@ -142,12 +150,16 @@ export async function noticeInCategory(pool: Pool, noticeDbId: number, l1Nodes: 
  * 也不能让他解锁到订阅行业外。关联公告缺归属是数据缺口（等 AI 归属管道消化），
  * 不是判定 bug。
  */
-export async function opportunityInCategory(pool: Pool, opportunityId: number, l1Code: string | null): Promise<boolean> {
+export async function opportunityInCategory(
+  pool: Pool,
+  opportunityId: number,
+  l1Code: string | null
+): Promise<boolean> {
   if (!l1Code) return false;
   const [rows] = await pool.query<RowDataPacket[]>(
     // 商机 id 已是 notice.id；直接读公告级品目码，不再经旧商机表。
     `SELECT (SELECT GROUP_CONCAT(code ORDER BY code) FROM notice_item_code c WHERE c.notice_id = ?) AS p`,
-    [opportunityId],
+    [opportunityId]
   );
   const nodes = fromBackbonePathColumn(rows[0]?.p);
   if (nodes.length === 0) return false;
@@ -163,7 +175,7 @@ export async function canAccessNotice(
   pool: Pool,
   catalog: BenefitSystemRepo,
   userId: number | null | undefined,
-  noticeId: number,
+  noticeId: number
 ): Promise<boolean> {
   const scope = await resolveIndustryScope(pool, catalog, userId);
   if (!scope.scoped) return true;
@@ -171,4 +183,3 @@ export async function canAccessNotice(
   if (!hasCategoryData) return true; // 公告本身无码：按可见处理，不把整站锁死
   return inCategory;
 }
-

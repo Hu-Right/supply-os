@@ -11,7 +11,10 @@ import mysql2 from "mysql2/promise";
 import type { Pool } from "mysql2/promise";
 import { DbConfigSchema } from "./db-config";
 
-const globalForDb = globalThis as unknown as { _pool: Pool | undefined; _syncPool: Pool | undefined };
+const globalForDb = globalThis as unknown as {
+  _pool: Pool | undefined;
+  _syncPool: Pool | undefined;
+};
 
 /** 业务池排队上限：队列满即快速失败，不要无限挂住 HTTP 请求等连接 */
 const BUSINESS_QUEUE_LIMIT = 60;
@@ -34,7 +37,7 @@ export function getPool(): Pool {
       "\n╔══════════════════════════════════════════════════════════════╗\n" +
         "║  [db-pool] ✗ 安全警告：生产环境数据库使用默认凭据！          ║\n" +
         "║  请在 .env 中配置 DB_USER 和 DB_PASSWORD，避免 root 无密码  ║\n" +
-        "╚══════════════════════════════════════════════════════════════╝\n",
+        "╚══════════════════════════════════════════════════════════════╝\n"
     );
   }
 
@@ -67,12 +70,13 @@ export function getPool(): Pool {
 }
 
 /**
- * 后台同步专用连接池（小而独立）
+ * 后台任务专用连接池（小而独立）
  *
- * [2026-11-15 事故根治] 后台对账定时器（wide-table deadline 漂移扫描）在
- * `bid_notices`(96 万行) × 宽表已退役 上做无索引不等式全表 JOIN，
- * 单轮 80 秒以上；此前它和 HTTP 请求共用 10 连接的业务池，一轮就吃掉大半池位，
- * 登录请求排队挂死。分离后后台最多占 2 个连接，业务池 10 个与它互不侵占。
+ * [2026-11-15 事故根治] 后台定时任务与 HTTP 请求共用业务池时会吃掉连接：
+ * 当时那条全表对账（每 10 分钟一轮、单轮 80 秒+）一次就占掉大半池位，登录请求排队挂死。
+ * 分离后后台最多占 2 个连接，业务池 10 个与它互不侵占。
+ * （那条对账器已随宽表 notice_search 退役，2026-11-28；现在走这个池的是定时器与
+ *  sitemap 快照 —— 后者单轮是 18 万行的窗口查询，同样属于会长时间占住连接的类型。）
  *
  * @returns 恒为独立实例（不随业务池 connectionLimit 变化）
  */
@@ -115,13 +119,16 @@ export function getSyncPool(): Pool {
 export async function closePool(): Promise<void> {
   if (globalForDb._pool || globalForDb._syncPool) console.log("[db-pool] 正在关闭连接池…");
   if (globalForDb._syncPool) {
-    await globalForDb._syncPool.end().catch(() => { /* 关闭失败不影响退出 */ });
+    await globalForDb._syncPool.end().catch(() => {
+      /* 关闭失败不影响退出 */
+    });
     globalForDb._syncPool = undefined;
   }
   if (globalForDb._pool) {
-    await globalForDb._pool.end().catch(() => { /* 同上 */ });
+    await globalForDb._pool.end().catch(() => {
+      /* 同上 */
+    });
     globalForDb._pool = undefined;
   }
   console.log("[db-pool] 连接池已关闭");
 }
-

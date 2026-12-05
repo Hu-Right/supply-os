@@ -304,7 +304,7 @@ async function handleFullTranslation(
     // 标题已是中文，无需翻译；仅缓存标题（description_cn 不存入翻译缓存表）
     await translationRepo.upsertTranslation(noticeId, "zh", String(notice.title || ""), null, TRANSLATION_MODEL.SAME_LANG);
   await syncNoticeTitleZh(dbPool, noticeId, String(notice.title || "")).catch(() => undefined);
-    // 通过统一路径同步宽表（宽表写入单一路径：syncWideIds）
+    // 同步到检索索引（统一入口 syncNoticeIds；宽表 notice_search 已于 2026-11-28 退役）
     void syncNoticeIds(dbPool, [noticeId]).catch(() => {});
     return { lang: "zh", title: String(notice.title || ""), description: zhDescCn, cached: false, source: "description_cn", passthrough: true };
   }
@@ -318,7 +318,7 @@ async function handleFullTranslation(
         const titleResult = await translateNoticeViaChain(String(notice.title || ""), "", lang, detectedSourceLang, creds);
         if (titleResult.provider !== TRANSLATION_MODEL.SAME_LANG && titleResult.translations[0]) {
           await translationRepo.upsertTranslation(noticeId, lang, titleResult.translations[0], null, titleResult.provider);
-          // 通过统一路径同步宽表（宽表写入单一路径：syncWideIds）
+          // 同步到检索索引（统一入口 syncNoticeIds；宽表 notice_search 已于 2026-11-28 退役）
           void syncNoticeIds(dbPool, [noticeId]).catch(() => {});
         }
       } catch { /* 异步标题翻译失败不影响当前响应 */ }

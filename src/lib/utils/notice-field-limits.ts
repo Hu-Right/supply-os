@@ -1,17 +1,18 @@
 /**
- * 公告字段口径常量 —— 宽表 / SEO / 列表 / Meili 共用单一事实源
+ * 公告字段口径常量 —— SEO / 列表 / Meili / 详情 共用单一事实源
  * Notice Field Limits & Expression Single Source
  *
  * @module server/utils/notice-field-limits
- * @description 历史上「描述取自哪张表」「截断到多少」在 5 个文件里各写一份，
- *              导致 SEO 摘要、列表摘要、宽表主列、Meili 文档四者口径漂移（D13），
- *              并让对账与构建两条写入路径对同一列算出不同值（D4）。
+ * @description 历史上「描述取自哪张表」「截断到多少」在多个文件里各写一份，
+ *              导致 SEO 摘要、列表摘要、Meili 文档、详情摘要口径漂移（D13）。
  *              本模块把**表达式**与**长度**收敛为唯一出口：
- *              - 宽表构建（services/search-sync/wide-row-builder）
  *              - Meili 文档（services/meilisearch/sync）
  *              - SEO / 详情查询（repos/notices/notice-detail.repo）
  *              - 列表读取（services/search-orchestrator/detail-fetch）
  *              - 平台发布校验（features/rfq + services/notices/platform-rfq）
+ *
+ *              宽表 notice_search 已于 2026-11-28 退役，其构建器 wide-row-builder 已删除，
+ *              本模块不再有宽表消费方。
  *
  *              归属 utils 层原因：repos 与 services 都需依赖，放 services 会造成
  *              repos → services 反向依赖（违反 ARCHITECTURE.md 红线 1/4）。

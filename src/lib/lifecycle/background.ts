@@ -25,7 +25,8 @@ export function startBackgroundTasks(dbPool: Pool): BackgroundHandle {
     dbPool,
   });
 
-  // ── 5 类定时器（is_featured/统计/国家/机构/桥接表/宽表清理）──
+  // ── 周期定时器（国家缓存 / 检索日志清理 / 支付维护 / 认领过期释放）──
+  //     is_featured 回填、统计表刷新、桥接表清理、宽表清理均已随对应表退役，见 timers.ts
   const timersHandle = startAllTimers({ dbPool });
 
   return {

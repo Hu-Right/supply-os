@@ -17,7 +17,7 @@ export interface BuyerRefreshResult {
   noticeIds: number[];
   /** 服务表重写行数（不可准入行会被丢弃，可能小于 noticeIds.length） */
   rewritten: number;
-  /** 宽表重算行数（含被删除的 ghost 行时由 syncWideIds 内部处理） */
+  /** 同步到检索索引的行数（syncNoticeIds 的返回值；宽表退役前这里是宽表重算行数） */
   wideSynced: number;
 }
 
@@ -28,7 +28,7 @@ async function noticeIdsOfBuyers(pool: Pool, buyerIds: number[]): Promise<number
     const chunk = buyerIds.slice(i, i + BUYER_IDS_CHUNK);
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT id FROM notice WHERE buyer_id IN (${chunk.map(() => "?").join(",")})`,
-      chunk,
+      chunk
     );
     for (const r of rows) ids.add(Number(r.id));
   }
@@ -36,7 +36,7 @@ async function noticeIdsOfBuyers(pool: Pool, buyerIds: number[]): Promise<number
 }
 
 /**
- * 买家数据变更后刷新服务表投影 + 宽表 + 搜索缓存。
+ * 买家数据变更后刷新服务表投影 + 检索索引（宽表 notice_search 已于 2026-11-28 退役）。
  *
  * @param opts.buyerIds buyer 实体 id（改名/合并/补中文名后）
  * @param opts.noticeIds 直接指定公告 id（按别名反查、或批量修数时）
@@ -44,7 +44,7 @@ async function noticeIdsOfBuyers(pool: Pool, buyerIds: number[]): Promise<number
  */
 export async function refreshBuyerProjection(
   pool: Pool,
-  opts: { buyerIds?: number[]; noticeIds?: number[] } = {},
+  opts: { buyerIds?: number[]; noticeIds?: number[] } = {}
 ): Promise<BuyerRefreshResult> {
   const noticeIds = new Set<number>(opts.noticeIds ?? []);
   if (opts.buyerIds && opts.buyerIds.length > 0) {
@@ -61,8 +61,7 @@ export async function refreshBuyerProjection(
   const { synced } = await syncNoticeIds(pool, ids);
 
   console.log(
-    `[buyer-refresh] 买家数据变更回填：公告 ${ids.length} · notice ${rewritten} · Meili ${synced}`,
+    `[buyer-refresh] 买家数据变更回填：公告 ${ids.length} · notice ${rewritten} · Meili ${synced}`
   );
   return { noticeIds: ids, rewritten, wideSynced: synced };
 }
-
