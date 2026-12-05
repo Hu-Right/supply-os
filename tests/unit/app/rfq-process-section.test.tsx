@@ -11,7 +11,7 @@ import { render, screen } from "@testing-library/react";
 // 交互面（buyer 探测/向导/广场）不在本测试范围，桩掉避免拉起浏览器 API
 vi.mock("@/app/(zh)/(public)/rfq/page-client", () => ({ default: () => null }));
 
-import { RfqProcessSection } from "@/app/(zh)/(public)/rfq/page";
+import { RfqProcessSection } from "@/app/(zh)/(public)/rfq/process-section";
 
 const STEP_NAMES = ["主体认证", "填写需求", "确认版本", "生成授权书", "盖章签署", "云境核验", "发布匹配"];
 
