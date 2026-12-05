@@ -49,7 +49,7 @@ describe("reconcilePlatformNoticeGuard", () => {
     const detailSql = String(query.mock.calls[1]?.[0] ?? "");
     expect(detailSql).toContain("LEFT JOIN notice");
     expect(detailSql).toContain("n.entry_source <> 2");
-    expect(detailSql).toContain("COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR)) <> g.expected_notice_type");
+    expect(detailSql).toContain("COALESCE(n.procurement_type_raw, CAST(n.procurement_type AS CHAR) COLLATE utf8mb4_0900_ai_ci)");
   });
 
   it("主行消失时 null 字段归一为 null、无偏差返回空数组", async () => {
