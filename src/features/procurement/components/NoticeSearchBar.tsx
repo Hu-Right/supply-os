@@ -16,13 +16,14 @@ import { useLocale } from "@/core/i18n";
 import { CountryFilter } from "@/shared/filters/CountryFilter";
 import { Input, Select, ToggleButton } from "@/shared/ui";
 import type { UseNoticeSearchReturn } from "../hooks/useNoticeSearch";
+import type { CountryFilterItem } from "@/shared/filters/CountryFilter";
 
 export interface NoticeSearchBarProps {
   /** 表单草稿（来自 useNoticeSearch.form） */
   form: UseNoticeSearchReturn["form"];
   /** URL 生效条件（来自 useNoticeSearch.query） */
   query: UseNoticeSearchReturn["query"];
-  countries: Array<{ country: string; count: number }>;
+  countries: CountryFilterItem[];
   /**
    * 搜索动作：全部从 useNoticeSearch 的返回类型派生，不在组件层手抄签名。
    * 此前 applySearch/clearSearch/toggleFeatured 是手写副本，上游一改签名
@@ -73,7 +74,11 @@ export const NoticeSearchBar = memo(function NoticeSearchBar({
             data-testid="match-mode-toggle"
             onClick={() => form.setMatchMode(form.matchMode === "all" ? "any" : "all")}
             aria-pressed={form.matchMode === "any"}
-            title={form.matchMode === "all" ? t("procurement_matchAllHint") : t("procurement_matchAnyHint")}
+            title={
+              form.matchMode === "all"
+                ? t("procurement_matchAllHint")
+                : t("procurement_matchAnyHint")
+            }
             className={`shrink-0 whitespace-nowrap text-xs font-bold px-2.5 py-2 rounded-lg border transition-colors ${
               form.matchMode === "any"
                 ? "text-teal-800 border-teal-300 bg-teal-50 hover:bg-teal-100"
@@ -86,7 +91,9 @@ export const NoticeSearchBar = memo(function NoticeSearchBar({
             value={query.activeSort}
             onChange={(e) => {
               const v = e.target.value;
-              applySearch(v === "latest" ? "latest" : v === "deadline" ? "deadline" : "deadline_farthest");
+              applySearch(
+                v === "latest" ? "latest" : v === "deadline" ? "deadline" : "deadline_farthest"
+              );
             }}
             aria-label={t("procurement_sortByDeadlineFarthest")}
           >
@@ -101,16 +108,22 @@ export const NoticeSearchBar = memo(function NoticeSearchBar({
             tone="teal"
             className="lg:hidden shrink-0 px-3 py-2 text-xs font-bold"
           >
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? "rotate-180" : ""}`} />
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
+            />
             {t("procurement_advancedFilter")}
           </ToggleButton>
         </div>
       </div>
 
       {/* 第 2-3 行：高级筛选——移动端折叠，桌面端始终可见 */}
-      <div className={`space-y-3 transition-all duration-200 ease-in-out ${
-        showAdvanced ? "max-h-[600px] opacity-100 py-1" : "max-h-0 opacity-0 overflow-hidden lg:max-h-[600px] lg:opacity-100 lg:overflow-visible lg:py-0"
-      }`}>
+      <div
+        className={`space-y-3 transition-all duration-200 ease-in-out ${
+          showAdvanced
+            ? "max-h-[600px] opacity-100 py-1"
+            : "max-h-0 opacity-0 overflow-hidden lg:max-h-[600px] lg:opacity-100 lg:overflow-visible lg:py-0"
+        }`}
+      >
         {/* 第 2 行：截止日期起止 + 截止窗口 */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr_180px] gap-3">
           <label className="flex items-center gap-2">

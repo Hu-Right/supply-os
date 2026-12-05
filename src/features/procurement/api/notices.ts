@@ -9,8 +9,15 @@ import { toNoticeItemView } from "./noticeCardAdapter";
 import { api, apiCached, buildQuery, downloadFile } from "@/core/http";
 import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
 
+/**
+ * 国家下拉数据。
+ *
+ * `code` 是筛选与 URL 的唯一键（ISO2，语言中立）；`country` 只用于展示。
+ * 2026-12-05 起服务端同时返回两者——此前只有英文名，前端只能把名字当筛选值，
+ * 后端再拿前两个字母猜码（"South Korea"→"SO"，筛成了索马里）。
+ */
 export const fetchNoticeCountries = () =>
-  apiCached<Array<{ country: string; count: number }>>("/api/notices/countries");
+  apiCached<Array<{ code: string; country: string; count: number }>>("/api/notices/countries");
 
 // B1 legacy 清理（2026-08-20）：身份一律由 JWT 承载（api() 自动携带），
 // 不再拼装已废弃的 user_key 参数（服务端早已忽略该参数，且会污染 apiCached 的 URL 缓存 key）。
@@ -20,10 +27,7 @@ export const viewNotice = (noticeId: number) =>
     body: {},
   }).catch((e) => console.warn("[Notices] 浏览记录上报失败:", e));
 
-export const expressInterest = (
-  noticeId: number,
-  interestType: "interested" | "subscribed"
-) =>
+export const expressInterest = (noticeId: number, interestType: "interested" | "subscribed") =>
   api(`/api/notices/${noticeId}/interest`, {
     method: "POST",
     body: { interest_type: interestType },
@@ -34,13 +38,22 @@ export const expressInterest = (
  *  在切换语言后继续复用上一语言的 10 分钟缓存。 */
 export const fetchNoticeDetail = async (noticeId: number, locale?: string): Promise<NoticeItem> => {
   const qs = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-  const dto = await apiCached<NoticeDetailDto>(`/api/notices/${noticeId}/detail${qs}`, 10 * 60 * 1000);
+  const dto = await apiCached<NoticeDetailDto>(
+    `/api/notices/${noticeId}/detail${qs}`,
+    10 * 60 * 1000
+  );
   return toNoticeDetailView(dto);
 };
 
-export const fetchNoticePreview = async (noticeId: number, locale?: string): Promise<Partial<NoticeItem>> => {
+export const fetchNoticePreview = async (
+  noticeId: number,
+  locale?: string
+): Promise<Partial<NoticeItem>> => {
   const qs = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-  const dto = await apiCached<NoticeCardDto>(`/api/notices/${noticeId}/preview${qs}`, 10 * 60 * 1000);
+  const dto = await apiCached<NoticeCardDto>(
+    `/api/notices/${noticeId}/preview${qs}`,
+    10 * 60 * 1000
+  );
   return toNoticeItemView(dto);
 };
 
@@ -80,27 +93,30 @@ export async function downloadNoticeReport(reportUrl: string): Promise<void> {
  * 只有 mode=default 全量搜索（mode=recommended 随推荐功能 2026-11-30 下线；
  * mode=prefs 随「主营行业」下线一并退役：行业范围由订阅大类+行业墙界定，不再由用户偏好声明）
  */
-export const fetchUnifiedSearch = (params: {
-  mode: "default";
-  page: number;
-  pageSize: number;
-  locale?: string;
-  /** 品目大类码（UGT-G-xx，32 类之一） */
-  /** 品目树筛选键（UGT 节点码，五级下拉第二~五级）——与大类同一条链的收窄 */
-  commodityPath?: string;
-  q?: string;
-  country?: string;
-  deadlineFrom?: string;
-  deadlineTo?: string;
-  deadlineWithinDays?: number;
-  noticeType?: string;
-  featured?: boolean;
-  sort?: string;
-  budgetMin?: number;
-  budgetMax?: number;
-  /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
-  matchMode?: "all" | "any";
-}, signal?: AbortSignal): Promise<NoticeListDto> => {
+export const fetchUnifiedSearch = (
+  params: {
+    mode: "default";
+    page: number;
+    pageSize: number;
+    locale?: string;
+    /** 品目大类码（UGT-G-xx，32 类之一） */
+    /** 品目树筛选键（UGT 节点码，五级下拉第二~五级）——与大类同一条链的收窄 */
+    commodityPath?: string;
+    q?: string;
+    country?: string;
+    deadlineFrom?: string;
+    deadlineTo?: string;
+    deadlineWithinDays?: number;
+    noticeType?: string;
+    featured?: boolean;
+    sort?: string;
+    budgetMin?: number;
+    budgetMax?: number;
+    /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
+    matchMode?: "all" | "any";
+  },
+  signal?: AbortSignal
+): Promise<NoticeListDto> => {
   // B1 legacy 退役（2026-08-19）：user_key 兜底参数已删除，身份由 JWT 承载（api() 自动携带）
   const qs = buildQuery({
     mode: params.mode,
@@ -124,17 +140,28 @@ export const fetchUnifiedSearch = (params: {
   // 原先写 60s，而列表翻页的预取只向前一页（useSearchResults 预取 page+1），
   // 于是只要在一页停留超过 1 分钟，预取条目就过期，下一跳又回到冷路径 ——
   // 用户感知为「1-2、3-4 成对快，其余长加载」。两端对齐后预取链才能连续。
-  return apiCached<NoticeListDto>(`/api/notices/unified-search?${qs}`, CACHE_TTL_STANDARD_MS, signal);
+  return apiCached<NoticeListDto>(
+    `/api/notices/unified-search?${qs}`,
+    CACHE_TTL_STANDARD_MS,
+    signal
+  );
 };
 
 /**
  * 相似公告（按 旧品类品类语义相似，最多 limit 条；无同类返回空数组，服务端不做兜底）
  */
 export const fetchSimilarNotices = async (
-  noticeId: number, limit = 6, locale?: string, signal?: AbortSignal,
+  noticeId: number,
+  limit = 6,
+  locale?: string,
+  signal?: AbortSignal
 ): Promise<NoticeResponse> => {
   const qs = buildQuery({ limit, locale });
-  const dto = await apiCached<{ items: NoticeCardDto[] }>(`/api/notices/${noticeId}/similar?${qs}`, 60 * 1000, signal);
+  const dto = await apiCached<{ items: NoticeCardDto[] }>(
+    `/api/notices/${noticeId}/similar?${qs}`,
+    60 * 1000,
+    signal
+  );
   const items = (dto.items ?? []).map(toNoticeItemView);
   return { items, total: items.length, page: 1, page_size: items.length };
 };
@@ -146,13 +173,12 @@ export const toggleNoticeFavorite = (noticeId: number) =>
   api<{ favorited: boolean }>(`/api/notices/${noticeId}/favorite`, { method: "POST" });
 
 /** 用户已收藏的公告 id 集合（状态回显，不走缓存保证即时性） */
-export const fetchNoticeFavoriteIds = () =>
-  api<{ ids: number[] }>("/api/notices/favorites/ids");
+export const fetchNoticeFavoriteIds = () => api<{ ids: number[] }>("/api/notices/favorites/ids");
 
 /** 我的收藏（分页，按收藏时间倒序）——接口返回 NoticeCardDto，客户端转现有卡片视图 */
 export const fetchNoticeFavorites = async (params: { page?: number; limit?: number } = {}) => {
   const res = await api<{ total: number; page: number; limit: number; list: NoticeCardDto[] }>(
-    `/api/notices/favorites?page=${params.page ?? 1}&limit=${params.limit ?? 20}`,
+    `/api/notices/favorites?page=${params.page ?? 1}&limit=${params.limit ?? 20}`
   );
   return { ...res, list: res.list.map(toNoticeItemView) };
 };

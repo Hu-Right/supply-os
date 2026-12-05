@@ -19,6 +19,7 @@ import { useSearchFormState } from "./search/useSearchFormState";
 import { useSearchQuery } from "./search/useSearchQuery";
 import { useSearchActions, type SearchActions } from "./search/useSearchActions";
 import { useSearchResults, type SearchResultsInitial } from "./search/useSearchResults";
+import type { CountryFilterItem } from "@/shared/filters/CountryFilter";
 
 export interface UseNoticeSearchOptions {
   userId: number | undefined;
@@ -69,7 +70,7 @@ export interface UseNoticeSearchReturn {
     setMatchMode: (mode: "all" | "any") => void;
   };
   result: {
-    countries: Array<{ country: string; count: number }>;
+    countries: CountryFilterItem[];
     items: NoticeItem[];
     total: number;
     matchRelaxed: boolean;
@@ -88,14 +89,7 @@ export interface UseNoticeSearchReturn {
 }
 
 export function useNoticeSearch(options: UseNoticeSearchOptions): UseNoticeSearchReturn {
-  const {
-    userId,
-    page,
-    setPage,
-    variantRef,
-    onClear,
-    initialResults,
-  } = options;
+  const { userId, page, setPage, variantRef, onClear, initialResults } = options;
   const { countries } = useSearchDropdowns();
 
   // 子 hooks
@@ -128,7 +122,16 @@ export function useNoticeSearch(options: UseNoticeSearchOptions): UseNoticeSearc
       noticeType: query.activeNoticeType,
       matchMode: query.activeMatchMode,
     });
-  }, [syncFromUrl, query.activeQ, query.activeCountry, query.activeFrom, query.activeTo, query.activeWindow, query.activeNoticeType, query.activeMatchMode]);
+  }, [
+    syncFromUrl,
+    query.activeQ,
+    query.activeCountry,
+    query.activeFrom,
+    query.activeTo,
+    query.activeWindow,
+    query.activeNoticeType,
+    query.activeMatchMode,
+  ]);
 
   // 组件挂载时立即从 URL 同步表单状态
   useEffect(() => {

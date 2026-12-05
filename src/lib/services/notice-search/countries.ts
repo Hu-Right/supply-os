@@ -10,8 +10,14 @@
  *              口径（与数字墙「数据源/API」一致）：**主国家 ISO2**，当前 189；
  *              多国家公告只计主国家（旧实现按多国家展开是 195，数字会略少，属预期）。
  *
- *              展示契约保持不变：[{ country, count }]，country 仍是 **canonical 英文标准名**。
- *              新主表存的是码，故用别名快照的 `byCode` 映射回 canonical——这一步不能省：
+ *              展示契约（2026-12-05 起）：`[{ code, country, count }]`。
+ *              **`code` 是筛选与 URL 的唯一键**，`country` 只用于展示。
+ *              此前只返回 `country`（canonical 英文名），前端下拉框只能把**国家名**当筛选值，
+ *              后端再用 `slice(0,2)` 猜码——"South Korea" 于是变成 "SO"（索马里）。
+ *              改为返回 ISO2 后，全链路（URL / sitemap / canonical / 筛选参数）统一用码，
+ *              名字只出现在显示层，不再需要任何「名字→码」的转换。
+ *
+ *              新主表存的是码，故仍用别名快照的 `byCode` 映射出 canonical 供展示——这一步不能省：
  *              `Intl.DisplayNames` 对部分码给的英文名与 canonical 并不一致（如
  *              Vietnam/Viet Nam、Russia/Russian Federation、Türkiye/Turkey 等），
  *              地图 GeoJSON 名称匹配与中文名映射都会因此失配（灰块 / 显示英文 / tooltip 0）。
@@ -24,7 +30,16 @@ import { loadCountryAliasSnapshot } from "../country/alias-store";
 import type { CountryAliasSnapshot } from "../country/alias-store";
 import { resolveCountries } from "../country/resolve";
 
-let noticeCountriesCache: { data: Array<{ country: string; count: number }> } | null = null;
+/** 国家下拉项：`code` 为筛选键，`country` 仅供展示 */
+export interface NoticeCountryItem {
+  /** ISO2 码（语言中立，URL/筛选参数唯一键） */
+  code: string;
+  /** canonical 英文标准名（显示、地图匹配、中文名映射用） */
+  country: string;
+  count: number;
+}
+
+let noticeCountriesCache: { data: NoticeCountryItem[] } | null = null;
 /** 最近一次刷新装载的表快照，供热路径同口径复用（TTL 内不重复查库）。 */
 let _snap: CountryAliasSnapshot | null = null;
 
@@ -55,8 +70,8 @@ export function getCountrySnapshot(): CountryAliasSnapshot | null {
   return _snap;
 }
 
-/** 从新主表重新查询并刷新国家缓存（主国家 ISO2 → canonical 展示名） */
-export async function refreshNoticeCountries(pool: Pool): Promise<Array<{ country: string; count: number }>> {
+/** 从新主表重新查询并刷新国家缓存（主国家 ISO2 → { code, country, count }） */
+export async function refreshNoticeCountries(pool: Pool): Promise<NoticeCountryItem[]> {
   _snap = await loadCountryAliasSnapshot(pool);
   const snap = _snap;
   const [rows] = await pool.query(
@@ -68,24 +83,25 @@ export async function refreshNoticeCountries(pool: Pool): Promise<Array<{ countr
       GROUP BY p.country_code
       ORDER BY cnt DESC`
   );
-  const merged = new Map<string, number>();
+  const merged = new Map<string, NoticeCountryItem>();
   for (const row of rows as RowDataPacket[]) {
-    const code = String(row.code ?? "").trim().toUpperCase();
+    const code = String(row.code ?? "")
+      .trim()
+      .toUpperCase();
     if (!code) continue;
-    // 新主表存 ISO2：先映射回 canonical 英文名（地图/下拉/中文名映射都按 canonical 走）；
-    // 脏码/未收录码回退码本身（前端 getCountryDisplayName 会按 ISO2 兜底展示）
+    // 新主表存 ISO2：映射出 canonical 仅供展示；脏码/未收录码回退码本身
     const canonical = snap.byCode?.get(code)?.canonical ?? code;
-    merged.set(canonical, (merged.get(canonical) ?? 0) + Number(row.cnt || 0));
+    const existing = merged.get(code);
+    if (existing) existing.count += Number(row.cnt || 0);
+    else merged.set(code, { code, country: canonical, count: Number(row.cnt || 0) });
   }
-  const data = Array.from(merged.entries())
-    .map(([country, count]) => ({ country, count }))
-    .sort((a, b) => b.count - a.count);
+  const data = Array.from(merged.values()).sort((a, b) => b.count - a.count);
   noticeCountriesCache = { data };
   return data;
 }
 
 /** 读取国家缓存（启动预热后始终有数据，未预热时惰性加载兜底） */
-export async function getNoticeCountries(pool: Pool): Promise<Array<{ country: string; count: number }>> {
+export async function getNoticeCountries(pool: Pool): Promise<NoticeCountryItem[]> {
   if (noticeCountriesCache) return noticeCountriesCache.data;
   return refreshNoticeCountries(pool);
 }

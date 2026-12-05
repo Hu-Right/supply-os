@@ -10,7 +10,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { getHotTopics, clearHotTopicsCache, HOT_TOP_GROUPS_SQL } from "@/lib/services/notice-search/hot-topics";
+import {
+  getHotTopics,
+  clearHotTopicsCache,
+  HOT_TOP_GROUPS_SQL,
+} from "@/lib/services/notice-search/hot-topics";
 import { getNoticeCountries, clearCountriesCache } from "@/lib/services/notice-search/countries";
 
 const SNAKE_KEY = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/;
@@ -18,8 +22,20 @@ const SNAKE_KEY = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/;
 const ALIAS_ROWS = [
   // country_aliases 的查找键取自 alias 列（一种写法一行），所以同国家的多种写法必须分行登记；
   // 这也是本例要钉的东西：两种写法归一到同一 canonical，计数才能合到一个项上。
-  { canonical: "CHINA", country_code: "CN", alias: "China", kind: "country", name_i18n: JSON.stringify({ zh: "中国" }) },
-  { canonical: "CHINA", country_code: "CN", alias: "中国", kind: "country", name_i18n: JSON.stringify({ zh: "中国" }) },
+  {
+    canonical: "CHINA",
+    country_code: "CN",
+    alias: "China",
+    kind: "country",
+    name_i18n: JSON.stringify({ zh: "中国" }),
+  },
+  {
+    canonical: "CHINA",
+    country_code: "CN",
+    alias: "中国",
+    kind: "country",
+    name_i18n: JSON.stringify({ zh: "中国" }),
+  },
 ];
 const COUNTRY_ROWS = [
   // 2026-11-18 起服务表按 ISO2 分组（p.country_code AS code），展示层再映射 canonical
@@ -47,26 +63,28 @@ beforeEach(() => {
 });
 
 describe("GET /api/notices/countries", () => {
-  it("每项只出 country + count，SQL 别名 cnt 不带上网", async () => {
+  it("每项出 code + country + count，SQL 别名 cnt 不带上网", async () => {
     const pool = fakePool();
     const data = await getNoticeCountries(pool as never);
 
     expect(data.length).toBeGreaterThan(0);
     for (const item of data) {
-      expect([...Object.keys(item)].sort()).toEqual(["count", "country"]);
+      // 2026-12-05 起加了 code（ISO2）：筛选与 URL 用码，country 只用于展示
+      expect([...Object.keys(item)].sort()).toEqual(["code", "count", "country"]);
+      expect(item.code).toMatch(/^[A-Z]{2}$/);
       expect(typeof item.country).toBe("string");
       expect(typeof item.count).toBe("number");
     }
     expect(JSON.stringify(data)).not.toContain("cnt");
   });
 
-  it("计数按归一后的标准名合并（同一国家的多种写法不会裂成两项各带一份计数）", async () => {
+  it("同一国家码的多行合并为一项（不裂成两项各带一份计数）", async () => {
     const pool = fakePool();
     const data = await getNoticeCountries(pool as never);
     const total = data.reduce((sum, item) => sum + item.count, 0);
-    // 两行输入共 7 条公告；归一到 CHINA 一项（不裂成两项、也不丢）
+    // 两行输入共 7 条公告；按 code 合并成 CN 一项（不裂成两项、也不丢）
     expect(total).toBe(7);
-    expect(data).toEqual([{ country: "CHINA", count: 7 }]);
+    expect(data).toEqual([{ code: "CN", country: "CHINA", count: 7 }]);
   });
 });
 
@@ -94,7 +112,9 @@ describe("GET /api/notices/hot-topics", () => {
   it("热门标签仍盯 backbone 表（口径 SSOT，被人改回旧字典时这里先红）", async () => {
     const pool = fakePool();
     await getHotTopics(pool as never);
-    expect(pool.sqls().some((sql) => sql.includes(HOT_TOP_GROUPS_SQL.trim().slice(0, 40)))).toBe(true);
+    expect(pool.sqls().some((sql) => sql.includes(HOT_TOP_GROUPS_SQL.trim().slice(0, 40)))).toBe(
+      true
+    );
     expect(HOT_TOP_GROUPS_SQL).toContain("commodity_backbone");
   });
 });

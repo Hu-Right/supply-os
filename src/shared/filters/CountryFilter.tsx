@@ -7,7 +7,16 @@ import { useLocale } from "@/core/i18n";
 import { useCountryFilter } from "./useCountryFilter";
 import { CountryDropdown } from "./CountryDropdown";
 
-export interface CountryFilterItem { country: string; count: number; }
+export interface CountryFilterItem {
+  /**
+   * ISO2 码：筛选值与 URL 参数的唯一键（服务端 `/api/notices/countries` 必备字段）。
+   * 2026-12-05 起为必填——国家名不再参与筛选，只用于展示。
+   */
+  code: string;
+  /** canonical 英文标准名，仅供展示与搜索匹配 */
+  country: string;
+  count: number;
+}
 
 export interface CountryFilterProps {
   countries: CountryFilterItem[];
@@ -25,8 +34,11 @@ export interface CountryFilterProps {
 }
 
 export function CountryFilter({
-  countries, value, onChange,
-  locale = "en", placeholder = "All countries",
+  countries,
+  value,
+  onChange,
+  locale = "en",
+  placeholder = "All countries",
   noResultsText,
   className = "",
   id,
@@ -35,11 +47,17 @@ export function CountryFilter({
   const { t } = useLocale();
   const resolvedNoResults: string = noResultsText ?? t("filterNoMatchCountries");
   const {
-    containerRef, inputRef, showDropdown,
+    containerRef,
+    inputRef,
+    showDropdown,
     visible,
     inputValue,
-    handleSelect, handleClear, handleFocus, handleBlur,
-    setQuery, setFocused,
+    handleSelect,
+    handleClear,
+    handleFocus,
+    handleBlur,
+    setQuery,
+    setFocused,
   } = useCountryFilter({ countries, value, onChange, locale, placeholder });
 
   return (
@@ -51,7 +69,10 @@ export function CountryFilter({
           type="text"
           id={id}
           value={inputValue}
-          onChange={(e) => { setQuery(e.target.value); setFocused(true); }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setFocused(true);
+          }}
           onFocus={handleFocus}
           onBlur={handleBlur}
           placeholder={placeholder}
@@ -76,8 +97,12 @@ export function CountryFilter({
 
       {showDropdown && (
         <CountryDropdown
-          visible={visible} placeholder={placeholder} value={value} locale={locale}
-          onSelect={handleSelect} noResultsText={resolvedNoResults}
+          visible={visible}
+          placeholder={placeholder}
+          value={value}
+          locale={locale}
+          onSelect={handleSelect}
+          noResultsText={resolvedNoResults}
         />
       )}
     </div>

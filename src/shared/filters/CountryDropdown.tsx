@@ -17,7 +17,11 @@ export interface CountryDropdownProps {
 }
 
 export function CountryDropdown({
-  visible, placeholder, value, locale, onSelect,
+  visible,
+  placeholder,
+  value,
+  locale,
+  onSelect,
   noResultsText,
 }: CountryDropdownProps) {
   return (
@@ -36,22 +40,26 @@ export function CountryDropdown({
         </li>
         {visible.map((item) => (
           <li
-            key={item.country}
+            key={item.code}
             role="option"
-            aria-selected={value === item.country}
+            aria-selected={value === item.code}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onSelect(item.country)}
+            onClick={() => onSelect(item.code)}
             className={`px-4 py-2.5 text-sm cursor-pointer transition-colors flex items-center justify-between gap-3 ${
-              value === item.country
+              value === item.code
                 ? "bg-teal-50 text-teal-700 font-semibold"
                 : "text-slate-700 hover:bg-teal-50"
             }`}
           >
             <span className="truncate flex items-center gap-2" dir="auto">
               <span>{getCountryDisplayName(item.country, locale)}</span>
-              {locale === "zh" && getCountryEnglishName(item.country) !== getCountryDisplayName(item.country, "zh") && (
-                <span className="text-xs text-slate-400 font-normal">{getCountryEnglishName(item.country)}</span>
-              )}
+              {locale === "zh" &&
+                getCountryEnglishName(item.country) !==
+                  getCountryDisplayName(item.country, "zh") && (
+                  <span className="text-xs text-slate-400 font-normal">
+                    {getCountryEnglishName(item.country)}
+                  </span>
+                )}
             </span>
             <span className="text-xs text-slate-400 shrink-0 tabular-nums">{item.count}</span>
           </li>

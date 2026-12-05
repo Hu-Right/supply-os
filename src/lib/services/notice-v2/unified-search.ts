@@ -14,11 +14,29 @@ import type { UnifiedSearchParams, UnifiedSearchResult } from "../search-orchest
 import type { NoticeCardDto } from "@/types/notice-api";
 import { getClient, initMeilisearch, tryRecover, getIndexName } from "../meilisearch/client";
 import { normalizeNoticeType, type NoticeTypeStdCode } from "@/shared/constants/notice-type";
+import { getCountrySnapshot } from "@/lib/services/notice-search/countries";
+import { countryCodeForName } from "@/lib/services/country/resolve";
+import type { CountryAliasSnapshot } from "@/lib/services/country/alias-store";
+import { guessCountryCode } from "@/shared/constants/countries";
 
 const OLD_TO_NEW: Record<string, number> = {
-  ITB: 1, RESTRICTED: 2, RFQ: 3, RFP: 4, RFI: 5, EOI: 6, PQ: 7, QUAL_SYSTEM: 7,
-  COMPETITIVE: 8, NEGOTIATED: 8, DIALOGUE: 8, DIRECT_CONTRACTING: 9, IC: 9,
-  FRAMEWORK: 10, AUCTION: 11, DESIGN_CONTEST: 12, OTHER: 13,
+  ITB: 1,
+  RESTRICTED: 2,
+  RFQ: 3,
+  RFP: 4,
+  RFI: 5,
+  EOI: 6,
+  PQ: 7,
+  QUAL_SYSTEM: 7,
+  COMPETITIVE: 8,
+  NEGOTIATED: 8,
+  DIALOGUE: 8,
+  DIRECT_CONTRACTING: 9,
+  IC: 9,
+  FRAMEWORK: 10,
+  AUCTION: 11,
+  DESIGN_CONTEST: 12,
+  OTHER: 13,
 };
 
 const CARD_SELECT = `
@@ -57,7 +75,14 @@ function parseAttachments(v: unknown): Array<{ name?: string; url?: string; type
   const arr = Array.isArray(v)
     ? v
     : typeof v === "string" && v.trim()
-      ? (() => { try { const x = JSON.parse(v); return Array.isArray(x) ? x : []; } catch { return []; } })()
+      ? (() => {
+          try {
+            const x = JSON.parse(v);
+            return Array.isArray(x) ? x : [];
+          } catch {
+            return [];
+          }
+        })()
       : [];
   return arr as Array<{ name?: string; url?: string; type?: string }>;
 }
@@ -90,11 +115,48 @@ function mapCardRow(row: RowDataPacket): NoticeCardDto {
   };
 }
 
+/**
+ * 把 `country` 入参解析成 ISO2 码。
+ *
+ * [2026-12-05] 修一个把国家筛成另一个国家的缺陷：原实现直接
+ * `p.country.toUpperCase().slice(0, 2)` 当前两位当国家码，
+ * 于是 `"South Korea"` → **"SO"（索马里）**，比对的却是韩国入口
+ * （线上实测：`?country=South Korea` 返回 42 条索马里公告）；
+ * 而中文名 `"韩国"` 取前两位还是 `"韩国"`，匹配不到任何码 → 0 条。
+ *
+ * 现在按 country_aliases 表归一（'South Korea' / '韩国' / 'KOREA, REPUBLIC OF' → KR）；
+ * 已是两位字母码的直接透传。解析不出来时返回 null——宁可空结果，
+ * 也不能再拿前两个字母去猜一个国家。
+ */
+export function resolveCountryCode(
+  raw: string | null | undefined,
+  snapshot: CountryAliasSnapshot | null = getCountrySnapshot()
+): string | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase();
+
+  // 第一优先：country_aliases 表（业务口径权威，含历史脏别名）。
+  if (snapshot) {
+    const fromTable = countryCodeForName(s, snapshot);
+    if (fromTable) return fromTable.toUpperCase();
+  }
+
+  // 第二优先：静态映射（中文名/英文名/常见写法）。快照未预热时也必须能解析——
+  // 否则接口层会因 getCountrySnapshot() 为空而把所有国家名筛成 0 条。
+  const fromStatic = guessCountryCode(s);
+  return fromStatic ? fromStatic.toUpperCase() : null;
+}
+
 function buildFilter(p: UnifiedSearchParams): string | null {
   const now = Math.floor(Date.now() / 1000);
   const f: string[] = ["lifecycle = 1", `(has_deadline = 0 OR deadline_at >= ${now})`];
 
-  if (p.country) f.push(`country_code = ${JSON.stringify(p.country.toUpperCase().slice(0, 2))}`);
+  if (p.country) {
+    const code = resolveCountryCode(p.country);
+    if (!code) return null;
+    f.push(`country_code = ${JSON.stringify(code)}`);
+  }
   if (p.noticeType) {
     const std = normalizeNoticeType(p.noticeType) as NoticeTypeStdCode;
     const type = OLD_TO_NEW[std];
@@ -108,7 +170,8 @@ function buildFilter(p: UnifiedSearchParams): string | null {
   const to = dateToEpoch(p.deadlineTo, true);
   if (from != null) f.push(`deadline_at >= ${from}`);
   if (to != null) f.push(`deadline_at <= ${to}`);
-  if (p.deadlineWithinDays) f.push(`deadline_at >= ${now} AND deadline_at <= ${now + p.deadlineWithinDays * 86400}`);
+  if (p.deadlineWithinDays)
+    f.push(`deadline_at >= ${now} AND deadline_at <= ${now + p.deadlineWithinDays * 86400}`);
   if (p.commodityPath) f.push(`item_codes = ${JSON.stringify(p.commodityPath)}`);
   if (p.wall) {
     if (p.wall.nodes.length === 0) return null;
@@ -133,12 +196,15 @@ export async function getNoticeCardsByIds(pool: Pool, ids: number[]): Promise<No
        LEFT JOIN platform pl ON pl.id = n.platform_id
       WHERE n.id IN (${ph})
       ORDER BY FIELD(n.id, ${ph})`,
-    [...ids, ...ids],
+    [...ids, ...ids]
   )) as [RowDataPacket[], unknown];
   return rows.map(mapCardRow);
 }
 
-export async function searchUnifiedV2(pool: Pool, p: UnifiedSearchParams): Promise<UnifiedSearchResult> {
+export async function searchUnifiedV2(
+  pool: Pool,
+  p: UnifiedSearchParams
+): Promise<UnifiedSearchResult> {
   const filter = buildFilter(p);
   if (filter === null) {
     return { items: [], total: 0, page: p.page, pageSize: p.pageSize, fallback: "none" };
@@ -172,7 +238,7 @@ export async function searchUnifiedV2(pool: Pool, p: UnifiedSearchParams): Promi
          LEFT JOIN platform pl ON pl.id = n.platform_id
         WHERE n.id IN (${ph})
         ORDER BY FIELD(n.id, ${ph})`,
-      [...ids, ...ids],
+      [...ids, ...ids]
     )) as [RowDataPacket[], unknown];
 
     const items = rows.map(mapCardRow);
@@ -202,23 +268,51 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
   const params: unknown[] = [now];
 
   if (p.country) {
+    const code = resolveCountryCode(p.country);
+    if (!code)
+      return {
+        items: [],
+        total: 0,
+        page: p.page,
+        pageSize: p.pageSize,
+        fallback: "mysql_degraded",
+      };
     where.push("n.country_code = ?");
-    params.push(p.country.toUpperCase().slice(0, 2));
+    params.push(code);
   }
   if (p.noticeType) {
     const std = normalizeNoticeType(p.noticeType) as NoticeTypeStdCode;
     const type = OLD_TO_NEW[std];
-    if (!type) return { items: [], total: 0, page: p.page, pageSize: p.pageSize, fallback: "mysql_degraded" };
+    if (!type)
+      return {
+        items: [],
+        total: 0,
+        page: p.page,
+        pageSize: p.pageSize,
+        fallback: "mysql_degraded",
+      };
     where.push("n.procurement_type = ?");
     params.push(type);
   }
   if (p.featuredOnly) where.push("n.is_opportunity = 1");
-  if (Number.isFinite(p.budgetMin)) { where.push("n.amount_value >= ?"); params.push(p.budgetMin); }
-  if (Number.isFinite(p.budgetMax)) { where.push("n.amount_value <= ?"); params.push(p.budgetMax); }
+  if (Number.isFinite(p.budgetMin)) {
+    where.push("n.amount_value >= ?");
+    params.push(p.budgetMin);
+  }
+  if (Number.isFinite(p.budgetMax)) {
+    where.push("n.amount_value <= ?");
+    params.push(p.budgetMax);
+  }
   const from = dateToEpoch(p.deadlineFrom);
   const to = dateToEpoch(p.deadlineTo, true);
-  if (from != null) { where.push("n.deadline_at >= ?"); params.push(from); }
-  if (to != null) { where.push("n.deadline_at <= ?"); params.push(to); }
+  if (from != null) {
+    where.push("n.deadline_at >= ?");
+    params.push(from);
+  }
+  if (to != null) {
+    where.push("n.deadline_at <= ?");
+    params.push(to);
+  }
   if (p.deadlineWithinDays) {
     where.push("n.deadline_at >= ? AND n.deadline_at <= ?");
     params.push(now, now + p.deadlineWithinDays * 86400);
@@ -229,29 +323,41 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
   }
   if (p.wall) {
     if (p.wall.nodes.length === 0) {
-      return { items: [], total: 0, page: p.page, pageSize: p.pageSize, fallback: "mysql_degraded" };
+      return {
+        items: [],
+        total: 0,
+        page: p.page,
+        pageSize: p.pageSize,
+        fallback: "mysql_degraded",
+      };
     }
-    where.push(`EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code IN (${p.wall.nodes.map(() => "?").join(",")}))`);
+    where.push(
+      `EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code IN (${p.wall.nodes.map(() => "?").join(",")}))`
+    );
     params.push(...p.wall.nodes);
   }
   if (p.q) {
     const like = `%${p.q}%`;
-    where.push("(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.source_notice_id LIKE ? OR n.buyer_reference LIKE ?)");
+    where.push(
+      "(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.source_notice_id LIKE ? OR n.buyer_reference LIKE ?)"
+    );
     params.push(like, like, like, like);
   }
 
   const whereSql = where.join(" AND ");
   const [countRows] = (await pool.query(
     `SELECT COUNT(*) AS total FROM notice n WHERE ${whereSql}`,
-    params,
+    params
   )) as [RowDataPacket[], unknown];
   const total = Number(countRows[0]?.total || 0);
 
   // 「有截止优先」与索引侧 has_deadline:desc 同义：主表用 deadline_at > 0 现算
   const hasDeadline = "(COALESCE(n.deadline_at, 0) > 0)";
   const order =
-    p.sort === "deadline" ? `${hasDeadline} DESC, n.deadline_at ASC`
-      : p.sort === "deadline_farthest" ? `${hasDeadline} DESC, n.deadline_at DESC`
+    p.sort === "deadline"
+      ? `${hasDeadline} DESC, n.deadline_at ASC`
+      : p.sort === "deadline_farthest"
+        ? `${hasDeadline} DESC, n.deadline_at DESC`
         : "n.id DESC";
   const offset = (p.page - 1) * p.pageSize;
   const [rows] = (await pool.query(
@@ -261,7 +367,7 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
       WHERE ${whereSql}
       ORDER BY ${order}
       LIMIT ? OFFSET ?`,
-    [...params, p.pageSize, offset],
+    [...params, p.pageSize, offset]
   )) as [RowDataPacket[], unknown];
 
   return {

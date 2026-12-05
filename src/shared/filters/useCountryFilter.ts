@@ -21,9 +21,7 @@ export interface UseCountryFilterParams {
   placeholder: string;
 }
 
-export function useCountryFilter({
-  countries, value, onChange, locale,
-}: UseCountryFilterParams) {
+export function useCountryFilter({ countries, value, onChange, locale }: UseCountryFilterParams) {
   const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState("");
   const [hasSelected, setHasSelected] = useState(false);
@@ -79,9 +77,12 @@ export function useCountryFilter({
   const visible = filtered.slice(0, MAX_VISIBLE);
   const hasMore = filtered.length > MAX_VISIBLE;
 
-  const selectedCountry = countries.find((c) => c.country === value);
-  const displayCountryName = selectedCountry ? getCountryDisplayName(value, locale) : "";
-  const inputValue = focused ? query : (hasSelected && value ? displayCountryName : "");
+  // 选中值就是 ISO2 码（下拉框传码；国家名只用于展示）
+  const selectedCountry = countries.find((c) => c.code === value);
+  const displayCountryName = selectedCountry
+    ? getCountryDisplayName(selectedCountry.code, locale)
+    : "";
+  const inputValue = focused ? query : hasSelected && value ? displayCountryName : "";
 
   const handleSelect = (country: string) => {
     onChange(country);
@@ -120,10 +121,19 @@ export function useCountryFilter({
   };
 
   return {
-    containerRef, inputRef, showDropdown,
-    visible, hasMore, filteredCount: filtered.length,
-    inputValue, displayCountryName,
-    handleSelect, handleClear, handleFocus, handleBlur,
-    setQuery, setFocused,
+    containerRef,
+    inputRef,
+    showDropdown,
+    visible,
+    hasMore,
+    filteredCount: filtered.length,
+    inputValue,
+    displayCountryName,
+    handleSelect,
+    handleClear,
+    handleFocus,
+    handleBlur,
+    setQuery,
+    setFocused,
   };
 }
