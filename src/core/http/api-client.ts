@@ -10,7 +10,22 @@
 
 import { recordApiMetric } from "@/core/perf";
 import { emitAppEvent } from "@/core/events";
-import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
+import {
+  DEFAULT_TTL,
+  cacheLookup,
+  cacheStore,
+  dropPendingIf,
+  getPending,
+  resolveTtl,
+  setPending,
+} from "./response-cache";
+export {
+  clearApiCache,
+  deleteCachedData,
+  getCachedData,
+  getCachedTimestamp,
+  setCachedData,
+} from "./response-cache";
 import {
   clearAuthTokens,
   getAuthToken,
@@ -28,66 +43,6 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
 // ── JWT Token 管理 ──
 
-const DEFAULT_TTL = CACHE_TTL_STANDARD_MS;
-
-/**
- * 根据网络质量动态调整缓存 TTL
- * @param baseTTL - 基础 TTL（毫秒）
- * @returns 动态调整后的 TTL
- */
-function getDynamicTTL(baseTTL: number): number {
-  if (typeof window === "undefined") return baseTTL;
-  // Network Information API（实验性，Chromium 系浏览器支持）
-  // 使用 unknown + 类型收窄替代 any 强转，符合项目 strict 规范
-  const nav = navigator as unknown as { connection?: { effectiveType?: string } };
-  const conn = nav.connection;
-  if (!conn?.effectiveType) return baseTTL;
-
-  switch (conn.effectiveType) {
-    case "slow-2g":
-    case "2g":
-      return baseTTL * 3; // 弱网延长 3 倍
-    case "3g":
-      return baseTTL * 2; // 中等网络延长 2 倍
-    case "4g":
-    default:
-      return baseTTL; // 良好网络保持原值
-  }
-}
-
-interface CacheEntry<T = unknown> {
-  data: T;
-  timestamp: number;
-}
-
-interface PendingEntry {
-  promise: Promise<unknown>;
-}
-
-const cache = new Map<string, CacheEntry>();
-// 飞行中请求缓存：防止同一端点的并发请求穿透缓存（竞态条件）
-const pendingRequests = new Map<string, PendingEntry>();
-
-// P3 缓存容量保护：超过上限时淘汰最旧条目，防止长时间运行内存膨胀
-const MAX_CACHE_ENTRIES = 200;
-
-function evictCacheIfNeeded(): void {
-  if (cache.size <= MAX_CACHE_ENTRIES) return;
-  // 淘汰最早写入的条目（时间戳相同时回退到 Map 插入顺序）
-  let oldestKey: string | null = null;
-  let oldestTime = Infinity;
-  for (const [key, entry] of cache) {
-    if (entry.timestamp < oldestTime) {
-      oldestTime = entry.timestamp;
-      oldestKey = key;
-    }
-  }
-  // 回退：时间戳全部相同时，淘汰 Map 中第一个条目（即最早插入的）
-  if (!oldestKey) {
-    oldestKey = cache.keys().next().value ?? null;
-  }
-  if (oldestKey) cache.delete(oldestKey);
-}
 
 // ── Token 刷新状态管理 ──
 let isRefreshing = false;
@@ -317,12 +272,12 @@ export async function apiCached<T>(
   force = false,
 ): Promise<T> {
   // P1-4: 根据网络质量动态调整 TTL
-  const dynamicTTL = getDynamicTTL(ttl);
+  const dynamicTTL = resolveTtl(ttl);
 
   // P1-12: force 模式跳过缓存读取
   if (!force) {
-    const cached = cache.get(endpoint);
-    if (cached && Date.now() - cached.timestamp < dynamicTTL) {
+    const cached = cacheLookup<T>(endpoint, dynamicTTL);
+    if (cached) {
       recordApiMetric({
         endpoint,
         method: "GET",
@@ -331,14 +286,14 @@ export async function apiCached<T>(
         status: 200,
         timestamp: Date.now(),
       });
-      return cached.data as T;
+      return cached.data;
     }
   }
 
   // 飞行中请求去重：同一端点已有未完成的请求，复用其 Promise
   // P1-13 安全修复：有 signal 的请求不复用，防止 AbortSignal 泄漏给其他调用方
   // 强制刷新必须发起新请求，不能被旧的飞行中请求阻塞。
-  const pending = pendingRequests.get(endpoint);
+  const pending = getPending(endpoint);
   if (pending && !signal && !force) {
     return pending.promise as Promise<T>;
   }
@@ -346,60 +301,21 @@ export async function apiCached<T>(
   // 发起请求并缓存 Promise，防止并发穿透
   const promise = api<T>(endpoint, { signal }).then((data) => {
     // 共享请求只有仍持有复用记录时才回写，避免晚到的旧响应覆盖强制刷新结果。
-    if (signal || pendingRequests.get(endpoint)?.promise === promise) {
-      evictCacheIfNeeded();
-      cache.set(endpoint, { data, timestamp: Date.now() });
+    if (signal || getPending(endpoint)?.promise === promise) {
+      cacheStore(endpoint, data);
     }
     return data;
   }).finally(() => {
     // 仅清除自己的记录，失败的旧请求和独立 signal 请求不能移除新请求。
-    if (pendingRequests.get(endpoint)?.promise === promise) {
-      pendingRequests.delete(endpoint);
-    }
+    dropPendingIf(endpoint, promise);
   });
   // 只有无 signal 的请求才加入 pending 复用池
   if (!signal) {
-    pendingRequests.set(endpoint, { promise });
+    setPending(endpoint, promise);
   }
   return promise;
 }
 
-// ============ 缓存受控接口 ============
-
-/** 获取缓存数据（不检查 TTL） */
-export function getCachedData<T = unknown>(key: string): T | undefined {
-  return cache.get(key)?.data as T | undefined;
-}
-
-/** 获取缓存时间戳 */
-export function getCachedTimestamp(key: string): number {
-  return cache.get(key)?.timestamp ?? 0;
-}
-
-/** 设置缓存数据 */
-export function setCachedData(key: string, data: unknown): void {
-  evictCacheIfNeeded();
-  cache.set(key, { data, timestamp: Date.now() });
-}
-
-/** 删除缓存数据 */
-export function deleteCachedData(key: string): void {
-  cache.delete(key);
-}
-
-/**
- * 清空缓存
- * @param pattern - 可选，只清空 key 包含此字符串的缓存项
- */
-export function clearApiCache(pattern?: string): void {
-  if (!pattern) {
-    cache.clear();
-    return;
-  }
-  for (const key of cache.keys()) {
-    if (key.includes(pattern)) cache.delete(key);
-  }
-}
 
 /**
  * 统一文件下载通道：带鉴权拉取 Blob 后触发浏览器保存。
