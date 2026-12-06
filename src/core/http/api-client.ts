@@ -11,112 +11,22 @@
 import { recordApiMetric } from "@/core/perf";
 import { emitAppEvent } from "@/core/events";
 import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
+import {
+  clearAuthTokens,
+  getAuthToken,
+  getRefreshToken,
+  REFRESH_TOKEN_KEY,
+  updateAuthToken,
+} from "./auth-token-storage";
+import { ApiError, AUTH_NO_REFRESH_RE, toApiError } from "./api-error";
+export * from "./auth-token-storage";
+export * from "./api-error";
 
 // Next.js 项目使用 NEXT_PUBLIC_ 前缀注入客户端环境变量（审查 F52：
 // 原 import.meta.env.VITE_API_BASE_URL 是 Vite 遗留，恒为空串，碰巧同源可用）
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
 // ── JWT Token 管理 ──
-// B2【P1】安全加固：Access Token 仍存 localStorage（短生命 2h，XSS 窗口有限），
-// Refresh Token 优先 HttpOnly Cookie（服务端设置，JS 不可读，XSS 无法窃取）；
-// 同时降级存储到 localStorage（cookie 未设置时的兜底，refresh 端点双读）。
-const AUTH_TOKEN_KEY = "supply_os_auth_token";
-const REFRESH_TOKEN_KEY = "supply_os_refresh_token";
-
-/** 获取当前 Access Token */
-export function getAuthToken(): string | null {
-  return window.localStorage.getItem(AUTH_TOKEN_KEY);
-}
-
-/** 存储 Access Token + Refresh Token（Refresh Token 同时写入 HttpOnly Cookie + localStorage 降级） */
-export function setAuthTokens(token: string, refreshToken?: string): void {
-  // P2 容错：localStorage 满或隐私模式下可能抛异常
-  try {
-    window.localStorage.setItem(AUTH_TOKEN_KEY, token);
-    if (refreshToken) window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  } catch (e) {
-    console.warn("[http] localStorage 写入 Token 失败:", (e as Error).message);
-  }
-}
-
-/** 清除 Access Token + Refresh Token（Refresh Token Cookie 由服务端登出接口自动清除） */
-export function clearAuthTokens(): void {
-  window.localStorage.removeItem(AUTH_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
-}
-
-/** 更新 Access Token（刷新后调用） */
-export function updateAuthToken(token: string): void {
-  window.localStorage.setItem(AUTH_TOKEN_KEY, token);
-}
-
-/** 获取降级存储的 Refresh Token（cookie 未设置时的兜底） */
-export function getRefreshToken(): string | null {
-  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
-}
-
-// ── 跨标签页 Token 同步 ──
-// 当其他标签页刷新 Token 并写入 localStorage 时，本标签页即时感知。
-// 配合服务端非严格轮换（refresh 路由不删除旧 token），彻底消除多标签页互踢。
-//
-// 反向同步（2026-11-29 线上事故）：其他标签页**删除**凭据（refresh 失败/主动登出）
-// 时本标签页必须同步清态。旧实现只处理 newValue 有值的情况，于是多开标签页时
-// 一边已掉线、另一边仍显示「昵称 · 等级」并继续轮询，每个受保护接口各 401 一遍，
-// 且浏览器端永远无法自愈。localStorage 同源共享，这里只需广播让 AuthContext 清内存态。
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== AUTH_TOKEN_KEY) return;
-    if (e.newValue) {
-      // localStorage 已由其他标签页更新，getAuthToken() 下次读取即返回新值
-      // 此处无需额外操作，仅记录日志便于调试
-      console.debug("[http] Access Token 已由其他标签页更新");
-      return;
-    }
-    console.warn("[http] 凭据已由其他标签页清除，本页同步登出");
-    emitAppEvent("supply-os:unauthorized", { endpoint: "storage" });
-  });
-}
-
-/**
- * API 错误类
- * API Error Class
- * code/detail：后端统一 envelope 的业务错误码与附加字段（如 required_rank/feature），
- * 供上层区分“档位不足 vs 未解锁”等同类 HTTP 403 的不同语义（V2 权益门控）。
- */
-export class ApiError extends Error {
-  /** 稳定字符串错误标识（ADR-0021 error.type；snake_case 主键） */
-  public type?: string;
-  /** 错误语义分类（error.kind，11 枚举） */
-  public kind?: string;
-  constructor(
-    public status: number,
-    message: string,
-    public code?: number,
-    public detail?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-/** 认证端点豁免清单（ADR-0021 §2.1）：这些端点的 401 是「凭据错误」业务语义，
- *  不触发 Token 刷新/全局登出（否则登录失败会被误当成会话过期清空凭据）。 */
-const AUTH_NO_REFRESH_RE = /\/api\/auth\/(?:login|register|reset-password|forgot-password)(?:\?|\/|$)/;
-
-/** 服务端错误 envelope（ADR-0021）→ ApiError：detail 取容器，type/kind 从 error 容器提取 */
-function toApiError(status: number, body: Record<string, unknown> | undefined, fallbackMsg?: string): ApiError {
-  const b = body ?? {};
-  const errContainer = b.error as { type?: string; kind?: string } | undefined;
-  const e = new ApiError(
-    status,
-    (b.message as string) || fallbackMsg || `Request failed: ${status}`,
-    b.code as number | undefined,
-    (b.detail as Record<string, unknown>) ?? {},
-  );
-  if (errContainer?.type) e.type = errContainer.type;
-  if (errContainer?.kind) e.kind = errContainer.kind;
-  return e;
-}
 
 const DEFAULT_TTL = CACHE_TTL_STANDARD_MS;
 
