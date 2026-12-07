@@ -108,7 +108,7 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     amount_currency: budgetPublic ? row.budget_currency : null,
     lifecycle: 1,
     visibility: 1,
-    entry_source: 1,
+    entry_source: 2,
     first_fetched_at: publishedAtSec,
     last_fetched_at: publishedAtSec,
   };
