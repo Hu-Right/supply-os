@@ -282,6 +282,8 @@
   "homeStatSourcesSub": "الدول التي لديها إعلانات نشطة",
   "homeStatSuppliers": "ملفات الشركات",
   "homeStatSuppliersSub": "تشمل غير الموثقة",
+  "homeStatsAsOf": "البيانات حتى {date}",
+  "homeStatsBasis": "الأساس: إعلانات نشطة (غير منتهية)؛ تُحتسب الدول حسب البلد الأساسي لكل إعلان",
   "homeHotTitle": "فرص اليوم الرائجة",
   "homeMore": "المزيد",
   "homeLoadFailed": "تعذّر التحميل، يرجى التحديث والمحاولة لاحقًا",

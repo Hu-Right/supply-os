@@ -27,6 +27,11 @@ export interface HomeStatsData {
   supplierTotal: number;
   /** 国家商机明细（供 WorldMapChart 使用，避免重复请求） */
   countries: Array<{ country: string; count: number }>;
+  /**
+   * 这组数字的取值时间（ISO 8601，来自服务端快照）。
+   * 只有服务端直出初值才有；客户端自行取数时为 undefined（不冒充"截至刚刚"）。
+   */
+  asOfISO?: string;
 }
 
 const INITIAL_STATS: HomeStatsData = {
@@ -70,14 +75,17 @@ export function useHomeStats(initial?: Partial<HomeStatsData>): HomeStatsData & 
 
         if (!mountedRef.current) return;
 
-        setStats({
+        // 保留服务端快照的 asOfISO：客户端刷新只更新数字，不改写"数据截至"时间
+        // （API 侧本身有 10 分钟缓存，写成当前时间会把缓存数据说成刚刚取数）。
+        setStats((prev) => ({
+          ...prev,
           noticeActive: noticeData.active,
           noticeTodayNew: noticeData.todayNew ?? 0,
           countryCount: noticeData.countryCount ?? countries.length,
           certifiedSupplierCount: supplierStats.searchable ?? 0,
           supplierTotal: supplierStats.total ?? 0,
           countries,
-        });
+        }));
         setResolved(true);
       } catch {
         // 静默失败：首页统计非关键路径，保持上一次的值

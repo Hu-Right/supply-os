@@ -17,6 +17,7 @@ import { getPool } from "@/lib/db/pool";
 import {
   getHomeSnapshot,
   getHomeContentSnapshot,
+  readPersistedHomeSnapshot,
   type HomeContentSnapshot,
 } from "@/lib/services/home-snapshot";
 import { buildCountryNameMaps } from "@/lib/services/country/alias-store";
@@ -59,13 +60,21 @@ function withSnapshotTimeout<T>(p: Promise<T>, label: string): Promise<T | undef
   ]);
 }
 
-/** 服务端直出首页快照；任何失败（含 build 期无库/挂起）降级为 undefined，不阻断渲染 */
+/** 服务端直出首页快照；超时/失败时回退最近一份落盘快照，实在没有才降级为客户端取数 */
 async function loadInitialHome(): Promise<HomeStatsData | undefined> {
   try {
-    return await withSnapshotTimeout(getHomeSnapshot(getPool()), "home");
+    const fresh = await withSnapshotTimeout(getHomeSnapshot(getPool()), "home");
+    if (fresh) return fresh;
+    // 15s 超时：本次查询仍在后台跑，但首屏不能空着——用上一次成功的落盘快照顶上。
+    const fallback = await readPersistedHomeSnapshot();
+    if (fallback) {
+      console.warn(`[home] 快照超时，改用落盘快照直出（asOf=${fallback.asOfISO}）`);
+    }
+    return fallback ?? undefined;
   } catch (err) {
-    console.warn("[home] 服务端快照不可用，降级为客户端取数:", (err as Error).message);
-    return undefined;
+    console.warn("[home] 服务端快照不可用，尝试落盘快照:", (err as Error).message);
+    const fallback = await readPersistedHomeSnapshot();
+    return fallback ?? undefined;
   }
 }
 

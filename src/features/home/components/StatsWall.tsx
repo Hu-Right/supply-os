@@ -6,7 +6,7 @@
  * @description 消费 useHomeStats 统一数据源，纯展示组件，
  *              每个指标带数字跳动动画；支持服务端直出初值（首帧即真实数字）。
  */
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { Search, Globe, TrendingUp, ShieldCheck } from "lucide-react";
 import { useLocale } from "@/core/i18n";
 import { useCountUp } from "@/shared/hooks/useCountUp";
@@ -18,12 +18,22 @@ function StatCard({ label, value, icon: Icon, color, resolved }: {
   label: string; value: number; icon: typeof Globe; color: string; resolved: boolean;
 }) {
   const animatedValue = useCountUp(value);
+  /**
+   * 首帧露出控制：SSR HTML 里必须是真实数字（爬虫不执行 JS），
+   * 但浏览器在有 JS 时先用 data-countup="pending" 隐藏，等水合归零后再露出 0，
+   * 避免「先看到终值、再跳回 0」的闪跳；无 JS 时没有 html.js 类，数字正常可见。
+   */
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    setRevealed(true);
+  }, []);
+
   return (
     <div className="text-center group">
       <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 mb-2 group-hover:bg-slate-200 transition-colors">
         <Icon className={`w-5 h-5 ${color}`} />
       </div>
-      <p className="text-2xl md:text-3xl font-extrabold text-slate-900">
+      <p data-countup={revealed ? "ready" : "pending"} className="text-2xl md:text-3xl font-extrabold text-slate-900">
         {resolved ? formatPlainNumber(animatedValue) : "—"}
       </p>
       <p className="text-xs font-bold text-slate-700 mt-1">{label}</p>

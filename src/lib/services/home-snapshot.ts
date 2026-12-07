@@ -9,9 +9,15 @@
  *              供 app/(public)/page.tsx 在 ISR 渲染期注入 initialHome，
  *              让静态 HTML 直接带真实数字（客户端 useHomeStats 随后照常
  *              后台刷新，接管 10 分钟轮询）。
- *              任何一路失败整体抛出，由页面调用方降级为「不带初值」。
+ *
+ *              取数失败不再直接抛给页面：优先回退「上一份成功快照」（内存未过期/已过期均可），
+ *              再回退落盘快照 `runtime/seo/home-snapshot.json`。服务端直出必须始终带数字 +
+ *              数据时间戳——否则 DB 一慢，AI 爬虫看到的首页就是「—」，与报告批评的
+ *              "首页输出 0" 是同一类事故（2026-12-07 实测生产 standalone 出现过 15s 超时降级）。
  */
 import "server-only";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { Pool } from "mysql2/promise";
 import { getContext } from "@/lib/db/context";
 import { getHomeNoticeStats, getNoticeDailyNew, getNoticeCountries } from "./notice-search";
@@ -32,6 +38,11 @@ export interface HomeSnapshot {
   /** 库内供应商总数（全部审核状态，数字墙第四张卡） */
   supplierTotal: number;
   countries: Array<{ country: string; count: number }>;
+  /**
+   * 本份数字的取值时间（ISO 8601）。数字墙据此展示「数据截至」，
+   * 也是回退落盘快照时判断"旧到什么程度"的唯一依据——不允许省略。
+   */
+  asOfISO: string;
 }
 
 /**
@@ -43,6 +54,7 @@ export interface HomeSnapshot {
  * - certifiedSupplierCount：已审通过的目录口径（countApproved，AboutSection「认证供应商」）
  * - supplierTotal：supplier 全表口径（countAll，数字墙「供应商总数」）
  *   两者与 /api/suppliers/stats 的 searchable / total 同源，避免首帧与刷新后跳变
+ * - asOfISO：本份快照的成功取数时间，供「数据截至」与回退判断
  */
 /** 首页快照进程缓存：ISR 每 60s 触发一次，但数字墙不应每次都等 5s 的 COUNT。 */
 let homeSnapshotCache: { data: HomeSnapshot; expires: number } | null = null;
@@ -52,37 +64,122 @@ export function clearHomeSnapshotCache(): void {
   homeSnapshotCache = null;
 }
 
+/** 落盘快照路径：与 sitemap 快照同用 runtime/seo（部署持久目录）；测试可用 HOME_SNAPSHOT_FILE 覆盖 */
+function homeSnapshotFile(): string {
+  return (
+    process.env.HOME_SNAPSHOT_FILE ||
+    path.join(process.cwd(), "runtime", "seo", "home-snapshot.json")
+  );
+}
+
+/** 只接受结构完整的快照：缺 asOfISO 或数字字段的老文件一律当损坏，不拿「没有时间的数字」充数 */
+function parseHomeSnapshot(raw: unknown): HomeSnapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as Partial<HomeSnapshot>;
+  if (typeof v.asOfISO !== "string" || !Number.isFinite(new Date(v.asOfISO).getTime())) return null;
+  const numbers = ["noticeActive", "noticeTodayNew", "countryCount", "certifiedSupplierCount", "supplierTotal"] as const;
+  for (const key of numbers) {
+    if (!Number.isFinite(Number(v[key]))) return null;
+  }
+  const countries = Array.isArray(v.countries)
+    ? v.countries
+        .filter(
+          (c): c is { country: string; count: number } =>
+            !!c && typeof c.country === "string" && Number.isFinite(Number(c.count))
+        )
+        .map((c) => ({ country: c.country, count: Number(c.count) }))
+    : [];
+  return {
+    noticeActive: Number(v.noticeActive),
+    noticeTodayNew: Number(v.noticeTodayNew),
+    countryCount: Number(v.countryCount),
+    certifiedSupplierCount: Number(v.certifiedSupplierCount),
+    supplierTotal: Number(v.supplierTotal),
+    countries,
+    asOfISO: v.asOfISO,
+  };
+}
+
+/** 读上一份落盘快照；不存在/损坏返回 null（调用方继续抛原错误） */
+export async function readPersistedHomeSnapshot(): Promise<HomeSnapshot | null> {
+  try {
+    const raw = await readFile(homeSnapshotFile(), "utf8");
+    return parseHomeSnapshot(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** 成功取数后落盘（原子替换）；任何 IO 失败只 warn，不影响本次直出 */
+async function persistHomeSnapshot(snapshot: HomeSnapshot): Promise<void> {
+  const file = homeSnapshotFile();
+  try {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(snapshot), "utf8");
+    await rename(tmp, file);
+  } catch (err) {
+    console.warn("[home-snapshot] 快照落盘失败（不影响本次直出）:", (err as Error).message);
+  }
+}
+
 export async function getHomeSnapshot(pool: Pool): Promise<HomeSnapshot> {
   if (homeSnapshotCache && homeSnapshotCache.expires > Date.now()) {
     return homeSnapshotCache.data;
   }
-  // 国家列表只服务世界地图；不参与数字墙，单独兜底，慢查询不能拖垮整块快照。
-  const countriesPromise = getNoticeCountries(pool).catch(() => [] as Array<{ country: string; count: number }>);
-  const [stats, daily] = await Promise.all([
-    getHomeNoticeStats(pool),
-    getNoticeDailyNew(pool),
-  ]);
-  const repo = getContext().supplier.directoryRepo;
-  const [supplierTotal, certifiedSupplierCount] = await Promise.all([
-    repo.countAll(),
-    repo.countApproved(),
-  ]);
-  const countries = await Promise.race([
-    countriesPromise,
-    new Promise<Array<{ country: string; count: number }>>((resolve) =>
-      setTimeout(() => resolve([]), 2_000),
-    ),
-  ]);
-  const snapshot: HomeSnapshot = {
-    noticeActive: stats.active,
-    noticeTodayNew: daily.todayNew,
-    countryCount: stats.countryCount,
-    certifiedSupplierCount,
-    supplierTotal,
-    countries,
-  };
-  homeSnapshotCache = { data: snapshot, expires: Date.now() + 5 * 60_000 };
-  return snapshot;
+  try {
+    // 国家列表只服务世界地图；不参与数字墙，单独兜底，慢查询不能拖垮整块快照。
+    const countriesPromise = getNoticeCountries(pool).catch(() => [] as Array<{ country: string; count: number }>);
+    const [stats, daily] = await Promise.all([
+      getHomeNoticeStats(pool),
+      getNoticeDailyNew(pool),
+    ]);
+    const repo = getContext().supplier.directoryRepo;
+    const [supplierTotal, certifiedSupplierCount] = await Promise.all([
+      repo.countAll(),
+      repo.countApproved(),
+    ]);
+    const countries = await Promise.race([
+      countriesPromise,
+      new Promise<Array<{ country: string; count: number }>>((resolve) =>
+        setTimeout(() => resolve([]), 2_000),
+      ),
+    ]);
+    const snapshot: HomeSnapshot = {
+      noticeActive: stats.active,
+      noticeTodayNew: daily.todayNew,
+      countryCount: stats.countryCount,
+      certifiedSupplierCount,
+      supplierTotal,
+      countries,
+      asOfISO: new Date().toISOString(),
+    };
+    homeSnapshotCache = { data: snapshot, expires: Date.now() + 5 * 60_000 };
+    await persistHomeSnapshot(snapshot);
+    return snapshot;
+  } catch (err) {
+    // 失败路径也必须有数字：先回退上一份内存快照（过期也用），再回退落盘快照。
+    const stale = homeSnapshotCache?.data;
+    if (stale) {
+      console.warn(
+        "[home-snapshot] 取数失败，回退上一份内存快照（asOf=" + stale.asOfISO + "）:",
+        (err as Error).message
+      );
+      // 60s 内不再重试，避免库故障期间每个请求都去打一遍慢查询
+      homeSnapshotCache = { data: stale, expires: Date.now() + 60_000 };
+      return stale;
+    }
+    const persisted = await readPersistedHomeSnapshot();
+    if (persisted) {
+      console.warn(
+        "[home-snapshot] 取数失败，回退落盘快照（asOf=" + persisted.asOfISO + "）:",
+        (err as Error).message
+      );
+      homeSnapshotCache = { data: persisted, expires: Date.now() + 60_000 };
+      return persisted;
+    }
+    throw err;
+  }
 }
 
 // ── 首页三栏内容快照 ──

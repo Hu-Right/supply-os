@@ -282,6 +282,8 @@
   "homeStatSourcesSub": "Countries with active notices",
   "homeStatSuppliers": "Company profiles",
   "homeStatSuppliersSub": "Includes unverified",
+  "homeStatsAsOf": "Data as of {date}",
+  "homeStatsBasis": "Basis: active (non-expired) notices; countries counted by each notice's primary country",
   "homeHotTitle": "Trending opportunities today",
   "homeMore": "More",
   "homeLoadFailed": "Failed to load, please refresh and retry",

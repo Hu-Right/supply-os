@@ -282,6 +282,8 @@
   "homeStatSourcesSub": "Países con avisos activos",
   "homeStatSuppliers": "Perfiles de empresas",
   "homeStatSuppliersSub": "Incluye no verificadas",
+  "homeStatsAsOf": "Datos al {date}",
+  "homeStatsBasis": "Base: anuncios activos (no vencidos); países contados por el país principal de cada anuncio",
   "homeHotTitle": "Oportunidades destacadas de hoy",
   "homeMore": "Más",
   "homeLoadFailed": "Error al cargar; actualice e inténtelo de nuevo",

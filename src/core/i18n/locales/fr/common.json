@@ -282,6 +282,8 @@
   "homeStatSourcesSub": "Pays avec avis actifs",
   "homeStatSuppliers": "Fiches entreprises",
   "homeStatSuppliersSub": "Inclut les non vérifiées",
+  "homeStatsAsOf": "Données au {date}",
+  "homeStatsBasis": "Base : annonces actives (non expirées) ; pays comptés selon le pays principal de chaque annonce",
   "homeHotTitle": "Opportunités du jour",
   "homeMore": "Plus",
   "homeLoadFailed": "Échec du chargement, veuillez rafraîchir",
