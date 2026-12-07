@@ -16,7 +16,6 @@ import type { NoticeAttachment, NoticeDetailItem, NoticeItem } from "../../types
 import { downloadNoticeReport } from "../../api";
 import { LockedFeatureCard } from "./LockedFeatureCard";
 import { ReportUnavailableBanner } from "../ReportUnavailableBanner";
-import { FeasibilityReportPanel } from "./FeasibilityReportPanel";
 import { ReportPreviewPanel } from "../ReportPreviewPanel";
 
 interface FilesTabProps {
@@ -31,7 +30,7 @@ interface FilesTabProps {
   userId?: number | null;
   /** 解锁回调（报告预览面板用） */
   onAccess?: (notice: NoticeItem) => void;
-  /** 服务端下发的权益门控（报告 = bid_feasibility_report，企业/人工档才可看） */
+  /** 服务端下发的权益门控（中文拆解报告 = bid_feasibility_report，企业/人工档才可看） */
   gates?: Record<string, GateState> | undefined;
 }
 
@@ -172,9 +171,6 @@ export function FilesTab({ notice, coreAccessible, filesAccessible, isVip, userI
           {externalLinks.length > 0 && t("detail_linkCount", { count: externalLinks.length })}
         </span>
       </div>
-
-      {/* ⓪ 投标可行性报告（企业/人工档；规则判定 + 证据） */}
-      {notice.noticePk != null && <FeasibilityReportPanel noticePk={notice.noticePk} enabled={reportEntitled} />}
 
       {/* ① 中文版订单拆解报告 */}
       <div className="rounded-2xl border border-teal-100 bg-white p-4 space-y-2">

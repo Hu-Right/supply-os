@@ -17,7 +17,7 @@
 import type { Pool, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import type { Migration } from "./runner";
 
-/** 与 services/feasibility-report/inputs.ts 的 splitCertificationTokens 同一分隔符口径 */
+/** 证书 token 分隔符口径（与能力档案/证书字典一致） */
 const SEPARATORS = /[,，、/|;；\n\r]+/;
 /** 明显不是证书的占位词：迁移时丢弃，避免把「无 / - / 暂无」写成能力项 */
 const JUNK = new Set(["-", "—", "无", "暂无", "没有", "其他", "其它", "n/a", "na", "none", "null"]);

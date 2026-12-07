@@ -116,7 +116,6 @@
   "errTrainingDesc": "حدث خطأ أثناء تحميل دورات التدريب. أعد المحاولة لاحقاً.",
   "errTrainingTitle": "تعذّر تحميل صفحة الدورة",
   "notFoundTitle": "الصفحة غير موجودة",
-  "noticeUiFeasibilityCompleteness": "اكتمال البيانات: {required} متطلبًا / {caps} قدرة",
   "noticeUiGridView": "عرض الشبكة",
   "noticeUiListView": "عرض القائمة",
   "noticeUiRecentViews": "أحدث المشاهدات",

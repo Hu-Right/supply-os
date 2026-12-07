@@ -30,7 +30,7 @@ const baseNotice = {
   breakdownFileCount: 2,
 } as unknown as NoticeDetailItem;
 
-/** 企业/人工档：拥有投标可行性报告权益 */
+/** 企业/人工档：拥有中文拆解报告权益 */
 const enterpriseGates: Record<string, GateState> = { bid_feasibility_report: "included" };
 /** 个人/免费档：无报告权益 */
 const personalGates: Record<string, GateState> = { bid_feasibility_report: "upgrade" };

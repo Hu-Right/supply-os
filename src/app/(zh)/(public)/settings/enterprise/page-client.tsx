@@ -231,7 +231,7 @@ export default function EnterpriseSettingsClient() {
         />
       )}
 
-      {/* 企业能力档案 + 证据资料（投标可行性报告的数据来源） */}
+      {/* 企业能力档案 + 证据资料（中文拆解报告/能力评分的数据来源） */}
       <EnterpriseCapabilitySection enabled={enterprise.bound} />
 
       {/* 换绑二次确认：撤回后旧申请作废（不删企业资料），可重新为另一家提交 */}

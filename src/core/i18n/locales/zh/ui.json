@@ -116,7 +116,6 @@
   "errTrainingDesc": "培训课程数据加载时出现错误，请稍后重试。",
   "errTrainingTitle": "课程页面加载失败",
   "notFoundTitle": "页面不存在",
-  "noticeUiFeasibilityCompleteness": "数据完整度：{required} 项要求 / {caps} 项能力",
   "noticeUiGridView": "网格视图",
   "noticeUiListView": "列表视图",
   "noticeUiRecentViews": "最近查看",

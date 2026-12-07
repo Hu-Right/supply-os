@@ -116,7 +116,6 @@
   "errTrainingDesc": "Ocorreu um erro ao carregar os cursos de treinamento. Tente novamente mais tarde.",
   "errTrainingTitle": "Falha ao carregar a página do curso",
   "notFoundTitle": "Página não encontrada",
-  "noticeUiFeasibilityCompleteness": "Integridade dos dados: {required} requisitos / {caps} capacidades",
   "noticeUiGridView": "Visão em grade",
   "noticeUiListView": "Visão em lista",
   "noticeUiRecentViews": "Vistos recentemente",

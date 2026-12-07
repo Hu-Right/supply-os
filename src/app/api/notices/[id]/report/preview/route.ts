@@ -91,7 +91,7 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
     const sections = buildBidReportPreviewText(row, lang);
     const totalReportChars = estimateFullReportCharCount(row);
 
-    // 投标可行性报告属企业级工具（2026-10-29）：企业/人工档可预览；个人档引导升级企业版
+    // 中文拆解报告属企业级工具（2026-10-29）：企业/人工档可预览；个人档引导升级企业版
     if (!(await ctx.benefitSystemRepo.isEntitled(userId, BID_FEASIBILITY_REPORT_BENEFIT))) {
       routeError(403, EC_ACCESS_FORBIDDEN, "中文拆解报告为企业版权益", { feature: BID_FEASIBILITY_REPORT_BENEFIT });
     }

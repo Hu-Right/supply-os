@@ -116,7 +116,6 @@
   "errTrainingDesc": "Une erreur est survenue lors du chargement des formations. Veuillez réessayer plus tard.",
   "errTrainingTitle": "Échec du chargement de la page de formation",
   "notFoundTitle": "Page introuvable",
-  "noticeUiFeasibilityCompleteness": "Complétude des données : {required} exigences / {caps} capacités",
   "noticeUiGridView": "Vue grille",
   "noticeUiListView": "Vue liste",
   "noticeUiRecentViews": "Consultés récemment",

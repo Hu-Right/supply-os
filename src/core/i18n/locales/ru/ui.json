@@ -116,7 +116,6 @@
   "errTrainingDesc": "Ошибка при загрузке данных учебных курсов. Попробуйте позже.",
   "errTrainingTitle": "Не удалось загрузить страницу курсов",
   "notFoundTitle": "Страница не найдена",
-  "noticeUiFeasibilityCompleteness": "Полнота данных: {required} требований / {caps} компетенций",
   "noticeUiGridView": "Сетка",
   "noticeUiListView": "Список",
   "noticeUiRecentViews": "Недавно просмотренные",

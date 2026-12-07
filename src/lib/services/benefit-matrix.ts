@@ -61,9 +61,9 @@ export { QUALIFICATION_ACCESS_BENEFIT } from "@/shared/constants/membership";
 export { ORIGINAL_FILE_ACCESS_BENEFIT } from "@/shared/constants/membership";
 
 /**
- * 投标可行性报告权益码（bool，2026-10-29）：中文版订单拆解报告/可行性报告的下载与预览门控。
- * 矩阵取值：企业档/人工档=1，个人档=0（与定价页「投标可行性报告 个人 ✗」一致）；
- * 报告属企业级工具，不再借用 notice_translation（译文全档可见）做门控。
+ * 中文版订单拆解报告权益码（bool，2026-10-29）：报告预览/下载的门控。
+ * 原用于投标可行性报告，该功能已于 2026-12-07 全面下线；权益码保留给中文拆解报告，
+ * 不再新增可行性报告相关读取方。
  */
 export const BID_FEASIBILITY_REPORT_BENEFIT = "bid_feasibility_report";
 

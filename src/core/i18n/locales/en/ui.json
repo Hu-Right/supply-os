@@ -116,7 +116,6 @@
   "errTrainingDesc": "An error occurred while loading training courses. Please try again later.",
   "errTrainingTitle": "Course page failed to load",
   "notFoundTitle": "Page not found",
-  "noticeUiFeasibilityCompleteness": "Data completeness: {required} requirements / {caps} capabilities",
   "noticeUiGridView": "Grid view",
   "noticeUiListView": "List view",
   "noticeUiRecentViews": "Recently viewed",
