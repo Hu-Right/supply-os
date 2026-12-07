@@ -94,8 +94,6 @@ export function useSearchActions(options: SearchActionsOptions): SearchActions {
     // 以下两项都不在表单里，从 URL 事实源直接携带，否则重新搜索会静默丢筛选：
     // 五级下拉的品目路径（传 L1 码即大类筛选）
     if (query.activeCommodity) next.commodity = query.activeCommodity;
-    if (query.activeBudgetMin) next.budget_min = query.activeBudgetMin;
-    if (query.activeBudgetMax) next.budget_max = query.activeBudgetMax;
     // 匹配模式：仅显式选 any（任一命中）时写入 URL，默认 all 不写（保持 URL 简洁）
     if (matchMode === "any") next.match_mode = "any";
     const sortValue = sortOverride ?? query.activeSort;

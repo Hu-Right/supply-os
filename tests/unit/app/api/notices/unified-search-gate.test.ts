@@ -183,7 +183,7 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
     mocks.extractUserKey.mockResolvedValue({ userId: 7, authViaJwt: true });
     mocks.searchUnified.mockResolvedValue({ items: [], total: 42, pageSize: 10 });
 
-    await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar&country=CN&budget_min=5000&match_mode=any&page=2"));
+    await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar&country=CN&match_mode=any&page=2"));
 
     expect(mocks.logSearch).toHaveBeenCalledTimes(1);
     const entry = mocks.logSearch.mock.calls[0][0] as {
@@ -196,11 +196,26 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
     expect(JSON.parse(entry.filters)).toMatchObject({
       mode: "default",
       page: 2,
-      budget_min: 5000,
       match_mode: "any",
       sort: "latest",
     });
     expect(entry.resultCnt).toBe(42);
+  });
+
+  it("预算参数已下线：不再透传 service、不落日志（避免跨币种误筛）", async () => {
+    mocks.extractUserKey.mockResolvedValue({ userId: 7, authViaJwt: true });
+    mocks.searchUnified.mockResolvedValue({ items: [], total: 1, pageSize: 10 });
+
+    await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar&budget_min=5000&budget_max=10000&page=1"));
+
+    const passed = mocks.searchUnified.mock.calls[0][1] as Record<string, unknown>;
+    expect(passed).not.toHaveProperty("budgetMin");
+    expect(passed).not.toHaveProperty("budgetMax");
+
+    const entry = mocks.logSearch.mock.calls[0][0] as { filters: string };
+    const filters = JSON.parse(entry.filters) as Record<string, unknown>;
+    expect(filters).not.toHaveProperty("budget_min");
+    expect(filters).not.toHaveProperty("budget_max");
   });
 
   it("搜索日志：匿名检索落库但 q 置空（仅访客哈希），推荐模式不落库", async () => {

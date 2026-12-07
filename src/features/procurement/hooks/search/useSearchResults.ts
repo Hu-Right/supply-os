@@ -58,7 +58,7 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
    * （`loadProcurementInitial(country)`）。此前只要 `initial` 存在就跳过首次取数，
    * 于是 `/procurement?q=xxx`（首页热词、Hero 搜索都是这个入口）会停在服务端直出的
    * 全球最新列表上——搜索框里词是有的、结果是没筛的。现在只有「URL 确实没有超出
-   * 直出范围的条件」才跳过；带 q / 关键词 / 截止 / 类型 / 预算 / 品目 / 非默认排序
+   * 直出范围的条件」才跳过；带 q / 关键词 / 截止 / 类型 / 品目 / 非默认排序
    * 或非首页时，一律照常发请求。
    */
   const initialCoversUrl =
@@ -68,8 +68,6 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
     !query.activeWindow &&
     !query.activeNoticeType &&
     !query.activeFeatured &&
-    !query.activeBudgetMin &&
-    !query.activeBudgetMax &&
     !query.activeCommodity &&
     query.activeSort === "latest" &&
     page === 1;
@@ -150,8 +148,6 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
         deadlineWithinDays: query.activeWindow ? Number(query.activeWindow) : undefined,
         noticeType: query.activeNoticeType || undefined,
         featured: query.activeFeatured || undefined,
-        budgetMin: query.activeBudgetMin ? Number(query.activeBudgetMin) : undefined,
-        budgetMax: query.activeBudgetMax ? Number(query.activeBudgetMax) : undefined,
         sort: query.activeSort,
         locale,
         matchMode: query.activeMatchMode,
@@ -216,8 +212,6 @@ export function useSearchResults(options: SearchResultsOptions): SearchResults {
       deadlineWithinDays: query.activeWindow ? Number(query.activeWindow) : undefined,
       noticeType: query.activeNoticeType || undefined,
       featured: query.activeFeatured || undefined,
-      budgetMin: query.activeBudgetMin ? Number(query.activeBudgetMin) : undefined,
-      budgetMax: query.activeBudgetMax ? Number(query.activeBudgetMax) : undefined,
       sort: query.activeSort,
       locale,
       matchMode: query.activeMatchMode,

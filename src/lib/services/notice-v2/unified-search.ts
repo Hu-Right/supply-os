@@ -145,8 +145,6 @@ function buildFilter(p: UnifiedSearchParams): string | null {
     f.push(`procurement_type = ${type}`);
   }
   if (p.featuredOnly) f.push("is_opportunity = 1");
-  if (Number.isFinite(p.budgetMin)) f.push(`amount_value >= ${Number(p.budgetMin)}`);
-  if (Number.isFinite(p.budgetMax)) f.push(`amount_value <= ${Number(p.budgetMax)}`);
   const from = dateToEpoch(p.deadlineFrom);
   const to = dateToEpoch(p.deadlineTo, true);
   if (from != null) f.push(`deadline_at >= ${from}`);
@@ -311,14 +309,6 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
     params.push(type);
   }
   if (p.featuredOnly) where.push("n.is_opportunity = 1");
-  if (Number.isFinite(p.budgetMin)) {
-    where.push("n.amount_value >= ?");
-    params.push(p.budgetMin);
-  }
-  if (Number.isFinite(p.budgetMax)) {
-    where.push("n.amount_value <= ?");
-    params.push(p.budgetMax);
-  }
   const from = dateToEpoch(p.deadlineFrom);
   const to = dateToEpoch(p.deadlineTo, true);
   if (from != null) {

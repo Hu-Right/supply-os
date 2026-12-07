@@ -16,8 +16,6 @@ export interface SearchQuery {
   activeWindow: string;
   activeNoticeType: string;
   activeFeatured: boolean;
-  activeBudgetMin: string;
-  activeBudgetMax: string;
   /** 品目树筛选键（URL commodity=UGT 节点码；五级下拉全部五级，传 L1 码即大类筛选） */
   activeCommodity: string;
   /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
@@ -40,15 +38,13 @@ export function useSearchQuery(): SearchQuery {
   const activeWindow = searchParams.get("deadline_within_days") || "";
   const activeNoticeType = searchParams.get("notice_type") || "";
   const activeFeatured = searchParams.get("featured") === "1";
-  const activeBudgetMin = searchParams.get("budget_min") || "";
-  const activeBudgetMax = searchParams.get("budget_max") || "";
   const activeMatchMode: "all" | "any" = searchParams.get("match_mode") === "any" ? "any" : "all";
   const activeCommodity = searchParams.get("commodity") || "";
 
   const hasSearch = Boolean(
     activeQ || activeCountry || activeFrom || activeTo ||
     activeWindow || activeNoticeType || activeFeatured ||
-    activeBudgetMin || activeBudgetMax || activeCommodity
+    activeCommodity
   );
 
   // 统一化重构后：hasOtherSearch 仅影响推荐模式的退出判定
@@ -56,10 +52,10 @@ export function useSearchQuery(): SearchQuery {
   const hasOtherSearch = Boolean(
     activeQ || activeCountry || activeFrom || activeTo ||
     activeWindow || activeNoticeType || activeFeatured ||
-    activeBudgetMin || activeBudgetMax || activeCommodity
+    activeCommodity
   );
 
-  const searchKey = `${activeQ}|${activeCountry}|${activeFrom}|${activeTo}|${activeSort}|${activeWindow}|${activeNoticeType}|${activeFeatured ? "1" : ""}|${activeBudgetMin}|${activeBudgetMax}|${activeMatchMode}|${activeCommodity}`;
+  const searchKey = `${activeQ}|${activeCountry}|${activeFrom}|${activeTo}|${activeSort}|${activeWindow}|${activeNoticeType}|${activeFeatured ? "1" : ""}|${activeMatchMode}|${activeCommodity}`;
 
   return useMemo(() => ({
     activeQ,
@@ -70,12 +66,10 @@ export function useSearchQuery(): SearchQuery {
     activeWindow,
     activeNoticeType,
     activeFeatured,
-    activeBudgetMin,
-    activeBudgetMax,
     activeCommodity,
     activeMatchMode,
     hasSearch,
     hasOtherSearch,
     searchKey,
-  }), [activeQ, activeCountry, activeFrom, activeTo, activeSort, activeWindow, activeNoticeType, activeFeatured, activeBudgetMin, activeBudgetMax, activeCommodity, activeMatchMode, hasSearch, hasOtherSearch, searchKey]);
+  }), [activeQ, activeCountry, activeFrom, activeTo, activeSort, activeWindow, activeNoticeType, activeFeatured, activeCommodity, activeMatchMode, hasSearch, hasOtherSearch, searchKey]);
 }

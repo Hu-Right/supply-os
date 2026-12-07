@@ -102,7 +102,7 @@ export function AdvancedSearchPanel({
 
   const {
     draft, setDraft, chips, commitTerms, flushDraft, modeLabels, cycleChipMode, removeChip,
-    openKwlibGate, budgetMin, budgetMax, handleBudgetMinChange, handleBudgetMaxChange,
+    openKwlibGate,
     handleFormSubmit, pickGroup,
   } = useAdvancedSearchForm({ form, t, applySearch, filtersOpen, toggleFilters, advancedSearchEntitled, setGate, handleRowMode });
 
@@ -186,7 +186,7 @@ export function AdvancedSearchPanel({
         </div>
       </div>
 
-      {/* ══ 行2：采购方式 / 预算金额（移动端随筛选折叠）══ */}
+      {/* ══ 行2：采购方式（移动端随筛选折叠）══ */}
       <div className={`${filtersOpen ? "grid" : "hidden md:grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end`}>
         {/* 采购方式 */}
         <div>
@@ -205,34 +205,6 @@ export function AdvancedSearchPanel({
               </option>
             ))}
           </Select>
-        </div>
-
-        {/* 预算金额 (USD)：一个 label 带两个输入——min 走 htmlFor 关联，max 用 aria-label 补足 */}
-        <div>
-          <label htmlFor="adv-budget-min" className="block text-xs font-bold text-slate-500 mb-1.5">
-            {t("procurement_budgetAmount") || "预算金额（USD）"}
-          </label>
-          <div className="flex items-center gap-1.5">
-            <Input
-              id="adv-budget-min"
-              type="text"
-              inputMode="numeric"
-              value={budgetMin}
-              onChange={handleBudgetMinChange}
-              placeholder={t("procurement_minValue") || "最小值"}
-              className="w-full text-sm"
-            />
-            <span className="text-xs text-slate-400 shrink-0">~</span>
-            <Input
-              type="text"
-              inputMode="numeric"
-              value={budgetMax}
-              onChange={handleBudgetMaxChange}
-              placeholder={t("procurement_maxValue") || "最大值"}
-              aria-label={t("procurement_maxValue")}
-              className="w-full text-sm"
-            />
-          </div>
         </div>
       </div>
 

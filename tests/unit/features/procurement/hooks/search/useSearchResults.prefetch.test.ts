@@ -21,8 +21,8 @@ import { useSearchResults } from "@/features/procurement/hooks/search/useSearchR
 
 const QUERY = {
   activeQ: "", activeCountry: "", activeFrom: "", activeTo: "", activeSort: "latest",
-  activeWindow: "", activeNoticeType: "", activeFeatured: false, activeBudgetMin: "",
-  activeBudgetMax: "", activeCommodity: "", activeMatchMode: "all",
+  activeWindow: "", activeNoticeType: "", activeFeatured: false,
+  activeCommodity: "", activeMatchMode: "all",
   hasSearch: false, hasOtherSearch: false, searchKey: "|,,,,,,,,,,all",
 } as unknown as SearchQuery;
 
