@@ -152,7 +152,7 @@
   "procurement_startDate": "Start Date",
   "procurement_endDate": "End Date",
   "procurement_procurementMethod": "Procurement Method",
-  "procurement_budgetAmount": "Budget (USD)",
+  "procurement_budgetAmount": "Budget (original currency)",
   "procurement_minValue": "Min",
   "procurement_maxValue": "Max",
   "procurement_resultsCount": "{count}+ opportunities found",

@@ -152,7 +152,7 @@
   "procurement_startDate": "تاريخ البدء",
   "procurement_endDate": "تاريخ الانتهاء",
   "procurement_procurementMethod": "طريقة الشراء",
-  "procurement_budgetAmount": "الميزانية (USD)",
+  "procurement_budgetAmount": "الميزانية (العملة الأصلية)",
   "procurement_minValue": "الحد الأدنى",
   "procurement_maxValue": "الحد الأقصى",
   "procurement_resultsCount": "تم العثور على {count}+ فرصة",
