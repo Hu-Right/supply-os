@@ -125,7 +125,7 @@ async function getPlatformIdMap(pool: Pool): Promise<Map<string, number>> {
   if (_platformIdCache && Date.now() - _platformIdCache.at < CTX_TTL_MS) {
     return _platformIdCache.map;
   }
-  const [rows] = await pool.query(`SELECT id, code, short_name, name_zh FROM platform`);
+  const [rows] = await pool.query(`SELECT id, code, short_name, name_zh, aliases FROM platform`);
   const map = new Map<string, number>();
   const put = (v: unknown, id: number) => {
     const k = String(v ?? "").trim().toUpperCase();
@@ -134,6 +134,8 @@ async function getPlatformIdMap(pool: Pool): Promise<Map<string, number>> {
   for (const r of rows as RowDataPacket[]) {
     const id = Number(r.id);
     put(r.code, id); put(r.short_name, id); put(r.name_zh, id);
+    // 平台别名（换行分隔）：源库通道码与 code 写法不一致时靠它兜底
+    for (const alias of String(r.aliases ?? "").split(/\r?\n/)) put(alias, id);
   }
   // 通道别名：notice_channel_platform 是「通道码 → 平台」的登记表（含 16 个别名写法），
   // 与 platform.code 共用同一个 map（键统一大写），命中任一种即可。
