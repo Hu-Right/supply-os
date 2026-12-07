@@ -155,6 +155,10 @@ export function EnterpriseEditForm({ initial, initialCommodityNodes, initialIndu
     if (!localLicenseUrl) {
       missing.push(t("authEnterpriseLicense") || "营业执照");
     }
+    // 所属行业必填：主体认证后行业是匹配与分类的基本前提（与执照同级）
+    if (!industry?.code) {
+      missing.push(t("authEnterpriseIndustry") || "所属行业");
+    }
     // 主营品目必填：公告/商机匹配依赖品目落点，空集合等于无法匹配
     if (commodityNodes.length === 0) {
       missing.push(t("authEnterpriseCommodityNodes") || "主营品目");
@@ -265,6 +269,7 @@ export function EnterpriseEditForm({ initial, initialCommodityNodes, initialIndu
           <div className="grid grid-cols-1 sm:grid-cols-4">
             <div className="bg-secondary-50 px-3 py-1.5 sm:py-2 text-xs text-muted-foreground border-r border-border sm:pt-3 align-top">
               {t("authEnterpriseIndustryLabel") || "行业"}
+              <span className="ml-0.5 text-danger-500" aria-hidden="true">*</span>
             </div>
             <div className="px-3 py-2 sm:col-span-3">
               <IndustryPicker value={industry} onChange={setIndustry} />

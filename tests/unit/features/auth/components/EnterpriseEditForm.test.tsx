@@ -59,6 +59,7 @@ describe("EnterpriseEditForm", () => {
         onCancel={vi.fn()}
         licenseUrl="/uploads/license/test.jpg"
         initialCommodityNodes={[{ code: "UGT-0001", nameZh: "测试品目" }]}
+        initialIndustry={{ code: "UGT-I-01", nameZh: "农业", nameEn: "Agriculture" }}
       />,
     );
     fireEvent.click(screen.getByText("authEnterpriseSave"));
