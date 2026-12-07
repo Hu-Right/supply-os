@@ -39,7 +39,7 @@ export interface UseAdvancedSearchFormParams {
   setGate: (gate: "advanced" | "kwlib" | null) => void;
   handleRowMode: (rowId: number, mode: TermMode) => void;
   /** URL 上已有的预算草稿：回填输入框，避免刷新后显示空、筛选却仍生效 */
-  initialBudget?: { min?: string; max?: string; currency?: string };
+  initialBudget?: { min?: string; max?: string };
 }
 
 export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
@@ -95,18 +95,16 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   const removeChip = useCallback((row: TermRow) => form.removeRow(row.id), [form]);
   const openKwlibGate = useCallback(() => setGate("kwlib"), [setGate]);
 
-  // ── 预算金额 / 币种（原币种精确筛选，不做汇率换算）──
+  // ── 预算金额（只做数字大小筛选，不做币种/汇率处理）──
   const [budgetMin, setBudgetMin] = useState(params.initialBudget?.min ?? "");
   const [budgetMax, setBudgetMax] = useState(params.initialBudget?.max ?? "");
-  const [budgetCurrency, setBudgetCurrency] = useState(params.initialBudget?.currency || "USD");
 
   // URL 是事实源：清除筛选/前进后退时把预算草稿同步回来，避免输入框显示旧值、
   // 下次提交又把已经清掉的条件带回去。
   useEffect(() => {
     setBudgetMin(params.initialBudget?.min ?? "");
     setBudgetMax(params.initialBudget?.max ?? "");
-    setBudgetCurrency(params.initialBudget?.currency || "USD");
-  }, [params.initialBudget?.min, params.initialBudget?.max, params.initialBudget?.currency]);
+  }, [params.initialBudget?.min, params.initialBudget?.max]);
 
   const handleBudgetMinChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setBudgetMin(e.target.value.replace(/[^\d]/g, ""));
@@ -114,10 +112,6 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
 
   const handleBudgetMaxChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setBudgetMax(e.target.value.replace(/[^\d]/g, ""));
-  }, []);
-
-  const handleBudgetCurrencyChange = useCallback((e: ChangeEvent<HTMLSelectElement>) => {
-    setBudgetCurrency(e.target.value.toUpperCase());
   }, []);
 
   const handleFormSubmit = useCallback((e: FormEvent) => {
@@ -128,10 +122,10 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
       setGate("advanced");
       return;
     }
-    applySearch(undefined, { budgetMin, budgetMax, budgetCurrency });
+    applySearch(undefined, { budgetMin, budgetMax });
     // 移动端提交后收起筛选，回到结果列表（桌面端 `md:` 强制展开，不受影响）
     if (filtersOpen) toggleFilters();
-  }, [advancedSearchEntitled, form.qInput, form.termRows, applySearch, filtersOpen, toggleFilters, setGate, budgetMin, budgetMax, budgetCurrency]);
+  }, [advancedSearchEntitled, form.qInput, form.termRows, applySearch, filtersOpen, toggleFilters, setGate, budgetMin, budgetMax]);
 
   // 词组选择：整组替换为包含模式行（走 replace_rows 规避批量 dispatch 时序问题）
   // 语义：一行=一个字面单位；含空格的词经 composeQ 规范化为整词短语，与手动 include 行同口径
@@ -154,8 +148,8 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   return {
     draft, setDraft, chips, commitTerms, flushDraft, modeLabels, cycleChipMode, removeChip,
     openKwlibGate,
-    budgetMin, budgetMax, budgetCurrency,
-    handleBudgetMinChange, handleBudgetMaxChange, handleBudgetCurrencyChange,
+    budgetMin, budgetMax,
+    handleBudgetMinChange, handleBudgetMaxChange,
     handleFormSubmit, pickGroup,
   };
 }

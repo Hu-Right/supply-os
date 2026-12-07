@@ -69,27 +69,14 @@ describe("validateParams", () => {
     expect(validateParams({ deadlineWithinDays: 500 }).deadlineWithinDays).toBe(365);
   });
 
-  it("预算只做同币种原值：带金额无币种 → 默认 USD", () => {
-    expect(validateParams({ budgetMin: 5000 }).budgetCurrency).toBe("USD");
-    expect(validateParams({ budgetMax: 10000 }).budgetCurrency).toBe("USD");
-  });
-
-  it("预算币种归一化并校验白名单", () => {
-    expect(validateParams({ budgetMin: 5000, budgetCurrency: "brl" }).budgetCurrency).toBe("BRL");
-    expect(validateParams({ budgetMin: 5000, budgetCurrency: "bogus" }).budgetCurrency).toBe("USD");
-  });
-
-  it("没有金额范围时不保留币种（避免单独 budget_currency 触发筛选）", () => {
-    expect(validateParams({ budgetCurrency: "BRL" }).budgetCurrency).toBeUndefined();
+  it("预算只保留最小/最大值，数值取整", () => {
+    const p = validateParams({ budgetMin: 1000.9, budgetMax: 5000.1 });
+    expect(p.budgetMin).toBe(1000);
+    expect(p.budgetMax).toBe(5000);
   });
 });
 
 describe("searchCacheKey", () => {
-  it("预算币种不同 → 不同 key", () => {
-    const brl = validateParams({ budgetMin: 1000, budgetCurrency: "BRL" });
-    const usd = validateParams({ budgetMin: 1000, budgetCurrency: "USD" });
-    expect(searchCacheKey(brl)).not.toBe(searchCacheKey(usd));
-  });
   it("相同参数 → 相同 key", () => {
     const p = validateParams({ q: "test", country: "China" });
     expect(searchCacheKey(p)).toBe(searchCacheKey(p));

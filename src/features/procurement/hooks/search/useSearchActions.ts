@@ -30,10 +30,9 @@ export interface SearchOverrides {
   qInput?: string;
   termRows?: TermRow[];
   matchMode?: "all" | "any";
-  /** 预算草稿（空串表示清空）；金额按所选币种原值比较，不做汇率换算 */
+  /** 预算草稿（空串表示清空）；只按 amount_value 数字大小筛，不做币种/汇率处理 */
   budgetMin?: string;
   budgetMax?: string;
-  budgetCurrency?: string;
 }
 
 export interface SearchActions {
@@ -98,13 +97,11 @@ export function useSearchActions(options: SearchActionsOptions): SearchActions {
     // 五级下拉的品目路径（传 L1 码即大类筛选）仍从 URL 事实源携带，否则重新搜索会静默丢筛选
     if (query.activeCommodity) next.commodity = query.activeCommodity;
     // 预算草稿来自表单；未显式覆盖时沿用 URL 事实源，避免重新搜索静默丢筛选。
-    // 金额只做「同币种原值」比较，不做任何汇率换算。
+    // 只按 amount_value 数字大小筛，不做币种/汇率处理。
     const budgetMin = overrides?.budgetMin !== undefined ? overrides.budgetMin : query.activeBudgetMin;
     const budgetMax = overrides?.budgetMax !== undefined ? overrides.budgetMax : query.activeBudgetMax;
-    const budgetCurrency = overrides?.budgetCurrency !== undefined ? overrides.budgetCurrency : query.activeBudgetCurrency;
     if (budgetMin) next.budget_min = budgetMin;
     if (budgetMax) next.budget_max = budgetMax;
-    if (budgetMin || budgetMax) next.budget_currency = budgetCurrency || "USD";
     // 匹配模式：仅显式选 any（任一命中）时写入 URL，默认 all 不写（保持 URL 简洁）
     if (matchMode === "any") next.match_mode = "any";
     const sortValue = sortOverride ?? query.activeSort;

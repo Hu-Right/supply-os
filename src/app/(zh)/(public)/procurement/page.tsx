@@ -45,7 +45,6 @@ const OTHER_FILTER_KEYS = [
   "featured",
   "budget_min",
   "budget_max",
-  "budget_currency",
   "commodity",
 ] as const;
 
@@ -104,8 +103,6 @@ function filtersFromParams(params: SearchParamsRecord): ProcurementInitialFilter
   if (budgetMin !== undefined) filters.budgetMin = budgetMin;
   const budgetMax = num("budget_max");
   if (budgetMax !== undefined) filters.budgetMax = budgetMax;
-  const budgetCurrency = str("budget_currency");
-  if (budgetCurrency) filters.budgetCurrency = budgetCurrency.toUpperCase();
   const commodity = str("commodity");
   if (commodity) filters.commodityPath = commodity;
   const sort = str("sort");

@@ -61,7 +61,6 @@ function parseSearchParams(req: NextRequest): RawSearchParams {
     commodityPath: get("commodity"),
     budgetMin: sp.get("budget_min") ? Number(sp.get("budget_min")) : undefined,
     budgetMax: sp.get("budget_max") ? Number(sp.get("budget_max")) : undefined,
-    budgetCurrency: get("budget_currency"),
     matchMode: get("match_mode"),
   };
 }
@@ -123,7 +122,6 @@ export const GET = withRoute(async (req: NextRequest) => {
       commodity: params.commodityPath || undefined,
       budget_min: Number.isFinite(params.budgetMin) ? params.budgetMin : undefined,
       budget_max: Number.isFinite(params.budgetMax) ? params.budgetMax : undefined,
-      budget_currency: params.budgetCurrency || undefined,
       match_mode: params.matchMode === "any" ? "any" : undefined,
       deadline_from: DATE_RE.test(params.deadlineFrom ?? "") ? params.deadlineFrom : undefined,
       deadline_to: DATE_RE.test(params.deadlineTo ?? "") ? params.deadlineTo : undefined,

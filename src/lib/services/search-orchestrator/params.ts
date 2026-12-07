@@ -7,7 +7,6 @@
  *              缓存键生成不再回退 userKey，避免游客/登录用户键混淆。
  */
 import type { UnifiedSearchParams, SearchMode } from "./types";
-import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
 import { isKnownNoticeType } from "../../utils/notice-type";
 import { normalizeBackboneNodeKey } from "../commodity/backbone-path";
 import { isCommodityNodeKey } from "../commodity/tree";
@@ -35,7 +34,6 @@ export interface RawSearchParams {
   wall?: { nodes: string[] } | null;
   budgetMin?: number;
   budgetMax?: number;
-  budgetCurrency?: string;
   /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
   matchMode?: string;
 }
@@ -63,12 +61,6 @@ export function validateParams(raw: RawSearchParams): UnifiedSearchParams {
   const noticeType = isKnownNoticeType(noticeTypeRaw) ? noticeTypeRaw : "";
   const budgetMin = raw.budgetMin != null && raw.budgetMin >= 0 ? Math.floor(raw.budgetMin) : undefined;
   const budgetMax = raw.budgetMax != null && raw.budgetMax >= 0 ? Math.floor(raw.budgetMax) : undefined;
-  // 预算币种：只接受 ISO 4217 白名单；有金额范围但没传币种时沿用旧口径 USD（只筛 USD 金额，不换算）
-  const currencyRaw = String(raw.budgetCurrency || "").toUpperCase();
-  const validCurrency = (PROCUREMENT_CURRENCIES as readonly string[]).includes(currencyRaw)
-    ? currencyRaw
-    : undefined;
-  const budgetCurrency = budgetMin != null || budgetMax != null ? validCurrency || "USD" : undefined;
 
   return {
     mode,
@@ -94,7 +86,6 @@ export function validateParams(raw: RawSearchParams): UnifiedSearchParams {
     wall: raw.wall ? { nodes: raw.wall.nodes.filter((n) => isCommodityNodeKey(n)) } : undefined,
     budgetMin,
     budgetMax,
-    budgetCurrency,
     matchMode: raw.matchMode === "any" ? "any" : "all",
   };
 }
@@ -110,7 +101,7 @@ export function searchCacheKey(p: UnifiedSearchParams): string {
     p.mode, p.userId ?? "guest", p.page, p.pageSize, p.locale,
     p.q.toLowerCase().trim(), p.country.toUpperCase(), p.deadlineFrom, p.deadlineTo,
     p.deadlineWithinDays, p.noticeType, p.featuredOnly ? "1" : "",
-    p.sort, p.budgetMin ?? "", p.budgetMax ?? "", p.budgetCurrency ?? "", p.matchMode ?? "all",
+    p.sort, p.budgetMin ?? "", p.budgetMax ?? "", p.matchMode ?? "all",
     // 墙必须带括号哨：空 nodes 的墙（分叉态→空结果）与无墙（→全量）不能撞同一缓存键，
     // 否则后到的无墙请求会把全量结果补给被墙用户（缓存污染型静默扩权）
     p.wall ? `W[${p.wall.nodes.join(",")}]` : "", p.commodityPath ?? "",
