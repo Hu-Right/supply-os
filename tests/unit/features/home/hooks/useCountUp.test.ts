@@ -15,11 +15,16 @@ describe("useCountUp", () => {
     expect(result.current).toBe(0);
   });
 
-  it("target>0 首帧直接返回 target（服务端真实数字不被抹成 0）", () => {
+  it("水合后从 0 开始，按 duration 数到 target", () => {
     const { result } = renderHook(() => useCountUp(100, 1000));
-    expect(result.current).toBe(100);
+    // 首帧（layout effect 之后、浏览器绘制之前）已归零，用户看到的是 0 → 100 的跳动
+    expect(result.current).toBe(0);
 
     act(() => { vi.advanceTimersByTime(500); });
+    expect(result.current).toBeGreaterThan(0);
+    expect(result.current).toBeLessThan(100);
+
+    act(() => { vi.advanceTimersByTime(600); });
     expect(result.current).toBe(100);
   });
 
@@ -31,7 +36,7 @@ describe("useCountUp", () => {
     expect(result.current).toBe(42);
   });
 
-  it("target 变更时重新动画到新目标", () => {
+  it("target 变更时从当前显示值继续缓动，不重新归零", () => {
     const { result, rerender } = renderHook(
       ({ target }) => useCountUp(target, 1000),
       { initialProps: { target: 100 } },

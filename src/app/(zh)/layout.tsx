@@ -126,6 +126,11 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd.website) }} />
       </head>
       <body className="antialiased">
+        {/* 首帧防闪：JS 可用时给 <html> 加 js 类，数字墙在「水合归零」前先隐藏，
+            避免用户先看到服务端终值、再跳回 0 的闪跳（无 JS 时该类不存在，数字照常可见）。 */}
+        <script
+          dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }}
+        />
         {/* 百度统计 — 使用 next/script 避免 React "script tag in component" 警告 */}
         <Script id="baidu-analytics" strategy="afterInteractive">
           {`var _hmt=window._hmt||[];(function(){var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?77563025070521ff9535623fe9f96747";var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();`}
