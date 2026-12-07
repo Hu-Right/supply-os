@@ -67,6 +67,12 @@ describe("loadPlatformAliasSnapshot（platform 表）", () => {
       code: "sam", short_name: "SAM", name_zh: "美国联邦采购", name_cn: null,
       base_url: null, aliases: "sam.gov\nbeta.sam.gov",
     },
+    {
+      // 真库常见形态：name_zh 是英文短名，name_cn 才是中文全名
+      code: "petronect", short_name: "PETRONECT", name_zh: "Petronect",
+      name_cn: "巴西石油采购平台（Petronect）",
+      base_url: "https://www.petronect.com.br", aliases: null,
+    },
   ];
 
   it("按归一键 + host 维表建快照", async () => {
@@ -74,6 +80,8 @@ describe("loadPlatformAliasSnapshot（platform 表）", () => {
     const snap = await loadPlatformAliasSnapshot(pool);
     expect(snap.byKey.get(normalizePlatformKey("ted.europa.eu"))?.canonical).toBe("TED");
     expect(snap.byKey.get("ted")?.zh).toBe("欧盟招标公告网");
+    // 中文展示优先 name_cn，不能把英文短名 name_zh 当中文
+    expect(snap.byKey.get("petronect")?.zh).toBe("巴西石油采购平台（Petronect）");
     expect(snap.byHost.get("ted.europa.eu")?.canonical).toBe("TED");
     expect(snap.byHost.get("mcc.dgmarket.com")?.canonical).toBe("DG Market");
     // 无 base_url 时只建归一键（aliases 里的域名可命中）

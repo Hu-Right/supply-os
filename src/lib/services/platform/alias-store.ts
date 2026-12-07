@@ -98,7 +98,9 @@ export async function loadPlatformAliasSnapshot(pool: Pool): Promise<PlatformAli
         canonical,
         code: code || null,
         kind: "platform",
-        zh: nameZh || nameCn || canonical,
+        // 中文展示必须优先 name_cn：platform.name_zh 在真库里多是英文短名/平台代号
+        // （Petronect / GEM / TAIWAN_PCC），name_cn 才是中文全名。
+        zh: nameCn || nameZh || canonical,
         host,
       };
       const forms = new Set<string>();
