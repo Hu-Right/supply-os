@@ -18,6 +18,7 @@ import { AiSummarySection } from "../AiSummarySection";
 import { ShareModal } from "./ShareModal";
 import { SectionHeader } from "./SectionHeader";
 import { SECTION_NAV, type NoticeDetailProps } from "./model";
+import { pickShareDescription } from "./utils";
 import { QualificationTab } from "./QualificationTab";
 import { BuyerContactsTab } from "./BuyerContactsTab";
 import { FilesTab } from "./FilesTab";
@@ -351,13 +352,14 @@ export function NoticeDetail(props: NoticeDetailProps) {
         isLoggedIn={isLoggedIn}
       />
 
-      {/* 分享面板：链接直达规范公开详情页 /procurement/notice/{id} */}
+      {/* 分享面板：链接直达规范公开详情页 /procurement/notice/{id}。
+          摘要口径与公开页一致：平台整理优先，缺失才回退源站原文。 */}
       <ShareModal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         noticeId={noticeId}
         title={displayTitle}
-        description={String(notice.description ?? "").replace(/\s+/g, " ").trim().slice(0, 80)}
+        description={pickShareDescription(curatedText, notice.description)}
       />
     </div>
   );

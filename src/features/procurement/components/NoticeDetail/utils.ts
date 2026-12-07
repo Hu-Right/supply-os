@@ -107,6 +107,37 @@ export function deriveTabGateState(
 }
 
 /**
+ * 分享摘要：平台整理优先、缺失回退原文。
+ *
+ * 分享面板此前直接取 `notice.description`（源站原文），而分享链接打开的公开页
+ * 展示的是平台整理（`pickDisplaySummary` 取 description_cn）。同一公告在「详情页
+ * 看到的 / 分享出去的 / 公开页打开的」三处口径不一致，中文用户分享出去常常是外文摘要。
+ * 本函数把「整理优先、原文兜底」收敛成一处，空白归一与截断口径与公开页一致。
+ */
+export function pickShareDescription(
+  curated: string | null | undefined,
+  original: string | null | undefined,
+  limit = 80,
+): string {
+  const src = (curated ?? "").trim() || (original ?? "").trim();
+  return src.replace(/\s+/g, " ").slice(0, limit);
+}
+
+/**
+ * 详情页标题取值：官方原文视图回退原文标题，平台整理视图用译文标题。
+ * 两边都为空时返回空串（调用方自行兜底 `#id`）。
+ */
+export function pickDetailTitle(opts: {
+  showOriginal: boolean;
+  original?: string | null;
+  translated?: string | null;
+}): string {
+  const original = (opts.original ?? "").trim();
+  const translated = (opts.translated ?? "").trim();
+  return opts.showOriginal ? original || translated : translated || original;
+}
+
+/**
  * ARIA Tabs id 单一事实源（spec 2026-09-21）：Tab 条与内容区共用，
  * 保证 aria-controls / aria-labelledby 联动不断链。
  */

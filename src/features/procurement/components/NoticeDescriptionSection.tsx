@@ -7,8 +7,8 @@
  *              - 默认「平台整理」：中文环境取 description_cn，外语环境取 description_en；
  *              - 「官方原文」：永远取 description（源站原话，不做加工）；
  *              - 整理内容为空时「平台整理」置灰并落到原文，避免空白页；
- *              - 原文下方不挂任何翻译状态文案（AI 翻译中 / 翻译暂不可用 / 暂无整理），
- *                空态只用「平台整理」置灰表达（2026-11-29 用户口径）；
+ *              - 整理为空时补一行「暂无平台整理，已展示官方原文」（2026-12-07 用户口径：
+ *                此前只置灰 tab，用户会误以为 VIP 看不到内容）；不出现「翻译中/翻译失败」；
  *              - 整理视图下固定一行免责声明。
  *              交付与商务条款（贸易术语/交付期/合同工期/付款条件）不在这里，
  *              统一由「基本信息」表承载（2026-11-29 用户口径）。
@@ -45,6 +45,9 @@ export function NoticeDescriptionSection({
     note: isEn
       ? "Curated content is extracted from the official document automatically and may contain errors. Always refer to the official original for bidding."
       : "平台整理内容由系统从官方文件自动抽取，可能存在偏差，投标请以官方原文为准。",
+    noCurated: isEn
+      ? "No curated summary is available for this notice. Showing the official original."
+      : "本公告暂无平台整理，已展示官方原文。",
   };
   const activeCurated = !showOriginal && curatedAvailable;
 
@@ -80,6 +83,11 @@ export function NoticeDescriptionSection({
           {L.official}
         </button>
       </div>
+
+      {/* 整理缺失时明确说明「已展示官方原文」，避免用户把置灰 tab 误读成「VIP 也看不到」 */}
+      {!curatedAvailable && (
+        <p className="mt-2 text-xs text-slate-500">{L.noCurated}</p>
+      )}
 
       {/* 不再为「详情加载中」出骨架屏（2026-10-30 用户口径）：列表项已带描述 teaser，
           先展示真实内容，详情返回后原位替换为全文即可。 */}

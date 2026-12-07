@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { useUserId } from "@/core/auth";
 import { useNoticeTranslation } from "../../hooks/useNoticeTranslation";
+import { pickDetailTitle } from "./utils";
 import { fetchNoticeTranslation } from "../../api";
 import { useAiAnalysis } from "../../hooks/useAiAnalysis";
 import { noticeTypeKey } from "@/shared/utils/notice-type";
@@ -151,9 +152,16 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
     canSeeChinese && locale === "zh" ? (notice.titleI18n || undefined) : undefined,
   );
   // 中文优先读服务表 title_cn；缺失时才走详情按需翻译，避免详情标题永远停在原文。
-  const displayTitle = locale === "zh"
+  const translatedTitle = locale === "zh"
     ? (notice.titleCn || (canSeeChinese ? hookDisplayTitle : undefined) || notice.title)
     : notice.title;
+  // 「官方原文」视图下 H1 也回到原文标题：用户切原文就是为了核对，标题仍是译文会
+  // 出现「标题一套、正文一套」的割裂（分享面板的 title 同样跟随 displayTitle）。
+  const displayTitle = pickDetailTitle({
+    showOriginal,
+    original: notice.title,
+    translated: translatedTitle,
+  });
   // 平台整理 / 官方原文两视图：中文环境取 description_cn，其余语言一律取 description_en。
   // 整理内容为空时强制落原文，避免空白页。
   const curatedText = locale === "zh" ? notice.descriptionCn : (notice.descriptionEn || curatedTranslated);
