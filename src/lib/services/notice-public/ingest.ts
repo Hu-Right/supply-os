@@ -72,6 +72,30 @@ export async function selectIncrementalNoticeIds(
   return (rows as RowDataPacket[]).map((r) => Number(r.id));
 }
 
+/**
+ * 按源抓取时间回补（不受 id 水位影响）。
+ *
+ * 用途：首次切换 notice 时水位被初始化到当时最大 id，导致水位之前、但
+ * notice 里仍未入库的行永远不会被 selectIncrementalNoticeIds 选中。
+ * 回补按 create_time + id 游标分页，全部走索引；ingest 本身幂等，可重跑。
+ */
+export async function selectNoticeIdsSince(
+  pool: Pool,
+  opts: { sinceSec: number; limit?: number; afterId?: number },
+): Promise<number[]> {
+  const limit = Math.min(5000, Math.max(1, opts.limit ?? 5000));
+  const [rows] = await pool.query(
+    `SELECT n.id FROM bid_notices n
+      WHERE n.notice_id IS NOT NULL AND n.notice_id <> ''
+        AND ${PUBLIC_ADMIT_SQL}
+        AND n.create_time >= ?
+        AND n.id > ?
+      ORDER BY n.id LIMIT ?`,
+    [opts.sinceSec, opts.afterId ?? 0, limit],
+  );
+  return (rows as RowDataPacket[]).map((r) => Number(r.id));
+}
+
 /** 写回水位：只前进不后退（多轮并发时取最大） */
 export async function saveNoticeIdWatermark(pool: Pool, processedIds: readonly number[]): Promise<void> {
   if (processedIds.length === 0) return;

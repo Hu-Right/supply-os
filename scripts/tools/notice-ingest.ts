@@ -7,22 +7,25 @@
  *              抽取/翻译拥有的列不会被覆盖。新 notice 的 id 用于 Meili 同步。
  *
  *              用法：
- *                npx tsx scripts/tools/notice-ingest.ts              # 应用（cron 模式）
- *                npx tsx scripts/tools/notice-ingest.ts --dry        # 只报数量，不写库
- *                npx tsx scripts/tools/notice-ingest.ts --limit=2000 # 单轮上限（默认 5000）
+ *                npx tsx scripts/tools/notice-ingest.ts                  # 应用（cron 模式）
+ *                npx tsx scripts/tools/notice-ingest.ts --dry            # 只报数量，不写库
+ *                npx tsx scripts/tools/notice-ingest.ts --limit=2000     # 单轮上限（默认 5000）
+ *                npx tsx scripts/tools/notice-ingest.ts --since=2026-12-07
+ *                  # 按源库 create_time 回补，不受 id 水位限制；可重复执行
  */
 import { readFileSync } from "node:fs";
 import mysql from "mysql2/promise";
 
 const DRY = process.argv.includes("--dry");
 const LIMIT = Number((process.argv.find((a) => a.startsWith("--limit=")) ?? "").split("=")[1] || 5000);
+const SINCE_ARG = (process.argv.find((a) => a.startsWith("--since=")) ?? "").split("=")[1];
 
 for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   const m = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, "");
 }
 
-const { ingestNoticeIds, selectIncrementalNoticeIds, saveNoticeIdWatermark } =
+const { ingestNoticeIds, selectIncrementalNoticeIds, selectNoticeIdsSince, saveNoticeIdWatermark } =
   await import("../../src/lib/services/notice-public/ingest");
 const { initMeilisearch, syncNoticeIds } = await import("../../src/lib/services/meilisearch/index");
 
@@ -36,18 +39,6 @@ const pool = mysql.createPool({
   connectionLimit: 3,
   enableKeepAlive: true,
 });
-
-// 首次运行：水位初始化为当前最大 id，之后只处理新增/近期变更
-await pool.query(
-  `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
-   SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
-);
-const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
-console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
-if (ids.length === 0 || DRY) {
-  await pool.end();
-  process.exit(0);
-}
 
 /**
  * 从源库取「采集通道」——平台身份的唯一源头。
@@ -88,27 +79,74 @@ async function loadSourceChannels(noticeIds: number[]): Promise<Map<number, stri
   return map;
 }
 
-const t0 = Date.now();
-const channels = await loadSourceChannels([...ids]).catch((err: Error) => {
-  console.warn(`[notice-ingest] 源库通道读取失败，退回名字/域名兜底: ${err.message}`);
-  return new Map<number, string>();
-});
-console.log(`[notice-ingest] 源库通道命中 ${channels.size}/${ids.length}`);
-const result = await ingestNoticeIds(pool, ids, channels);
-console.log(
-  `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
-);
-if (!DRY) await saveNoticeIdWatermark(pool, ids);
-
-if (process.env.MEILI_ENABLED !== "off" && result.noticeIds.length + result.deletedNoticeIds.length > 0) {
+async function syncIndex(noticeIds: number[], deletedNoticeIds: number[]): Promise<void> {
+  if (process.env.MEILI_ENABLED === "off" || noticeIds.length + deletedNoticeIds.length === 0) return;
   try {
     initMeilisearch();
-    const synced = await syncNoticeIds(pool, [...result.noticeIds, ...result.deletedNoticeIds]);
+    const synced = await syncNoticeIds(pool, [...noticeIds, ...deletedNoticeIds]);
     console.log(`[notice-ingest] 索引同步 ${synced.synced} 条`);
   } catch (err) {
     console.warn("[notice-ingest] 索引同步失败（下轮对账兜底）:", (err as Error).message);
   }
 }
 
-await pool.end();
+async function ingestBatch(ids: number[]): Promise<number> {
+  const t0 = Date.now();
+  const channels = await loadSourceChannels(ids).catch((err: Error) => {
+    console.warn(`[notice-ingest] 源库通道读取失败，退回名字/域名兜底: ${err.message}`);
+    return new Map<number, string>();
+  });
+  console.log(`[notice-ingest] 源库通道命中 ${channels.size}/${ids.length}`);
+  const result = await ingestNoticeIds(pool, ids, channels);
+  console.log(
+    `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+  );
+  await syncIndex(result.noticeIds, result.deletedNoticeIds);
+  return result.written;
+}
 
+/** `--since` 支持 YYYY-MM-DD（北京时间 00:00）或 Unix 秒 */
+function parseSinceSec(raw: string): number {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n > 1_000_000_000) return Math.floor(n);
+  const text = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00+08:00` : raw;
+  const ms = Date.parse(text);
+  if (!Number.isFinite(ms)) throw new Error(`无效的 --since=${raw}`);
+  return Math.floor(ms / 1000);
+}
+
+if (SINCE_ARG) {
+  const sinceSec = parseSinceSec(SINCE_ARG);
+  let afterId = 0;
+  let total = 0;
+  for (;;) {
+    const ids = await selectNoticeIdsSince(pool, { sinceSec, limit: LIMIT, afterId });
+    if (ids.length === 0) break;
+    afterId = ids[ids.length - 1]!;
+    total += ids.length;
+    if (DRY) {
+      console.log(`[notice-ingest] 回补范围命中 ${ids.length} 条（dry-run，累计 ${total}）`);
+      continue;
+    }
+    await ingestBatch(ids);
+  }
+  console.log(`[notice-ingest] 回补完成：共 ${total} 条${DRY ? "（dry-run）" : ""}`);
+  await pool.end();
+  process.exit(0);
+}
+
+// 首次运行：水位初始化为当前最大 id，之后只处理新增/近期变更
+await pool.query(
+  `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
+   SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
+);
+const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
+console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
+if (ids.length === 0 || DRY) {
+  await pool.end();
+  process.exit(0);
+}
+
+const written = await ingestBatch(ids);
+if (!DRY && written >= 0) await saveNoticeIdWatermark(pool, ids);
+await pool.end();
