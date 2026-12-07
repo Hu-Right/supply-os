@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildUserPrompt, SYSTEM_PROMPT, truncate } from "@/lib/services/ai-summary/prompt";
+import { DIAGNOSIS_V3_COLUMNS } from "@/shared/constants/diagnosis-v3";
+import { DIAGNOSIS_AI_LABEL_ZH } from "@/lib/services/ai/shared/supplier-profile";
 
 describe("prompt builder", () => {
   it("SYSTEM_PROMPT 要求输出 4 字段 JSON", () => {
@@ -49,9 +51,8 @@ describe("buildUserPrompt 分支覆盖", () => {
 
   const fullSupplier = {
     company: "华夏科技", industry: "IT", products: "笔记本", certification: "ISO9001",
-    country: "CN", city: "深圳", type: "factory", employee_count: "100",
-    export_scale: "800万", service_countries: "KE",
-    overseas_companies: "无", ungm_status: "已注册", english_team: "有", payment_terms: "接受",
+    country: "CN", city: "深圳", type: "factory",
+    service_sla: "本地备件库 + 48 小时响应", target_channels: "UNGM 联合国采购门户",
   };
 
   it("description_cn 优先于 description", () => {
@@ -92,18 +93,17 @@ describe("buildUserPrompt 分支覆盖", () => {
     expect(p).toContain("未填写");
   });
 
-  it("无 v2 诊断取值 → 能力诊断行明确标注未填写（不把空串当事实）", () => {
-    const s = { ...fullSupplier, export_scale: "", service_countries: "", overseas_companies: "", ungm_status: "", english_team: "", payment_terms: "" };
-    const p = buildUserPrompt(notice, s);
-    expect(p).toContain("企业能力诊断（v2）：未填写");
+  it("无 V3 诊断取值 → 能力诊断行明确标注未填写（不把空串当事实）", () => {
+    const blank = Object.fromEntries(DIAGNOSIS_V3_COLUMNS.map((c) => [c, ""]));
+    const p = buildUserPrompt(notice, { ...fullSupplier, ...blank });
+    expect(p).toContain("企业能力诊断（V3）：未填写");
   });
 
-  it("v2 诊断有值 → 只拼有值项并标出 v2 字段名，不再走未填写分支", () => {
-    const s = { ...fullSupplier, service_countries: "KE,UG" };
-    const p = buildUserPrompt(notice, s);
-    expect(p).toContain("企业能力诊断（v2）");
-    expect(p).toContain("售后服务点国家: KE,UG");
+  it("V3 诊断有值 → 只拼有值项并标出 V3 字段名，不再走未填写分支", () => {
+    const p = buildUserPrompt(notice, fullSupplier);
+    expect(p).toContain("企业能力诊断（V3）");
+    expect(p).toContain(`${DIAGNOSIS_AI_LABEL_ZH.service_sla}: 本地备件库 + 48 小时响应`);
     expect(p).not.toContain("未填写，能力相关判断");
-    expect(p).not.toContain("国际化能力"); // v1 聚合行已退役
   });
 });
+

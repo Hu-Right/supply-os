@@ -3,7 +3,7 @@
  * @module lib/services/ai-summary/prompt
  * @description 6 维度结构化分析：核心交付/资质门槛/商务要素/竞争格局/投标策略/风险提示。
  *              支持附件内容摘要和企业简介注入。描述截断 4000 字。
- *              能力部分的数据源已切到 v2 诊断表，与评分 prompt 共用同一份字段清单与短标签。
+ *              能力部分的数据源使用现行 V3 诊断表单，与评分 prompt 共用同一份字段清单与标签。
  */
 import { DIAGNOSIS_AI_LABEL_ZH, diagnosisItemsOf } from "../ai/shared/supplier-profile";
 
@@ -59,7 +59,7 @@ export interface NoticePromptFields {
   [key: string]: unknown;
 }
 
-/** 供应商画像字段子集（基本信息 + v2 诊断列扁平下发） */
+/** 供应商画像字段子集（基本信息 + V3 诊断列扁平下发） */
 export interface SupplierPromptFields extends Record<string, string | undefined> {
   company?: string;
   industry?: string;
@@ -109,15 +109,15 @@ export function buildUserPrompt(
     parts.push(line("所在地区", [supplier.country, supplier.city].filter(Boolean).join(" ")));
     parts.push(line("经营类型", supplier.type));
 
-    // 企业能力诊断（v2 结构化自述）：字段清单与评分 prompt 同一来源，不各抄一份
+    // 企业能力诊断（V3 结构化自述）：字段清单与评分 prompt 同一来源，不各抄一份
     const diagItems = diagnosisItemsOf(supplier as Record<string, unknown>);
     parts.push(
       diagItems.length > 0
         ? line(
-            "企业能力诊断（v2）",
+            "企业能力诊断（V3）",
             diagItems.map(([column, value]) => `${DIAGNOSIS_AI_LABEL_ZH[column] ?? column}: ${value}`).join(" | "),
           )
-        : line("企业能力诊断（v2）", "未填写，能力相关判断请标注为「缺少依据」"),
+        : line("企业能力诊断（V3）", "未填写，能力相关判断请标注为「缺少依据」"),
     );
 
     parts.push("\n请结合我的企业画像，分析我是否适合参与本标，并给出 6 个维度的适配分析。");
@@ -127,3 +127,4 @@ export function buildUserPrompt(
 
   return parts.join("\n");
 }
+

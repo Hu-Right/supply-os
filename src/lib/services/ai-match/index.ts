@@ -34,7 +34,7 @@ export interface MatchedSupplier extends AiScoreRaw {
 /** 画像完整度启发式判定（驱动前端补全提示） */
 function completeness(p: Record<string, unknown>): { baseComplete: boolean; diagComplete: boolean } {
   const base =
-    !!String(p.company || "").trim() && !!String(p.industry || "").trim() && !!String(p.products || "").trim();
+    !!String(p.company || "").trim() && !!String(p.products || "").trim();
   // 诊断列改由 v2 SSOT 列清单派生（diagnosisItemsOf），不再手写 v1 键名列表：
   // 上一版这里挂着 employee_count/english_team 等已不存在的列，会让 diagComplete 恒为 false。
   return { baseComplete: base, diagComplete: diagnosisItemsOf(p).length > 0 };
