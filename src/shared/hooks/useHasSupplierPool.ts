@@ -8,8 +8,15 @@
  *              "已建资源库"误判为"未建"而藏错 Tab（显隐交由调用方按 loading/error 兜底）。
  */
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/core/http";
+import { apiCached } from "@/core/http";
 import { onAppEvent } from "@/core/events";
+
+/**
+ * 资源库存在性缓存 30s：settings 布局 + 懒加载的企业引导弹窗各挂一份本 hook，
+ * 后挂载者复用首份响应，避免同一页面重复 GET /api/user/supplier-pool。
+ * supplier-pool-changed / enterprise-changed 事件以 nonce>0 force 刷新，绕过本 TTL。
+ */
+const SUPPLIER_POOL_TTL_MS = 30_000;
 
 export function useHasSupplierPool(userId: number | undefined): {
   hasPool: boolean;
@@ -32,7 +39,12 @@ export function useHasSupplierPool(userId: number | undefined): {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    api<{ list?: unknown[] }>("/api/user/supplier-pool")
+    apiCached<{ list?: unknown[] }>(
+      "/api/user/supplier-pool",
+      SUPPLIER_POOL_TTL_MS,
+      undefined,
+      nonce > 0,
+    )
       .then((res) => {
         if (cancelled) return;
         // 2026-10 信封迁移：后端已返裸载荷 { list }，直接读顶层 res.list

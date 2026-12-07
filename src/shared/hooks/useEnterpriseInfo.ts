@@ -16,6 +16,13 @@ import { onAppEvent } from "@/core/events";
 import { useUserId } from "@/core/auth/useUserId";
 
 /**
+ * 企业信息缓存 30s：只为消掉「同一页面多个实例各打一遍」的重复请求，
+ * 不承担跨会话缓存职责。写操作（绑定/改资料）都会派 enterprise-changed，
+ * hook 收到后以 nonce>0 force 刷新，绕过本 TTL。
+ */
+const ENTERPRISE_INFO_TTL_MS = 30_000;
+
+/**
  * 企业信息（GET /api/user/enterprise 的 enterprise 字段）。
  *
  * 以前这里是 `Record<string, unknown>`——类型被抹平，tsc/门禁/探针三路都看不见键名，
@@ -85,7 +92,7 @@ interface EnterpriseResponse {
   commodityNodes?: CommodityNodeBrief[];
   /** 所属行业（UGT-I 行业树；与品目无关） */
   industry?: IndustryBrief | null;
-  /** 证书展示名（来源=能力档案 capability_type='certification'；无绑定/读失败为空数组） */
+  /** 证书展示名（来源=supplier.certification_tags + 150 字典；无绑定/读失败为空数组） */
   certificationNames?: string[];
 }
 
@@ -144,10 +151,11 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    // TTL=0：只做「飞行中请求去重」，不缓存结果。同一页面上多个组件都会挂这个 hook，
-    // 会并发打同一个接口（dev 日志里同一秒出现 3–4 次 GET /api/user/enterprise，
-    // 每次经 SSH 隧道要 5–11 秒）。TTL=0 意味着串行调用永远读到最新值（写完立刻可见）。
-    apiCached<EnterpriseResponse>("/api/user/enterprise", 0)
+    // TTL 缓存 30s：同一页面上布局、页面卡片、懒加载的企业引导弹窗各挂一个本 hook，
+    // 后挂载的实例直接复用首份响应（此前会再打一次 /api/user/enterprise，经隧道多付一次往返）。
+    // nonce>0（retry / enterprise-changed / supplier-pool-changed 事件）时 force 绕过缓存，
+    // 保证写操作后立刻读到最新值；TTL 内串行调用也不会把旧值当新值用（写路径都会派事件）。
+    apiCached<EnterpriseResponse>("/api/user/enterprise", ENTERPRISE_INFO_TTL_MS, undefined, nonce > 0)
       .then((res) => {
         if (cancelled) return;
         // 2026-10 信封迁移：GET /api/user/enterprise 已返裸载荷，res 即 EnterpriseResponse 本体

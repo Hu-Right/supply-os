@@ -47,8 +47,13 @@ export function NotificationBell() {
     }
   }, []);
 
+  // 只认「是否登录」这个布尔：authUser 对象会在 refreshAuth 后换引用，
+  // 若依赖对象，每次账号刷新都会把通知预览再拉一遍（账号中心冷启动实测多 1 次
+  // /api/notifications，经隧道就是一次额外往返）。
+  const authed = !!authUser;
+
   useEffect(() => {
-    if (!authUser) return;
+    if (!authed) return;
     void reload();
     const id = setInterval(() => void reload(), 60_000);
     // 切回标签页/窗口聚焦时立刻对一次未读，不必等定时器
@@ -62,7 +67,7 @@ export function NotificationBell() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [authUser, reload]);
+  }, [authed, reload]);
 
   // 点击外部关闭下拉
   useEffect(() => {
@@ -77,9 +82,9 @@ export function NotificationBell() {
   // 其他地方的写操作（列表页标记已读/删除、详情页自动已读）成功后立即同步徽标与预览。
   // 此前只有 60s 轮询 + 聚焦刷新，用户从列表页回到顶栏时徽标还是旧数字。
   useEffect(() => {
-    if (!authUser) return;
+    if (!authed) return;
     return subscribeNotificationsChanged(() => void reload());
-  }, [authUser, reload]);
+  }, [authed, reload]);
 
   if (!authUser) return null;
 

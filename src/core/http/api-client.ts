@@ -85,14 +85,56 @@ async function tryRefreshToken(): Promise<string | null> {
 }
 
 /**
- * 基础请求函数
- * Base request function
+ * 并发 GET 去重表（key → 共享中的 Promise）
+ *
+ * 背景（2026-12-07 账号中心实测）：一个页面会同时挂多个读同一份数据的 hook
+ * （布局的身份横幅 + 页面卡片 + 头部会员徽标），/profile 单页冷启动实测打到
+ * 14 个 /api 请求、其中 auth/user、notifications、supplier-pool、buyer 各有 2–5 份
+ * 重复。重复请求本身不报错，但会抢同一条 SSH 隧道/同一批连接，直接把首屏就绪时间
+ * 推高。这里只做「同一 URL 的并发 GET 共享一次网络往返」：
+ *   · 不缓存结果——Promise 落地即从表里移除，下一次调用照常重新请求；
+ *   · 带 AbortSignal 的请求不参与共享（撤销语义不能被其他调用方劫持）；
+ *   · key 含 token / cache 模式 / headers，避免把不同凭据或不同缓存语义的响应串用。
+ */
+const inflightGets = new Map<string, Promise<unknown>>();
+
+/**
+ * 基础请求函数（并发 GET 共享入口）
+ * Base request function (in-flight GET de-duplication)
  *
  * @param endpoint - API 端点（相对路径或完整 URL）
  * @param options - 请求配置（支持 body 自动 JSON 序列化）
  * @returns 响应数据
  */
-export async function api<T>(
+export function api<T>(
+  endpoint: string,
+  options: Omit<RequestInit, "body"> & { body?: unknown; signal?: AbortSignal; retryOnAuth?: boolean } = {},
+): Promise<T> {
+  const method = options.method || "GET";
+  if (method !== "GET" || options.signal) {
+    return performApiRequest<T>(endpoint, options);
+  }
+
+  const key = [
+    getAuthToken() ?? "",
+    endpoint,
+    String(options.cache ?? ""),
+    JSON.stringify(options.headers ?? {}),
+  ].join("|");
+  const existing = inflightGets.get(key);
+  if (existing) return existing as Promise<T>;
+
+  const promise = performApiRequest<T>(endpoint, options);
+  inflightGets.set(key, promise);
+  const cleanup = () => {
+    if (inflightGets.get(key) === promise) inflightGets.delete(key);
+  };
+  promise.then(cleanup, cleanup);
+  return promise;
+}
+
+/** 真正发请求的实现（401 刷新、错误信封解析、指标上报都在这层） */
+async function performApiRequest<T>(
   endpoint: string,
   options: Omit<RequestInit, "body"> & { body?: unknown; signal?: AbortSignal; retryOnAuth?: boolean } = {},
 ): Promise<T> {
@@ -298,8 +340,14 @@ export async function apiCached<T>(
     return pending.promise as Promise<T>;
   }
 
-  // 发起请求并缓存 Promise，防止并发穿透
-  const promise = api<T>(endpoint, { signal }).then((data) => {
+  // 发起请求并缓存 Promise，防止并发穿透。
+  // force 必须走 performApiRequest 直发：api() 的并发 GET 去重会把它当成
+  // 「同一 URL 已有在途请求」而复用旧 Promise，强制刷新就退化成读旧值
+  // （tests/unit/core/http/api-client.test.ts「force 不复用仍未完成的旧请求」驻守）。
+  const promise = (force
+    ? performApiRequest<T>(endpoint, { signal })
+    : api<T>(endpoint, { signal })
+  ).then((data) => {
     // 共享请求只有仍持有复用记录时才回写，避免晚到的旧响应覆盖强制刷新结果。
     if (signal || getPending(endpoint)?.promise === promise) {
       cacheStore(endpoint, data);
