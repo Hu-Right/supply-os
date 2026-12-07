@@ -19,6 +19,7 @@ import mysql from "mysql2/promise";
 const DRY = process.argv.includes("--dry");
 const LIMIT = Number((process.argv.find((a) => a.startsWith("--limit=")) ?? "").split("=")[1] || 5000);
 const SINCE_ARG = (process.argv.find((a) => a.startsWith("--since=")) ?? "").split("=")[1];
+const IDS_ARG = (process.argv.find((a) => a.startsWith("--ids=")) ?? "").split("=")[1];
 
 for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   const m = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
@@ -113,6 +114,14 @@ function parseSinceSec(raw: string): number {
   const ms = Date.parse(text);
   if (!Number.isFinite(ms)) throw new Error(`无效的 --since=${raw}`);
   return Math.floor(ms / 1000);
+}
+
+if (IDS_ARG) {
+  const ids = IDS_ARG.split(",").map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v > 0);
+  console.log(`[notice-ingest] 指定 ID ${ids.length} 条`);
+  if (!DRY && ids.length > 0) await ingestBatch(ids);
+  await pool.end();
+  process.exit(0);
 }
 
 if (SINCE_ARG) {
