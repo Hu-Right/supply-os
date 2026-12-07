@@ -93,3 +93,29 @@ describe("公告页发布方引用的是全站实体（GEO 实体图）", () => 
     expect(WEBSITE_ID).not.toBe(ORGANIZATION_ID);
   });
 });
+
+/**
+ * 投标指南（2026-12-05 新增一级栏目）
+ *
+ * 钉三件事，都是这个项目踩过的坑：
+ * ① self-canonical —— 新页面忘了写就会继承根 layout（已修成不声明，但漏写仍是缺省）；
+ * ② og:image —— 页面自己写 openGraph 而不带 images，分享卡就没有图（site.ts 记过这个坑）；
+ * ③ 进 sitemap —— 栏目页不进 sitemap 就只能靠导航被发现。
+ */
+describe("投标指南栏目", () => {
+  it("/guides 声明 self-canonical 与 og:image", async () => {
+    const mod = await import("../../../src/app/(zh)/(public)/guides/page");
+    expect(String(mod.metadata?.alternates?.canonical)).toBe(`${SITE}/guides`);
+    const images = mod.metadata?.openGraph?.images;
+    expect(images, "/guides 的 openGraph 缺少 images（分享卡会没图）").toBeTruthy();
+    expect(JSON.stringify(images)).toContain("og-default");
+  });
+
+  it("/guides 进 sitemap 静态片", () => {
+    const sitemapSource = readFileSync(
+      path.resolve(process.cwd(), "src/lib/services/seo/sitemap-static.ts"),
+      "utf8",
+    );
+    expect(sitemapSource).toContain('"/guides"');
+  });
+});

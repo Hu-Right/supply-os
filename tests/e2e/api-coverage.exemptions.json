@@ -4,6 +4,16 @@
       "method": "GET",
       "path": "/api/crm/chat/stream",
       "reason": "SSE 长连接（无 ticket 时保持推送帧），API 冒烟无法自然结束；由 crm-chat 专项/手工覆盖"
+    },
+    {
+      "method": "GET",
+      "path": "/api/guides/:id/file",
+      "reason": "文件字节下载：需要库中存在已发布 bidding_guide 行 + 对应 upload_files 记录，CI 空库无法构造；文件名白名单与降级口径由 tests/unit/lib/services/guides.test.ts 覆盖，真实下载走本地真库手工验收"
+    },
+    {
+      "method": "GET",
+      "path": "/api/guides/:id/owned",
+      "reason": "渲染态查询：只回 {owned:boolean}，未登录即 false；CI 空库无已购数据可断言，由 tests/unit/lib/payment/guide-order.test.ts 覆盖购买判定口径"
     }
   ]
 }

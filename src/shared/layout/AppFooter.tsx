@@ -138,6 +138,9 @@ export function AppFooter({ activeTab: _a, onSwitchTab: _s, onOpenConsult: _c }:
           <FooterColumn title={t("footerCompany") || "公司"}>
             <FooterLinkItem href="/about">{t("footerAbout") || "关于我们"}</FooterLinkItem>
             <FooterLinkItem href="/faq">{t("footerFaq") || "常见问题"}</FooterLinkItem>
+            {/* 投标指南复用导航的同一术语（navGuides），不另立 footer 专用 key——
+                同一个东西在全站只应有一个叫法 */}
+            <FooterLinkItem href="/guides">{t("navGuides") || "投标指南"}</FooterLinkItem>
             <FooterLinkItem href="/contact">{t("footerContactUs") || "联系我们"}</FooterLinkItem>
             <FooterLinkItem href="/complaint">{t("footerComplaint") || "投诉与争议"}</FooterLinkItem>
           </FooterColumn>

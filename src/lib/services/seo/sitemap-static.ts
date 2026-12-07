@@ -32,6 +32,7 @@ const STATIC_PATHS = [
   "/training",
   "/membership",
   "/services",
+  "/guides",
   "/ecosystem",
   "/terms",
   "/privacy",

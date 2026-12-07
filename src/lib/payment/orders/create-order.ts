@@ -13,9 +13,11 @@
  *              `routeError(...)` 输出，与原实现的 status/code/message 逐字一致。
  */
 import "server-only";
+import type { RowDataPacket } from "mysql2/promise";
 import type { OrderInfo } from "@/types/payment";
 import { getContext } from "@/lib/db/context";
 import { toQrDataUrl } from "@/lib/payment/qr";
+import { createGuideOrder } from "./guide-order";
 import { classifyProductCode, PRODUCT_KIND, type ProductKind } from "@/shared/constants/product-kind";
 import {
   EC_PAYMENT_PROVIDER_UNAVAILABLE,
@@ -100,6 +102,31 @@ export async function createOrder(
   try {
     let result: OrderInfo;
     // 2026-11-26：学习资料 / 打包套餐业务已下线，不再接受这两类商品下单。
+    // 投标指南：product_code 是 bidding_guide.id，定价/上架校验与下单都在 guide-order；
+    // 不能让它落到下面「else = 会员」分支——那会报 PLAN_NOT_FOUND，把排查方向带偏
+    // （product-kind.ts 头注释记的就是这个坑）。
+    if (productKind === PRODUCT_KIND.GUIDE) {
+      const guideId = Number(planCode.slice("guide_".length));
+      if (!Number.isInteger(guideId) || guideId <= 0) {
+        return fail(404, EC_PAYMENT_PLAN_NOT_FOUND, "指南不存在");
+      }
+      const [guideRows] = await getContext().dbPool.query<RowDataPacket[]>(
+        "SELECT 1 FROM bidding_guide WHERE id = ? AND status = 1 LIMIT 1",
+        [guideId],
+      );
+      if (guideRows.length === 0) return fail(404, EC_PAYMENT_PLAN_NOT_FOUND, "指南未上架");
+      const guideOrder = await createGuideOrder({
+        pool: getContext().dbPool,
+        getStrategy: (p) => ctx.payment.servicePaymentService.getStrategy(p),
+        userId,
+        guideId,
+        provider,
+        clientIp,
+        returnUrl: String(body.return_url || ""),
+      });
+      if (!guideOrder.ok) return fail(404, EC_PAYMENT_PLAN_NOT_FOUND, guideOrder.message);
+      result = guideOrder.result as unknown as OrderInfo;
+    }
     if (productKind === PRODUCT_KIND.MATERIAL || productKind === PRODUCT_KIND.BUNDLE) {
       return fail(404, EC_PAYMENT_MATERIAL_NOT_FOUND, "学习资料业务已下线");
     }
@@ -171,6 +198,7 @@ export async function orderViewOf(result: OrderInfo, paymentMode: "live" | "mock
 const SUPPORTED_KINDS: ReadonlyArray<ProductKind> = [
   PRODUCT_KIND.PLAN,
   PRODUCT_KIND.SERVICE,
+  PRODUCT_KIND.GUIDE,
 ];
 
 export type TranslateResult =
@@ -198,7 +226,9 @@ export function translateProductRequest(input: Record<string, unknown>): Transla
     };
   }
 
-  const planCode = code;
+  // 指南的 product_code 是数字 id，统一归一成 `guide_<id>` 虚拟商品码，
+  // 才能过下面的「码形与 kind 一致」回判，也才能被 createOrder 的 GUIDE 分支认出来
+  const planCode = kind === PRODUCT_KIND.GUIDE ? `guide_${code}` : code;
 
   // 回判：kind 与最终码形必须一致（防 kind=plan 却传了 svc_x 这类错配）
   if (classifyProductCode(planCode) !== kind) {

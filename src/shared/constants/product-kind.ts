@@ -34,6 +34,8 @@ export const PRODUCT_KIND = {
   BUNDLE: "bundle",
   /** 培训课程（读路径展示码，无真实 SKU） */
   COURSE: "course",
+  /** 投标指南（单篇买断；product_code = bidding_guide.id） */
+  GUIDE: "guide",
 } as const;
 
 export type ProductKind = (typeof PRODUCT_KIND)[keyof typeof PRODUCT_KIND];
@@ -50,6 +52,7 @@ export const ORDER_NO_PREFIX: Record<ProductKind, string> = {
   [PRODUCT_KIND.MATERIAL]: "LE",
   [PRODUCT_KIND.BUNDLE]: "LE",
   [PRODUCT_KIND.COURSE]: "TR",
+  [PRODUCT_KIND.GUIDE]: "GD",
 };
 
 /**
@@ -58,6 +61,7 @@ export const ORDER_NO_PREFIX: Record<ProductKind, string> = {
  * 避免读路径的展示码被当成会员档。
  */
 const CODE_PREFIXES: ReadonlyArray<readonly [string, ProductKind]> = [
+  ["guide_", PRODUCT_KIND.GUIDE],
   ["material_", PRODUCT_KIND.MATERIAL],
   ["bundle_", PRODUCT_KIND.BUNDLE],
   ["svc_", PRODUCT_KIND.SERVICE],

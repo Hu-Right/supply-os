@@ -10,7 +10,7 @@
  *              key (no numeric-id indirection).
  */
 import {
-  Home, Globe, Trophy, Users, LayoutGrid, FileText, Puzzle,
+  Home, Globe, Trophy, Users, LayoutGrid, BookOpen, FileText, Puzzle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { LocaleKey } from "@/core/i18n";
@@ -31,6 +31,10 @@ export const NAV_TABS: NavTab[] = [
   { path: "/award-intelligence", labelKey: "navAwardIntelligence", shortLabelKey: "navShortAwardIntelligence", icon: Trophy },
   { path: "/supplier", labelKey: "navSupplierLibrary", shortLabelKey: "navShortSuppliers", icon: Users },
   { path: "/services", labelKey: "navBiddingServices", icon: LayoutGrid },
+  // 投标指南（2026-12-05）：各平台的注册/资质/投标/履约操作指南。
+  // 放在「投标服务」之后——同属"怎么投"，用户在服务页看完方案，下一步就是看具体平台怎么操作。
+  // 内容是知识页不是数据页，所以不挂 /procurement 下，走独立一级路径 /guides。
+  { path: "/guides", labelKey: "navGuides", shortLabelKey: "navShortGuides", icon: BookOpen },
   { path: "/rfq", labelKey: "navRFQ", shortLabelKey: "navShortRFQ", icon: FileText },
   // 第三方服务生态（2026-11-20 独立一级模块：研修培训 + 邀约入驻伙伴墙；
   // 同日用户拍板：置于导航末位——采购需求右侧）
