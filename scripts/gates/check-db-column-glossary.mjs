@@ -43,25 +43,19 @@ const GLOSSARY = [
     concept: "币种（ISO 4217 码）",
     canonical: "currency",
     aliases: ["currency_code", "currency_iso", "ccy"],
-    // 依据：全库 currency 12 列均为 varchar(10) 存 ISO 码；currency_code 仅 2 列
-    // （服务宽表 + 外部候选表），同含义同单位，属真别名。新列一律写 currency；
-    // 服务宽表随下次表重构收敛，外部候选表随源侧重构收敛。
+    // 依据：全库 currency 列均为 varchar(10) 存 ISO 码，同含义同单位，属真别名。
+    // 新列一律写 currency；旧服务宽表 / 外部候选表已删除，冻结项清零。
   },
 ];
 
 /** BG1 存量冻结（`table.column`）：随迁移删除对应行，只减不增 */
-const FROZEN_ALIASES = new Set([
-  "notice_public.currency_code", // 服务宽表投影列，改名需同步 notice-public 构建器与检索映射
-  // 外部/爬虫侧候选历史表（本仓 src 零引用），列集合随源漂移；改名不在本仓范围，随源侧收敛
-  "bid_opportunity_candidates.currency_code",
-]);
+const FROZEN_ALIASES = new Set();
 
 /** BG2 存量冻结（`table.column`）：`_at` 却存 Unix 秒 = 名实不符的技术债清单 */
 const FROZEN_SUFFIX = new Set([
   "email_accounts.last_sync_at",
   "email_accounts.last_check_at",
   "email_unsubscribe.unsubscribe_at",
-  "notice_public.updated_at",
   // 采购发布域（F01-F05，迁移 011~017）整体以 INT 存 epoch 秒，与 `_at` 后缀承诺不符。
   // 这是该域的系统性命名债（23 列 / 11 表），正确修法是改名为 *_ts 并同步云端 DDL + 服务层
   // + 视图层，属独立批次；在那之前如实冻结，不得靠删基线掩盖。建议在该域对外发布前完成改名。

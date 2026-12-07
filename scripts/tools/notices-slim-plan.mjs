@@ -1,7 +1,7 @@
 /**
  * bid_notices 精简清单 —— 唯一事实源
  *
- * 与兄弟表 bid_opportunities 那一轮同构（见 scripts/tools/opp-slim-plan.mjs）：
+ * 与已删除的兄弟表 bid_opportunities 那一轮同构：
  * 阶段一（建影子表改结构）与阶段二（补增量原子切换）都从本模块派生列集，
  * 不允许在脚本里各写一份清单。作业脚本：
  *   scripts/tools/notices-shadow-phase1.mjs        建 <表>__new + 改结构 + 分批回填 + 分片对账
@@ -250,7 +250,8 @@ export const GUARDED_COLUMNS = {
 export const APP_WRITABLE_COLUMNS = ["is_featured", "is_converted", "converted_opp_id", "rfq_status", "published_date"];
 
 /**
- * 兄弟表 bid_opportunities **仍在场**的同名列（2026-10-15 对 baseline 实测）。
+ * 曾与兄弟表 bid_opportunities 同名的列（该表已于 2026-12-07 删除；分级保留，
+ * 避免误伤历史引用）。
  * 用途：判据分级——只有「兄弟表没有同名列」的退役列才能全域硬拦；
  * 有同名列的（如 ai_products / is_qualified）代码里出现该名字很可能是合法的商机侧引用，
  * 全域硬拦会误伤，所以只拦「同一条含 bid_notices 的 SQL 字面量」。

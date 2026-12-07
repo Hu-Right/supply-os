@@ -22,7 +22,6 @@ export function startBackgroundTasks(dbPool: Pool): BackgroundHandle {
   // ── 月度报告缓存清理 ──
   const stopReportCacheCleanup = startReportCacheCleanup({
     enabled: String(process.env.REPORT_CACHE_CLEANUP ?? "on").toLowerCase() !== "off",
-    dbPool,
   });
 
   // ── 周期定时器（国家缓存 / 检索日志清理 / 支付维护 / 认领过期释放）──

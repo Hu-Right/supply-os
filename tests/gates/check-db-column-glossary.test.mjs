@@ -65,20 +65,14 @@ test("[BG2] 后缀名实不符必须被拦（_ts 非整数、_at 非日期时间
   });
 });
 
-test("不误伤：canonical 名 + 后缀名实相符 + 已冻结存量，一律放行", () => {
+test("不误伤：canonical 名 + 后缀名实相符，一律放行", () => {
   withFixture("glossary-ok", {
-    "db/schema/baseline.sql": [
-      ...TABLE(["`currency` varchar(10) NOT NULL DEFAULT 'CNY'", "`deadline_ts` bigint DEFAULT NULL",
-        "`paid_at` datetime DEFAULT NULL", "`source_url` varchar(1024) DEFAULT NULL"]),
-      "",
-      // 冻结表里的真实存量：不应因新代码而报错
-      "CREATE TABLE `notice_public` (",
-      "  `notice_pk` int NOT NULL,",
-      "  `currency_code` char(3) DEFAULT NULL,",
-      "  `updated_at` bigint DEFAULT NULL,",
-      "  PRIMARY KEY (`notice_pk`)",
-      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;",
-    ].join("\n"),
+    "db/schema/baseline.sql": TABLE([
+      "`currency` varchar(10) NOT NULL DEFAULT 'CNY'",
+      "`deadline_ts` bigint DEFAULT NULL",
+      "`paid_at` datetime DEFAULT NULL",
+      "`source_url` varchar(1024) DEFAULT NULL",
+    ]),
   }, (root) => {
     const r = run(root);
     assert.equal(r.code, 0, `合规写法被误伤：\n${r.out}`);
@@ -97,7 +91,7 @@ test("生成列（deadline_sec 这类）按声明类型判定，不因 GENERATED
 });
 
 test("白名单卫生：冻结项不再命中时附「该删行」提示（机器兜住「忘了删」）", () => {
-  // 冻结项 notice_public.currency_code 在 fixture 里不存在 → 必须提示删行。
+  // FROZEN_ALIASES 已清零（旧服务宽表/外部候选表已删除）；用 FROZEN_SUFFIX 的存量项验证卫生提示。
   // 注意走失败态断言：共享跑具只在非零退出时合并 stderr（卫生提示本身走 stderr，
   // 真实 npm run lint 终端里可见），成功态拿不到它。
   withFixture("glossary-stale", {
@@ -106,6 +100,6 @@ test("白名单卫生：冻结项不再命中时附「该删行」提示（机�
     const r = run(root);
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /\[GLOSSARY-ALIAS\] \S*baseline\.sql:\d+: demo_t\.currency_code/); // 新别名照拦
-    assert.match(r.out, /FROZEN_ALIASES [^"]*删除该行/);            // 已冻结项不再命中照提示
+    assert.match(r.out, /FROZEN_SUFFIX [^"]*删除该行/);            // 已冻结项不再命中照提示
   });
 });

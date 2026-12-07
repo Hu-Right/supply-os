@@ -1,6 +1,6 @@
 /**
  * 门禁自测：证明建表字符集/排序守卫真的会拦，而不是永远绿
- * 口径同 check-opp-slim（用环境变量把扫描根换成 fixture）
+ * 口径：用环境变量把扫描根换成 fixture
  * 用法：node --test tests/gates/check-ddl-collation.test.mjs
  */
 import { test } from "node:test";

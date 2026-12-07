@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   ACTIVE_NOTICE_WHERE,
   ACTIONABLE_NOTICE_WHERE,
-  ACTIVE_OPP_WHERE,
   ACTIVE_NOTICE_WHERE_NO_ALIAS,
   MEILI_ACTIVE_FILTER,
   PIPELINE_EXPIRY_GRACE_SECONDS,
@@ -25,10 +24,6 @@ describe("公告过期常量", () => {
     expect(ACTIONABLE_NOTICE_WHERE).toContain("deadline_type = 'bid'");
     expect(ACTIONABLE_NOTICE_WHERE).toContain("effective_ts");
     expect(ACTIONABLE_NOTICE_WHERE).not.toContain("deadline_sec = 0");
-  });
-
-  it("ACTIVE_OPP_WHERE 使用 o. 别名", () => {
-    expect(ACTIVE_OPP_WHERE).toContain("o.deadline_sec");
   });
 
   it("ACTIVE_NOTICE_WHERE_NO_ALIAS 无表别名", () => {

@@ -2,7 +2,7 @@
  * 商机域路由 — 列表查询
  *
  * @module app/api/opportunities/route
- * @description 子路径端点（access-ids/translation/view/access）已拆分到各自独立的 route.ts。
+ * @description 子路径端点（access-ids/view/access）已拆分到各自独立的 route.ts。
  *              GET 返回未过期商机列表（有界，最多 80 条）。
  *
  *              R3' B2（2026-10-13）：本端点原以旧品类字典的行 id（`code_id`/`industry_id`）为

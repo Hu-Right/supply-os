@@ -1,17 +1,14 @@
 /**
- * 月度清理定时任务（报告缓存 + 过期译文）
- * Monthly cleanup scheduler (report cache + expired translations)
+ * 月度清理定时任务（报告缓存）
+ * Monthly cleanup scheduler (report cache)
  *
- * @description 每月 1 号 08:00（服务器本地时区）执行两项清理：
- *              1. 清空 runtime/bid_reports/ 下全部缓存 docx；
- *              2. 删除已过期 90 天以上的公告/精选数据译文缓存行（源数据不动）。
+ * @description 每月 1 号 08:00（服务器本地时区）清空 runtime/bid_reports/ 下全部缓存 docx。
  *              缓存为纯加速层，清除后下次访问自动重建，不影响功能。
  *              注意：setTimeout 延时上限约 24.8 天，跨月等待必须分段调度，
  *              这里以 CHECK_CAP_MS 为步长链式逼近目标时刻。
  */
 import { promises as fs } from "fs";
 import path from "path";
-import type { Pool, RowDataPacket } from "mysql2/promise";
 
 /** 与 report.routes.ts 同一目录约定 */
 const reportCacheDir = () => path.join(process.cwd(), "runtime", "bid_reports");
@@ -41,26 +38,8 @@ export async function clearReportCache(dir = reportCacheDir()): Promise<number> 
   return results.reduce<number>((sum, n) => sum + n, 0);
 }
 
-/**
- * 删除已过期 90 天以上的商机译文缓存行（源数据不动）。
- *
- * 2026-11-30：公告译文表 `notice_translations` 已退役（标题/正文直写服务表），
- * 公告侧不再产生缓存行，这一路清理随之删除。
- * 返回 { opportunities } 删除行数。
- */
-export async function clearExpiredTranslations(
-  dbPool: Pool
-): Promise<{ opportunities: number }> {
-  const [oppResult] = await dbPool.query(
-    "DELETE t FROM opportunity_translations t JOIN notice n ON n.id = t.opportunity_id WHERE n.deadline_at > 0 AND n.deadline_at < UNIX_TIMESTAMP(NOW()) - 90 * 86400"
-  );
-  return { opportunities: (oppResult as RowDataPacket).affectedRows ?? 0 };
-}
-
 export interface ReportCacheCleanupConfig {
   enabled: boolean;
-  /** 传入 dbPool 后月度清理同时删除过期 90 天的译文缓存行 */
-  dbPool?: Pool;
 }
 
 /**
@@ -89,16 +68,6 @@ export function startReportCacheCleanup(cfg: ReportCacheCleanupConfig): () => vo
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err);
           console.warn(`[report-cache] monthly cleanup failed: ${msg}`);
-        }
-        // 过期译文清理（源数据不动，仅删商机译文缓存行）
-        if (cfg.dbPool) {
-          try {
-            const { opportunities } = await clearExpiredTranslations(cfg.dbPool);
-            console.log(`[translation-cleanup] monthly done, removed opportunities=${opportunities}`);
-          } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : String(err);
-            console.warn(`[translation-cleanup] monthly failed: ${msg}`);
-          }
         }
       }
       schedule();

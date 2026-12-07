@@ -46,7 +46,7 @@ const HARD_BANNED = RETIRED.filter((c) => !SIBLING_SAME_NAME_COLUMNS.includes(c)
 
 /**
  * 取代码行（剥离注释）。整行注释按行首标记判定；行内尾注释仅在「// 前是空白且行内无引号」
- * 时截断，避免把字符串里的 `https://` 当注释而漏检（同 check-opp-slim 口径）。
+ * 时截断，避免把字符串里的 `https://` 当注释而漏检。
  */
 function codeLines(text) {
   const kept = [];

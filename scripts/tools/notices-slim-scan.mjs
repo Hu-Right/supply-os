@@ -1,7 +1,7 @@
 /**
  * bid_notices 精简取证 · 静态引用全域扫描（可复跑判据入口）
  *
- * 判据口径对齐 scripts/tools/opp-slim-plan.mjs 的「一档」定义：
+ * 判据口径沿用已删除的 opp-slim「一档」定义：
  *   src/ + scripts/ + tests/ 全域**词边界**扫描，snake 与 camel 双查均为 0 命中 → 才算云端零读写。
  *
  * 为什么不能只看「命中数」：同名列在 bid_opportunities / notice_search 上也存在

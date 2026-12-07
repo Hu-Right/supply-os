@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 168 张，导出 154 张，排除 14 张。
+--           源库共 161 张，导出 148 张，排除 13 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -244,109 +244,28 @@ CREATE TABLE `bid_notices` (
   FULLTEXT KEY `ft_notices_desc` (`description`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='招标公告表。';
 
--- ── bid_opportunities ──
-CREATE TABLE `bid_opportunities` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `source_platform` varchar(50) DEFAULT 'ungm',
-  `source_notice_id` varchar(100) DEFAULT NULL,
-  `source_url` varchar(1024) DEFAULT NULL,
-  `title` varchar(500) DEFAULT NULL,
-  `reference` varchar(200) DEFAULT NULL,
-  `notice_type` varchar(100) DEFAULT NULL,
-  `registration_level` varchar(500) DEFAULT NULL,
-  `agency` varchar(255) DEFAULT NULL,
-  `agency_full` varchar(500) DEFAULT NULL,
-  `country` varchar(200) DEFAULT NULL,
-  `beneficiary_countries` varchar(500) DEFAULT NULL,
-  `published_date` varchar(50) DEFAULT NULL,
-  `deadline` varchar(100) DEFAULT NULL,
-  `deadline_ts` bigint DEFAULT NULL,
-  `deadline_timezone` varchar(200) DEFAULT NULL COMMENT '截止时间时区（原始抓取层：自由文本，可能含页面时区注释；不可计算令牌，展示/解析只认语义层 notice_deadline.deadline_timezone）',
-  `incoterms` varchar(500) DEFAULT NULL,
-  `estimated_value` varchar(200) DEFAULT NULL,
-  `description` longtext,
-  `bid_overview` text,
-  `supplier_conditions` text,
-  `eligibility` text,
-  `technical_hurdles` text,
-  `training_link` text,
-  `industry` varchar(100) DEFAULT NULL,
-  `contacts` json DEFAULT NULL,
-  `documents` json DEFAULT NULL,
-  `external_links` json DEFAULT NULL,
-  `ai_products` json DEFAULT NULL,
-  `ai_analysis` json DEFAULT NULL,
-  `status` tinyint DEFAULT '0',
-  `priority` tinyint DEFAULT '0',
-  `remark` text,
-  `create_time` datetime DEFAULT NULL,
-  `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
-  `audit_status` tinyint DEFAULT '0',
-  `review_status` varchar(32) NOT NULL DEFAULT 'submitted' COMMENT '流程状态：draft/submitted/rejected_editing/resubmitted/approved',
-  `is_qualified` tinyint DEFAULT '0',
-  `description_cn` text,
-  `description_other` text,
-  `deadline_sec` int unsigned GENERATED ALWAYS AS (if((`deadline_ts` > 100000000000),floor((`deadline_ts` / 1000)),`deadline_ts`)) STORED,
-  PRIMARY KEY (`id`),
-  KEY `idx_opp_qualified_id` (`is_qualified`,`status`,`audit_status`,`id`),
-  KEY `idx_opp_source_covering` (`source_notice_id`,`is_qualified`,`status`,`audit_status`),
-  KEY `idx_opp_deadline_sec` (`deadline_sec`),
-  KEY `idx_bid_opp_reference` (`reference`),
-  KEY `idx_bid_opp_platform` (`source_platform`),
-  KEY `idx_bid_opp_status` (`status`),
-  KEY `idx_bid_opp_audit_status` (`audit_status`),
-  KEY `idx_bid_opp_deadline_ts` (`deadline_ts`),
-  KEY `idx_bid_opp_create_time` (`create_time`),
-  KEY `idx_bid_opp_country` (`country`),
-  KEY `idx_review_deadline` (`review_status`,`deadline_sec`),
-  KEY `idx_industry` (`industry`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='商机表';
-
--- ── bid_opportunity_candidates ──
-CREATE TABLE `bid_opportunity_candidates` (
+-- ── bidding_guide ──
+CREATE TABLE `bidding_guide` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `notice_pk` int NOT NULL,
-  `source_notice_id` varchar(100) DEFAULT NULL,
-  `source_url` varchar(1024) DEFAULT NULL,
-  `source_title` varchar(500) DEFAULT NULL,
-  `title_cn` longtext,
-  `fetch_status` varchar(20) DEFAULT 'pending',
-  `fetched_at` datetime DEFAULT NULL,
-  `content_hash` char(64) DEFAULT NULL,
-  `title` varchar(500) DEFAULT NULL,
-  `description` longtext,
-  `description_cn` longtext,
-  `published_ts` bigint DEFAULT NULL,
-  `deadline_ts` bigint DEFAULT NULL,
-  `estimated_value` decimal(18,2) DEFAULT NULL,
-  `currency_code` varchar(10) DEFAULT NULL,
-  `platform_name` varchar(120) DEFAULT NULL,
-  `notice_type_code` varchar(50) DEFAULT NULL,
-  `reference` varchar(255) DEFAULT NULL,
-  `buyer_name` varchar(500) DEFAULT NULL,
-  `country_code` char(2) DEFAULT NULL,
-  `supplier_conditions` longtext,
-  `eligibility` longtext,
-  `technical_hurdles` longtext,
-  `external_links` json DEFAULT NULL,
-  `attachments` json DEFAULT NULL,
-  `confidence` decimal(4,3) NOT NULL DEFAULT '0.000',
-  `quality_score` int NOT NULL DEFAULT '0',
-  `quality_flags` json DEFAULT NULL,
-  `evidence_json` json DEFAULT NULL,
-  `status` varchar(20) NOT NULL DEFAULT 'pending',
-  `reason` varchar(500) DEFAULT NULL,
-  `model` varchar(80) DEFAULT NULL,
-  `prompt_version` varchar(40) DEFAULT NULL,
-  `input_hash` char(64) DEFAULT NULL,
-  `published_opportunity_id` int unsigned DEFAULT NULL,
+  `platform_id` int unsigned DEFAULT NULL COMMENT '关联 platform.id；NULL=独立入口',
+  `name` varchar(120) NOT NULL COMMENT '网站名 / 平台展示名',
+  `role` tinyint NOT NULL DEFAULT '3' COMMENT '1=发布站 2=注册站 3=投标站 4=结果站 5=其他',
+  `url` varchar(300) NOT NULL DEFAULT '' COMMENT '网站入口地址',
+  `guide_file` varchar(200) DEFAULT NULL COMMENT '指南文件名（upload_files.filename）',
+  `guide_title` varchar(160) DEFAULT NULL COMMENT '指南标题（默认取文件名，可改中文名）',
+  `guide_size` int unsigned NOT NULL DEFAULT '0' COMMENT '指南文件字节数',
+  `price_cents` int unsigned NOT NULL DEFAULT '0' COMMENT '单篇售价（分）；0=免费',
+  `currency` char(3) NOT NULL DEFAULT 'CNY' COMMENT '币种 ISO 4217',
+  `verified_at` date DEFAULT NULL COMMENT '指南最后核对日期',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '0=草稿 1=已发布',
+  `sort_no` int NOT NULL DEFAULT '0' COMMENT '同组内排序，越小越前',
+  `remark` varchar(300) DEFAULT NULL COMMENT '一句话说明',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_notice` (`notice_pk`),
-  KEY `idx_status` (`status`),
-  KEY `idx_created` (`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI拆单候选表';
+  KEY `idx_bidding_guide_platform` (`platform_id`),
+  KEY `idx_bidding_guide_list` (`status`,`sort_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='投标网站与操作指南';
 
 -- ── buyer ──
 CREATE TABLE `buyer` (
@@ -562,7 +481,7 @@ CREATE TABLE `eco_partner` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_eco_partner_slug` (`slug`),
   KEY `idx_eco_partner_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='第三方服务生态伙伴（邀约入驻，2026-11-20 起 /services 伙伴墙数据源）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='第三方服务生态';
 
 -- ── email_accounts ──
 CREATE TABLE `email_accounts` (
@@ -650,21 +569,6 @@ CREATE TABLE `employees` (
   UNIQUE KEY `uk_employee_no` (`employee_no`),
   UNIQUE KEY `invitation_code` (`invitation_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='有KPI要求的员工';
-
--- ── enterprise_capability_items ──
-CREATE TABLE `enterprise_capability_items` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `enterprise_id` bigint unsigned NOT NULL COMMENT '企业主体（v0.1 = 已认证 supplier.id）',
-  `capability_type` varchar(32) NOT NULL COMMENT 'certification/experience/financial/personnel/localization/registration/technical/text',
-  `name` varchar(255) NOT NULL COMMENT '业务名称',
-  `value_json` json NOT NULL COMMENT '结构化能力值（kind + 字段，见数据契约 §3）',
-  `evidence_refs_json` json DEFAULT NULL COMMENT 'EvidenceRef 数组',
-  `confirmation_json` json DEFAULT NULL COMMENT '来源/确认人/确认时间',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_cap_enterprise_type` (`enterprise_id`,`capability_type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='投标可行性报告：企业能力项（结构化档案+证据）';
 
 -- ── feasibility_reports ──
 CREATE TABLE `feasibility_reports` (
@@ -1378,66 +1282,6 @@ CREATE TABLE `notice_lot` (
   KEY `idx_notice` (`notice_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='分标段金额：截止时间不在这张表（在 notice_time_point.lot_no）';
 
--- ── notice_public ──
-CREATE TABLE `notice_public` (
-  `notice_pk` int NOT NULL COMMENT '公告主键，=crm_bid_notices.id，服务表 1:1 幂等锚点',
-  `notice_id` varchar(100) NOT NULL COMMENT '外部公告编号（源库业务ID），API 对外查找键（UNIQUE，无编号行不入表）',
-  `source_url` varchar(1024) DEFAULT NULL COMMENT '公告原文链接',
-  `reference` varchar(255) DEFAULT NULL COMMENT '采购/标段参考编号',
-  `title` varchar(500) DEFAULT NULL COMMENT '归一化标题（去噪后）',
-  `description` longtext COMMENT '正文，优先取旁表 body_text，回退主表 description',
-  `content_level` varchar(20) DEFAULT NULL COMMENT '正文质量分级：empty/echo/thin/substantive',
-  `industry` varchar(100) DEFAULT NULL COMMENT '采购主题 canonical slug（34 值：engineering/medical/building…；2026-11-18 起不再映射行业树码，展示层用采购类别标签）',
-  `title_cn` varchar(1000) DEFAULT NULL,
-  `description_cn` longtext COMMENT '中文译文，仅当关联到已译商机时非空（稀疏，非全量译文库）',
-  `title_en` varchar(1000) DEFAULT NULL COMMENT '英文标题（翻译表 lang=en；宽表退役后替代 notice_search.title_en）',
-  `description_en` longtext COMMENT '英文正文（翻译表 lang=en）',
-  `buyer_id` bigint unsigned DEFAULT NULL COMMENT '买家实体 ID（buyer.buyer_id）',
-  `buyer_name` varchar(500) DEFAULT NULL COMMENT '采购人/机构规范名（agency 别名归一后）',
-  `buyer_name_cn` varchar(500) DEFAULT NULL,
-  `notice_type_code` varchar(30) DEFAULT NULL COMMENT '采购类型归一码（normalizeNoticeType 单一事实源）',
-  `country_code` char(2) DEFAULT NULL COMMENT '主国家 ISO2 码（别名归一后）',
-  `country_codes` json DEFAULT NULL COMMENT '全部国家 ISO2 码数组（多国家公告）',
-  `platform_name` varchar(100) DEFAULT NULL COMMENT '发布平台规范名（platform 别名归一后）',
-  `published_ts` bigint DEFAULT NULL COMMENT '发布时间 epoch 秒（UTC）',
-  `deadline_ts` bigint DEFAULT NULL COMMENT '截止时间 epoch 秒，仅 deadline_state=known 时有值',
-  `deadline_state` varchar(20) DEFAULT NULL COMMENT '截止语义状态：known/unknown/placeholder/typo_suspect 等',
-  `deadline_type` varchar(20) DEFAULT NULL,
-  `deadline_timezone` varchar(64) DEFAULT NULL COMMENT '截止时间时区令牌（服务表投影：仅 GMT±HH:MM / UTC / IANA Area/City，禁止自由文本；无令牌为 NULL）',
-  `timezone_source` varchar(20) DEFAULT NULL COMMENT '时区来源（notice_deadline.timezone_source 冗余副本）：explicit / assumed_utc / date / NULL；决定展示是否 +8、是否只出日期',
-  `delivery_days_required` int DEFAULT NULL COMMENT '交付期（天）：合同生效→交付；由附件/正文抽得，用于时间可行性判定',
-  `contract_duration_days` int DEFAULT NULL COMMENT '合同工期/服务期（天）：框架协议、运维类标的核心约束',
-  `timeline` json DEFAULT NULL COMMENT '次要时间点（UTC 秒）：{"questionsDeadline","siteVisit","award","deliveryRaw"}；缺键即无该节点',
-  `estimated_value` decimal(20,2) DEFAULT NULL COMMENT '预算金额（归一数值）',
-  `currency_code` char(3) DEFAULT NULL COMMENT '币种 ISO4217 码',
-  `incoterm` varchar(255) DEFAULT NULL COMMENT '贸易术语原文（商机表 incoterms 搬来；可能是「见标书文档」等自由文本）',
-  `payment_terms` varchar(255) DEFAULT NULL COMMENT '付款方式原文（来源 bid_notices.payment_terms）',
-  `attachments` json DEFAULT NULL COMMENT '附件列表（旁表 attachment_text 优先，回退 documents/procurement_files）',
-  `has_attachments` tinyint(1) GENERATED ALWAYS AS ((coalesce(json_length(`attachments`),0) > 0)) VIRTUAL COMMENT '是否有可下载附件（虚拟生成列，由 attachments 自动计算；规模条/检索过滤用）',
-  `contacts` json DEFAULT NULL COMMENT '联系方式数组（归一，正则抽取，需按可信度使用）',
-  `external_links` json DEFAULT NULL COMMENT '外部链接（已排除与附件重复项）',
-  `registration_level` varchar(20) DEFAULT NULL COMMENT '注册层级：basic/level1..3/medium/high/standard/unknown',
-  `beneficiary_countries` varchar(500) DEFAULT NULL COMMENT '受援国/受益国（原文列表）',
-  `backbone_path` mediumtext COMMENT '品目骨架路径（UGT 节点码含祖先，逗号分隔；替代 notice_search.backbone_path）',
-  `is_opportunity` tinyint NOT NULL DEFAULT '0' COMMENT '是否已成商机：1=is_featured 或关联合格/在架/过审商机；0 否',
-  `share_summary` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（中文，≤90 字，构建期生成；空则读侧回退标题）',
-  `share_summary_en` varchar(300) DEFAULT NULL COMMENT '分享卡摘要（英文，≤180 字符，构建期生成；空则读侧回退标题）',
-  `updated_at` bigint DEFAULT NULL COMMENT '行刷新水位 epoch 秒（增量 reconcile 依据）',
-  PRIMARY KEY (`notice_pk`),
-  UNIQUE KEY `uq_notice_id` (`notice_id`),
-  KEY `idx_deadline` (`deadline_ts`),
-  KEY `idx_country_type` (`country_code`,`notice_type_code`),
-  KEY `idx_deadline_state_ts` (`deadline_state`,`deadline_ts`),
-  KEY `idx_np_active` (`deadline_state`,`deadline_ts`,`title`(64)),
-  KEY `idx_public_published` (`published_ts`,`notice_pk`),
-  KEY `idx_np_opportunity` (`is_opportunity`,`deadline_ts`),
-  KEY `idx_np_country_deadline` (`country_code`,`deadline_ts`),
-  KEY `idx_np_type_pk` (`notice_type_code`,`notice_pk`,`deadline_ts`),
-  KEY `idx_np_buyer` (`buyer_id`),
-  KEY `idx_np_buyer_deadline` (`buyer_id`,`deadline_ts`),
-  KEY `idx_np_has_att` (`has_attachments`,`deadline_ts`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='服务表';
-
 -- ── notice_requirement ──
 CREATE TABLE `notice_requirement` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -1495,52 +1339,6 @@ CREATE TABLE `notice_revision` (
   UNIQUE KEY `uk_notice_hash` (`notice_id`,`content_hash`),
   KEY `idx_notice_seq` (`notice_id`,`seq`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='变更留痕：补遗与撤回可审计、可回滚';
-
--- ── notice_search ──
-CREATE TABLE `notice_search` (
-  `id` int unsigned NOT NULL,
-  `notice_id` varchar(100) NOT NULL,
-  `title` varchar(1000) NOT NULL DEFAULT '',
-  `reference` varchar(200) NOT NULL DEFAULT '',
-  `description` text NOT NULL,
-  `title_zh` varchar(1000) NOT NULL DEFAULT '',
-  `description_zh` text NOT NULL,
-  `title_en` varchar(1000) NOT NULL DEFAULT '',
-  `description_en` text NOT NULL,
-  `country_name` varchar(100) NOT NULL DEFAULT '',
-  `country_codes` varchar(500) NOT NULL DEFAULT '' COMMENT '拆分后的可筛国家 ISO2 码集(逗号分隔，纯表驱动回填)',
-  `buyer_name` varchar(200) NOT NULL DEFAULT '',
-  `notice_type_code` varchar(20) NOT NULL DEFAULT '',
-  `deadline_sec` bigint unsigned NOT NULL DEFAULT '0',
-  `estimated_value` decimal(20,2) NOT NULL DEFAULT '0.00',
-  `is_featured` tinyint(1) NOT NULL DEFAULT '0',
-  `entry_source` varchar(20) NOT NULL DEFAULT 'crawl' COMMENT '数据来源（同步自主表）',
-  `description_cn` varchar(500) NOT NULL DEFAULT '',
-  `bid_overview` varchar(200) NOT NULL DEFAULT '',
-  `beneficiary_countries` varchar(300) NOT NULL DEFAULT '',
-  `documents_count` smallint unsigned NOT NULL DEFAULT '0',
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `title_fr` varchar(1000) NOT NULL DEFAULT '',
-  `description_fr` text NOT NULL,
-  `title_ru` varchar(1000) NOT NULL DEFAULT '',
-  `title_es` varchar(1000) NOT NULL DEFAULT '',
-  `description_ru` text NOT NULL,
-  `description_ar` text NOT NULL,
-  `description_es` text NOT NULL,
-  `title_ar` varchar(1000) NOT NULL DEFAULT '',
-  `sync_src_hash` char(32) NOT NULL DEFAULT '' COMMENT '宽表内容与输入快照的一致性指纹，由 buildWideRow 同快照写入，对账只比对不修改',
-  `backbone_path` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT '公告归属的品目骨架节点码（UGT-B-…，含全部祖先，逗号分隔；由 backbone-path 换算）',
-  `is_opportunity` tinyint(1) NOT NULL DEFAULT '0' COMMENT '商机集合（投影自服务表）',
-  `published_date` date DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_ns_deadline_desc` (`deadline_sec` DESC),
-  KEY `idx_ns_id_desc` (`id` DESC),
-  KEY `idx_ns_deadline` (`deadline_sec`),
-  KEY `idx_ns_country` (`country_name`),
-  KEY `idx_ns_type` (`notice_type_code`),
-  KEY `idx_ns_featured` (`is_featured`),
-  KEY `idx_ns_reference` (`reference`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宽表';
 
 -- ── notice_source_channel ──
 CREATE TABLE `notice_source_channel` (
@@ -1609,23 +1407,6 @@ CREATE TABLE `notice_title_lock` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`notice_pk`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- ── notice_translations ──
-CREATE TABLE `notice_translations` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `notice_id` bigint unsigned NOT NULL,
-  `lang` varchar(10) NOT NULL,
-  `title_tr` text,
-  `description_tr` mediumtext,
-  `model` varchar(60) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_notice_lang` (`notice_id`,`lang`),
-  KEY `idx_lang` (`lang`),
-  KEY `idx_translations_notice_lang` (`notice_id`,`lang`),
-  KEY `idx_nt_cover` (`notice_id`,`lang`,`model`,`title_tr`(64)),
-  FULLTEXT KEY `ft_trans_search` (`title_tr`,`description_tr`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='翻译表';
 
 -- ── notifications ──
 CREATE TABLE `notifications` (
@@ -1698,20 +1479,6 @@ CREATE TABLE `opportunity_structured_candidates` (
   KEY `idx_status_id` (`status`,`id`),
   KEY `idx_platform` (`platform_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- ── opportunity_translations ──
-CREATE TABLE `opportunity_translations` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `opportunity_id` bigint unsigned NOT NULL,
-  `lang` varchar(10) NOT NULL,
-  `title_tr` text,
-  `description_tr` mediumtext,
-  `model` varchar(60) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_opp_lang` (`opportunity_id`,`lang`),
-  KEY `idx_opp_tr_lang` (`lang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='机会公告翻译表';
 
 -- ── orders ──
 CREATE TABLE `orders` (
@@ -2176,6 +1943,7 @@ CREATE TABLE `procurement_projects` (
   `incoterm_place` varchar(120) DEFAULT NULL COMMENT 'Incoterms 指定地点/港口（如 Shanghai / 上海港）；与 incoterm + version 配套',
   `guarantee_config` json DEFAULT NULL COMMENT '保函/质保金要求：[{type,otherName,form,basis,value,note}]；guarantees 保留类型列表',
   `supplier_type` varchar(24) NOT NULL DEFAULT 'any' COMMENT '供应商类型：any / manufacturer_or_agent / manufacturer_only',
+  `removed_ts` int unsigned DEFAULT NULL COMMENT '采购方从工作台列表移除（软隐藏）时间（秒）；NULL=正常显示',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_project_reference` (`reference`),
   KEY `idx_proj_buyer` (`buyer_id`,`status`),

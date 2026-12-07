@@ -21,7 +21,6 @@ import { RFQ_STATUS } from "@/shared/constants/procurement";
  *
  *              别名约定：
  *              - ACTIVE_NOTICE_WHERE  使用 n. 别名（bid_notices n）
- *              - ACTIVE_OPP_WHERE     使用 o. 别名（bid_opportunities o）
  *              - ACTIVE_NOTICE_WHERE_NO_ALIAS 无别名（统计表 / 子查询）
  *              - MEILI_ACTIVE_FILTER  Meilisearch 索引侧等价 filter
  *
@@ -94,14 +93,6 @@ export const ACTIONABLE_NOTICE_WHERE =
 export const ACTIVE_NOTICE_WHERE =
   "(n.deadline_sec IS NULL OR n.deadline_sec = 0 OR n.deadline_sec >= UNIX_TIMESTAMP(NOW())) AND " +
   PLATFORM_PUBLISHED_ONLY;
-
-/**
- * 有效公告 WHERE 片段（o. 别名）—— 用于 bid_opportunities 表
- *
- * 适用表：bid_opportunities（别名 o）
- */
-export const ACTIVE_OPP_WHERE =
-  "(o.deadline_sec = 0 OR o.deadline_sec >= UNIX_TIMESTAMP(NOW()))";
 
 /**
  * 有效公告 WHERE 片段（无表别名）—— 用于统计表或表别名不同的场景

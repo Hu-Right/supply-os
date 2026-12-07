@@ -59,47 +59,6 @@ export class OpportunitiesRepo {
     return rows as OpportunityListItemRow[];
   }
 
-  /**
-   * 商机译文缓存（无缓存返回 null）
-   */
-  async findTranslationCache(
-    opportunityId: number,
-    lang: string,
-  ): Promise<RowDataPacket | null> {
-    const [rows] = await this.pool.query(
-      "SELECT title_tr, description_tr FROM opportunity_translations WHERE opportunity_id = ? AND lang = ? LIMIT 1",
-      [opportunityId, lang],
-    );
-    return (rows as RowDataPacket[])[0] ?? null;
-  }
-
-  /** 商机标题与描述（翻译源） */
-  async findTextById(
-    opportunityId: number,
-  ): Promise<RowDataPacket | null> {
-    const [rows] = await this.pool.query(
-      "SELECT title_orig AS title, content_orig AS description FROM notice WHERE id = ? LIMIT 1",
-      [opportunityId],
-    );
-    return (rows as RowDataPacket[])[0] ?? null;
-  }
-
-  /** 商机译文缓存 upsert */
-  async upsertTranslation(
-    opportunityId: number,
-    lang: string,
-    titleTr: string,
-    descriptionTr: string,
-    model: string,
-  ): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO opportunity_translations (opportunity_id, lang, title_tr, description_tr, model)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE title_tr = VALUES(title_tr), description_tr = VALUES(description_tr), model = VALUES(model)`,
-      [opportunityId, lang, titleTr, descriptionTr, model],
-    );
-  }
-
   /** 按 id 查商机完整字段（报告生成用）
    *  P3-12 安全修复：显式列清单替代 SELECT *，与 mergeBidReportRow 消费字段对齐，
    *  避免表结构变更时意外泄露新增敏感列 */
