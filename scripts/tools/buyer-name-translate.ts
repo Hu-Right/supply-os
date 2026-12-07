@@ -14,6 +14,9 @@
  * 用法：
  *   npx tsx scripts/tools/buyer-name-translate.ts --limit=200          # DRY，落盘 TSV
  *   npx tsx scripts/tools/buyer-name-translate.ts --limit=200 --apply
+ *   npx tsx scripts/tools/buyer-name-translate.ts --min-count=1 --limit=5000 --concurrency=8 --apply
+ *
+ * --min-count 控制「同一写法至少出现几次」才翻译（默认 3）；--concurrency 控制并发批次数。
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -34,7 +37,10 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
 const APPLY = process.argv.includes("--apply");
 const LIMIT = Number((process.argv.find((a) => a.startsWith("--limit=")) ?? "--limit=200").split("=")[1]) || 200;
 const BATCH = 20;
-const MIN_COUNT = 3;
+const CONCURRENCY = Number((process.argv.find((a) => a.startsWith("--concurrency=")) ?? "--concurrency=8").split("=")[1]) || 8;
+const MIN_COUNT = Number((process.argv.find((a) => a.startsWith("--min-count=")) ?? "--min-count=3").split("=")[1]) || 3;
+const TSV_PATH = "runtime/buyer-name-translations.tsv";
+mkdirSync("runtime", { recursive: true });
 
 const { isPureChineseBuyerName, stripForeignSegments } = await import("../../src/lib/services/buyer/normalize");
 const { isLikelyNonOrgName } = await import("../../src/lib/services/buyer/name-quality");
@@ -62,10 +68,10 @@ const [rows] = await pool.query<RowDataPacket[]>(
      FROM notice
     WHERE lifecycle = 1 AND (buyer_id IS NULL OR buyer_id = 0)
       AND buyer_name_raw IS NOT NULL AND TRIM(buyer_name_raw) <> ''
-      AND buyer_name_zh IS NULL
+      AND (buyer_name_zh IS NULL OR TRIM(buyer_name_zh) = '')
     GROUP BY TRIM(buyer_name_raw), country_code
    HAVING COUNT(*) >= ?
-    ORDER BY n DESC
+    ORDER BY n DESC, raw
     LIMIT ?`,
   [MIN_COUNT, LIMIT],
 );
@@ -95,9 +101,11 @@ async function translateBatch(batch: typeof todo): Promise<string[]> {
   const res = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
+    signal: AbortSignal.timeout(90_000),
     body: JSON.stringify({
       model: MODEL,
       temperature: 0.1,
+      max_tokens: 8000,
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -105,7 +113,11 @@ async function translateBatch(batch: typeof todo): Promise<string[]> {
   const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const content = json.choices?.[0]?.message?.content ?? "";
   const cleaned = content.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  const arr = JSON.parse(cleaned) as Array<{ i?: number; zh?: string }>;
+  // 模型偶尔在 JSON 前后补一句解释；只取第一个 '[' 到最后一个 ']'，避免整批丢译名。
+  const start = cleaned.indexOf("[");
+  const end = cleaned.lastIndexOf("]");
+  if (start < 0 || end <= start) throw new Error("LLM_NO_JSON_ARRAY");
+  const arr = JSON.parse(cleaned.slice(start, end + 1)) as Array<{ i?: number; zh?: string }>;
   const out = new Array<string>(batch.length).fill("");
   for (const item of arr) {
     const idx = Number(item.i);
@@ -114,31 +126,45 @@ async function translateBatch(batch: typeof todo): Promise<string[]> {
   return out;
 }
 
-for (let i = 0; i < todo.length; i += BATCH) {
-  const batch = todo.slice(i, i + BATCH);
-  try {
-    const zhList = await translateBatch(batch);
-    batch.forEach((b, k) => {
-      let zh = zhList[k] ?? "";
+for (let i = 0; i < todo.length; i += BATCH * CONCURRENCY) {
+  const group = todo.slice(i, i + BATCH * CONCURRENCY);
+  const batches: Array<typeof todo> = [];
+  for (let j = 0; j < group.length; j += BATCH) batches.push(group.slice(j, j + BATCH));
+
+  const outcomes = await Promise.all(
+    batches.map(async (batch) => {
+      try {
+        return { batch, zhList: await translateBatch(batch) };
+      } catch (err) {
+        console.warn(`[translate] 批次失败（${batch.length} 个）: ${(err as Error).message}`);
+        return null;
+      }
+    }),
+  );
+
+  for (const outcome of outcomes) {
+    if (!outcome) continue;
+    outcome.batch.forEach((b, k) => {
+      let zh = outcome.zhList[k] ?? "";
       if (zh && !isPureChineseBuyerName(zh)) zh = stripForeignSegments(zh);
       if (zh && isPureChineseBuyerName(zh) && !isLikelyNonOrgName(zh)) {
         results.push({ ...b, zh });
       }
     });
-    console.log(`[translate] ${Math.min(i + BATCH, todo.length)}/${todo.length} 完成，已得 ${results.length} 条合格译名`);
-  } catch (err) {
-    console.warn(`[translate] 批次失败（${batch.length} 个）: ${(err as Error).message}`);
   }
+
+  // 每轮落盘，任务中断也能保住已完成译名（下一轮按库里的空值重跑即可续）
+  writeFileSync(
+    TSV_PATH,
+    results.map((r) => [r.cc, r.raw, r.zh, String(r.n)].join("\t")).join("\n") + "\n",
+    "utf8",
+  );
+  console.log(
+    `[translate] ${Math.min(i + BATCH * CONCURRENCY, todo.length)}/${todo.length} 完成，已得 ${results.length} 条合格译名`,
+  );
 }
 
-mkdirSync("runtime", { recursive: true });
-const tsvPath = "runtime/buyer-name-translations.tsv";
-writeFileSync(
-  tsvPath,
-  results.map((r) => [r.cc, r.raw, r.zh, String(r.n)].join("\t")).join("\n") + "\n",
-  "utf8",
-);
-console.log(`[translate] 合格 ${results.length} 条，已落盘 ${tsvPath}`);
+console.log(`[translate] 合格 ${results.length} 条，已落盘 ${TSV_PATH}`);
 
 if (APPLY && results.length) {
   await pool.query(`CREATE TEMPORARY TABLE tmp_buyer_zh (
