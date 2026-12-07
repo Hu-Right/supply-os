@@ -27,6 +27,8 @@ export interface ProcurementInitialFilters {
   deadlineWithinDays?: number;
   noticeType?: string;
   featured?: boolean;
+  budgetMin?: number;
+  budgetMax?: number;
   commodityPath?: string;
   sort?: string;
   matchMode?: string;

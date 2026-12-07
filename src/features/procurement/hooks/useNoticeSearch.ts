@@ -40,6 +40,8 @@ export interface UseNoticeSearchReturn {
     activeWindow: string;
     activeNoticeType: string;
     activeFeatured: boolean;
+    activeBudgetMin: string;
+    activeBudgetMax: string;
     /** 品目树筛选键（五级下拉第二~五级，URL commodity） */
     activeCommodity: string;
     hasSearch: boolean;
@@ -171,6 +173,8 @@ export function useNoticeSearch(options: UseNoticeSearchOptions): UseNoticeSearc
       activeWindow: query.activeWindow,
       activeNoticeType: query.activeNoticeType,
       activeFeatured: query.activeFeatured,
+      activeBudgetMin: query.activeBudgetMin,
+      activeBudgetMax: query.activeBudgetMax,
       activeCommodity: query.activeCommodity,
       hasSearch: query.hasSearch,
       searchKey: query.searchKey,

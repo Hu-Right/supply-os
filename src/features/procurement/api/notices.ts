@@ -110,6 +110,8 @@ export const fetchUnifiedSearch = (
     noticeType?: string;
     featured?: boolean;
     sort?: string;
+    budgetMin?: number;
+    budgetMax?: number;
     /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
     matchMode?: "all" | "any";
   },
@@ -130,6 +132,8 @@ export const fetchUnifiedSearch = (
     notice_type: params.noticeType,
     featured: params.featured ? "1" : undefined,
     sort: params.sort && params.sort !== "latest" ? params.sort : undefined,
+    budget_min: params.budgetMin?.toString(),
+    budget_max: params.budgetMax?.toString(),
     match_mode: params.matchMode === "any" ? "any" : undefined,
   });
   // 客户端 TTL 与服务端结果缓存同口径（CACHE_TTL_STANDARD_MS=5 分钟）：

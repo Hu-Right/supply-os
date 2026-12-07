@@ -43,6 +43,8 @@ const OTHER_FILTER_KEYS = [
   "deadline_within_days",
   "notice_type",
   "featured",
+  "budget_min",
+  "budget_max",
   "commodity",
 ] as const;
 
@@ -97,6 +99,10 @@ function filtersFromParams(params: SearchParamsRecord): ProcurementInitialFilter
   const noticeType = str("notice_type");
   if (noticeType) filters.noticeType = noticeType;
   if (str("featured") === "1") filters.featured = true;
+  const budgetMin = num("budget_min");
+  if (budgetMin !== undefined) filters.budgetMin = budgetMin;
+  const budgetMax = num("budget_max");
+  if (budgetMax !== undefined) filters.budgetMax = budgetMax;
   const commodity = str("commodity");
   if (commodity) filters.commodityPath = commodity;
   const sort = str("sort");

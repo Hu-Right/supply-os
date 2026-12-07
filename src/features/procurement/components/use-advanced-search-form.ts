@@ -93,6 +93,18 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   const removeChip = useCallback((row: TermRow) => form.removeRow(row.id), [form]);
   const openKwlibGate = useCallback(() => setGate("kwlib"), [setGate]);
 
+  // ── 预算金额本地状态 ───
+  const [budgetMin, setBudgetMin] = useState("");
+  const [budgetMax, setBudgetMax] = useState("");
+
+  const handleBudgetMinChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setBudgetMin(e.target.value.replace(/[^\d]/g, ""));
+  }, []);
+
+  const handleBudgetMaxChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setBudgetMax(e.target.value.replace(/[^\d]/g, ""));
+  }, []);
+
   const handleFormSubmit = useCallback((e: FormEvent) => {
     e.preventDefault();
     // 主框直接手打/粘贴的高级语法（-排除 / "短语"，及含空格被 composeQ 规范成短语的 include 行）：
@@ -126,7 +138,7 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   }, [form, applySearch]);
   return {
     draft, setDraft, chips, commitTerms, flushDraft, modeLabels, cycleChipMode, removeChip,
-    openKwlibGate,
+    openKwlibGate, budgetMin, budgetMax, handleBudgetMinChange, handleBudgetMaxChange,
     handleFormSubmit, pickGroup,
   };
 }
