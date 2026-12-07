@@ -17,12 +17,28 @@ import { NoticeDetail } from "@/features/procurement/components/NoticeDetail";
 import { useNoticeActions } from "@/features/procurement/hooks/useNoticeActions";
 import type { NoticeItem } from "@/features/procurement/types";
 
-function Centered({ text }: { text: string }) {
+/** 详情页加载骨架：认证初始化与详情取数共用同一态，避免「加载中 → 正在加载公告详情」两次跳变 */
+function DetailSkeleton() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-teal-500" />
-        {text}
+    <div className="mx-auto max-w-[1200px] space-y-4 pb-24 md:pb-2" aria-busy="true">
+      <div className="h-3 w-32 rounded bg-slate-100" />
+      <div className="border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="h-6 w-3/4 rounded bg-slate-100" />
+        <div className="mt-3 h-4 w-1/3 rounded bg-slate-100" />
+      </div>
+      <div className="space-y-3 border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="h-4 w-24 rounded bg-slate-100" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div key={index} className="h-10 rounded bg-slate-50" />
+          ))}
+        </div>
+      </div>
+      <div className="space-y-3 border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="h-4 w-20 rounded bg-slate-100" />
+        <div className="h-3 w-full rounded bg-slate-50" />
+        <div className="h-3 w-5/6 rounded bg-slate-50" />
+        <div className="h-3 w-2/3 rounded bg-slate-50" />
       </div>
     </div>
   );
@@ -185,7 +201,9 @@ export default function PageClient() {
   });
 
   useEffect(() => {
-    if (!authReady) return;
+    // 本地已有用户快照（AuthProvider 从 localStorage 恢复）时先拉详情，不必等
+    // /api/auth/user 的刷新往返；authReady 只用于「确实没有登录态」后的登录引导。
+    if (!authReady && !authUser) return;
     if (!Number.isFinite(id) || id <= 0) {
       router.replace("/procurement");
       return;
@@ -223,15 +241,6 @@ export default function PageClient() {
     return () => clearTimeout(timer);
   }, [authUser, notice?.title, settled, failKind, sessionExpired]);
 
-  if (!authReady) return <Centered text="加载中…" />;
-  if (!authUser) {
-    return (
-      <LoginPrompt
-        expired={sessionExpired}
-        onPublic={() => router.push(`/procurement/notice/${id || ""}`)}
-      />
-    );
-  }
   if (failKind) {
     return (
       <NoticeUnavailable
@@ -242,7 +251,24 @@ export default function PageClient() {
       />
     );
   }
-  if (!notice?.title) return <Centered text="正在加载公告详情…" />;
+  if (sessionExpired && !authUser) {
+    return (
+      <LoginPrompt
+        expired
+        onPublic={() => router.push(`/procurement/notice/${id || ""}`)}
+      />
+    );
+  }
+  if (!authUser) {
+    // 认证还在初始化：与详情取数共用同一个骨架，避免出现两个不同的加载文案
+    if (!authReady) return <DetailSkeleton />;
+    return (
+      <LoginPrompt
+        onPublic={() => router.push(`/procurement/notice/${id || ""}`)}
+      />
+    );
+  }
+  if (!notice?.title) return <DetailSkeleton />;
 
   return (
     <NoticeDetail
