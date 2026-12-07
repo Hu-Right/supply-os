@@ -117,7 +117,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang={DEFAULT_LOCALE} dir={DEFAULT_DIR}>
+    // 内联脚本会给 <html> 加 js 类（首帧防闪），服务端没有这个类，水合时不比对 html 属性
+    <html lang={DEFAULT_LOCALE} dir={DEFAULT_DIR} suppressHydrationWarning>
       <head>
         {/* 预加载 iconfont woff2 字体（关键渲染路径，消除 FOIT/FOUT 延迟） */}
         <link rel="preload" href="/fonts/iconfont.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
