@@ -135,10 +135,10 @@ if (SINCE_ARG) {
   process.exit(0);
 }
 
-// 首次运行：水位初始化为当前最大 id，之后只处理新增/近期变更
+// 首次运行从 0 开始：不再把水位直接推到当前 MAX(id)，否则水位之前尚未入库的行会被永久跳过。
+// 回补/历史量用 --since=YYYY-MM-DD 分批处理；日常增量仍按 id 水位推进。
 await pool.query(
-  `INSERT IGNORE INTO sync_watermark (table_name, id_wm)
-   SELECT 'notice_ingest', COALESCE(MAX(id), 0) FROM bid_notices`,
+  `INSERT IGNORE INTO sync_watermark (table_name, id_wm) VALUES ('notice_ingest', 0)`,
 );
 const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
 console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
