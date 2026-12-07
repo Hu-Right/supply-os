@@ -16,6 +16,7 @@ import Link from "next/link";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { jsonLdScript, SITE_ENTITY, WEBSITE_ID } from "@/lib/services/seo/json-ld";
 import { listPublishedGuides } from "@/lib/services/guides";
+import { GUIDE_SCENARIOS } from "@/shared/data/guide-scenarios";
 import GuideBuyButton from "./buy-button";
 
 // 价格与上下架会变：1 小时缓存会让「刚标价」在门户上显示成「免费下载」，降到 60 秒
@@ -112,11 +113,24 @@ export default async function GuidesPage() {
     })),
   };
 
+  /** 场景页（问题→门槛→路径）列表：给站内用户与 AI 一条明确的「按处境找答案」入口 */
+  const scenarioListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "按处境找答案",
+    itemListElement: GUIDE_SCENARIOS.map((s, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: s.title,
+      url: absoluteUrl(`/guides/${s.slug}`),
+    })),
+  };
+
   return (
     <article className="mx-auto max-w-4xl px-4 py-10 text-sm leading-relaxed text-slate-700">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdScript([pageJsonLd, faqJsonLd]) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript([pageJsonLd, faqJsonLd, scenarioListJsonLd]) }}
       />
 
       <header className="mb-8 border-b border-slate-200 pb-6">
@@ -132,6 +146,27 @@ export default async function GuidesPage() {
           所有资质条款、报价规则与截止时间，最终以该网站发布的招标文件为准。
         </p>
       </header>
+
+      {/* 场景页入口：按「我这种情况怎么办」组织，与下面的平台操作指南/下载互补 */}
+      <section className="mb-10">
+        <h2 className="text-lg font-bold text-slate-900">按处境找答案</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          不按平台、按你现在的处境看：能不能做、要过哪几关、下一步怎么走。
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {GUIDE_SCENARIOS.map((s) => (
+            <Link
+              key={s.slug}
+              href={`/guides/${s.slug}`}
+              className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-teal-300 hover:bg-teal-50/30"
+            >
+              <p className="font-bold text-slate-900">{s.title}</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">{s.excerpt}</p>
+              <p className="mt-2 text-xs font-semibold text-teal-700">阅读 →</p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className="mb-10">
         <h2 className="mb-4 text-lg font-bold text-slate-900">投之前先走这三步</h2>
@@ -237,3 +272,4 @@ export default async function GuidesPage() {
     </article>
   );
 }
+

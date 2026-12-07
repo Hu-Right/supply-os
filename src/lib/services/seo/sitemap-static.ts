@@ -17,6 +17,7 @@
 import type { SitemapEntry } from "./sitemap-xml";
 import { SITE_URL } from "./site";
 import { fetchSitemapCountries, fetchSitemapSuppliers } from "./sitemap-sources";
+import { GUIDE_SCENARIOS } from "@/shared/data/guide-scenarios";
 
 const BASE_URL = SITE_URL;
 
@@ -56,6 +57,12 @@ function isoOrNull(v: Date | string | number | null): string | undefined {
 export async function buildStaticEntries(): Promise<SitemapEntry[]> {
   const pages: SitemapEntry[] = STATIC_PATHS.map((p) => ({ loc: `${BASE_URL}${p}` }));
 
+  // 场景页（/guides/{slug}）：有 /guides 列表入口，内容与「最后核对」日期随数据维护
+  const scenarioPages: SitemapEntry[] = GUIDE_SCENARIOS.map((s) => ({
+    loc: `${BASE_URL}/guides/${s.slug}`,
+    lastmod: isoOrNull(s.updatedAt),
+  }));
+
   let countryPages: SitemapEntry[] = [];
   try {
     const countries = await fetchSitemapCountries();
@@ -77,5 +84,6 @@ export async function buildStaticEntries(): Promise<SitemapEntry[]> {
     console.error("[sitemap-static] 供应商段生成失败，已降级为空:", (err as Error).message);
   }
 
-  return [...pages, ...countryPages, ...supplierPages];
+  return [...pages, ...scenarioPages, ...countryPages, ...supplierPages];
 }
+
