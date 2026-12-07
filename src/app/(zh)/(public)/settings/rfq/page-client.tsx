@@ -3,16 +3,20 @@
 /**
  * /settings/rfq — 采购方工作台（新发布域）
  * @module app/(public)/settings/rfq/page-client
- * @description 我的项目列表：编号/版本/状态/授权态/核验态 + 操作（编辑/授权书/匹配名单/撤回）。
- *              七步流程的位置感：每行展示项目卡在哪一步。
+ * @description 我的项目列表：编号/版本/状态/授权态/核验态 + 操作（编辑/授权书/匹配名单/撤回/
+ *              删除草稿/从列表移除已关闭）+ 服务端分页。七步流程的位置感：每行展示项目卡在哪一步。
+ *              删除分级：draft → 物理删除；closed → 仅从列表移除（软隐藏）；其余只能撤回。
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { api } from "@/core/http";
-import { copyProject, fetchMyProjects, withdrawProject, type ProjectSummary } from "@/features/procurement-demand/api";
-import { ConfirmDialog } from "@/shared/ui";
+import { copyProject, fetchMyProjects, removeProject, withdrawProject, type ProjectSummary } from "@/features/procurement-demand/api";
+import { ConfirmDialog, Pagination } from "@/shared/ui";
+
+/** 工作台每页条数：卡片信息密度高，10 条一页比默认 20 条更好扫读 */
+const PAGE_SIZE = 10;
 
 const STATUS_BADGE: Record<string, string> = {
   draft: "bg-secondary-100 text-secondary-600",
@@ -37,17 +41,31 @@ function PageClientInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  /** 服务端分页：page 为 1-based；total 来自列表接口，totalPages 由此派生 */
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   /** 撤回二次确认目标（统一 ConfirmDialog，不再 window.confirm） */
   const [withdrawTarget, setWithdrawTarget] = useState<number | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
+  /** 删除/移除二次确认目标：deleted=草稿物理删除，hidden=已关闭仅从列表移除 */
+  const [removeTarget, setRemoveTarget] = useState<{ id: number; outcome: "deleted" | "hidden" } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetchMyProjects();
+      const r = await fetchMyProjects({ page, pageSize: PAGE_SIZE });
+      setTotal(r.total);
+      // 列表在别处变少（另一标签页删除/到期清理）时当前页可能越界：收回到最后一页
+      const pages = Math.max(1, Math.ceil(r.total / PAGE_SIZE));
+      if (page > pages) {
+        setPage(pages);
+        return;
+      }
       setItems(r.items);
       setError("");
-      // 并行拉每行的授权状态（列表页最多 20 行，量级可控）
+      // 并行拉本页每行的授权状态（每页最多 PAGE_SIZE 行，量级可控）
       const entries = await Promise.all(
         r.items.map(async (p) => {
           try {
@@ -64,9 +82,18 @@ function PageClientInner() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => { load(); }, [load]);
+
+  /**
+   * 撤回/删除后刷新列表：若删掉的正好是当前页最后一行且不在首页，回退一页，
+   * 避免停在一个已不存在的空白页上。
+   */
+  const reloadAfterRowRemoved = async () => {
+    if (items.length === 1 && page > 1) setPage(page - 1);
+    else await load();
+  };
 
   const doWithdraw = async () => {
     if (withdrawTarget == null) return;
@@ -75,7 +102,7 @@ function PageClientInner() {
     try {
       await withdrawProject(withdrawTarget);
       setWithdrawTarget(null);
-      await load();
+      await reloadAfterRowRemoved();
     } catch (err) {
       setNotice((err as Error).message || t("pc_err_generic"));
     } finally {
@@ -89,6 +116,21 @@ function PageClientInner() {
       router.push(`/rfq/${r.id}/publish`);
     } catch (err) {
       setNotice((err as Error).message || t("pc_err_generic"));
+    }
+  };
+
+  const doRemove = async () => {
+    if (!removeTarget) return;
+    setRemoveBusy(true);
+    setNotice("");
+    try {
+      await removeProject(removeTarget.id);
+      setRemoveTarget(null);
+      await reloadAfterRowRemoved();
+    } catch (err) {
+      setNotice((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setRemoveBusy(false);
     }
   };
 
@@ -171,9 +213,27 @@ function PageClientInner() {
                     {t("pc_wb_letter")}
                   </Link>
                 )}
-                {p.status !== "closed" && (
+                {p.status !== "closed" && p.status !== "draft" && (
                   <button type="button" onClick={() => setWithdrawTarget(p.id)} className="rounded-lg border border-red-200 px-3 py-1.5 font-semibold text-red-600">
                     {t("pc_wb_withdraw")}
+                  </button>
+                )}
+                {p.status === "draft" && (
+                  <button
+                    type="button"
+                    onClick={() => setRemoveTarget({ id: p.id, outcome: "deleted" })}
+                    className="rounded-lg border border-red-200 px-3 py-1.5 font-semibold text-red-600"
+                  >
+                    {t("pc_wb_delete")}
+                  </button>
+                )}
+                {p.status === "closed" && (
+                  <button
+                    type="button"
+                    onClick={() => setRemoveTarget({ id: p.id, outcome: "hidden" })}
+                    className="rounded-lg border border-secondary-300 px-3 py-1.5 font-semibold text-secondary-600"
+                  >
+                    {t("pc_wb_remove")}
                   </button>
                 )}
                 <button type="button" onClick={() => void onCopy(p.id)} className="rounded-lg border border-secondary-300 px-3 py-1.5 font-semibold text-secondary-600">
@@ -185,6 +245,18 @@ function PageClientInner() {
         </div>
       )}
 
+      {/* 服务端分页：只有一页时不渲染翻页条，避免"1/1"噪声 */}
+      {items.length > 0 && totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          serverPageSize={PAGE_SIZE}
+          total={total}
+          loading={loading}
+          onPageChange={setPage}
+        />
+      )}
+
       <ConfirmDialog
         open={withdrawTarget != null}
         onClose={() => setWithdrawTarget(null)}
@@ -194,6 +266,17 @@ function PageClientInner() {
         confirmLabel={t("pc_wb_withdraw")}
         variant="danger"
         loading={withdrawBusy}
+      />
+
+      <ConfirmDialog
+        open={removeTarget != null}
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={() => void doRemove()}
+        title={t(removeTarget?.outcome === "hidden" ? "pc_wb_remove" : "pc_wb_delete")}
+        description={t(removeTarget?.outcome === "hidden" ? "pc_wb_remove_confirm" : "pc_wb_delete_confirm")}
+        confirmLabel={t(removeTarget?.outcome === "hidden" ? "pc_wb_remove" : "pc_wb_delete")}
+        variant="danger"
+        loading={removeBusy}
       />
     </div>
   );

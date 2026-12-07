@@ -211,9 +211,16 @@ export async function saveBuyer(fields: Record<string, unknown>): Promise<{ buye
   });
 }
 
-export async function fetchMyProjects(status?: string): Promise<{ items: ProjectSummary[]; total: number }> {
-  const q = status ? `?status=${encodeURIComponent(status)}` : "";
-  return api(`/api/procurement/projects${q}`);
+/** 我的项目列表（工作台）：status 过滤 + 服务端分页（缺省 page=1 / page_size=20） */
+export async function fetchMyProjects(
+  opts: { status?: string; page?: number; pageSize?: number } = {},
+): Promise<{ items: ProjectSummary[]; total: number; page: number; page_size: number }> {
+  const q = new URLSearchParams();
+  if (opts.status) q.set("status", opts.status);
+  if (opts.page) q.set("page", String(opts.page));
+  if (opts.pageSize) q.set("page_size", String(opts.pageSize));
+  const qs = q.toString();
+  return api(`/api/procurement/projects${qs ? `?${qs}` : ""}`);
 }
 
 export async function createProject(): Promise<{ id: number; reference: string }> {
@@ -245,6 +252,14 @@ export async function submitProject(id: number): Promise<{ status: string; versi
 
 export async function withdrawProject(id: number): Promise<{ status: string }> {
   return api(`/api/procurement/projects/${id}/withdraw`, { method: "POST", body: {} });
+}
+
+/**
+ * 删除草稿 / 从我的列表移除已关闭项目。
+ * 后端按状态分级：draft → 物理删除；closed → 软隐藏；其余 409（只能撤回）。
+ */
+export async function removeProject(id: number): Promise<{ outcome: "deleted" | "hidden" }> {
+  return api(`/api/procurement/projects/${id}`, { method: "DELETE", body: {} });
 }
 
 /** 延长报价截止（rfq/eoi 市场型方式专属；deadlineAt 为 epoch 秒，只许顺延） */

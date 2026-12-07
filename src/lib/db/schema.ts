@@ -106,6 +106,7 @@ import { migration as noticePublicCountryIndexMigration } from "./migrations/046
 import { migration as noticePublicTypePkIndexMigration } from "./migrations/047-notice-public-type-pk-index";
 import { migration as noticePublicHasAttachmentsMigration } from "./migrations/048-notice-public-has-attachments";
 import { migration as phoneE164Migration } from "./migrations/049-phone-e164";
+import { migration as procurementProjectRemovedTsMigration } from "./migrations/097-procurement-project-removed-ts";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -198,6 +199,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   dropOrphanQualificationRequirementsMigration,
   platformAliasesRetireMigration,
   noticeLifecycleCountryIndexMigration,
+  procurementProjectRemovedTsMigration,
 ];
 
 /**

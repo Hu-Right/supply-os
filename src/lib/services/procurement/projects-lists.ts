@@ -13,7 +13,9 @@ export async function listMine(
 ): Promise<{ items: ProjectRow[]; total: number }> {
   const page = Math.max(1, Number(opts.page ?? 1));
   const pageSize = Math.min(50, Math.max(1, Number(opts.pageSize ?? 20)));
-  const conds = ["b.user_id = ?"];
+  // 已关闭且被采购方「从列表移除」的项目不再出现（removed_ts 只是列表可见性，
+  // 详情/核验/对账仍按 id 可追溯）
+  const conds = ["b.user_id = ?", "p.removed_ts IS NULL"];
   const params: unknown[] = [userId];
   if (opts.status) {
     conds.push("p.status = ?");

@@ -23,6 +23,7 @@ import {
 export * from "./projects-types";
 export * from "./projects-lists";
 export * from "./projects-items";
+export * from "./project-removal";
 import { carryMethodDecisionToVersion } from "./method-decision";
 import { carryTenderConfigToVersion } from "./tender-config";
 

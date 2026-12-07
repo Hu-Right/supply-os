@@ -1,16 +1,17 @@
 /**
- * /api/procurement/projects/[id] — 项目详情 / 编辑
+ * /api/procurement/projects/[id] — 项目详情 / 编辑 / 删除
  *
  * @module app/api/procurement/projects/[id]/route
  * @description GET = 详情（owner 全量：明细/附件/核验时间线/授权状态；非 owner 仅 published
- *              且按 F02 分级授权裁剪）；PATCH = 编辑（仅 draft/need_info，只改传入字段）。
+ *              且按 F02 分级授权裁剪）；PATCH = 编辑（仅 draft/need_info，只改传入字段）；
+ *              DELETE = 删除草稿（物理）/ 从我的列表移除已关闭项目（软隐藏 removed_ts）。
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND, EC_RFQ_STATE_INVALID } from "@/shared/constants/api";
-import { getProjectBundle, isProjectOwnedBy, updateProject } from "@/lib/services/procurement/projects";
+import { getProjectBundle, isProjectOwnedBy, removeProject, updateProject } from "@/lib/services/procurement/projects";
 import { projectDetailViewOf } from "@/lib/services/procurement/views";
 
 interface Ctx {
@@ -77,5 +78,46 @@ export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     if (err instanceof RouteError) throw err;
     console.warn("[api/procurement/projects/[id]] patch failed:", (err as Error).message);
     routeError(500, EC_INTERNAL_ERROR, "保存失败，请稍后重试");
+  }
+});
+
+/**
+ * DELETE = 删除草稿 / 从我的列表移除已关闭项目（仅 owner）。
+ *
+ * 分级口径（2026-12-07）：
+ *  · draft  → 物理删除（明细/附件含字节/版本快照/事件一并清空）；
+ *  · closed → 软隐藏（removed_ts），核验与对账留痕保留；
+ *  · 其余状态 409：已冻结版本/已对外发布的单子只能「撤回」，不能删除。
+ * 响应 outcome=deleted|hidden，供前端区分文案与提示。
+ */
+export const DELETE = withRoute<Ctx>(async (req: NextRequest, { params }) => {
+  const auth = await requireUserKeyOrThrow(req);
+  const { id } = await params;
+  const projectId = Number(id);
+  if (!Number.isFinite(projectId) || projectId <= 0) {
+    routeError(400, EC_INVALID_PARAMS, "无效的项目 ID");
+  }
+
+  try {
+    const result = await removeProject(getPool(), { projectId, userId: auth.userId });
+    if (!result.ok) {
+      switch (result.reason) {
+        case "not_found":
+          routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
+          break;
+        case "forbidden":
+          routeError(403, EC_FORBIDDEN, "无权操作此项目");
+          break;
+        default:
+          routeError(409, EC_RFQ_STATE_INVALID, "仅草稿可删除、已关闭项目可移除");
+      }
+    }
+    /** 删除/移除结果视图 */
+    const projectRemovedViewOf = (outcome: "deleted" | "hidden") => ({ outcome });
+    return NextResponse.json(projectRemovedViewOf(result.outcome));
+  } catch (err) {
+    if (err instanceof RouteError) throw err;
+    console.warn("[api/procurement/projects/[id]] delete failed:", (err as Error).message);
+    routeError(500, EC_INTERNAL_ERROR, "删除失败，请稍后重试");
   }
 });
