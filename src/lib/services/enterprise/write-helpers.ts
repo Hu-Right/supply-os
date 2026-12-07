@@ -15,8 +15,6 @@ import {
   validateRegistrationId,
   type RegistrationIdType,
 } from "@/shared/constants/registration-id";
-import { deleteFile, licenseFilenameFromUrl } from "@/lib/services/file-upload";
-import { upsertPendingLicenseChange } from "@/lib/services/license-change";
 import { beijingDatetimeAfter } from "@/lib/utils/beijing-datetime";
 import { createClaimWithBinding } from "@/lib/services/supplier-claim";
 import { replaceSupplierSelfReport } from "@/lib/services/commodity/supplier-self-report";
@@ -88,17 +86,13 @@ export async function persistSelfReportIfPresent(
 }
 
 /**
- * 以企业保存为单一入口协调营业执照：写入新 URL（null 清空），并删除与新的不同的旧文件。
+ * 以企业保存为单一入口协调营业执照：写入新 URL（null 清空）。
  * 仅当调用方显式传了 license_url（key 存在）时调用；未传则保持原状。
+ * 2026-12-07 起换照即时生效：原「先审后生效」的 license_changes 审核链已下线，
+ * 不再区分是否已认证，一律直接写 supplier.license_url。
+ * 旧执照文件保留在 upload_files 中留档，不再删除（换掉后仍可回溯）。
  * 双时钟：本次为"写入非空执照"时，把该用户对此主体的 pending 认领从 1 小时限时上传期
  * 续期到 7 天管理员审核期。
- * 先审后生效（2026-10-14）：已认证供应商换照不直接生效——
- * 新图登记 license_changes 待审，supplier.license_url 保持旧图、旧图永不删除，
- * 后台「资质变更」人工通过后才切换；清空执照同样需要审核。
- * 「已认证」= 认证已通过（verify done）**或**认领已通过（存在 status='approved' 的认领，
- * 永久绑定）——两者的执照当初都经人工核验，换照必须复审（仅判 verify done 会漏掉
- * 「认领已通过、认证待审」的供应商，其换照曾直接生效）。supplier.claim_status 已退役
- * （ADR-0017），认领通过改由 `SupplierClaimRepo.hasApprovedClaim` 派生。返回本次是否进入待审。
  */
 export async function reconcileLicense(
   ctx: AppContext,
@@ -106,36 +100,17 @@ export async function reconcileLicense(
   supplierId: number,
   userId: number,
   nextUrl: string | null,
-): Promise<{ pendingReview: boolean }> {
+): Promise<void> {
   const normalized = nextUrl && nextUrl.trim() ? nextUrl.trim() : null;
   const row = await repo.findFullById(supplierId);
   const oldUrl = row?.license_url ? String(row.license_url) : null;
-  if ((oldUrl ?? null) === normalized) return { pendingReview: false };
-
-  const verified = row?.info_review_status === "reviewed" || row?.verify_status === "done" || await ctx.supplier.claimRepo.hasApprovedClaim(supplierId);
-  if (verified) {
-    await upsertPendingLicenseChange({
-      supplierId,
-      filename: normalized ? licenseFilenameFromUrl(normalized) : null,
-      prevFilename: oldUrl ? licenseFilenameFromUrl(oldUrl) : null,
-      uploadedBy: userId,
-    });
-    return { pendingReview: true };
-  }
+  if ((oldUrl ?? null) === normalized) return;
 
   await repo.updateLicenseUrl(supplierId, normalized);
   if (normalized) {
     const reviewExpiresAt = beijingDatetimeAfter(7 * 24 * 60 * 60 * 1000);
     await ctx.supplier.claimRepo.extendPendingClaimExpiry(userId, supplierId, reviewExpiresAt);
   }
-  if (oldUrl && oldUrl !== normalized) {
-    try {
-      await deleteFile(oldUrl);
-    } catch (err) {
-      console.warn("[enterprise] 删除旧执照文件失败:", (err as Error).message);
-    }
-  }
-  return { pendingReview: false };
 }
 
 /** 双时钟：带执照提交 → 直接 7 天审核期；无执照 → 1 小时限时上传期（与企业页执照必填互为兜底）

@@ -4,7 +4,7 @@
  * @module tests/unit/lib/services/supplier-claim-expiry
  * @description 钉住认领服务两组契约：
  *              A. createClaimWithBinding（双时钟创建端）：执照可选、有则随认领落库，
- *                 被替换的旧执照文件 best-effort 清理；
+ *                 被替换的旧执照文件保留留档（不删除）；
  *              B. releaseExpiredClaims（到期释放）：
  *              1. 没有到期认领时只数不写（省掉一次跨表 UPDATE）；
  *              2. 计数与更新的 WHERE 完全一致——两处各写一份时，改守卫很容易只改一处，
@@ -15,14 +15,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// 服务模块顶层引了 db/pool 与 file-upload（含 server-only），到期测试只用注入的 dbPool，
-// 创建测试则走全局 getPool：两者都提前打桩成可监视的 mock
-const { poolExecute, deleteFileMock } = vi.hoisted(() => ({
+// 服务模块顶层引了 db/pool（含 server-only），到期测试只用注入的 dbPool，
+// 创建测试则走全局 getPool：提前打桩成可监视的 mock
+const { poolExecute } = vi.hoisted(() => ({
   poolExecute: vi.fn(),
-  deleteFileMock: vi.fn(),
 }));
 vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: poolExecute }) }));
-vi.mock("@/lib/services/file-upload", () => ({ deleteFile: deleteFileMock }));
 
 import { releaseExpiredClaims, createClaimWithBinding } from "@/lib/services/supplier-claim";
 
@@ -99,12 +97,9 @@ function makeCtx() {
 describe("createClaimWithBinding", () => {
   beforeEach(() => {
     poolExecute.mockReset();
-    deleteFileMock.mockReset();
-    // 默认当成成功：否则 deleteFile 回 undefined，服务里的 .catch() 会直接抛错
-    deleteFileMock.mockResolvedValue(undefined);
   });
 
-  it("不带执照（弹窗流程）：不写 supplier 行（claim_status 已退役），不读旧执照也不删文件", async () => {
+  it("不带执照（弹窗流程）：不写 supplier 行（claim_status 已退役）", async () => {
     const { ctx, insertClaim, bindSupplier } = makeCtx();
     poolExecute.mockResolvedValue([{ affectedRows: 1 }]);
 
@@ -114,14 +109,11 @@ describe("createClaimWithBinding", () => {
     expect(bindSupplier).toHaveBeenCalledWith(7, 100, "verified");
     // 认领「处理中」由 supplier_claims 的 pending 记录派生，不再回写主体行
     expect(poolExecute).not.toHaveBeenCalled();
-    expect(deleteFileMock).not.toHaveBeenCalled();
   });
 
-  it("带执照（企业信息页新建后首存）：先读旧照、写入新照，旧照不同则清理（不再写 claim_status）", async () => {
+  it("带执照（企业信息页新建后首存）：直接写入新照（不读旧照、不删旧图）", async () => {
     const { ctx } = makeCtx();
-    poolExecute
-      .mockResolvedValueOnce([[{ license_url: "/api/user/enterprise/license/old.jpg" }]])
-      .mockResolvedValueOnce([{ affectedRows: 1 }]);
+    poolExecute.mockResolvedValueOnce([{ affectedRows: 1 }]);
 
     await createClaimWithBinding(ctx, {
       userId: 7,
@@ -130,50 +122,10 @@ describe("createClaimWithBinding", () => {
       expiresAt: "2026-10-08 12:00:00",
     });
 
-    expect(poolExecute).toHaveBeenCalledTimes(2);
-    const [readSql] = poolExecute.mock.calls[0] as [string];
-    expect(readSql).toContain("SELECT license_url FROM supplier WHERE id = ?");
-    const [writeSql, writeParams] = poolExecute.mock.calls[1] as [string, unknown[]];
+    expect(poolExecute).toHaveBeenCalledTimes(1);
+    const [writeSql, writeParams] = poolExecute.mock.calls[0] as [string, unknown[]];
     expect(writeSql).toContain("UPDATE supplier SET license_url = ?");
     expect(writeSql).not.toContain("claim_status");
     expect(writeParams).toEqual(["/api/user/enterprise/license/new.jpg", 100]);
-    expect(deleteFileMock).toHaveBeenCalledWith("/api/user/enterprise/license/old.jpg");
-  });
-
-  it("新旧执照同一张 → 不删文件；旧执照为空 → 也不删", async () => {
-    const cases: Array<[string | null, number]> = [["/api/user/enterprise/license/same.jpg", 0], [null, 0]];
-    for (const [oldUrl, expectDeletes] of cases) {
-      poolExecute.mockReset();
-      deleteFileMock.mockReset();
-      poolExecute
-        .mockResolvedValueOnce([[{ license_url: oldUrl }]])
-        .mockResolvedValueOnce([{ affectedRows: 1 }]);
-      const { ctx } = makeCtx();
-      await createClaimWithBinding(ctx, {
-        userId: 7,
-        supplierId: 100,
-        licenseUrl: "/api/user/enterprise/license/same.jpg",
-        expiresAt: "2026-10-08 12:00:00",
-      });
-      expect(deleteFileMock).toHaveBeenCalledTimes(expectDeletes);
-    }
-  });
-
-  it("旧执照文件删失败 → 不影响认领主流程（best-effort）", async () => {
-    const { ctx, insertClaim } = makeCtx();
-    poolExecute
-      .mockResolvedValueOnce([[{ license_url: "/api/user/enterprise/license/old.jpg" }]])
-      .mockResolvedValueOnce([{ affectedRows: 1 }]);
-    deleteFileMock.mockRejectedValue(new Error("存储不可达"));
-
-    await expect(
-      createClaimWithBinding(ctx, {
-        userId: 7,
-        supplierId: 100,
-        licenseUrl: "/api/user/enterprise/license/new.jpg",
-        expiresAt: "2026-10-08 12:00:00",
-      }),
-    ).resolves.toEqual({ claimId: 9001, expiresAt: "2026-10-08 12:00:00" });
-    expect(insertClaim).toHaveBeenCalledTimes(1);
   });
 });

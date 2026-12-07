@@ -18,12 +18,10 @@ vi.mock("@/lib/db/context", () => ({ getContext: vi.fn() }));
 vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: vi.fn().mockResolvedValue([{ affectedRows: 0 }]) }) }));
 vi.mock("@/lib/middleware/auth", () => ({ requireUserKeyOrThrow: vi.fn() }));
 vi.mock("@/lib/services/file-upload", () => ({ deleteFile: vi.fn(), licenseFilenameFromUrl: (url: string) => typeof url === "string" && url.includes("/") ? url.slice(url.lastIndexOf("/") + 1) || null : null }));
-vi.mock("@/lib/services/license-change", () => ({ upsertPendingLicenseChange: vi.fn() }));
 
 import { PUT } from "@/app/api/user/enterprise/route";
 import { getContext } from "@/lib/db/context";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
-import { upsertPendingLicenseChange } from "@/lib/services/license-change";
 
 const STORED = {
   id: 100,
@@ -131,7 +129,7 @@ describe("PUT /api/user/enterprise 身份要素闸口", () => {
 
     const res = await PUT(putReq({ contact: "李四" }));
     expect(res.status).toBe(200);
-    expect((await res.json())).toEqual({ claimCreated: true, licensePendingReview: false });
+    expect((await res.json())).toEqual({ claimCreated: true });
     expect(claimRepo.insertClaim).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 42, supplierId: 100 }),
     );
@@ -144,11 +142,11 @@ describe("PUT /api/user/enterprise 身份要素闸口", () => {
 
     const res = await PUT(putReq({ contact: "李四" }));
     expect(res.status).toBe(200);
-    expect((await res.json())).toEqual({ claimCreated: false, licensePendingReview: false });
+    expect((await res.json())).toEqual({ claimCreated: false });
     expect(claimRepo.insertClaim).not.toHaveBeenCalled();
   });
 
-  it("先审后生效：已认证行换执照 → 登记待审、不直写 license_url；done 行同样补建认领单", async () => {
+  it("换执照：已认证行也直接生效（先审后生效链路已下线），并续期认领", async () => {
     const { ctx, directoryRepo, claimRepo } = buildCtx({
       verify_status: "done",
       license_url: "/api/user/enterprise/license/license_42_1111111111.png",
@@ -157,52 +155,36 @@ describe("PUT /api/user/enterprise 身份要素闸口", () => {
 
     const res = await PUT(putReq({ license_url: "/api/user/enterprise/license/license_42_2222222222.png" }));
     expect(res.status).toBe(200);
-    // 2026-11-11 批量核验口径：done 只代表平台核验可展示，用户认证仍需持自己的认领单（防冒认），
-    // 故本轮自愈会补建认领单；换照仍走「先审后生效」。
-    expect((await res.json())).toEqual({ claimCreated: true, licensePendingReview: true });
+    // 2026-11-11 批量核验口径：done 只代表平台核验可展示，用户认证仍需持自己的认领单（防冒认）。
+    expect((await res.json())).toEqual({ claimCreated: true });
     expect(claimRepo.insertClaim).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 42, supplierId: 100 }),
     );
-    expect(upsertPendingLicenseChange).toHaveBeenCalledWith({
-      supplierId: 100,
-      filename: "license_42_2222222222.png",
-      prevFilename: "license_42_1111111111.png",
-      uploadedBy: 42,
-    });
-    // 先审后生效：supplier.license_url 保持旧图
-    expect(directoryRepo.updateLicenseUrl).not.toHaveBeenCalled();
+    expect(directoryRepo.updateLicenseUrl).toHaveBeenCalledWith(100, "/api/user/enterprise/license/license_42_2222222222.png");
+    expect(claimRepo.extendPendingClaimExpiry).toHaveBeenCalled();
   });
 
-  it("认领已通过（存在 approved 认领）、认证待审的行换执照 → 同样进入待审", async () => {
+  it("换执照：已归属（approved 认领）的行同样直接生效", async () => {
     const { ctx, directoryRepo, claimRepo } = buildCtx({
       verify_status: "pending",
       license_url: "/api/user/enterprise/license/license_42_1111111111.png",
     });
-    // 模拟真实状态：该行已有一条 approved 认领（故自愈不再建单，换照闸口据此判「已归属」）
     claimRepo.findByUserAndSupplier.mockResolvedValue({ id: 21, status: "approved", created_at: null, expires_at: null } as never);
-    claimRepo.hasApprovedClaim.mockResolvedValue(true);
     vi.mocked(getContext).mockReturnValue(ctx as never);
 
     const res = await PUT(putReq({ license_url: "/api/user/enterprise/license/license_42_2222222222.png" }));
     expect(res.status).toBe(200);
-    expect((await res.json())).toEqual({ claimCreated: false, licensePendingReview: true });
-    expect(upsertPendingLicenseChange).toHaveBeenCalledWith({
-      supplierId: 100,
-      filename: "license_42_2222222222.png",
-      prevFilename: "license_42_1111111111.png",
-      uploadedBy: 42,
-    });
-    expect(directoryRepo.updateLicenseUrl).not.toHaveBeenCalled();
+    expect((await res.json())).toEqual({ claimCreated: false });
+    expect(directoryRepo.updateLicenseUrl).toHaveBeenCalledWith(100, "/api/user/enterprise/license/license_42_2222222222.png");
   });
 
-  it("未认证行换执照 → 直接生效（不走待审）", async () => {
+  it("未认证行换执照 → 直接生效", async () => {
     const { ctx, directoryRepo } = buildCtx({ verify_status: "pending" });
     vi.mocked(getContext).mockReturnValue(ctx as never);
 
     const res = await PUT(putReq({ license_url: "/api/user/enterprise/license/license_42_3333333333.png" }));
     expect(res.status).toBe(200);
-    expect((await res.json())).toEqual({ claimCreated: true, licensePendingReview: false });
-    expect(upsertPendingLicenseChange).not.toHaveBeenCalled();
+    expect((await res.json())).toEqual({ claimCreated: true });
     expect(directoryRepo.updateLicenseUrl).toHaveBeenCalled();
   });
 

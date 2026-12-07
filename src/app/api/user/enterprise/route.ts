@@ -24,7 +24,6 @@ import {
 } from "@/shared/constants/registration-id";
 import { createClaimWithBinding } from "@/lib/services/supplier-claim";
 import { certificationNamesViewOf, supplierEnterpriseViewOf } from "@/lib/services/enterprise/view";
-import { latestLicenseChangeForSupplier } from "@/lib/services/license-change";
 import { assertBindingAllowsSubject, readCurrentBinding, assertVerifiedSubjectIdentityStable } from "@/lib/services/enterprise-binding";
 import {
   listSupplierSelfReport,
@@ -70,12 +69,11 @@ export const GET = withRoute(async (req) => {
     return NextResponse.json({ bound: false, linkStatus, enterprise: null });
   }
 
-  // 以下 5 项互不依赖（只需 supplierId 与已取到的 row），必须并行：
-  // 开发机经 SSH 隧道访问远端库，单次往返固定 ~350ms，串行 5 次就是 1.7 秒起步。
+  // 以下 4 项互不依赖（只需 supplierId 与已取到的 row），必须并行：
+  // 开发机经 SSH 隧道访问远端库，单次往返固定 ~350ms，串行 4 次就是 1.4 秒起步。
   const industryCode = String(row.industry_code ?? "").trim();
-  const [licenseChange, commodityNodes, industry, hasPendingClaim, certificationNamesRaw] =
+  const [commodityNodes, industry, hasPendingClaim, certificationNamesRaw] =
     await Promise.all([
-      latestLicenseChangeForSupplier(supplierId).catch(() => null),
       listSupplierSelfReport(ctx.dbPool, supplierId).catch(() => []),
       industryCode
         ? loadIndustryTag(ctx.dbPool, industryCode).catch(() => null)
@@ -91,7 +89,6 @@ export const GET = withRoute(async (req) => {
     // 行是 PORTAL_COLUMNS 的 30 个列名键，必须过视图才上网（旧写法直接发列名）；
     // hasPendingClaim 是派生键（非 supplier 列），由视图显式赋值。
     enterprise: supplierEnterpriseViewOf(row, hasPendingClaim),
-    licenseChange,
     commodityNodes,
     industry: industryTagViewOf(industry),
     certificationNames,
@@ -122,11 +119,9 @@ export const PUT = withRoute(async (req) => {
     }),
   );
   // 执照以保存为单一入口：仅当本次 body 显式携带 license_url 时协调（含移除）；
-  // 已认证供应商换照 → 进入待审（先审后生效）
-  let licensePendingReview = false;
+  // 2026-12-07 起换照即时生效（原「资质变更」先审后生效链路已下线）。
   if ("license_url" in body) {
-    const r = await reconcileLicense(ctx, ctx.supplier.directoryRepo, supplierId, auth.userId, body.license_url ?? null);
-    licensePendingReview = r.pendingReview;
+    await reconcileLicense(ctx, ctx.supplier.directoryRepo, supplierId, auth.userId, body.license_url ?? null);
   }
   // legacy 自愈：秒绑时代（2026-10-14 前）绑定的未认证行可能没有认领单，补建进审核队列。
   // 执照已在行上（认领单经 supplier JOIN 读图），不重写。
@@ -135,7 +130,7 @@ export const PUT = withRoute(async (req) => {
   await persistSelfReportIfPresent(ctx, supplierId, body);
   // 所属行业自报（与品目独立：UGT-I 行业树）
   await persistIndustryIfPresent(ctx, supplierId, body);
-  return NextResponse.json({ claimCreated, licensePendingReview });
+  return NextResponse.json({ claimCreated });
 });
 
 /** 未绑定：新建企业行并绑定到当前用户；防重：credit_code 优先、其次公司名，已存在则直接绑定已有行不新建；
@@ -199,21 +194,19 @@ export const POST = withRoute(async (req) => {
     // 统一认领口径（2026-10-14）：复用未认证行不再裸秒绑，改走认领单+临时绑定，
     // 后台人工审核（核验执照）通过才算真绑定。createClaimWithBinding 内部已含
     // 临时绑定与执照落库；已有有效认领单/已认证行时幂等回落为直接绑定，
-    // 执照按保存口径协调（已认证行换照 → 进入待审）。
+    // 执照按保存口径协调（2026-12-07 起换照即时生效）。
     const licenseUrl = normalizeLicenseUrl(body.license_url);
     const claimCreated = await ensurePendingClaim(ctx, auth.userId, existingId, licenseUrl);
-    let licensePendingReview = false;
     if (!claimCreated) {
       await ctx.user.usersRepo.bindSupplier(auth.userId, existingId, "verified");
       if ("license_url" in body) {
-        const r = await reconcileLicense(ctx, repo, existingId, auth.userId, body.license_url ?? null);
-        licensePendingReview = r.pendingReview;
+        await reconcileLicense(ctx, repo, existingId, auth.userId, body.license_url ?? null);
       }
     }
     // 自有行重复保存：同 PUT 口径协调自报品目（仅 body 携键时）。
     await persistSelfReportIfPresent(ctx, existingId, body);
     await persistIndustryIfPresent(ctx, existingId, body);
-    return NextResponse.json({ supplierId: existingId, reused: true, claimCreated, licensePendingReview });
+    return NextResponse.json({ supplierId: existingId, reused: true, claimCreated });
   }
 
   // ── 新建：审核中 ──

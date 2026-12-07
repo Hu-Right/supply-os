@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 161 张，导出 148 张，排除 13 张。
+--           源库共 160 张，导出 147 张，排除 13 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -663,25 +663,6 @@ CREATE TABLE `invoice_requests` (
   KEY `idx_invoice_requests_user_status` (`user_id`,`status`),
   KEY `idx_invoice_requests_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='发票申请表';
-
--- ── license_changes ──
-CREATE TABLE `license_changes` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `supplier_id` bigint unsigned NOT NULL COMMENT '供应商ID',
-  `filename` varchar(120) DEFAULT NULL COMMENT '新执照文件名（crm_upload_files）；NULL=申请清空执照',
-  `prev_filename` varchar(120) DEFAULT NULL COMMENT '替换前的执照文件名（审计留痕，不随替换删除）',
-  `uploaded_by` int unsigned DEFAULT NULL COMMENT '上传者 user id',
-  `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending' COMMENT '审核状态：先审后生效',
-  `reject_reason` varchar(500) DEFAULT NULL COMMENT '驳回原因',
-  `reviewed_by` bigint unsigned DEFAULT NULL COMMENT '审核管理员 id',
-  `reviewed_at` datetime DEFAULT NULL COMMENT '审核时间',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_supplier` (`supplier_id`),
-  KEY `idx_status` (`status`),
-  KEY `idx_uploaded_by` (`uploaded_by`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='已认证供应商换照变更流水';
 
 -- ── link ──
 CREATE TABLE `link` (

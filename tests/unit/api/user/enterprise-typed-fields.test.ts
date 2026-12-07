@@ -17,7 +17,6 @@ vi.mock("@/lib/db/context", () => ({ getContext: vi.fn() }));
 vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: vi.fn().mockResolvedValue([{ affectedRows: 0 }]) }) }));
 vi.mock("@/lib/middleware/auth", () => ({ requireUserKeyOrThrow: vi.fn() }));
 vi.mock("@/lib/services/file-upload", () => ({ deleteFile: vi.fn(), licenseFilenameFromUrl: () => null }));
-vi.mock("@/lib/services/license-change", () => ({ upsertPendingLicenseChange: vi.fn() }));
 
 import { PUT } from "@/app/api/user/enterprise/route";
 import { getContext } from "@/lib/db/context";

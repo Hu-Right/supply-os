@@ -12,7 +12,6 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AppContext } from "../db/context";
 import { getPool } from "../db/pool";
-import { deleteFile } from "./file-upload";
 
 export interface CreateClaimParams {
   userId: number;
@@ -44,22 +43,15 @@ export async function createClaimWithBinding(
   // 2. 临时绑定用户到供应商
   await ctx.user.usersRepo.bindSupplier(userId, supplierId, "verified");
 
-  // 3. 执照有则随认领落库（旧执照文件 best-effort 清理，防堆积）。
+  // 3. 执照有则随认领落库（旧执照文件保留在 upload_files 中留档，不删除）。
   //    ★ 不再 UPDATE supplier.claim_status：该列已于 2026-11-11 退役（ADR-0017），
   //      「认领处理中」改由 supplier_claims 的 pending 记录派生，无需在主体行留副本。
   const pool = getPool();
   if (params.licenseUrl) {
-    const [oldRows] = await pool.execute<RowDataPacket[]>(
-      `SELECT license_url FROM supplier WHERE id = ? LIMIT 1`, [supplierId],
-    );
-    const oldUrl = String((oldRows as Array<{ license_url: string | null }>)[0]?.license_url ?? "") || null;
     await pool.execute(
       `UPDATE supplier SET license_url = ? WHERE id = ?`,
       [params.licenseUrl, supplierId],
     );
-    if (oldUrl && oldUrl !== params.licenseUrl) {
-      await deleteFile(oldUrl).catch(() => undefined);
-    }
   }
 
   return { claimId, expiresAt };

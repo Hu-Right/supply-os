@@ -18,7 +18,7 @@ import {
   enterpriseBindStateText,
   type EnterpriseBindState,
 } from "@/shared/utils/enterprise-status";
-import type { EnterpriseInfo, LicenseChangeBrief, CommodityNodeBrief } from "@/shared/hooks/useEnterpriseInfo";
+import type { EnterpriseInfo, CommodityNodeBrief } from "@/shared/hooks/useEnterpriseInfo";
 import type { IndustryBrief } from "@/core/api/industryInfer";
 import { sv, fmtAddtime, fmtScore, type Cell } from "./enterprise-info/formatters";
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
@@ -39,8 +39,6 @@ export interface EnterpriseInfoCardProps {
   industry?: IndustryBrief | null;
   /** 证书展示名（单一事实源=能力档案）；企业信息页的「认证资质」只读聚合 */
   certificationNames?: string[];
-  /** 该企业最近一条换照变更（闭环状态源）：pending/rejected 在执照区上方挂进展横幅 */
-  licenseChange?: LicenseChangeBrief | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -58,7 +56,7 @@ const BADGE_TONE: Record<EnterpriseBindState, BadgeVariant> = {
 };
 
 export function EnterpriseInfoCard({
-  enterprise, commodityNodes, industry, certificationNames, licenseChange, loading, error, onRetry, onBind,
+  enterprise, commodityNodes, industry, certificationNames, loading, error, onRetry, onBind,
 }: EnterpriseInfoCardProps) {
   const { t, locale } = useLocale();
 
@@ -188,20 +186,6 @@ export function EnterpriseInfoCard({
       {bindState === "rejected" && checkNote && (
         <p className="text-xs text-danger-600 bg-danger-50 border border-danger-200 rounded-lg p-3">
           {t("authEnterpriseRejectReason") || "驳回原因"}：{checkNote}
-        </p>
-      )}
-
-      {/* 换照审核进展（先审后生效闭环）：pending/rejected 持续展示，通过后随 GET 刷新消失。
-          认证徽章不因换照进入审核中——换照审的是新图，主体认证状态不变。 */}
-      {licenseChange?.status === "pending" && (
-        <p className="text-xs text-accent-700 bg-accent-50 border border-accent-200 rounded-lg p-3">
-          {t("authEnterpriseLicenseUnderReview") || "新营业执照已提交人工审核（先审后生效），审核通过前门户仍展示原执照"}
-        </p>
-      )}
-      {licenseChange?.status === "rejected" && (
-        <p className="text-xs text-danger-600 bg-danger-50 border border-danger-200 rounded-lg p-3">
-          {t("authEnterpriseLicenseChangeRejected") || "上次提交的新营业执照未通过审核，门户仍展示原执照，请重新上传"}
-          {licenseChange.rejectReason ? `：${licenseChange.rejectReason}` : ""}
         </p>
       )}
 

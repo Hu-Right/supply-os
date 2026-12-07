@@ -84,12 +84,6 @@ vi.mock("@/lib/db/context", () => ({
   }),
 }));
 
-vi.mock("@/lib/services/license-change", () => ({
-  latestLicenseChangeForSupplier: vi.fn(async () => null),
-  upsertPendingLicenseChange: vi.fn(async () => null),
-  licenseFilenameFromUrl: vi.fn(() => ""),
-}));
-
 vi.mock("@/lib/repos/certification-text", () => ({
   // 单一事实源=能力档案：这里用重复项与前后空白验证 certificationNamesViewOf 的收敛
   listCertificationNames: vi.fn(async () => ["ISO9001", " CE ", "ISO9001"]),
