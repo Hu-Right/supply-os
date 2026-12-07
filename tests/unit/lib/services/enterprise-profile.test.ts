@@ -84,13 +84,10 @@ describe("enterprise-profile 能力档案服务", () => {
     expect(state.capabilities).toHaveLength(1);
   });
 
-  it("新增业绩：数量/年限至少一项；非法类型拒绝", async () => {
-    const { repo, state } = makeRepo();
+  it("非证书类型一律拒绝（2026-12-07 非证书能力项已摘除）", async () => {
+    const { repo } = makeRepo();
     await expect(addCapability(repo, 1, { type: "unknown", name: "x", value: {} })).rejects.toMatchObject({ status: 400 });
-    await expect(addCapability(repo, 1, { type: "experience", name: "业绩", value: {} })).rejects.toMatchObject({ status: 400 });
-    const created = await addCapability(repo, 1, { type: "experience", name: "近三年项目", value: { count: 2, years: 3 } });
-    expect(created.value).toMatchObject({ kind: "experience", count: 2, years: 3 });
-    expect(state.capabilities).toHaveLength(1);
+    await expect(addCapability(repo, 1, { type: "experience", name: "业绩", value: { count: 2 } })).rejects.toMatchObject({ status: 400 });
   });
 
   it("删除不存在的能力项 → 404", async () => {

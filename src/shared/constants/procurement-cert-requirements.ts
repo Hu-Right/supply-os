@@ -5,7 +5,7 @@
  * @description 采购方按认证字典提出要求，一条要求一张卡片：
  *              code（字典锚点；自输入时为空）、name、custom（是否字典未收录）、
  *              mandatory（强制/加分）。
- *              与供应商能力档案 `capability_type='certification'` 的 code 可直接求交集。
+ *              与供应商已持证书（supplier.certification_tags）的 code 可直接求交集。
  */
 
 export interface CertRequirement {

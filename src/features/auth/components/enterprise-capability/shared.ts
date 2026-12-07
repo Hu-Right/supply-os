@@ -2,19 +2,11 @@
  * 企业能力档案 — 共享类型/字典/摘要（自 EnterpriseCapabilitySection.tsx 拆出）
  *
  * @module features/auth/components/enterprise-capability/shared
- * @description 能力八类型与证据类目的类型、i18n 键映射、输入框公共类、
- *              能力项摘要行渲染。2026-10-31 组件化拆分：主文件只留编排。
+ * @description 证书类型的 i18n 键映射、输入框公共类、能力项摘要行渲染。
+ *              2026-10-31 组件化拆分：主文件只留编排。
  */
 
-export type CapabilityType =
-  | "certification"
-  | "experience"
-  | "financial"
-  | "personnel"
-  | "localization"
-  | "registration"
-  | "technical"
-  | "text";
+export type CapabilityType = "certification";
 
 export type FieldValue = string | boolean;
 
@@ -30,17 +22,6 @@ export interface ProfileResponse {
   company: string;
   capabilities: CapabilityView[];
 }
-
-export const TYPE_LABEL_KEYS: Record<CapabilityType, string> = {
-  certification: "capTypeCertification",
-  experience: "capTypeExperience",
-  financial: "capTypeFinancial",
-  personnel: "capTypePersonnel",
-  localization: "capTypeLocalization",
-  registration: "capTypeRegistration",
-  technical: "capTypeTechnical",
-  text: "capTypeText",
-};
 
 /** 认证字典选项（来自 GET /api/certifications，四键契约） */
 export interface CertOption {
@@ -70,35 +51,12 @@ export type CapTranslateFn = (key: string, params?: Record<string, string | numb
 export function capabilitySummary(capability: CapabilityView, t: CapTranslateFn): string {
   const v = capability.value ?? {};
   const s = (key: string) => (v[key] == null || v[key] === "" ? "" : String(v[key]));
-  switch (capability.type) {
-    case "certification": {
-      // 三种有效期状态必须分清：长期有效 / 有到期日 / 未填（迁移进来的历史证书是「未知」，
-      // 不能显示成长期有效，否则判定口径与展示口径打架）
-      const expiry = v.noExpiry === true
-        ? t("capNoExpiry")
-        : s("validUntil")
-          ? t("capValidUntil", { date: s("validUntil") })
-          : t("capExpiryUnknown");
-      return [s("code"), expiry].filter(Boolean).join(" · ");
-    }
-    case "experience":
-      return [s("count") && t("capSummaryCountItems", { count: s("count") }), s("years") && t("capSummaryYears", { years: s("years") }), s("similarScope")].filter(Boolean).join(" · ");
-    case "financial":
-      return [s("metric"), s("value"), s("year")].filter(Boolean).join(" · ");
-    case "personnel":
-      return [s("role"), s("count") && t("capSummaryCountPeople", { count: s("count") })].filter(Boolean).join(" · ");
-    case "localization":
-      return [
-        s("country"),
-        v.hasLocalOffice === true ? t("capLocalOffice") : "",
-        v.hasLocalAgent === true ? t("capLocalAgent") : "",
-        v.hasLocalTaxId === true ? t("capLocalTaxId") : "",
-      ].filter(Boolean).join(" · ");
-    case "registration":
-      return [s("platform"), s("status")].filter(Boolean).join(" · ");
-    case "technical":
-      return [s("parameter"), s("value") && `${s("value")}${s("unit") ?? ""}`].filter(Boolean).join(" · ");
-    default:
-      return s("text");
-  }
+  // 三种有效期状态必须分清：长期有效 / 有到期日 / 未填（迁移进来的历史证书是「未知」，
+  // 不能显示成长期有效，否则判定口径与展示口径打架）
+  const expiry = v.noExpiry === true
+    ? t("capNoExpiry")
+    : s("validUntil")
+      ? t("capValidUntil", { date: s("validUntil") })
+      : t("capExpiryUnknown");
+  return [s("code"), expiry].filter(Boolean).join(" · ");
 }

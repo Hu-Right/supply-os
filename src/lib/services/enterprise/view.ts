@@ -70,7 +70,7 @@ export interface SupplierEnterpriseView {
  * 证书展示名 → 对外视图。
  *
  * GET /api/user/enterprise 的 `certificationNames` 值来自能力档案聚合
- * （`listCertificationNames`，单一事实源=enterprise_capability_items）。
+ * （`listCertificationNames`，单一事实源=supplier.certification_tags + 150 字典）。
  * 虽然当前是 `string[]` 没有嵌套字段可泄漏，仍按「响应值必须过本域视图 mapper」
  * 的契约在视图层收口：将来证书要带有效期/编号时在此扩展，路由不直接透出仓储返回值。
  */

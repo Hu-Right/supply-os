@@ -3,9 +3,9 @@
  *
  * @module lib/services/feasibility-report/inputs
  * @description 两个方向：
- *              1) 公告行（notice_public + bid_opportunities）→ 抽取输入；
- *              2) 企业档案（supplier + supplier_diagnosis + enterprise_capability_items）
- *                 → 能力项（CapabilityItem[]），供规则引擎判定。
+ *              1) 公告行（notice）→ 抽取输入；
+ *              2) 企业档案（supplier + supplier_diagnosis + 证书字典）→ 能力项（CapabilityItem[]），
+ *                 供规则引擎判定。
  *              只做结构映射与保守推断（不猜测没有依据的信息），所有派生证据都带 source 引用。
  */
 import type {
@@ -174,11 +174,10 @@ export function normalizeRegistrationStatus(raw: string | null | undefined): "ac
 /**
  * 从企业档案派生能力项：
  * - supplier_diagnosis.ungm_status → registration（仅明确状态）
- * - 手动/确认过的能力行（enterprise_capability_items）→ 原样映射
+ * - 证书合成行（supplier.certification_tags/meta + 150 字典）→ 原样映射
  *
- * 证书不再从 supplier.certification / certification_tags 派生（2026-11-19 单一事实源改造）：
- * 证书的唯一事实源是 enterprise_capability_items，存量文本已由迁移 057 转入能力项；
- * 继续读文本会与新口径打架（文本无有效期、且可能与能力项重复）。
+ * 证书不再从 supplier.certification / certification_tags 文本派生（2026-11-19 单一事实源改造）；
+ * 2026-12-07 起非证书能力项（enterprise_capability_items）已整体摘除，不再读能力表。
  * 其余字段（营收、人员数等）现有档案没有结构化数据，不猜测。
  */
 export function deriveCapabilities(input: {
@@ -242,7 +241,7 @@ export function deriveCapabilities(input: {
   return capabilities;
 }
 
-/** enterprise_capability_items 行 → CapabilityItem */
+/** 证书合成行 → CapabilityItem */
 export function capabilityItemFromRow(row: CapabilityRowLike): CapabilityItem | null {
   if (!row || !row.capability_type || !row.name) return null;
   const value = (row.value_json ?? {}) as CapabilityValue;

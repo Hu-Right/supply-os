@@ -159,7 +159,7 @@ export interface EvaluateQualificationInput {
   targetMarkets: readonly string[] | string | undefined;
   /** 认证字典（调用方已过滤 is_active=1） */
   dict: readonly QualificationCertRef[];
-  /** 能力档案里已持的认证 code（= enterprise_capability_items.value_json.code） */
+  /** 企业已持的认证 code（= supplier.certification_tags） */
   heldCodes: readonly string[];
   /**
    * V3：供应商主营范围桶（企业档案推导）。空数组 = 未识别，此时只比对挂 `all` 的通用项，

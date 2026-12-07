@@ -17,13 +17,6 @@ import { EC_ACCESS_FORBIDDEN, EC_INVALID_PARAMS, EC_NOT_FOUND } from "@/shared/c
 
 export const CAPABILITY_TYPES = [
   "certification",
-  "experience",
-  "financial",
-  "personnel",
-  "localization",
-  "registration",
-  "technical",
-  "text",
 ] as const;
 export type ProfileCapabilityType = (typeof CAPABILITY_TYPES)[number];
 
@@ -62,11 +55,6 @@ export function createEnterpriseProfileRepo(repo: EnterpriseProfileRepo): Enterp
 // ── 校验 ──────────────────────────────────────────────────────────────
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
-const num = (v: unknown): number | null => {
-  if (v === "" || v == null) return null;
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : null;
-};
 const isoDate = (v: unknown): string | null => {
   const s = str(v);
   if (!s) return null;
@@ -86,48 +74,6 @@ function sanitizeValue(type: ProfileCapabilityType, raw: unknown): Record<string
       if (!noExpiry && !validUntil) routeError(400, EC_INVALID_PARAMS, "证书需填写有效期，或选择长期有效");
       return { kind: "certification", code, issuer: str(input.issuer) || null, validFrom: isoDate(input.validFrom), validUntil: noExpiry ? null : validUntil, noExpiry };
     }
-    case "experience": {
-      const count = num(input.count);
-      const years = num(input.years);
-      if (count == null && years == null) routeError(400, EC_INVALID_PARAMS, "业绩项至少填写数量或年限");
-      return { kind: "experience", count, years, amount: num(input.amount), currency: str(input.currency) || "CNY", similarScope: str(input.similarScope) || null };
-    }
-    case "financial": {
-      const metric = str(input.metric);
-      const value = num(input.value);
-      if (!metric || value == null) routeError(400, EC_INVALID_PARAMS, "财务项需填写指标与数值");
-      return { kind: "financial", metric, value, year: num(input.year), currency: str(input.currency) || "CNY" };
-    }
-    case "personnel": {
-      const role = str(input.role);
-      const count = num(input.count);
-      if (!role || count == null) routeError(400, EC_INVALID_PARAMS, "人员项需填写岗位与人数");
-      return { kind: "personnel", role, count, local: input.local === true };
-    }
-    case "localization":
-      return {
-        kind: "localization",
-        hasLocalOffice: input.hasLocalOffice === true,
-        hasLocalAgent: input.hasLocalAgent === true,
-        hasLocalTaxId: input.hasLocalTaxId === true,
-        country: str(input.country) || null,
-      };
-    case "registration": {
-      const platform = str(input.platform);
-      if (!platform) routeError(400, EC_INVALID_PARAMS, "注册项需填写平台名称");
-      return { kind: "registration", platform, regNo: str(input.regNo) || null, status: str(input.status) || "active" };
-    }
-    case "technical": {
-      const parameter = str(input.parameter);
-      const value = num(input.value);
-      if (!parameter || value == null) routeError(400, EC_INVALID_PARAMS, "技术项需填写参数名与数值");
-      return { kind: "technical", parameter, value, unit: str(input.unit) || null };
-    }
-    case "text": {
-      const text = str(input.text);
-      if (!text) routeError(400, EC_INVALID_PARAMS, "文本能力项不能为空");
-      return { kind: "text", text };
-    }
     default:
       routeError(400, EC_INVALID_PARAMS, "未知的能力类型");
   }
@@ -141,7 +87,7 @@ function capabilityViewOf(row: CapabilityRow): CapabilityView {
     id: Number(row.id),
     type: (CAPABILITY_TYPES as readonly string[]).includes(row.capability_type)
       ? (row.capability_type as ProfileCapabilityType)
-      : "text",
+      : "certification",
     name: String(row.name ?? ""),
     value,
   };

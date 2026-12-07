@@ -105,8 +105,8 @@ export class FeasibilityReportRepo {
   }
 
   /**
-   * 能力行：证书类由 supplier.certification_tags/meta + 150 字典合成（与能力档案同口径），
-   * 非证书类读能力表。合成行 id 为负字典 id（报告侧只读不写）。
+   * 能力行：证书类由 supplier.certification_tags/meta + 150 字典合成（与能力档案同口径）。
+   * 合成行 id 为负字典 id（报告侧只读不写）。
    */
   async listCapabilityRows(enterpriseId: number): Promise<CapabilityRowLike[]> {
     const [supRows] = await this.pool.query<RowDataPacket[]>(
@@ -146,13 +146,7 @@ export class FeasibilityReportRepo {
         });
       }
     }
-    const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT id, enterprise_id, capability_type, name, value_json, evidence_refs_json, confirmation_json
-         FROM enterprise_capability_items
-        WHERE enterprise_id = ? AND capability_type <> 'certification' ORDER BY id`,
-      [enterpriseId],
-    );
-    return [...certRows, ...(rows as unknown as CapabilityRowLike[])];
+    return certRows;
   }
 
   /**

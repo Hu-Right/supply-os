@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/core/http";
 import { useLocale } from "@/core/i18n";
-import type { CapabilityType, CertOption, FieldValue, ProfileResponse } from "./shared";
+import type { CertOption, FieldValue, ProfileResponse } from "./shared";
 
 export function useEnterpriseCapabilityData(enabled: boolean) {
   const { t } = useLocale();
@@ -29,7 +29,6 @@ export function useEnterpriseCapabilityData(enabled: boolean) {
 
   /** 认证字典选项：证书下拉的数据源；拉取失败只影响下拉，不让整档加载失败 */
   const [certOptions, setCertOptions] = useState<CertOption[]>([]);
-  const [capType, setCapType] = useState<CapabilityType>("certification");
   const [capName, setCapName] = useState("");
   const [fields, setFields] = useState<Record<string, FieldValue>>({ noExpiry: true });
   const [savingCap, setSavingCap] = useState(false);
@@ -56,47 +55,27 @@ export function useEnterpriseCapabilityData(enabled: boolean) {
   }, [enabled, load]);
 
   const setField = (key: string, value: FieldValue) => setFields((prev) => ({ ...prev, [key]: value }));
-  /** 切换能力类型时整体重置字段态（原行为：setFields({ noExpiry: true })，非 merge） */
-  const resetFields = () => setFields({ noExpiry: true });
 
   const buildCapabilityValue = (): Record<string, unknown> | null => {
     const f = fields;
     const str = (key: string) => (typeof f[key] === "string" ? String(f[key]).trim() : "");
-    switch (capType) {
-      case "certification": {
-        const validUntil = str("validUntil");
-        if (!f.noExpiry && !validUntil) {
-          setActionError(t("capCertExpiryRequired"));
-          return null;
-        }
-        const code = str("code") || capName;
-        return {
-          kind: "certification",
-          code,
-          /** 名称快照：字典改名不影响历史记录 */
-          name: capName,
-          /** dictionary = 从字典选中（code 可直接匹配）；manual = 手填长尾 */
-          source: certOptions.some((o) => o.code === code) ? "dictionary" : "manual",
-          issuer: str("issuer") || null,
-          noExpiry: f.noExpiry === true,
-          validUntil: f.noExpiry ? null : validUntil,
-        };
-      }
-      case "experience":
-        return { kind: "experience", ...{ count: str("count") === "" ? null : Number(str("count")), years: str("years") === "" ? null : Number(str("years")), similarScope: str("similarScope") } };
-      case "financial":
-        return { kind: "financial", ...{ metric: str("metric"), value: str("value") === "" ? null : Number(str("value")), year: str("year") === "" ? null : Number(str("year")) } };
-      case "personnel":
-        return { kind: "personnel", ...{ role: str("role"), count: str("count") === "" ? null : Number(str("count")) } };
-      case "localization":
-        return { kind: "localization", ...{ country: str("country") || null, hasLocalOffice: f.hasLocalOffice === true, hasLocalAgent: f.hasLocalAgent === true, hasLocalTaxId: f.hasLocalTaxId === true } };
-      case "registration":
-        return { kind: "registration", ...{ platform: str("platform"), status: str("status") || "active" } };
-      case "technical":
-        return { kind: "technical", ...{ parameter: str("parameter"), value: str("value") === "" ? null : Number(str("value")), unit: str("unit") || null } };
-      default:
-        return { kind: "text", ...{ text: str("text") } };
+    const validUntil = str("validUntil");
+    if (!f.noExpiry && !validUntil) {
+      setActionError(t("capCertExpiryRequired"));
+      return null;
     }
+    const code = str("code") || capName;
+    return {
+      kind: "certification",
+      code,
+      /** 名称快照：字典改名不影响历史记录 */
+      name: capName,
+      /** dictionary = 从字典选中（code 可直接匹配）；manual = 手填长尾 */
+      source: certOptions.some((o) => o.code === code) ? "dictionary" : "manual",
+      issuer: str("issuer") || null,
+      noExpiry: f.noExpiry === true,
+      validUntil: f.noExpiry ? null : validUntil,
+    };
   };
 
   const submitCapability = async () => {
@@ -109,7 +88,7 @@ export function useEnterpriseCapabilityData(enabled: boolean) {
     if (!value) return;
     setSavingCap(true);
     try {
-      await api("/api/user/enterprise/capabilities", { method: "POST", body: { type: capType, name: capName.trim(), value } });
+      await api("/api/user/enterprise/capabilities", { method: "POST", body: { type: "certification", name: capName.trim(), value } });
       setCapName("");
       setFields({ noExpiry: true });
       await load();
@@ -132,7 +111,7 @@ export function useEnterpriseCapabilityData(enabled: boolean) {
 
   return {
     profile, loading, error, actionError, load,
-    capType, setCapType, capName, setCapName, certOptions, fields, setField, resetFields, savingCap, submitCapability, deleteCapability,
+    capName, setCapName, certOptions, fields, setField, savingCap, submitCapability, deleteCapability,
   };
 }
 

@@ -7,14 +7,14 @@
  *
  *              2026-11-26 资质收口：**证书类能力项唯一事实源 = 150 条认证字典**
  *              （`supplier.certification_tags` + `supplier.certification_meta`）。
- *              本仓储不再把证书写进 `enterprise_capability_items`：
  *                - 读：证书从 tags/meta + 字典拼装（合成行 id = -字典 id）；
  *                - 写：证书直接改 supplier 的 tags/meta；
  *                - 删：负 id 即字典 id，按 code 从 tags/meta 移除；
- *              `enterprise_capability_items` 只承载非证书能力项（业绩/财务/人员…）。
+ *              2026-12-07：非证书能力项（业绩/财务/人员…）整体摘除，
+ *              `enterprise_capability_items` 表已删除，本仓储只承载证书。
  *              2026-11-19 摘除 enterprise_evidence（证据资料与能力档案重复，见迁移 056）。
  */
-import type { Pool, RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 
 export interface VerifiedEnterpriseRow {
   id: number;
@@ -98,7 +98,7 @@ export class EnterpriseProfileRepo {
   }
 
   /**
-   * 能力档案列表：证书行由 tags/meta + 150 字典合成，非证书行读能力表。
+   * 能力档案列表：证书行由 tags/meta + 150 字典合成。
    * 合成行 id 取 **负的字典 id**，删除时据此反查 code（无需额外映射表）。
    */
   async listCapabilities(enterpriseId: number): Promise<CapabilityRow[]> {
@@ -134,14 +134,7 @@ export class EnterpriseProfileRepo {
       }
     }
 
-    const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT id, enterprise_id, capability_type, name, value_json, evidence_refs_json, confirmation_json
-         FROM enterprise_capability_items
-        WHERE enterprise_id = ? AND capability_type <> 'certification'
-        ORDER BY id DESC`,
-      [enterpriseId],
-    );
-    return [...certRows, ...(rows as unknown as CapabilityRow[])];
+    return certRows;
   }
 
   /**
@@ -157,7 +150,7 @@ export class EnterpriseProfileRepo {
    * V3 资质裁剪用：主营范围信号。
    *
    * @description 只读：供应商主档（公司名 / 主营产品文本 / 行业码）、
-   *              证书 tags（经 150 字典取中文名）、非证书能力项名称。
+   *              证书 tags（经 150 字典取中文名）。
    *              不猜：一个都取不到时返回空串，由调用方标记「未识别主营范围」。
    */
   async getScopeSignals(enterpriseId: number): Promise<{
@@ -186,25 +179,17 @@ export class EnterpriseProfileRepo {
       }
     }
 
-    const [itemRows] = await this.pool.query<RowDataPacket[]>(
-      "SELECT name FROM enterprise_capability_items WHERE enterprise_id = ? ORDER BY id DESC LIMIT 40",
-      [enterpriseId],
-    );
-
     return {
       company: String(sup.company ?? "").trim(),
       products: String(sup.products ?? "").trim(),
       industryCode: String(sup.industry_code ?? "").trim(),
-      capabilityLabels: [
-        ...certNames,
-        ...itemRows.map((r) => String((r as { name?: unknown }).name ?? "").trim()).filter(Boolean),
-      ],
+      capabilityLabels: certNames,
     };
   }
 
   /**
-   * 新增能力项：证书类写 supplier.certification_tags / certification_meta（只认 150 字典），
-   * 返回合成 id（-字典 id）；非证书类仍写能力表。
+   * 新增能力项：只支持证书类，写 supplier.certification_tags / certification_meta（只认 150 字典），
+   * 返回合成 id（-字典 id）。
    */
   async insertCapability(params: {
     enterpriseId: number;
@@ -231,23 +216,10 @@ export class EnterpriseProfileRepo {
       return -Number(cert.id);
     }
 
-    const [res] = await this.pool.execute<ResultSetHeader>(
-      `INSERT INTO enterprise_capability_items
-         (enterprise_id, capability_type, name, value_json, evidence_refs_json, confirmation_json)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        params.enterpriseId,
-        params.capabilityType,
-        params.name,
-        JSON.stringify(params.value),
-        JSON.stringify(params.evidenceRefs),
-        JSON.stringify(params.confirmation),
-      ],
-    );
-    return Number(res.insertId);
+    throw new Error("能力档案仅支持证书项");
   }
 
-  /** 删除能力项：负 id 视为证书（从 tags/meta 移除），否则删能力表行 */
+  /** 删除证书项：负 id 反查字典 code，从 supplier.certification_tags/meta 移除 */
   async deleteCapability(enterpriseId: number, id: number): Promise<boolean> {
     if (id < 0) {
       const [rows] = await this.pool.query<RowDataPacket[]>(
@@ -265,10 +237,6 @@ export class EnterpriseProfileRepo {
       await this.saveCertState(enterpriseId, nextTags, meta);
       return true;
     }
-    const [res] = await this.pool.execute<ResultSetHeader>(
-      "DELETE FROM enterprise_capability_items WHERE id = ? AND enterprise_id = ?",
-      [id, enterpriseId],
-    );
-    return res.affectedRows > 0;
+    return false;
   }
 }

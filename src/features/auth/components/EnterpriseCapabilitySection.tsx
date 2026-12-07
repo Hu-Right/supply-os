@@ -5,7 +5,7 @@
  * @module features/auth/components/EnterpriseCapabilitySection
  * @description 2026-11-27 口径：能力档案只收集证书资质，证书一律从 150 条认证字典里选，
  *              写 `supplier.certification_tags` + `certification_meta`（唯一事实源）。
- *              业绩/财务/人员等非证书能力项暂不在此维护（数据保留，不再展示与新增）。
+ *              业绩/财务/人员等非证书能力项已于 2026-12-07 随表整体摘除。
  *
  *              2026-10-31 组件化拆分（原 427 行四合一 → 编排层）：
  *                - enterprise-capability/shared.ts           类型/字典/摘要
@@ -35,7 +35,7 @@ export function EnterpriseCapabilitySection({ enabled }: EnterpriseCapabilitySec
 
   if (!enabled) return null;
 
-  // 只展示证书类能力项（非证书能力暂不维护）
+  // 只展示证书类能力项
   const certs = (profile?.capabilities ?? []).filter((c) => c.type === "certification");
 
   return (
@@ -86,7 +86,7 @@ export function EnterpriseCapabilitySection({ enabled }: EnterpriseCapabilitySec
 
           {/* 新增证书：只从 150 字典选，名称自动带入 */}
           <div className="rounded-lg border border-dashed border-border p-3 space-y-2">
-            <CapabilityFormFields capType="certification" fields={fields} setField={setField} certOptions={certOptions} setName={setCapName} />
+            <CapabilityFormFields fields={fields} setField={setField} certOptions={certOptions} setName={setCapName} />
             <button type="button" onClick={() => void submitCapability()} disabled={savingCap} className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:bg-slate-300">
               <Plus className="h-3.5 w-3.5" />
               {savingCap ? t("capSaving") : t("capAddItem")}
