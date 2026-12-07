@@ -23,6 +23,7 @@ import { useState, useCallback, useMemo } from "react";
 import { Search, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { useLocale } from "@/core/i18n";
 import { MAX_KEYWORD_ROWS, type TermMode } from "@/shared/utils/advanced-syntax";
+import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
 import { Input, Select } from "@/shared/ui";
 import { CountryFilter } from "@/shared/filters/CountryFilter";
 import type { NoticeSearchBarProps } from "./NoticeSearchBar";
@@ -102,9 +103,17 @@ export function AdvancedSearchPanel({
 
   const {
     draft, setDraft, chips, commitTerms, flushDraft, modeLabels, cycleChipMode, removeChip,
-    openKwlibGate, budgetMin, budgetMax, handleBudgetMinChange, handleBudgetMaxChange,
+    openKwlibGate, budgetMin, budgetMax, budgetCurrency,
+    handleBudgetMinChange, handleBudgetMaxChange, handleBudgetCurrencyChange,
     handleFormSubmit, pickGroup,
-  } = useAdvancedSearchForm({ form, t, applySearch, filtersOpen, toggleFilters, advancedSearchEntitled, setGate, handleRowMode });
+  } = useAdvancedSearchForm({
+    form, t, applySearch, filtersOpen, toggleFilters, advancedSearchEntitled, setGate, handleRowMode,
+    initialBudget: {
+      min: _query.activeBudgetMin,
+      max: _query.activeBudgetMax,
+      currency: _query.activeBudgetCurrency,
+    },
+  });
 
   return (
     <form
@@ -207,11 +216,23 @@ export function AdvancedSearchPanel({
           </Select>
         </div>
 
-        {/* 预算金额 (USD)：一个 label 带两个输入——min 走 htmlFor 关联，max 用 aria-label 补足 */}
+        {/* 预算金额：币种 + 原币种金额，不做汇率换算 */}
         <div>
-          <label htmlFor="adv-budget-min" className="block text-xs font-bold text-slate-500 mb-1.5">
-            {t("procurement_budgetAmount") || "预算金额（USD）"}
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="adv-budget-min" className="block text-xs font-bold text-slate-500">
+              {t("procurement_budgetAmount") || "预算金额（原币种）"}
+            </label>
+            <Select
+              value={budgetCurrency}
+              onChange={handleBudgetCurrencyChange}
+              aria-label={t("pc_field_budgetCurrency") || "币种"}
+              className="h-7 w-24 text-xs"
+            >
+              {PROCUREMENT_CURRENCIES.map((code) => (
+                <option key={code} value={code}>{code}</option>
+              ))}
+            </Select>
+          </div>
           <div className="flex items-center gap-1.5">
             <Input
               id="adv-budget-min"

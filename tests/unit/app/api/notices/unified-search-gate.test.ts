@@ -183,7 +183,12 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
     mocks.extractUserKey.mockResolvedValue({ userId: 7, authViaJwt: true });
     mocks.searchUnified.mockResolvedValue({ items: [], total: 42, pageSize: 10 });
 
-    await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar&country=CN&budget_min=5000&match_mode=any&page=2"));
+    await GET(makeReq("http://localhost:3000/api/notices/unified-search?q=solar&country=CN&budget_min=5000&budget_currency=BRL&match_mode=any&page=2"));
+
+    expect(mocks.searchUnified.mock.calls[0][1]).toMatchObject({
+      budgetMin: 5000,
+      budgetCurrency: "BRL",
+    });
 
     expect(mocks.logSearch).toHaveBeenCalledTimes(1);
     const entry = mocks.logSearch.mock.calls[0][0] as {
@@ -197,6 +202,7 @@ describe("unified-search 高级语法档位门控（路由级）", () => {
       mode: "default",
       page: 2,
       budget_min: 5000,
+      budget_currency: "BRL",
       match_mode: "any",
       sort: "latest",
     });

@@ -126,6 +126,7 @@ function isFacetedSearch(url: URL): boolean {
     "deadline_within_days",
     "budget_min",
     "budget_max",
+    "budget_currency",
     "sort",
     "match_mode",
     "page",

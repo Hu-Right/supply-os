@@ -40,9 +40,11 @@ export interface UnifiedSearchParams {
    *  十个字母容器（temp/probe78）—— 同容器不同大类的两个用户可见集合完全相同，墙等于没分行业。
    *  nodes 为空数组 ≠ 不墙：那是推导不出大类的分叉态，filter-builder 据此返回空结果。 */
   wall?: { nodes: string[] };
-  /** 预算范围过滤（USD，estimated_value 列） */
+  /** 预算范围过滤（原币种，不做汇率换算；币种由 budgetCurrency 指定） */
   budgetMin?: number;
   budgetMax?: number;
+  /** 预算比较币种（ISO 4217）；与 budgetMin/Max 同时生效 */
+  budgetCurrency?: string;
   /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
   matchMode?: "all" | "any";
 }

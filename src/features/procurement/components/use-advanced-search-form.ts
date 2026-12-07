@@ -7,7 +7,7 @@
  * @description 从 AdvancedSearchPanel 拆出：草稿 chip、包含/排除/短语模式、预算输入、
  *              提交前权益闸与词组整组替换。渲染层只读返回值。
  */
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   MAX_KEYWORD_ROWS,
   composeQ,
@@ -38,6 +38,8 @@ export interface UseAdvancedSearchFormParams {
   advancedSearchEntitled: boolean;
   setGate: (gate: "advanced" | "kwlib" | null) => void;
   handleRowMode: (rowId: number, mode: TermMode) => void;
+  /** URL 上已有的预算草稿：回填输入框，避免刷新后显示空、筛选却仍生效 */
+  initialBudget?: { min?: string; max?: string; currency?: string };
 }
 
 export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
@@ -93,16 +95,29 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   const removeChip = useCallback((row: TermRow) => form.removeRow(row.id), [form]);
   const openKwlibGate = useCallback(() => setGate("kwlib"), [setGate]);
 
-  // ── 预算金额本地状态 ───
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
+  // ── 预算金额 / 币种（原币种精确筛选，不做汇率换算）──
+  const [budgetMin, setBudgetMin] = useState(params.initialBudget?.min ?? "");
+  const [budgetMax, setBudgetMax] = useState(params.initialBudget?.max ?? "");
+  const [budgetCurrency, setBudgetCurrency] = useState(params.initialBudget?.currency || "USD");
 
-  const handleBudgetMinChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  // URL 是事实源：清除筛选/前进后退时把预算草稿同步回来，避免输入框显示旧值、
+  // 下次提交又把已经清掉的条件带回去。
+  useEffect(() => {
+    setBudgetMin(params.initialBudget?.min ?? "");
+    setBudgetMax(params.initialBudget?.max ?? "");
+    setBudgetCurrency(params.initialBudget?.currency || "USD");
+  }, [params.initialBudget?.min, params.initialBudget?.max, params.initialBudget?.currency]);
+
+  const handleBudgetMinChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setBudgetMin(e.target.value.replace(/[^\d]/g, ""));
   }, []);
 
-  const handleBudgetMaxChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBudgetMaxChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setBudgetMax(e.target.value.replace(/[^\d]/g, ""));
+  }, []);
+
+  const handleBudgetCurrencyChange = useCallback((e: ChangeEvent<HTMLSelectElement>) => {
+    setBudgetCurrency(e.target.value.toUpperCase());
   }, []);
 
   const handleFormSubmit = useCallback((e: FormEvent) => {
@@ -113,10 +128,10 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
       setGate("advanced");
       return;
     }
-    applySearch();
+    applySearch(undefined, { budgetMin, budgetMax, budgetCurrency });
     // 移动端提交后收起筛选，回到结果列表（桌面端 `md:` 强制展开，不受影响）
     if (filtersOpen) toggleFilters();
-  }, [advancedSearchEntitled, form.qInput, form.termRows, applySearch, filtersOpen, toggleFilters, setGate]);
+  }, [advancedSearchEntitled, form.qInput, form.termRows, applySearch, filtersOpen, toggleFilters, setGate, budgetMin, budgetMax, budgetCurrency]);
 
   // 词组选择：整组替换为包含模式行（走 replace_rows 规避批量 dispatch 时序问题）
   // 语义：一行=一个字面单位；含空格的词经 composeQ 规范化为整词短语，与手动 include 行同口径
@@ -138,7 +153,9 @@ export function useAdvancedSearchForm(params: UseAdvancedSearchFormParams) {
   }, [form, applySearch]);
   return {
     draft, setDraft, chips, commitTerms, flushDraft, modeLabels, cycleChipMode, removeChip,
-    openKwlibGate, budgetMin, budgetMax, handleBudgetMinChange, handleBudgetMaxChange,
+    openKwlibGate,
+    budgetMin, budgetMax, budgetCurrency,
+    handleBudgetMinChange, handleBudgetMaxChange, handleBudgetCurrencyChange,
     handleFormSubmit, pickGroup,
   };
 }

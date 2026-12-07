@@ -30,6 +30,10 @@ export interface SearchOverrides {
   qInput?: string;
   termRows?: TermRow[];
   matchMode?: "all" | "any";
+  /** 预算草稿（空串表示清空）；金额按所选币种原值比较，不做汇率换算 */
+  budgetMin?: string;
+  budgetMax?: string;
+  budgetCurrency?: string;
 }
 
 export interface SearchActions {
@@ -91,11 +95,16 @@ export function useSearchActions(options: SearchActionsOptions): SearchActions {
     if (inputs.windowInput) next.deadline_within_days = inputs.windowInput;
     if (inputs.noticeTypeInput.trim()) next.notice_type = inputs.noticeTypeInput.trim();
     if (query.activeFeatured) next.featured = "1";
-    // 以下两项都不在表单里，从 URL 事实源直接携带，否则重新搜索会静默丢筛选：
-    // 五级下拉的品目路径（传 L1 码即大类筛选）
+    // 五级下拉的品目路径（传 L1 码即大类筛选）仍从 URL 事实源携带，否则重新搜索会静默丢筛选
     if (query.activeCommodity) next.commodity = query.activeCommodity;
-    if (query.activeBudgetMin) next.budget_min = query.activeBudgetMin;
-    if (query.activeBudgetMax) next.budget_max = query.activeBudgetMax;
+    // 预算草稿来自表单；未显式覆盖时沿用 URL 事实源，避免重新搜索静默丢筛选。
+    // 金额只做「同币种原值」比较，不做任何汇率换算。
+    const budgetMin = overrides?.budgetMin !== undefined ? overrides.budgetMin : query.activeBudgetMin;
+    const budgetMax = overrides?.budgetMax !== undefined ? overrides.budgetMax : query.activeBudgetMax;
+    const budgetCurrency = overrides?.budgetCurrency !== undefined ? overrides.budgetCurrency : query.activeBudgetCurrency;
+    if (budgetMin) next.budget_min = budgetMin;
+    if (budgetMax) next.budget_max = budgetMax;
+    if (budgetMin || budgetMax) next.budget_currency = budgetCurrency || "USD";
     // 匹配模式：仅显式选 any（任一命中）时写入 URL，默认 all 不写（保持 URL 简洁）
     if (matchMode === "any") next.match_mode = "any";
     const sortValue = sortOverride ?? query.activeSort;

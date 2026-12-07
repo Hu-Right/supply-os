@@ -29,6 +29,7 @@ export interface ProcurementInitialFilters {
   featured?: boolean;
   budgetMin?: number;
   budgetMax?: number;
+  budgetCurrency?: string;
   commodityPath?: string;
   sort?: string;
   matchMode?: string;

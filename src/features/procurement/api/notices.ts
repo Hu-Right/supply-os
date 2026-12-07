@@ -112,6 +112,8 @@ export const fetchUnifiedSearch = (
     sort?: string;
     budgetMin?: number;
     budgetMax?: number;
+    /** 预算筛选币种（ISO 4217）；金额按该币种原值比较，不做汇率换算 */
+    budgetCurrency?: string;
     /** 关键词匹配模式：all=硬 AND（默认），any=OR（任一命中） */
     matchMode?: "all" | "any";
   },
@@ -134,6 +136,7 @@ export const fetchUnifiedSearch = (
     sort: params.sort && params.sort !== "latest" ? params.sort : undefined,
     budget_min: params.budgetMin?.toString(),
     budget_max: params.budgetMax?.toString(),
+    budget_currency: params.budgetCurrency,
     match_mode: params.matchMode === "any" ? "any" : undefined,
   });
   // 客户端 TTL 与服务端结果缓存同口径（CACHE_TTL_STANDARD_MS=5 分钟）：

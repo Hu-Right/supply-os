@@ -42,6 +42,8 @@ export interface UseNoticeSearchReturn {
     activeFeatured: boolean;
     activeBudgetMin: string;
     activeBudgetMax: string;
+    /** 预算筛选币种（ISO 4217）；金额按该币种原值比较，不做汇率换算 */
+    activeBudgetCurrency: string;
     /** 品目树筛选键（五级下拉第二~五级，URL commodity） */
     activeCommodity: string;
     hasSearch: boolean;
@@ -175,6 +177,7 @@ export function useNoticeSearch(options: UseNoticeSearchOptions): UseNoticeSearc
       activeFeatured: query.activeFeatured,
       activeBudgetMin: query.activeBudgetMin,
       activeBudgetMax: query.activeBudgetMax,
+      activeBudgetCurrency: query.activeBudgetCurrency,
       activeCommodity: query.activeCommodity,
       hasSearch: query.hasSearch,
       searchKey: query.searchKey,
