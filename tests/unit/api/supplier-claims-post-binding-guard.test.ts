@@ -19,6 +19,12 @@ vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: poolExecute }) }));
 vi.mock("@/lib/db/context", () => ({ getContext: vi.fn() }));
 vi.mock("@/lib/middleware/auth", () => ({ requireUserKeyOrThrow: vi.fn() }));
 vi.mock("@/lib/middleware/rateLimiter", () => ({ checkRateLimit: vi.fn(() => null) }));
+vi.mock("@/lib/services/file-upload", () => ({
+  LICENSE_URL_PREFIX: "/api/user/enterprise/license",
+  LICENSE_FILENAME_RE: /^license_[0-9a-zA-Z_-]{1,80}\.(jpg|jpeg|png|webp|pdf)$/,
+  licenseFilenameFromUrl: (url: string) => typeof url === "string" && url.includes("/") ? url.slice(url.lastIndexOf("/") + 1) || null : null,
+  getLicenseFile: vi.fn(async () => ({ buffer: Buffer.from("license"), contentType: "image/jpeg" })),
+}));
 vi.mock("@/lib/services/supplier-claim", () => ({
   createClaimWithBinding: vi.fn().mockResolvedValue({ claimId: 9001, expiresAt: "2026-10-07 00:00:00" }),
   releaseExpiredClaims: vi.fn(),
@@ -29,7 +35,7 @@ import { getContext } from "@/lib/db/context";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { createClaimWithBinding } from "@/lib/services/supplier-claim";
 
-const LICENSE_URL = "/api/user/enterprise/license/license_abc123.jpg";
+const LICENSE_URL = "/api/user/enterprise/license/license_42_1794000000000.jpg";
 
 function buildCtx(boundSubjectRow: Record<string, unknown> | null, ownership: Record<string, boolean>, pendingClaim = false) {
   const directoryRepo = {
@@ -46,7 +52,14 @@ function buildCtx(boundSubjectRow: Record<string, unknown> | null, ownership: Re
     findProfileById: vi.fn().mockResolvedValue({ id: 42, supplier_id: 100, supplier_link_status: "verified" }),
     bindSupplier: vi.fn(),
   };
-  return { ctx: { user: { usersRepo }, supplier: { directoryRepo, claimRepo } }, directoryRepo, claimRepo, usersRepo };
+  return {
+    ctx: {
+      user: { usersRepo },
+      supplier: { directoryRepo, claimRepo },
+      dbPool: { query: vi.fn(async () => [[], []]) },
+    },
+    directoryRepo, claimRepo, usersRepo,
+  };
 }
 
 function claimReq(supplierId: number) {

@@ -18,7 +18,7 @@ import { api } from "@/core/http";
 import { SupplierProductsPicker } from "./SupplierProductsPicker";
 import { IndustryPicker } from "./IndustryPicker";
 import type { IndustryBrief } from "@/core/api/industryInfer";
-import type { EnterpriseInfo, CommodityNodeBrief } from "@/shared/hooks/useEnterpriseInfo";
+import type { EnterpriseInfo, CommodityNodeBrief, BuyerLicenseBrief } from "@/shared/hooks/useEnterpriseInfo";
 import { toCamelKey } from "@/shared/utils/case-keys";
 import {
   formatEstablishedAtForInput, isValidRegisteredCapital,
@@ -60,9 +60,13 @@ export interface EnterpriseEditFormProps {
   onLicenseUploaded?: (url: string) => void;
   /** 用户点击候选企业「去认领」时上抛（认领弹窗由外层统一挂） */
   onClaimRequest?: (supplier: { id: number; company: string }) => void;
+  /** 同账号采购方身份已上传的执照（可沿用；只共享文件，不共享审核结论） */
+  buyerLicense?: BuyerLicenseBrief | null;
+  /** 采购方留存的执照与供应商当前执照不同（只提示，不改状态） */
+  licenseStale?: boolean;
 }
 
-export function EnterpriseEditForm({ initial, initialCommodityNodes, initialIndustry, saving, onSubmit, onCancel, licenseUrl, onLicenseUploaded, onClaimRequest }: EnterpriseEditFormProps) {
+export function EnterpriseEditForm({ initial, initialCommodityNodes, initialIndustry, saving, onSubmit, onCancel, licenseUrl, onLicenseUploaded, onClaimRequest, buyerLicense, licenseStale }: EnterpriseEditFormProps) {
   const { t } = useLocale();
   const [formError, setFormError] = useState<string | null>(null);
   const [localLicenseUrl, setLocalLicenseUrl] = useState(licenseUrl || "");
@@ -202,6 +206,41 @@ export function EnterpriseEditForm({ initial, initialCommodityNodes, initialIndu
       {/* 认领引导：库内已有认证同名/近似企业时提示，提示但不阻断 */}
       {!suggestDismissed && (
         <ClaimSuggestBar suggestions={suggestions} onClaim={onClaimRequest} onDismiss={() => setSuggestDismissed(true)} />
+      )}
+
+      {buyerLicense && buyerLicense.sameEntity !== false && (
+        <div className="rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-xs text-teal-900">
+          <div className="font-semibold">{t("pc_license_reuse_title")}</div>
+          <p className="mt-1 leading-relaxed">{t("pc_license_reuse_buyer_hint")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <a href={buyerLicense.url} target="_blank" rel="noreferrer" className="underline">
+              {t("pc_license_reuse_view")}
+            </a>
+            {localLicenseUrl === buyerLicense.url ? (
+              <span className="font-semibold">{t("pc_license_reuse_applied")}</span>
+            ) : (
+              <button
+                type="button"
+                className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700"
+                onClick={() => handleLicenseChange(buyerLicense.url)}
+              >
+                {t("pc_license_reuse_apply")}
+              </button>
+            )}
+          </div>
+          {licenseStale && (
+            <p className="mt-2 leading-relaxed text-amber-800">
+              {t("pc_license_reuse_stale")}
+              <button
+                type="button"
+                onClick={() => handleLicenseChange(buyerLicense.url)}
+                className="ml-2 font-semibold underline"
+              >
+                {t("pc_license_reuse_sync")}
+              </button>
+            </p>
+          )}
+        </div>
       )}
 
       <LicenseUploadSection value={localLicenseUrl} onChange={handleLicenseChange} />

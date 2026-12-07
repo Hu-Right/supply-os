@@ -1120,5 +1120,14 @@
   "detail_reqGroupPreferredEmpty": "No preferred requirement listed for this notice",
   "detail_reqVerify": "Needs verification",
   "detail_reqViewOriginal": "View original",
-  "detail_reqNotExtracted": "Structured qualification requirements have not been extracted for this notice yet; refer to the original tender document."
+  "detail_reqNotExtracted": "Structured qualification requirements have not been extracted for this notice yet; refer to the original tender document.",
+  "pc_license_reuse_title": "Reuse an uploaded business licence",
+  "pc_license_reuse_supplier_hint": "This licence comes from the supplier identity of the same account; only the licence file is shared, and the supplier and buyer reviews remain separate.",
+  "pc_license_reuse_buyer_hint": "This licence comes from the buyer identity of the same account; only the licence file is shared, and the supplier and buyer reviews remain separate.",
+  "pc_license_reuse_apply": "Reuse this licence",
+  "pc_license_reuse_applied": "Reuse selected; it takes effect after saving",
+  "pc_license_reuse_stale": "The other identity's business licence may have been updated; it is not the same file currently kept here.",
+  "pc_license_reuse_sync": "Use the latest licence from the other identity",
+  "pc_license_reuse_view": "View licence",
+  "pc_license_reuse_recheck": "Saving will restart the review"
 }

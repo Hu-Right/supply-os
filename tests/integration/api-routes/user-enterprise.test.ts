@@ -62,7 +62,7 @@ const PORTAL_ROW: Record<string, unknown> = {
 
 vi.mock("@/lib/db/context", () => ({
   getContext: () => ({
-    dbPool: {},
+    dbPool: { query: async () => [[], []] },
     user: {
       usersRepo: {
         findProfileById: async () => ({
@@ -175,7 +175,7 @@ describe("GET /api/user/enterprise", () => {
     const { GET } = await import("@/app/api/user/enterprise/route");
     const body = await (await GET(getReq())).json();
 
-    expect(body).toEqual({ bound: false, linkStatus: "none", enterprise: null });
+    expect(body).toEqual({ bound: false, linkStatus: "none", enterprise: null, buyerLicense: null, licenseStale: false });
     expect(snakeKeys(body)).toEqual([]);
   });
 });

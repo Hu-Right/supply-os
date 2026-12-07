@@ -43,7 +43,7 @@ import {
 import { useBuyerSettings } from "./use-buyer-settings";
 
 export default function PageClient() {
-  const { regIdType, buyer, setBuyer, riskFlags, setRiskFlags, duplicates, setDuplicates, loading, setLoading, saving, setSaving, message, setMessage, messageCls, setMessageCls, form, setForm, licenseFile, setLicenseFile, licenseError, setLicenseError, authDocFile, setAuthDocFile, authDocError, setAuthDocError, t, locale, fileRef, countrySelectOptions, load, onSave, inputCls, labelCls, f, regIdField, regIdLabel, regIdPlaceholder, roleOptions, statusBanner, waited, goForm, } = useBuyerSettings();
+  const { regIdType, buyer, setBuyer, riskFlags, setRiskFlags, duplicates, setDuplicates, loading, setLoading, saving, setSaving, message, setMessage, messageCls, setMessageCls, form, setForm, licenseFile, setLicenseFile, licenseError, setLicenseError, supplierLicense, licenseStale, reuseLicense, applySupplierLicense, onLicenseFilesChange, authDocFile, setAuthDocFile, authDocError, setAuthDocError, t, locale, fileRef, countrySelectOptions, load, onSave, inputCls, labelCls, f, regIdField, regIdLabel, regIdPlaceholder, roleOptions, statusBanner, waited, goForm, } = useBuyerSettings();
 
   const statusAction =
     !buyer || buyer.status === "need_info" ? (
@@ -196,13 +196,52 @@ export default function PageClient() {
               {t("pc_blicense")} *
               <FieldHintTooltip label={t("pc_blicense")} content={t("pc_bhint_license")} />
             </div>
+            {supplierLicense && supplierLicense.sameEntity !== false && (
+              <div className="mb-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+                <div className="font-semibold">{t("pc_license_reuse_title")}</div>
+                <p className="mt-1 leading-relaxed">{t("pc_license_reuse_supplier_hint")}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <a href={supplierLicense.url} target="_blank" rel="noreferrer" className="underline">
+                    {t("pc_license_reuse_view")}
+                  </a>
+                  {reuseLicense ? (
+                    <span className="font-semibold">{t("pc_license_reuse_applied")}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={applySupplierLicense}
+                      className="rounded-lg bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700"
+                    >
+                      {t("pc_license_reuse_apply")}
+                    </button>
+                  )}
+                </div>
+                {licenseStale && (
+                  <p className="mt-2 leading-relaxed text-amber-800">
+                    {t("pc_license_reuse_stale")}
+                    <button type="button" onClick={applySupplierLicense} className="ml-2 font-semibold underline">
+                      {t("pc_license_reuse_sync")}
+                    </button>
+                  </p>
+                )}
+                {reuseLicense && buyer?.status === "verified" && (
+                  <p className="mt-2 text-secondary-600">{t("pc_license_reuse_recheck")}</p>
+                )}
+              </div>
+            )}
             <FileDropzone
               accept=".jpg,.jpeg,.png,.webp,.pdf"
               maxSizeBytes={10 * 1024 * 1024}
               files={licenseFile}
-              onFilesChange={setLicenseFile}
+              onFilesChange={onLicenseFilesChange}
               onReject={(r) => setLicenseError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
-              existingFiles={buyer?.licenseFileUrl && !licenseFile.length ? [{ name: t("pc_blicense_existing"), url: buyer.licenseFileUrl }] : []}
+              existingFiles={
+                reuseLicense
+                  ? [{ name: t("pc_license_reuse_title"), url: reuseLicense.url }]
+                  : buyer?.licenseFileUrl && !licenseFile.length
+                    ? [{ name: t("pc_blicense_existing"), url: buyer.licenseFileUrl }]
+                    : []
+              }
             />
             {licenseError && <div className="mt-2 text-xs text-red-600">{licenseError}</div>}
           </div>

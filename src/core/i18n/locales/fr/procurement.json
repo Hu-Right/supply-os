@@ -1120,5 +1120,14 @@
   "detail_reqGroupPreferredEmpty": "Aucune exigence préférentielle n'est indiquée pour cet avis",
   "detail_reqVerify": "À vérifier",
   "detail_reqViewOriginal": "Voir l'original",
-  "detail_reqNotExtracted": "Les exigences de qualification structurées n'ont pas encore été extraites pour cet avis ; reportez-vous au dossier d'appel d'offres original."
+  "detail_reqNotExtracted": "Les exigences de qualification structurées n'ont pas encore été extraites pour cet avis ; reportez-vous au dossier d'appel d'offres original.",
+  "pc_license_reuse_title": "Réutiliser une licence commerciale déjà déposée",
+  "pc_license_reuse_supplier_hint": "Cette licence provient de l'identité fournisseur du même compte ; seul le fichier de licence est partagé, les validations fournisseur et acheteur restant distinctes.",
+  "pc_license_reuse_buyer_hint": "Cette licence provient de l'identité acheteur du même compte ; seul le fichier de licence est partagé, les validations fournisseur et acheteur restant distinctes.",
+  "pc_license_reuse_apply": "Réutiliser cette licence",
+  "pc_license_reuse_applied": "Réutilisation sélectionnée ; prend effet après enregistrement",
+  "pc_license_reuse_stale": "L'autre identité a peut-être remplacé sa licence ; ce n'est pas le même fichier que celui conservé ici.",
+  "pc_license_reuse_sync": "Utiliser la dernière licence de l'autre identité",
+  "pc_license_reuse_view": "Voir la licence",
+  "pc_license_reuse_recheck": "L'enregistrement relancera la validation"
 }

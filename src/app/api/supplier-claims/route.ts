@@ -12,7 +12,8 @@ import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { EC_INVALID_PARAMS, EC_INTERNAL_ERROR, EC_CLAIM_SUPPLIER_NOT_FOUND, EC_CLAIM_SELF_BOUND, EC_CLAIM_BOUND_BY_OTHER, EC_CLAIM_PENDING } from "@/shared/constants/api";
 import { createClaimWithBinding } from "@/lib/services/supplier-claim";
 import { assertBindingAllowsSubject, readCurrentBinding } from "@/lib/services/enterprise-binding";
-import { LICENSE_URL_PREFIX, LICENSE_FILENAME_RE } from "@/lib/services/file-upload";
+import { LICENSE_URL_PREFIX, LICENSE_FILENAME_RE, licenseFilenameFromUrl } from "@/lib/services/file-upload";
+import { buyerLicenseOfUser, licenseBelongsToUser, sameEntity, sha256OfLicenseFile } from "@/lib/services/license-sharing";
 import { beijingDatetimeAfter, beijingDatetimeToMs } from "@/lib/utils/beijing-datetime";
 
 /** POST — 提交认领申请 */
@@ -66,6 +67,34 @@ export const POST = withRoute(async (req: NextRequest) => {
     routeError(400, EC_CLAIM_SUPPLIER_NOT_FOUND, "要认领的供应商不存在");
   }
 
+  // 执照校验：必须是本账号上传的文件；若与同账号采购方执照同一文件，强校验同主体
+  let licenseHash: string | null = null;
+  if (licenseUrl) {
+    const filename = licenseFilenameFromUrl(licenseUrl);
+    if (!filename) routeError(400, EC_INVALID_PARAMS, "营业执照文件格式不正确，请重新上传");
+    if (!licenseBelongsToUser(filename, auth.userId)) {
+      routeError(400, EC_INVALID_PARAMS, "营业执照文件不属于当前账号，请重新上传");
+    }
+    const hash = await sha256OfLicenseFile(filename);
+    if (!hash) routeError(400, EC_INVALID_PARAMS, "营业执照文件不存在，请重新上传");
+    licenseHash = hash;
+    const buyerLicense = await buyerLicenseOfUser(ctx.dbPool, auth.userId).catch(() => null);
+    if (buyerLicense && buyerLicense.filename === filename) {
+      const supplierRow = supplier as { company?: string | null; credit_code?: string | null };
+      const entityOk = sameEntity(
+        { name: supplierRow.company, regNo: supplierRow.credit_code },
+        { name: buyerLicense.orgName, regNo: buyerLicense.regNo },
+      );
+      if (!entityOk) {
+        routeError(
+          400,
+          EC_INVALID_PARAMS,
+          "该营业执照属于采购方身份的另一主体，不能沿用；请上传本主体的营业执照",
+        );
+      }
+    }
+  }
+
   // ── 账号侧换绑闸口（分状态）──
   // 下面的 ownership 只回答「这家主体归谁」，不回答「这个账号已经绑了谁」：
   // 已绑定 A 的账号去认领无人认领的 B 会一路放行，createClaimWithBinding 随即把
@@ -100,6 +129,11 @@ export const POST = withRoute(async (req: NextRequest) => {
       licenseUrl,
       expiresAt: expiresAtStr,
     });
+    if (licenseHash) {
+      await ctx.dbPool
+        .query("UPDATE supplier SET license_file_hash = ? WHERE id = ?", [licenseHash, supplierId])
+        .catch(() => undefined);
+    }
 
     return NextResponse.json({
       success: true, id: result.claimId, status: "pending",

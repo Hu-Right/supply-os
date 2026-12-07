@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/core/i18n";
 import { api } from "@/core/http";
-import { fetchMyBuyerWithVerifications, saveBuyer, type BuyerInfo } from "@/features/procurement-demand/api";
+import { fetchMyBuyerWithVerifications, saveBuyer, type BuyerInfo, type SupplierLicenseOption } from "@/features/procurement-demand/api";
 import {
 } from "@/shared/constants/external-procurement-rules";
 import { missingBuyerFields } from "@/shared/constants/buyer-form";
@@ -44,6 +44,12 @@ export function useBuyerSettings() {
   });
   const [licenseFile, setLicenseFile] = useState<File[]>([]);
   const [licenseError, setLicenseError] = useState("");
+  /** 同账号供应商执照（可选沿用；只共享文件，不共享审核结论） */
+  const [supplierLicense, setSupplierLicense] = useState<SupplierLicenseOption | null>(null);
+  /** 采购方留存的执照 hash 与供应商当前执照不同 */
+  const [licenseStale, setLicenseStale] = useState(false);
+  /** 本次保存沿用供应商执照（未重新上传） */
+  const [reuseLicense, setReuseLicense] = useState<{ key: string; url: string; hash: string } | null>(null);
   const [authDocFile, setAuthDocFile] = useState<File[]>([]);
   const [authDocError, setAuthDocError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -56,9 +62,11 @@ export function useBuyerSettings() {
     setLoading(true);
     try {
       // 核验历史不再在认证页展示（统一走站内通知）；这里只取主体、查重与风险提示
-      const { buyer: b, duplicates: dups, riskFlags: risks } = await fetchMyBuyerWithVerifications();
+      const { buyer: b, duplicates: dups, riskFlags: risks, supplierLicense: sl, licenseStale: stale } = await fetchMyBuyerWithVerifications();
       setDuplicates(dups);
       setRiskFlags(risks);
+      setSupplierLicense(sl);
+      setLicenseStale(stale);
       if (b) {
         setBuyer(b);
         setForm((p) => ({
@@ -93,7 +101,7 @@ export function useBuyerSettings() {
       regNo: form.regNo,
       officialEmail: form.officialEmail,
       authContactName: form.authContactName,
-      hasLicense: Boolean(buyer?.licenseFileUrl) || licenseFile.length > 0,
+      hasLicense: Boolean(buyer?.licenseFileUrl) || Boolean(reuseLicense) || licenseFile.length > 0,
       hasAgentAuthDoc: Boolean(buyer?.agentAuthFileUrl) || authDocFile.length > 0,
     });
     if (missing.length > 0) {
@@ -125,8 +133,8 @@ export function useBuyerSettings() {
     setSaving(true);
     setMessage("");
     try {
-      let licenseUrl: string | null = null;
-      let licenseHash: string | null = null;
+      let licenseKey: string | null = reuseLicense?.key ?? null;
+      let licenseHash: string | null = reuseLicense?.hash ?? null;
       if (licenseFile.length > 0 && licenseFile[0]) {
         const fd = new FormData();
         fd.append("file", licenseFile[0]);
@@ -134,7 +142,7 @@ export function useBuyerSettings() {
           method: "POST",
           body: fd,
         });
-        licenseUrl = r.url;
+        licenseKey = r.url.replace("/api/user/enterprise/license/", "");
         licenseHash = r.fileHash;
       }
       let agentAuthKey: string | null = null;
@@ -155,14 +163,14 @@ export function useBuyerSettings() {
         ...form,
         country: form.country ? countryName(form.country, locale) : "",
         countryCode: form.country,
-        ...(licenseUrl ? { license_file_key: licenseUrl.replace("/api/user/enterprise/license/", "") } : {}),
-        ...(licenseHash ? { license_file_hash: licenseHash } : {}),
+        ...(licenseKey ? { license_file_key: licenseKey, license_file_hash: licenseHash } : {}),
         ...(agentAuthKey ? { agentAuthFileKey: agentAuthKey } : {}),
         ...(agentAuthHash ? { agentAuthFileHash: agentAuthHash } : {}),
       });
       setMessage(t("pc_bsave_ok"));
       setMessageCls("bg-teal-50 text-teal-800");
       setLicenseFile([]);
+      setReuseLicense(null);
       setAuthDocFile([]);
       if (fileRef.current) fileRef.current.value = "";
       await load();
@@ -216,6 +224,19 @@ export function useBuyerSettings() {
     const el = typeof document === "undefined" ? null : document.getElementById("buyer-form");
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  /** 沿用同账号供应商认证的营业执照（保存时服务端再校验同主体） */
+  const applySupplierLicense = () => {
+    if (!supplierLicense) return;
+    setReuseLicense({ key: supplierLicense.filename, url: supplierLicense.url, hash: supplierLicense.hash ?? "" });
+    setLicenseFile([]);
+    setLicenseError("");
+  };
+  /** 用户选择重新上传时，取消沿用 */
+  const onLicenseFilesChange = (files: File[]) => {
+    setLicenseFile(files);
+    if (files.length > 0) setReuseLicense(null);
+  };
+
   return {
     regIdType,
     buyer,
@@ -238,6 +259,11 @@ export function useBuyerSettings() {
     setLicenseFile,
     licenseError,
     setLicenseError,
+    supplierLicense,
+    licenseStale,
+    reuseLicense,
+    applySupplierLicense,
+    onLicenseFilesChange,
     authDocFile,
     setAuthDocFile,
     authDocError,

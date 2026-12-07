@@ -36,13 +36,52 @@ import {
   claimExpiryFrom,
   ensurePendingClaim,
   guardEnterpriseWrite,
-  normalizeLicenseUrl,
   persistIndustryIfPresent,
   persistSelfReportIfPresent,
   reconcileLicense,
   registrationPatch,
 } from "@/lib/services/enterprise/write-helpers";
 import { EC_INVALID_PARAMS, EC_INTERNAL_ERROR, EC_ENTERPRISE_NOT_BOUND, EC_ENTERPRISE_CLAIMED_BY_OTHER } from "@/shared/constants/api";
+import {
+  buyerLicenseOfUser, licenseBelongsToUser, licenseUrlOf, sameEntity, sha256OfLicenseFile, supplierLicenseOfUser,
+} from "@/lib/services/license-sharing";
+import { licenseFilenameFromUrl } from "@/lib/services/file-upload";
+
+/**
+ * 校验本次提交的营业执照：文件名归属当前账号；若与同账号采购方执照同一文件，
+ * 强校验主体一致（注册号优先，缺失比归一公司名）。返回可写入的 URL 与 hash。
+ */
+async function resolveLicenseForSave(
+  ctx: ReturnType<typeof getContext>,
+  userId: number,
+  rawUrl: string | null | undefined,
+  candidate: { name: string; regNo: string | null },
+  currentFilename: string | null,
+): Promise<{ filename: string; url: string; hash: string } | null> {
+  if (!rawUrl) return null;
+  const filename = licenseFilenameFromUrl(String(rawUrl));
+  if (!filename) routeError(400, EC_INVALID_PARAMS, "营业执照文件格式不正确，请重新上传");
+  if (filename !== currentFilename && !licenseBelongsToUser(filename, userId)) {
+    routeError(400, EC_INVALID_PARAMS, "营业执照文件不属于当前账号，请重新上传");
+  }
+  const hash = await sha256OfLicenseFile(filename);
+  if (!hash) routeError(400, EC_INVALID_PARAMS, "营业执照文件不存在，请重新上传");
+  const buyerLicense = await buyerLicenseOfUser(ctx.dbPool, userId).catch(() => null);
+  if (buyerLicense && buyerLicense.filename === filename) {
+    const entityOk = sameEntity(
+      { name: candidate.name, regNo: candidate.regNo },
+      { name: buyerLicense.orgName, regNo: buyerLicense.regNo },
+    );
+    if (!entityOk) {
+      routeError(
+        400,
+        EC_INVALID_PARAMS,
+        "该营业执照属于采购方身份的另一主体，不能沿用；请上传本主体的营业执照",
+      );
+    }
+  }
+  return { filename, url: licenseUrlOf(filename), hash };
+}
 
 
 
@@ -56,7 +95,14 @@ export const GET = withRoute(async (req) => {
   const linkStatus = String(user?.supplier_link_status || "none");
 
   if (!supplierId) {
-    return NextResponse.json({ bound: false, linkStatus, enterprise: null });
+    const buyerLicense = await buyerLicenseOfUser(ctx.dbPool, auth.userId).catch(() => null);
+    return NextResponse.json({
+      bound: false,
+      linkStatus,
+      enterprise: null,
+      buyerLicense: buyerLicense ? { ...buyerLicense, sameEntity: null } : null,
+      licenseStale: false,
+    });
   }
 
   // 只读自己绑定的那一行。旧逻辑命中「空壳行」时会静默换成同名更完整的行，
@@ -66,7 +112,14 @@ export const GET = withRoute(async (req) => {
   const row = await repo.findFullById(supplierId);
 
   if (!row) {
-    return NextResponse.json({ bound: false, linkStatus, enterprise: null });
+    const buyerLicense = await buyerLicenseOfUser(ctx.dbPool, auth.userId).catch(() => null);
+    return NextResponse.json({
+      bound: false,
+      linkStatus,
+      enterprise: null,
+      buyerLicense: buyerLicense ? { ...buyerLicense, sameEntity: null } : null,
+      licenseStale: false,
+    });
   }
 
   // 以下 4 项互不依赖（只需 supplierId 与已取到的 row），必须并行：
@@ -83,6 +136,28 @@ export const GET = withRoute(async (req) => {
     ]);
   const certificationNames = certificationNamesViewOf(certificationNamesRaw);
 
+  // 营业执照共享：同账号已有采购方执照时返回，供表单「沿用」；只共享文件，不共享审核结论。
+  // 两边 hash 不同即提示「对方执照已更新」，但不改任何一侧状态。
+  const [buyerLicense, supplierLicense] = await Promise.all([
+    buyerLicenseOfUser(ctx.dbPool, auth.userId).catch(() => null),
+    supplierLicenseOfUser(ctx.dbPool, auth.userId).catch(() => null),
+  ]);
+  const sameBuyerEntity = buyerLicense
+    ? sameEntity(
+        {
+          name: row.company == null ? "" : String(row.company),
+          regNo: row.credit_code == null ? null : String(row.credit_code),
+        },
+        { name: buyerLicense.orgName, regNo: buyerLicense.regNo },
+      )
+    : null;
+  const licenseStale = Boolean(
+    sameBuyerEntity === true &&
+      buyerLicense?.hash &&
+      supplierLicense?.hash &&
+      buyerLicense.hash !== supplierLicense.hash,
+  );
+
   return NextResponse.json({
     bound: true,
     linkStatus,
@@ -92,6 +167,8 @@ export const GET = withRoute(async (req) => {
     commodityNodes,
     industry: industryTagViewOf(industry),
     certificationNames,
+    buyerLicense: buyerLicense ? { ...buyerLicense, sameEntity: sameBuyerEntity } : null,
+    licenseStale,
   });
 });
 
@@ -112,6 +189,21 @@ export const PUT = withRoute(async (req) => {
 
   // 注册标识类型化（2026-11-18）：类型缺省 uscc，原文分级校验，归一号码由服务端算
   const putRegistration = registrationPatch(body);
+  // 执照先校验再落库：文件归属、与采购方执照同主体（避免部分保存后才发现不合法）
+  const beforeLicense = await ctx.supplier.directoryRepo.findFullById(supplierId);
+  const licenseInput = "license_url" in body ? (body.license_url ? String(body.license_url) : null) : undefined;
+  const resolvedLicense = licenseInput === undefined
+    ? null
+    : await resolveLicenseForSave(
+        ctx,
+        auth.userId,
+        licenseInput,
+        {
+          name: String(body.company ?? beforeLicense?.company ?? ""),
+          regNo: (body.credit_code ?? beforeLicense?.credit_code ?? null) as string | null,
+        },
+        beforeLicense?.license_url ? licenseFilenameFromUrl(String(beforeLicense.license_url)) : null,
+      );
   await guardEnterpriseWrite(() =>
     ctx.supplier.directoryRepo.updateEnterprise(supplierId, {
       ...(body as Record<string, unknown>),
@@ -121,7 +213,10 @@ export const PUT = withRoute(async (req) => {
   // 执照以保存为单一入口：仅当本次 body 显式携带 license_url 时协调（含移除）；
   // 2026-12-07 起换照即时生效（原「资质变更」先审后生效链路已下线）。
   if ("license_url" in body) {
-    await reconcileLicense(ctx, ctx.supplier.directoryRepo, supplierId, auth.userId, body.license_url ?? null);
+    await reconcileLicense(ctx, ctx.supplier.directoryRepo, supplierId, auth.userId, resolvedLicense?.url ?? null);
+    await ctx.dbPool
+      .query("UPDATE supplier SET license_file_hash = ? WHERE id = ?", [resolvedLicense?.hash ?? null, supplierId])
+      .catch(() => undefined);
   }
   // legacy 自愈：秒绑时代（2026-10-14 前）绑定的未认证行可能没有认领单，补建进审核队列。
   // 执照已在行上（认领单经 supplier JOIN 读图），不重写。
@@ -195,13 +290,32 @@ export const POST = withRoute(async (req) => {
     // 后台人工审核（核验执照）通过才算真绑定。createClaimWithBinding 内部已含
     // 临时绑定与执照落库；已有有效认领单/已认证行时幂等回落为直接绑定，
     // 执照按保存口径协调（2026-12-07 起换照即时生效）。
-    const licenseUrl = normalizeLicenseUrl(body.license_url);
+    const hasLicenseInput = "license_url" in body;
+    const beforeExisting = hasLicenseInput ? await repo.findFullById(existingId) : null;
+    const resolvedLicense = hasLicenseInput
+      ? await resolveLicenseForSave(
+          ctx,
+          auth.userId,
+          body.license_url ? String(body.license_url) : null,
+          {
+            name: companyName,
+            regNo: (postRegistration?.credit_code ?? body.credit_code ?? null) as string | null,
+          },
+          beforeExisting?.license_url ? licenseFilenameFromUrl(String(beforeExisting.license_url)) : null,
+        )
+      : null;
+    const licenseUrl = resolvedLicense?.url;
     const claimCreated = await ensurePendingClaim(ctx, auth.userId, existingId, licenseUrl);
     if (!claimCreated) {
       await ctx.user.usersRepo.bindSupplier(auth.userId, existingId, "verified");
-      if ("license_url" in body) {
-        await reconcileLicense(ctx, repo, existingId, auth.userId, body.license_url ?? null);
+      if (hasLicenseInput) {
+        await reconcileLicense(ctx, repo, existingId, auth.userId, resolvedLicense?.url ?? null);
       }
+    }
+    if (hasLicenseInput) {
+      await ctx.dbPool
+        .query("UPDATE supplier SET license_file_hash = ? WHERE id = ?", [resolvedLicense?.hash ?? null, existingId])
+        .catch(() => undefined);
     }
     // 自有行重复保存：同 PUT 口径协调自报品目（仅 body 携键时）。
     await persistSelfReportIfPresent(ctx, existingId, body);
@@ -210,6 +324,20 @@ export const POST = withRoute(async (req) => {
   }
 
   // ── 新建：审核中 ──
+  // 执照先校验再落库（可沿用同账号采购方执照，但必须是同一主体）
+  const hasNewLicenseInput = "license_url" in body;
+  const resolvedNewLicense = hasNewLicenseInput
+    ? await resolveLicenseForSave(
+        ctx,
+        auth.userId,
+        body.license_url ? String(body.license_url) : null,
+        {
+          name: companyName,
+          regNo: (postRegistration?.credit_code ?? body.credit_code ?? null) as string | null,
+        },
+        null,
+      )
+    : null;
   const newId = await guardEnterpriseWrite(() => repo.insertEnterprise(
     { ...(body as Record<string, unknown>), ...(postRegistration ?? {}), company: companyName },
     { verify_status: "unverified", info_review_status: "unreviewed" },
@@ -220,13 +348,18 @@ export const POST = withRoute(async (req) => {
 
   // 统一认领口径：新建档案同样先立认领单+临时绑定，人工审核通过才算真绑定；
   // 本次上传的执照随 createClaimWithBinding 首次持久化到该行（上传时尚无 supplier_id）
-  const licenseUrl = normalizeLicenseUrl(body.license_url);
+  const licenseUrl = resolvedNewLicense?.url;
   await createClaimWithBinding(ctx, {
     userId: auth.userId,
     supplierId: newId,
     licenseUrl,
     expiresAt: claimExpiryFrom(licenseUrl),
   });
+  if (hasNewLicenseInput) {
+    await ctx.dbPool
+      .query("UPDATE supplier SET license_file_hash = ? WHERE id = ?", [resolvedNewLicense?.hash ?? null, newId])
+      .catch(() => undefined);
+  }
   // 新建建档：本次勾选的自报品目随新行落库（仅 body 携键时）。
   await persistSelfReportIfPresent(ctx, newId, body);
   await persistIndustryIfPresent(ctx, newId, body);

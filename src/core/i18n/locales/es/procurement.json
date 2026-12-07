@@ -1120,5 +1120,14 @@
   "detail_reqGroupPreferredEmpty": "No se han indicado requisitos preferentes para este anuncio",
   "detail_reqVerify": "Requiere verificación",
   "detail_reqViewOriginal": "Ver original",
-  "detail_reqNotExtracted": "Aún no se han extraído los requisitos de calificación estructurados de este anuncio; consulte el pliego original."
+  "detail_reqNotExtracted": "Aún no se han extraído los requisitos de calificación estructurados de este anuncio; consulte el pliego original.",
+  "pc_license_reuse_title": "Reutilizar una licencia comercial ya subida",
+  "pc_license_reuse_supplier_hint": "Esta licencia proviene de la identidad de proveedor de la misma cuenta; solo se comparte el archivo de la licencia, y las revisiones de proveedor y comprador siguen siendo independientes.",
+  "pc_license_reuse_buyer_hint": "Esta licencia proviene de la identidad de comprador de la misma cuenta; solo se comparte el archivo de la licencia, y las revisiones de proveedor y comprador siguen siendo independientes.",
+  "pc_license_reuse_apply": "Reutilizar esta licencia",
+  "pc_license_reuse_applied": "Reutilización seleccionada; se aplicará al guardar",
+  "pc_license_reuse_stale": "Es posible que la otra identidad haya actualizado su licencia; no es el mismo archivo que se conserva aquí.",
+  "pc_license_reuse_sync": "Usar la última licencia de la otra identidad",
+  "pc_license_reuse_view": "Ver licencia",
+  "pc_license_reuse_recheck": "Al guardar se reiniciará la revisión"
 }

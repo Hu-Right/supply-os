@@ -67,6 +67,17 @@ export interface EnterpriseInfo {
   licenseUrl: string | null;
 }
 
+/** 同账号采购方身份已上传的执照（供应商表单可「沿用」；只共享文件，不共享审核结论） */
+export interface BuyerLicenseBrief {
+  buyerId: number;
+  orgName: string;
+  regNo: string | null;
+  filename: string;
+  url: string;
+  hash: string | null;
+  sameEntity: boolean | null;
+}
+
 /** 自报主营品目回填报子（GET /api/user/enterprise 随企业行一并返回；取 source='self_report' 落点） */
 export interface CommodityNodeBrief {
   code: string;
@@ -79,6 +90,8 @@ interface EnterpriseResponse {
   bound: boolean;
   linkStatus: string;
   enterprise: EnterpriseInfo | null;
+  buyerLicense?: BuyerLicenseBrief | null;
+  licenseStale?: boolean;
   /** 当前绑定主体已自报的品目节点（无绑定/读失败为空数组） */
   commodityNodes?: CommodityNodeBrief[];
   /** 所属行业（UGT-I 行业树；与品目无关） */
@@ -91,6 +104,10 @@ export interface UseEnterpriseInfoReturn {
   bound: boolean;
   linkStatus: string;
   enterprise: EnterpriseInfo | null;
+  /** 同账号采购方身份已上传的执照；无则 null */
+  buyerLicense: BuyerLicenseBrief | null;
+  /** 采购方留存的执照与供应商当前执照不同（只提示，不改状态） */
+  licenseStale: boolean;
   /** 当前绑定主体已自报的品目节点（编辑页回填用） */
   commodityNodes: CommodityNodeBrief[];
   /** 所属行业（编辑页回填 / 卡片展示） */
@@ -107,6 +124,8 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
   const [bound, setBound] = useState(false);
   const [linkStatus, setLinkStatus] = useState("none");
   const [enterprise, setEnterprise] = useState<EnterpriseInfo | null>(null);
+  const [buyerLicense, setBuyerLicense] = useState<BuyerLicenseBrief | null>(null);
+  const [licenseStale, setLicenseStale] = useState(false);
   const [commodityNodes, setCommodityNodes] = useState<CommodityNodeBrief[]>([]);
   const [industry, setIndustry] = useState<IndustryBrief | null>(null);
   const [certificationNames, setCertificationNames] = useState<string[]>([]);
@@ -125,6 +144,8 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
       setBound(false);
       setLinkStatus("none");
       setEnterprise(null);
+      setBuyerLicense(null);
+      setLicenseStale(false);
       setCommodityNodes([]);
       setIndustry(null);
       setCertificationNames([]);
@@ -150,6 +171,8 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
         setBound(!!d?.bound);
         setLinkStatus(d?.linkStatus || "none");
         setEnterprise(d?.enterprise ?? null);
+        setBuyerLicense(d?.buyerLicense ?? null);
+        setLicenseStale(Boolean(d?.licenseStale));
         setCommodityNodes(Array.isArray(d?.commodityNodes) ? d.commodityNodes : []);
         setIndustry(d?.industry ?? null);
         setCertificationNames(Array.isArray(d?.certificationNames) ? d.certificationNames : []);
@@ -158,6 +181,8 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
         if (!cancelled) {
           setBound(false);
           setEnterprise(null);
+          setBuyerLicense(null);
+          setLicenseStale(false);
           setCommodityNodes([]);
           setIndustry(null);
           setCertificationNames([]);
@@ -190,6 +215,8 @@ export function useEnterpriseInfo(): UseEnterpriseInfoReturn {
     bound,
     linkStatus,
     enterprise,
+    buyerLicense,
+    licenseStale,
     commodityNodes,
     industry,
     certificationNames,

@@ -109,6 +109,7 @@ import { migration as phoneE164Migration } from "./migrations/049-phone-e164";
 import { migration as procurementProjectRemovedTsMigration } from "./migrations/097-procurement-project-removed-ts";
 import { migration as noticeAiSummaryProfileHashMigration } from "./migrations/098-notice-ai-summary-profile-hash";
 import { migration as benefitBidReportRelabelMigration } from "./migrations/099-benefit-bid-report-relabel";
+import { migration as supplierLicenseFileHashMigration } from "./migrations/100-supplier-license-hash";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -204,6 +205,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementProjectRemovedTsMigration,
   noticeAiSummaryProfileHashMigration,
   benefitBidReportRelabelMigration,
+  supplierLicenseFileHashMigration,
 ];
 
 /**
