@@ -13,6 +13,8 @@
 import "server-only";
 import { getPool } from "@/lib/db/pool";
 import { searchUnified } from "@/lib/services/search-orchestrator";
+import { extractAnyQueryTerms } from "@/lib/services/notice-v2/any-match";
+import { hasAdvancedSyntax } from "@/shared/utils/advanced-syntax";
 import type { NoticeCardDto } from "@/types/notice-api";
 import type { SearchResultsInitial } from "@/features/procurement/hooks/search/useSearchResults";
 
@@ -36,6 +38,19 @@ export async function loadProcurementInitial(
   filters: ProcurementInitialFilters = {},
 ): Promise<SearchResultsInitial | undefined> {
   if (process.env.NEXT_PHASE === "phase-production-build") return undefined;
+  // 高级语法（-排除 / "短语"）是否生效取决于客户端登录态与 advanced_keyword_search 权益：
+  // 服务端首屏不知道权益，直接用原 q 直出会与客户端降级后的结果不一致（匿名先看 5,785
+  // 条、水合后变 10,013 条）。这类 URL 本身就被 X-Robots noindex，跳过首屏直出，
+  // 交给客户端权益感知的 /api/notices/unified-search。
+  if (filters.q && hasAdvancedSyntax(filters.q)) return undefined;
+  // any 的并集计数是 2^N 次检索：5 个词以上在首屏会明显拖慢 TTFB（8 词约 1.2s），
+  // 超过 4 个词也跳过直出，让客户端先出骨架再算。
+  if (
+    filters.matchMode === "any" &&
+    extractAnyQueryTerms(filters.q ?? "").terms.length > 4
+  ) {
+    return undefined;
+  }
   try {
     const result = await searchUnified(getPool(), {
       mode: "default",

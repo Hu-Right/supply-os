@@ -13,6 +13,8 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { UnifiedSearchParams, UnifiedSearchResult } from "../search-orchestrator/types";
 import type { NoticeCardDto } from "@/types/notice-api";
 import { getClient, initMeilisearch, tryRecover, getIndexName } from "../meilisearch/client";
+import { countAnyUnion, extractAnyQueryTerms, searchAnyHitIds } from "./any-match";
+import { parseAdvancedQuery } from "@/shared/utils/advanced-syntax";
 import { normalizeNoticeType, type NoticeTypeStdCode } from "@/shared/constants/notice-type";
 
 const OLD_TO_NEW: Record<string, number> = {
@@ -194,12 +196,47 @@ export async function searchUnifiedV2(
     if (!client) throw new Error("MEILI_UNAVAILABLE");
     if (!(await tryRecover())) throw new Error("MEILI_UNHEALTHY");
 
+    // match_mode=any：Meili 没有 OR，拆成「每词一次检索」再合并。
+    // 命中页走 federated multi-search（排序/去重由 Meili 合并），总数走容斥计数。
+    const anyTerms = p.matchMode === "any" ? extractAnyQueryTerms(p.q) : null;
+    if (anyTerms && anyTerms.terms.length > 1) {
+      const indexUid = getIndexName();
+      const [unionTotal, ids] = await Promise.all([
+        countAnyUnion(client, indexUid, anyTerms.terms, anyTerms.excludes, filter),
+        searchAnyHitIds(
+          client,
+          indexUid,
+          anyTerms.terms,
+          anyTerms.excludes,
+          filter,
+          buildSort(p),
+          p.page,
+          p.pageSize,
+        ),
+      ]);
+      const total = Math.max(unionTotal, ids.length);
+      if (ids.length === 0) {
+        return { items: [], total, page: p.page, pageSize: p.pageSize, fallback: "none" };
+      }
+      const items = await getNoticeCardsByIds(pool, ids);
+      return {
+        items: items as unknown as Record<string, unknown>[],
+        total,
+        page: p.page,
+        pageSize: p.pageSize,
+        fallback: "none",
+      };
+    }
+
     const res = await client.index(getIndexName()).search(p.q || "", {
       filter,
       sort: buildSort(p),
       limit: p.pageSize,
       offset: (p.page - 1) * p.pageSize,
       attributesToRetrieve: ["id"],
+      // 「全部匹配」必须显式 all：Meili 默认 matchingStrategy=last（最后一个词可缺省），
+      // 不写会把「medical supply」查成「medical 必须、supply 可选」，和 UI 的 AND 语义不符。
+      matchingStrategy: "all",
     });
 
     const ids = (res.hits as Array<{ id?: number | string }>)
@@ -316,11 +353,32 @@ async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<Uni
     params.push(...p.wall.nodes);
   }
   if (p.q) {
-    const like = `%${p.q}%`;
-    where.push(
-      "(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.source_notice_id LIKE ? OR n.buyer_reference LIKE ?)"
-    );
-    params.push(like, like, like, like);
+    const parsed = parseAdvancedQuery(p.q);
+    const terms = [...parsed.includes, ...parsed.phrases];
+    const likeCond = "(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.source_notice_id LIKE ? OR n.buyer_reference LIKE ?)";
+    if (terms.length > 1) {
+      // 与 Meili 路径同口径：all=每个词都 LIKE（AND），any=任一命中（OR）。
+      // 兜底 SQL 只覆盖 title/source/buyer，不含正文（与旧兜底一致）。
+      const clauses = terms.map((term) => {
+        const like = `%${term}%`;
+        params.push(like, like, like, like);
+        return likeCond;
+      });
+      where.push(`(${clauses.join(p.matchMode === "any" ? " OR " : " AND ")})`);
+    } else if (terms.length === 1) {
+      const like = `%${terms[0]}%`;
+      where.push(likeCond);
+      params.push(like, like, like, like);
+    } else {
+      const like = `%${p.q}%`;
+      where.push(likeCond);
+      params.push(like, like, like, like);
+    }
+    for (const exclude of parsed.excludes) {
+      const like = `%${exclude}%`;
+      where.push(`NOT ${likeCond}`);
+      params.push(like, like, like, like);
+    }
   }
 
   const whereSql = where.join(" AND ");
