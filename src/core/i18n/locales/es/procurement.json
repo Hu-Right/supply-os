@@ -133,7 +133,7 @@
   "procurement_setReminder": "Crear recordatorio",
   "procurement_advancedSearchTitle": "Búsqueda avanzada",
   "procurement_keyword": "Palabra clave",
-  "procurement_keywordPlaceholder": "Ingrese producto, proyecto, agencia, palabra clave de producto",
+  "procurement_keywordPlaceholder": "Ingrese producto, proyecto, número de licitación o palabra clave",
   "procurement_keywordRows": "Más palabras clave",
   "procurement_kwModeInclude": "Incluir",
   "procurement_kwModeExclude": "Excluir",

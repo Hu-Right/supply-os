@@ -133,7 +133,7 @@
   "procurement_setReminder": "设置提醒",
   "procurement_advancedSearchTitle": "高级搜索",
   "procurement_keyword": "关键词",
-  "procurement_keywordPlaceholder": "输入产品、项目、机构、品类关键词",
+  "procurement_keywordPlaceholder": "输入产品、项目、编号等关键词",
   "procurement_keywordRows": "更多关键词",
   "procurement_kwModeInclude": "包含",
   "procurement_kwModeExclude": "排除",

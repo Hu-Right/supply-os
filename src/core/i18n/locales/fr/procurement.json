@@ -133,7 +133,7 @@
   "procurement_setReminder": "Créer un rappel",
   "procurement_advancedSearchTitle": "Recherche avancée",
   "procurement_keyword": "Mot-clé",
-  "procurement_keywordPlaceholder": "Entrez produit, projet, agence, mot-clé de produit",
+  "procurement_keywordPlaceholder": "Entrez produit, projet, numéro d'appel d'offres ou mot-clé",
   "procurement_keywordRows": "Plus de mots-clés",
   "procurement_kwModeInclude": "Inclure",
   "procurement_kwModeExclude": "Exclure",

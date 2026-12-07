@@ -133,7 +133,7 @@
   "procurement_setReminder": "إنشاء تذكير",
   "procurement_advancedSearchTitle": "بحث متقدم",
   "procurement_keyword": "كلمة مفتاحية",
-  "procurement_keywordPlaceholder": "أدخل المنتج، المشروع، الوكالة، كلمة رمز المنتج",
+  "procurement_keywordPlaceholder": "أدخل المنتج أو المشروع أو رقم المناقصة أو كلمة مفتاحية",
   "procurement_keywordRows": "كلمات مفتاحية إضافية",
   "procurement_kwModeInclude": "تضمين",
   "procurement_kwModeExclude": "استبعاد",
