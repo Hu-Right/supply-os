@@ -68,14 +68,23 @@ export function parseAiSummaryResponse(content: string): AiSummaryRaw {
   }
   if (!parsed || typeof parsed !== "object") throw new Error("LLM_BAD_SHAPE");
   const o = parsed as Record<string, unknown>;
-  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  // 兼容模型偶发把结果包在 data 下、用 snake_case、或把一段文本写成数组的情况；
+  // 解析层只做形状归一，不补内容（缺失仍为空，由上层决定是否重试）。
+  const root = o.data && typeof o.data === "object" && !Array.isArray(o.data)
+    ? (o.data as Record<string, unknown>)
+    : o;
+  const str = (v: unknown) => {
+    if (Array.isArray(v)) return v.map((x) => String(x ?? "").trim()).filter(Boolean).join("；");
+    return typeof v === "string" ? v.trim() : "";
+  };
+  const pick = (camel: string, snake: string) => root[camel] ?? root[snake] ?? o[camel] ?? o[snake];
   return {
-    coreDeliverables: str(o.coreDeliverables),
-    keyQualifications: str(o.keyQualifications),
-    paymentCycle: str(o.paymentCycle),
-    competitiveLandscape: str(o.competitiveLandscape),
-    bidStrategy: str(o.bidStrategy),
-    riskAlerts: str(o.riskAlerts),
+    coreDeliverables: str(pick("coreDeliverables", "core_deliverables")),
+    keyQualifications: str(pick("keyQualifications", "key_qualifications")),
+    paymentCycle: str(pick("paymentCycle", "payment_cycle")),
+    competitiveLandscape: str(pick("competitiveLandscape", "competitive_landscape")),
+    bidStrategy: str(pick("bidStrategy", "bid_strategy")),
+    riskAlerts: str(pick("riskAlerts", "risk_alerts")),
   };
 }
 
