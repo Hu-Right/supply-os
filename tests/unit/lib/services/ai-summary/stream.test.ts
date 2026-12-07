@@ -38,19 +38,22 @@ vi.mock("@/lib/services/ai-summary/llm-client", async (importOriginal) => {
 });
 
 import { streamAiSummary } from "@/lib/services/ai-summary";
+import { supplierProfileFingerprint } from "@/lib/services/ai/shared/supplier-profile";
 
 const creds = { baseUrl: "https://x", apiKey: "k", model: "m" };
+/** 未绑定供应商时的画像指纹（缓存行必须带上，否则会被判为旧画像而重算） */
+const NO_PROFILE_HASH = supplierProfileFingerprint(null);
 
 /**
- * 依序命中：fetchNoticeForPrompt → enrichFromOpportunity → fetchSupplierProfile(无 supplier)。
+ * 依序命中：fetchSupplierProfile(users.supplier_id=0，无画像) → notice → enrich。
  * summaryRepo/credentials/prompt/llm 均已 mock，不消耗 pool.query。
  */
 const pool = () => ({
   query: vi
     .fn()
+    .mockResolvedValueOnce([[{ supplier_id: 0 }]])
     .mockResolvedValueOnce([[{ id: 1, title: "T", notice_type: "RFQ", agency: "A", country: "CN", deadline: 0, estimated_value: 0, description: "d", documents: null }]])
-    .mockResolvedValueOnce([[]])
-    .mockResolvedValueOnce([[{ supplier_id: 0 }]]),
+    .mockResolvedValueOnce([[]]),
 } as any);
 
 beforeEach(() => {
@@ -64,6 +67,7 @@ describe("streamAiSummary 持久化", () => {
     find.mockResolvedValue({
       core_deliverables: "CD", key_qualifications: "KQ", payment_cycle: "PC",
       competitive_landscape: "CL", bid_strategy: "BS", risk_alerts: "RA", model: "m",
+      profile_hash: NO_PROFILE_HASH,
     });
     const chunks: string[] = [];
     for await (const c of streamAiSummary(pool(), 7, 1)) chunks.push(c);
@@ -88,7 +92,7 @@ describe("streamAiSummary 持久化", () => {
       userId: 7, noticeId: 1,
       coreDeliverables: "CD", keyQualifications: "KQ", paymentCycle: "PC",
       competitiveLandscape: "CL", bidStrategy: "BS", riskAlerts: "RA",
-      model: "m", providerBaseUrl: "https://x",
+      model: "m", providerBaseUrl: "https://x", profileHash: NO_PROFILE_HASH,
     });
   });
 
@@ -96,6 +100,7 @@ describe("streamAiSummary 持久化", () => {
     find.mockResolvedValue({
       core_deliverables: "", key_qualifications: "", payment_cycle: "",
       competitive_landscape: "", bid_strategy: "", risk_alerts: "", model: "m",
+      profile_hash: NO_PROFILE_HASH,
     });
     callLlmStream.mockImplementation(async function* () {
       yield JSON.stringify({ coreDeliverables: "新内容", keyQualifications: "KQ", paymentCycle: "PC", competitiveLandscape: "CL", bidStrategy: "BS", riskAlerts: "RA" });
@@ -104,6 +109,24 @@ describe("streamAiSummary 持久化", () => {
     expect(callLlmStream).toHaveBeenCalledTimes(1);
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(upsert.mock.calls[0][0].coreDeliverables).toBe("新内容");
+  });
+
+  it("企业画像变更（指纹不一致）→ 不命中缓存，重新生成", async () => {
+    find.mockResolvedValue({
+      core_deliverables: "旧内容", key_qualifications: "KQ", payment_cycle: "PC",
+      competitive_landscape: "CL", bid_strategy: "BS", risk_alerts: "RA", model: "m",
+      profile_hash: "stale-profile-hash",
+    });
+    callLlmStream.mockImplementation(async function* () {
+      yield JSON.stringify({ coreDeliverables: "新内容", keyQualifications: "KQ", paymentCycle: "PC", competitiveLandscape: "CL", bidStrategy: "BS", riskAlerts: "RA" });
+    });
+
+    const out: string[] = [];
+    for await (const c of streamAiSummary(pool(), 7, 1)) out.push(c);
+
+    expect(callLlmStream).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0][0].profileHash).toBe(NO_PROFILE_HASH);
   });
 
   it("LLM 返回合法 JSON 但内容为空 → 不落库（避免污染缓存）", async () => {

@@ -107,6 +107,8 @@ import { migration as noticePublicTypePkIndexMigration } from "./migrations/047-
 import { migration as noticePublicHasAttachmentsMigration } from "./migrations/048-notice-public-has-attachments";
 import { migration as phoneE164Migration } from "./migrations/049-phone-e164";
 import { migration as procurementProjectRemovedTsMigration } from "./migrations/097-procurement-project-removed-ts";
+import { migration as noticeAiSummaryProfileHashMigration } from "./migrations/098-notice-ai-summary-profile-hash";
+import { migration as benefitBidReportRelabelMigration } from "./migrations/099-benefit-bid-report-relabel";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -200,6 +202,8 @@ export const ALL_MIGRATIONS: Migration[] = [
   platformAliasesRetireMigration,
   noticeLifecycleCountryIndexMigration,
   procurementProjectRemovedTsMigration,
+  noticeAiSummaryProfileHashMigration,
+  benefitBidReportRelabelMigration,
 ];
 
 /**
@@ -210,6 +214,7 @@ export async function ensureProcurementSchema(dbPool: Pool): Promise<number> {
   const applied = await runMigrations(dbPool, ALL_MIGRATIONS);
   return applied;
 }
+
 
 
 

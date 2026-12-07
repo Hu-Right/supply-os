@@ -16,8 +16,7 @@ import { getContext } from "@/lib/db/context";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, parseJson } from "@/lib/middleware/route-handler";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
-import { getOrGenerateAiSummary } from "@/lib/services/ai-summary";
-import { AiSummaryRepo } from "@/lib/repos/ai-summary.repo";
+import { getCachedAiSummary, getOrGenerateAiSummary } from "@/lib/services/ai-summary";
 import { consumeAiActionQuota, AiQuotaExceededError } from "@/lib/services/ai-quota";
 import { EC_INVALID_PARAMS, EC_ACCESS_FORBIDDEN, EC_PAID_QUOTA_REQUIRED } from "@/shared/constants/api";
 import {
@@ -47,13 +46,12 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       routeError(400, EC_INVALID_PARAMS, "无效的公告 ID");
     }
     const ctx = getContext();
-    const repo = new AiSummaryRepo(ctx.dbPool);
     const level = await summaryLevel(auth.userId);
     // 低档（level<1）完全不展示摘要：不读缓存，直接回 locked（只看原文）
     if (level < AI_SUMMARY_MIN_VIEW_LEVEL) {
       return NextResponse.json({ cached: false, locked: true });
     }
-    const cached = await repo.find(auth.userId, noticeId);
+    const cached = await getCachedAiSummary(ctx.dbPool, auth.userId, noticeId);
     if (!cached || !cached.core_deliverables) {
       return NextResponse.json({ cached: false });
     }
@@ -96,8 +94,7 @@ export const POST = withRoute<{ params: Promise<{ id: string }> }>(
     // 脱敏档（level=1，free）路径不计量。缓存命中不产生 LLM 成本，同样不扣（与
     // getOrGenerateAiSummary 的命中口径一致：forceRegenerate 必生成，否则有缓存即命中）。
     if (level >= AI_SUMMARY_FULL_LEVEL) {
-      const summaryRepo = new AiSummaryRepo(pool);
-      const willGenerate = body.forceRegenerate || !(await summaryRepo.find(auth.userId, noticeId));
+      const willGenerate = body.forceRegenerate || !(await getCachedAiSummary(pool, auth.userId, noticeId));
       if (willGenerate) {
         try {
           await consumeAiActionQuota(pool, { catalog: ctx.benefitSystemRepo, write: ctx.benefitWriteRepo }, {

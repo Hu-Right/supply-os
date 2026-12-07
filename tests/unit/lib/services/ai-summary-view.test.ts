@@ -30,7 +30,14 @@ vi.mock("@/lib/services/ai/shared/llm-credentials", () => ({
   }),
 }));
 
+// 本用例只验证缓存命中形状：企业画像固定为「未绑定」，画像指纹随之为 no-profile 哈希
+vi.mock("@/lib/services/ai/shared/supplier-profile", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/services/ai/shared/supplier-profile")>();
+  return { ...actual, fetchSupplierProfile: vi.fn(async () => null) };
+});
+
 import { getOrGenerateAiSummary } from "@/lib/services/ai-summary";
+import { supplierProfileFingerprint } from "@/lib/services/ai/shared/supplier-profile";
 import { maskSummaryForFree } from "@/lib/services/benefit-matrix";
 
 const SNAKE_KEY = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/;
@@ -46,6 +53,7 @@ const DB_ROW = {
   model: "byok-model",
   input_tokens: 1200,
   output_tokens: 300,
+  profile_hash: supplierProfileFingerprint(null),
 };
 
 const SUMMARY_KEYS = [

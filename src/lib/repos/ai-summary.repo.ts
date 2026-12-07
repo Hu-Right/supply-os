@@ -18,6 +18,8 @@ export interface AiSummaryRow extends RowDataPacket {
   risk_alerts: string | null;
   model: string;
   provider_base_url: string;
+  /** 生成时企业画像+诊断字段的 sha256 指纹；与当前画像不一致时缓存失效 */
+  profile_hash: string | null;
   input_tokens: number | null;
   output_tokens: number | null;
 }
@@ -33,6 +35,8 @@ export interface AiSummaryInput {
   riskAlerts: string;
   model: string;
   providerBaseUrl: string;
+  /** 生成时企业画像+诊断指纹（supplierProfileFingerprint 的结果） */
+  profileHash: string;
   inputTokens?: number | null;
   outputTokens?: number | null;
 }
@@ -55,8 +59,8 @@ export class AiSummaryRepo {
       `INSERT INTO notice_ai_summaries
          (user_id, notice_id, core_deliverables, key_qualifications, payment_cycle,
           competitive_landscape, bid_strategy, risk_alerts,
-          model, provider_base_url, input_tokens, output_tokens)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          model, provider_base_url, profile_hash, input_tokens, output_tokens)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          core_deliverables = VALUES(core_deliverables),
          key_qualifications = VALUES(key_qualifications),
@@ -66,13 +70,14 @@ export class AiSummaryRepo {
          risk_alerts = VALUES(risk_alerts),
          model = VALUES(model),
          provider_base_url = VALUES(provider_base_url),
+         profile_hash = VALUES(profile_hash),
          input_tokens = VALUES(input_tokens),
          output_tokens = VALUES(output_tokens),
          created_at = CURRENT_TIMESTAMP`,
       [
         input.userId, input.noticeId, input.coreDeliverables, input.keyQualifications,
         input.paymentCycle, input.competitiveLandscape, input.bidStrategy, input.riskAlerts,
-        input.model, input.providerBaseUrl,
+        input.model, input.providerBaseUrl, input.profileHash,
         input.inputTokens ?? null, input.outputTokens ?? null,
       ],
     );

@@ -6,7 +6,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { LlmConfigRepo } from "../../repos/llm-config.repo";
-import { AiSummaryRepo } from "../../repos/ai-summary.repo";
+import { AiSummaryRepo, type AiSummaryRow } from "../../repos/ai-summary.repo";
 import { encryptApiKey } from "./crypto";
 import { callLlmForSummary, callLlmForSummaryStream, parseAiSummaryResponse } from "./llm-client";
 import { SYSTEM_PROMPT, buildUserPrompt, type NoticePromptFields } from "./prompt";
@@ -15,7 +15,7 @@ import {
   errNoticeNotFound, errLlmCallFailed, errLlmBadFormat,
 } from "./errors";
 import { resolveLlmCredentials } from "../ai/shared/llm-credentials";
-import { fetchSupplierProfile } from "../ai/shared/supplier-profile";
+import { fetchSupplierProfile, supplierProfileFingerprint } from "../ai/shared/supplier-profile";
 import { loadNoticeRequirements } from "../notice-public/requirements";
 
 export interface AiSummaryResult {
@@ -83,6 +83,25 @@ function toResult(cached: RowDataPacket | null, cachedFlag: boolean, model: stri
   };
 }
 
+/**
+ * 读「当前画像下仍然有效」的摘要缓存。
+ *
+ * 缓存行记录了生成时的 profile_hash；企业资料/诊断任一字段变化 → 指纹变化 → 视为未命中。
+ * 画像查询失败时保守返回旧缓存（详情页不要因为一次画像读失败就整块消失）。
+ */
+export async function getCachedAiSummary(
+  pool: Pool,
+  userId: number,
+  noticeId: number,
+): Promise<AiSummaryRow | null> {
+  const cached = await new AiSummaryRepo(pool).find(userId, noticeId);
+  if (!cached) return null;
+  const supplier = await fetchSupplierProfile(pool, userId).catch(() => undefined);
+  // 画像查询失败：保守返回旧缓存，不因为一次读失败把详情页的摘要整块拿掉
+  if (supplier === undefined) return cached;
+  return cached.profile_hash === supplierProfileFingerprint(supplier) ? cached : null;
+}
+
 /** 主入口：获取或生成 AI 摘要（非流式，用于缓存回填） */
 export async function getOrGenerateAiSummary(
   pool: Pool,
@@ -94,8 +113,16 @@ export async function getOrGenerateAiSummary(
 
   if (forceRegenerate) await summaryRepo.remove(userId, noticeId);
 
+  // 画像指纹用于判断缓存是否还属于「当前这版企业」；必须与生成时写入的一致。
+  const supplier = await fetchSupplierProfile(pool, userId);
+  const profileHash = supplierProfileFingerprint(supplier);
+
   const cached = await summaryRepo.find(userId, noticeId);
-  if (cached) return toResult(cached, true, cached.model || "", cached.input_tokens ?? null, cached.output_tokens ?? null);
+  if (cached && cached.profile_hash === profileHash) {
+    return toResult(cached, true, cached.model || "", cached.input_tokens ?? null, cached.output_tokens ?? null);
+  }
+  // 旧版本缓存（profile_hash 为 NULL）或画像已变更：删掉旧结果，避免「生成失败后仍展示过期摘要」
+  if (cached) await summaryRepo.remove(userId, noticeId);
 
   const creds = await resolveLlmCredentials(pool, userId);
 
@@ -105,8 +132,6 @@ export async function getOrGenerateAiSummary(
 
   // 附件文本提取（静默降级）
   const attachmentsText = await extractAttachmentsText(notice.documents).catch(() => "");
-
-  const supplier = await fetchSupplierProfile(pool, userId);
 
   const userPrompt = buildUserPrompt(
     { ...notice, attachments_text: attachmentsText } as unknown as NoticePromptFields,
@@ -132,6 +157,7 @@ export async function getOrGenerateAiSummary(
     riskAlerts: result.data.riskAlerts,
     model: result.model,
     providerBaseUrl: creds.baseUrl,
+    profileHash,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   });
@@ -147,9 +173,14 @@ export async function* streamAiSummary(
 ): AsyncIterable<string> {
   const summaryRepo = new AiSummaryRepo(pool);
 
-  // 缓存命中且内容非空才一次性推送完整 JSON；空/损坏记录（历史误存的空结果）视为未命中，继续重新生成并覆盖
+  // 先取当前企业画像并算指纹：画像变了，旧缓存即使有内容也必须重算。
+  const supplier = await fetchSupplierProfile(pool, userId).catch(() => null);
+  const profileHash = supplierProfileFingerprint(supplier);
+
+  // 缓存命中且内容非空、且画像指纹一致才一次性推送完整 JSON；
+  // 空/损坏记录（历史误存的空结果）或画像已变更，视为未命中并重新生成覆盖。
   const cached = await summaryRepo.find(userId, noticeId);
-  if (cached && String(cached.core_deliverables || "").trim()) {
+  if (cached && cached.profile_hash === profileHash && String(cached.core_deliverables || "").trim()) {
     const full = JSON.stringify({
       coreDeliverables: cached.core_deliverables || "",
       keyQualifications: cached.key_qualifications || "",
@@ -175,7 +206,6 @@ export async function* streamAiSummary(
   const notice = await enrichFromNotice(pool, noticeId, noticeBase);
 
   const attachmentsText = await extractAttachmentsText(notice.documents).catch(() => "");
-  const supplier = await fetchSupplierProfile(pool, userId);
 
   const userPrompt = buildUserPrompt(
     { ...notice, attachments_text: attachmentsText } as unknown as NoticePromptFields,
@@ -217,6 +247,7 @@ export async function* streamAiSummary(
         riskAlerts: data.riskAlerts,
         model: creds.model,
         providerBaseUrl: creds.baseUrl,
+        profileHash,
       });
     }
   } catch { /* 忽略：不影响已流式返回的内容 */ }

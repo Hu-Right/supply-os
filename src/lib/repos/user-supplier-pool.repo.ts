@@ -5,7 +5,7 @@
  */
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { attachCertificationText } from "./certification-text";
-import { diagnosisColumnSelect } from "@/shared/constants/diagnosis-dimensions";
+import { DIAGNOSIS_V3_COLUMNS } from "@/shared/constants/diagnosis-v3";
 
 /** 事务执行器：池或同一连接（事务内必须传连接，保证读写同会话） */
 type Executor = Pool | PoolConnection;
@@ -134,14 +134,14 @@ export class UserSupplierPoolRepo {
   }
 
   /** 获取资源库中供应商的完整画像（用于 AI 匹配）
-   *  诊断列走与 ai/shared/supplier-profile 同一份 SSOT（diagnosisColumnSelect），
+   *  诊断列与 ai/shared/supplier-profile 共用同一份 V3 表单列清单，
    *  两个取数口一旦列集漂移，候选工厂与自家企业的 LLM 评分就不再可比。 */
   async fetchSupplierProfiles(userId: number): Promise<Record<string, unknown>[]> {
     const [rows] = await this.pool.query(
       `SELECT p.id AS pool_id, s.id AS supplier_id,
               s.company, s.products,
               s.country, s.city, s.registered_capital, s.established_at,
-              ${diagnosisColumnSelect("q")}
+              ${DIAGNOSIS_V3_COLUMNS.map((column) => `q.${column} AS ${column}`).join(", ")}
        FROM user_supplier_pool p
        INNER JOIN supplier s ON s.id = p.supplier_id
        LEFT JOIN supplier_diagnosis q ON q.supplier_id = p.supplier_id AND q.user_id = p.user_id

@@ -969,6 +969,7 @@ CREATE TABLE `notice_ai_summaries` (
   `score_reasons` text COMMENT '各维度评分理由JSON',
   `score_reasoning` text COMMENT 'AI评分思维链推理过程文本',
   `match_results` text COMMENT 'AI 智能匹配 Top N 结果JSON（与评分 score_reasons 分键）',
+  `profile_hash` char(64) DEFAULT NULL COMMENT '生成时企业画像+诊断字段的 sha256 指纹；画像变更后旧摘要失效',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_notice` (`user_id`,`notice_id`),
   KEY `idx_notice` (`notice_id`),

@@ -1,16 +1,12 @@
 /**
- * AI 适配评分 Prompt 模板 v3（判据改挂 v2 诊断表）
+ * AI 适配评分 Prompt 模板 v4（判据改挂现行 V3 诊断表）
  * @module lib/services/ai-score/prompt
  * @description 7 维度结构化评分：资质合规 / 投标履历 / 强制文件 / 地域可达 / 规模团队 / 交付受控 / 成本条款。
  *              输出 JSON：7 维度分数 + 综合分 + 每维度结构化证据（reason + matched + gaps）。
  *
- *              v3 的关键变化：每个维度的**判据字段**明确钉到 `supplier_diagnosis` 的具体列，
- *              模型不再靠"企业简介"猜能力；`DIMENSION_V2_SOURCES` 是这份映射的唯一出处，
- *              并由单元测试钉住「22 列不重不漏」，防止加题后某一题从未进过 prompt。
- *
- *              维度 key（qualification/experience/...）**刻意不改名**：它们同时是
- *              `crm_ai_summary.score_*` 列名、缓存 JSON 的键、LLM 输出契约与前端进度条 key，
- *              改名的代价是一次数据迁移，而收益只是命名好看 —— 语义靠 label/criteria/判据重述即可。
+ *              每个维度的**判据字段**直接使用 `supplier_diagnosis` 的 V3 表单列，
+ *              不再维护旧 v2 列清单；`DIMENSION_V2_SOURCES` 是唯一挂载处，
+ *              并由单元测试钉住「24 列不重不漏」，防止加题后某一题从未进过 prompt。
  */
 import { DIAGNOSIS_AI_LABEL_ZH, diagnosisItemsOf } from "../ai/shared/supplier-profile";
 
@@ -73,21 +69,21 @@ const DIMENSION_LABELS: Record<ScoreDimension, string> = {
 };
 
 /**
- * 每个维度的判据字段 = supplier_diagnosis 的列名。
- * 除 bid_willingness（纯意向、不计分）外，19 列必须在此被引用且互不复用。
+ * 每个维度的判据字段 = 现行 V3 诊断表的表单列。
+ * 24 个表单列必须在此被引用且互不复用（结构自检见单测）。
  */
 export const DIMENSION_V2_SOURCES: Record<ScoreDimension, readonly string[]> = {
-  qualification: ["ungm_status", "compliance_governance", "english_evidence_level", "export_entity"],
-  experience: ["tender_experience", "tender_amount_band", "technical_response", "market_experience", "technical_differentiation"],
-  certification: ["mandatory_docs", "cert_ledger", "cert_delivery"],
-  region: ["deliver_to_site", "service_countries", "overseas_companies"],
-  scale: ["export_scale", "team_discipline", "procurement_frameworks"],
-  delivery: ["submission_control", "english_meeting_capability", "delivery_model", "service_response", "project_control"],
-  price: ["cost_pricing", "incoterms_capability", "payment_terms"],
+  qualification: ["target_markets", "target_channels", "export_entity", "compliance_governance"],
+  experience: ["overseas_record", "record_evidence", "technical_response", "english_evidence_level", "english_meeting_capability"],
+  certification: ["quality_system", "hse_record", "standard_adaptation", "technical_differentiation"],
+  region: ["international_visibility", "local_presence", "service_sla", "warranty_terms"],
+  scale: ["finance_credit", "team_discipline"],
+  delivery: ["delivery_model", "project_control", "supply_assurance"],
+  price: ["cost_pricing", "trade_terms"],
 };
 
-/** 不计入任何维度、但仍需作为背景呈现的列 */
-const UNSCORED_COLUMNS = ["bid_willingness"] as const;
+/** 不计入任何维度、但仍需作为背景呈现的列（V3 表单没有纯意向题） */
+const UNSCORED_COLUMNS: readonly string[] = [];
 
 /** 根据公告类型获取维度权重 */
 export function getDimensionWeights(noticeType?: string): Record<ScoreDimension, number> {
@@ -184,12 +180,12 @@ function buildDiagnosisLines(supplier: Record<string, unknown>): string[] {
 
   if (filled.size === 0) {
     return [
-      "\n## 企业能力诊断（v2）",
+      "\n## 企业能力诊断（V3）",
       "- 未填写诊断表：各维度判据字段均视为缺失，按保守分（40-60）评分，并在 gaps 中标注「缺少能力诊断依据」。",
     ];
   }
 
-  const lines: string[] = ["\n## 企业能力诊断（v2 结构化自述，逐维度标注判据）"];
+  const lines: string[] = ["\n## 企业能力诊断（V3 结构化自述，逐维度标注判据）"];
   for (const dim of SCORE_DIMENSIONS) {
     const parts = DIMENSION_V2_SOURCES[dim].map(
       (column) => `${DIAGNOSIS_AI_LABEL_ZH[column] ?? column}=${filled.get(column) ?? "未答"}`,
@@ -238,7 +234,7 @@ export function buildScoreUserPrompt(
     parts.push(
       perspective === "self"
         ? `\n请从 7 个维度评估我参与本标的适配度。`
-        : `\n请从 7 个维度评估该供应商承接本标的的适配度。`,
+        : `\n请从 7 个维度评估该供应商承接本标的适配度。`,
     );
     parts.push(`综合分 = 加权平均（${weightText}）。`);
     parts.push("输出 JSON 评分。");

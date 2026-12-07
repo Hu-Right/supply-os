@@ -3,18 +3,17 @@
  * Shared supplier-profile fetcher for AI downstream services
  *
  * @module lib/services/ai/shared/supplier-profile
- * @description ai-summary 与 ai-score 原先各抄一份几乎相同的 JOIN，且都挂在已作废的 v1 诊断表上。
- *              诊断表切到 v2 后合并为一份，并且：
- *              1) 走 `supplier_diagnosis`，按 (user_id, supplier_id) 唯一键命中，
- *                 不再用 `ORDER BY q.id DESC LIMIT 1` 猜最新一条；
- *              2) **不再把 v2 字段伪装成 v1 键名**（早期为省事把 team_discipline 别名成
- *                 employee_count、把英文两题拼成 english_team，结果 prompt 里"员工规模"
- *                 拿到的其实是投标团队台账 —— 语义错位比缺字段更难查）；
- *              3) 诊断列清单由 `shared/constants/diagnosis-dimensions` 的 SSOT 派生，
- *                 与资源库候选画像共用，保证“我自己”与“候选工厂”喂给模型的字段完全同口径。
+ * @description ai-summary / ai-score / ai-match 共用的画像取数唯一出口。
+ *              1) 走 `supplier_diagnosis`，按 (user_id, supplier_id) 唯一键命中；
+ *              2) **直接读取现行 V3 诊断表单列**（`diagnosis-v3.ts` 单一事实源），
+ *                 不再经过 legacy `diagnosis-dimensions.ts` 的旧 v2 列清单，
+ *                 也不把旧字段别名成新字段；
+ *              3) 诊断列与标签都来自 V3 SSOT，与资源库候选画像共用同一份列集，
+ *                 保证“我自己”与“候选工厂”喂给模型的字段完全同口径。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
-import { DIAGNOSIS_COLUMNS, diagnosisColumnSelect } from "@/shared/constants/diagnosis-dimensions";
+import { createHash } from "node:crypto";
+import { DIAGNOSIS_V3_COLUMNS, DIAGNOSIS_V3_FORM_FIELDS } from "@/shared/constants/diagnosis-v3";
 import { attachCertificationText } from "@/lib/repos/certification-text";
 
 /** 全字段均为字符串（NULL 归一为空串），故继承 Record<string, string>：
@@ -29,26 +28,31 @@ export interface SupplierProfileForAi extends Record<string, string> {
   type: string;
   registered_capital: string;
   established_at: string;
-  // ── v2 诊断 19 列（未做诊断时全为空串）──
+  // ── V3 诊断 24 个表单列（未做诊断时全为空串）──
+  target_markets: string;
+  target_channels: string;
+  compliance_governance: string;
+  export_entity: string;
+  finance_credit: string;
+  technical_response: string;
+  technical_differentiation: string;
+  standard_adaptation: string;
+  delivery_model: string;
+  project_control: string;
+  supply_assurance: string;
+  quality_system: string;
+  hse_record: string;
+  service_sla: string;
+  warranty_terms: string;
+  cost_pricing: string;
+  trade_terms: string;
   english_evidence_level: string;
   english_meeting_capability: string;
-  tender_experience: string;
-  tender_amount_band: string;
-  procurement_frameworks: string;
-  mandatory_docs: string;
-  ungm_status: string;
-  compliance_governance: string;
-  technical_response: string;
-  cost_pricing: string;
-  incoterms_capability: string;
-  payment_terms: string;
-  export_scale: string;
-  submission_control: string;
-  deliver_to_site: string;
-  service_countries: string;
-  overseas_companies: string;
+  international_visibility: string;
+  local_presence: string;
+  overseas_record: string;
+  record_evidence: string;
   team_discipline: string;
-  bid_willingness: string;
 }
 
 const s = (v: unknown) => String(v ?? "");
@@ -67,7 +71,7 @@ export async function fetchSupplierProfile(
   const [supRows] = await pool.query(
     `SELECT s.company, s.products, s.country, s.city,
             s.registered_capital, s.established_at,
-            ${diagnosisColumnSelect("q")}
+            ${DIAGNOSIS_V3_COLUMNS.map((column) => `q.${column} AS ${column}`).join(", ")}
      FROM supplier s
      LEFT JOIN users u ON u.supplier_id = s.id
      LEFT JOIN supplier_diagnosis q ON q.supplier_id = s.id AND q.user_id = u.id
@@ -90,37 +94,41 @@ export async function fetchSupplierProfile(
     registered_capital: s(row.registered_capital),
     established_at: s(row.established_at),
   };
-  for (const column of DIAGNOSIS_COLUMNS) profile[column] = s(row[column]);
+  for (const column of DIAGNOSIS_V3_COLUMNS) profile[column] = s(row[column]);
   return profile as SupplierProfileForAi;
 }
 
 /** 诊断列的短标签（仅用于喂给模型的字段名，不参与界面 i18n）。
  *  评分与拆标摘要两个 prompt 共用这一份，避免同一字段在两份提示词里叫两个名字。 */
-export const DIAGNOSIS_AI_LABEL_ZH: Record<string, string> = {
-  ungm_status: "UNGM注册",
-  compliance_governance: "合规专岗与整改",
-  english_evidence_level: "英文投标资料",
-  english_meeting_capability: "英文答疑能力",
-  tender_experience: "近24个月投标履历",
-  tender_amount_band: "最近投标金额量级",
-  technical_response: "技术响应与案例",
-  mandatory_docs: "可即时提供的强制文件",
-  deliver_to_site: "现场国交付",
-  service_countries: "售后服务点国家",
-  overseas_companies: "海外分公司国家",
-  export_scale: "出口/国际业务规模",
-  team_discipline: "投标团队与台账",
-  procurement_frameworks: "熟悉采购文件体系",
-  submission_control: "提交前复核流程",
-  cost_pricing: "成本核算方式",
-  incoterms_capability: "贸易条款报价能力",
-  payment_terms: "30天以上账期",
-  bid_willingness: "参与公采投标意愿",
-};
+/**
+ * 诊断字段的 prompt 标签：直接取 V3 表单题面（`labelZh`），不再维护一份
+ * 「旧 v2 短标签 → 新字段」的映射。字段清单与标签都来自 `diagnosis-v3.ts` 单一事实源。
+ */
+export const DIAGNOSIS_AI_LABEL_ZH: Record<string, string> = Object.fromEntries(
+  DIAGNOSIS_V3_FORM_FIELDS.map((field) => [field.column, field.labelZh]),
+);
+
+/**
+ * 企业画像指纹（供 AI 摘要缓存失效）。
+ *
+ * 覆盖 `supplier` 基础字段 + 全部 V3 诊断表单列（`DIAGNOSIS_V3_COLUMNS`）的扁平值。
+ * 键排序后序列化，保证同一份数据无论对象键顺序都得到同一个哈希；
+ * 任一字段变化（改公司资料、重做诊断、能力档案证书变化）→ 指纹变化 → 旧摘要失效。
+ * 未绑定供应商返回固定哈希，避免「无画像」与「空画像」被误判为同一版本。
+ */
+export function supplierProfileFingerprint(profile: SupplierProfileForAi | null): string {
+  const canonical = profile
+    ? Object.keys(profile)
+        .sort()
+        .map((key) => `${key}=${String(profile[key] ?? "")}`)
+        .join("\n")
+    : "no-supplier-profile";
+  return createHash("sha256").update(canonical).digest("hex");
+}
 
 /** 从画像字典里挑出诊断列的有值项，供 prompt 组装与画像完整度判定共用 */
 export function diagnosisItemsOf(profile: Record<string, unknown>): Array<[string, string]> {
-  return DIAGNOSIS_COLUMNS
+  return DIAGNOSIS_V3_COLUMNS
     .map((column) => [column, String(profile[column] ?? "").trim()] as [string, string])
     .filter(([, value]) => value.length > 0);
 }

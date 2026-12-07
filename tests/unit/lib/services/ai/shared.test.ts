@@ -21,6 +21,7 @@ vi.mock("@/lib/services/ai-summary/crypto", () => ({ decryptApiKey: vi.fn(() => 
 
 import { fetchNoticeContext } from "@/lib/services/ai/shared/notice-context";
 import { resolveLlmCredentials } from "@/lib/services/ai/shared/llm-credentials";
+import { supplierProfileFingerprint } from "@/lib/services/ai/shared/supplier-profile";
 import { loadNoticeRequirements } from "@/lib/services/notice-public/requirements";
 import { decryptApiKey } from "@/lib/services/ai-summary/crypto";
 
@@ -95,5 +96,24 @@ describe("resolveLlmCredentials", () => {
   it("解密失败 → 41301 errLlmNotConfigured", async () => {
     decryptMock.mockImplementationOnce(() => { throw new Error("bad key"); });
     await expect(resolveLlmCredentials({} as any, 1)).rejects.toMatchObject({ status: 400, code: 41301 }); // EC_AI_NOT_CONFIGURED
+  });
+});
+
+describe("supplierProfileFingerprint（AI 摘要缓存失效依据）", () => {
+  const baseProfile = { company: "甲公司", ungm_status: "已注册", tender_experience: "3-5 次" } as never;
+
+  it("同一份画像（键顺序不同）指纹一致", () => {
+    const reordered = { tender_experience: "3-5 次", company: "甲公司", ungm_status: "已注册" } as never;
+    expect(supplierProfileFingerprint(baseProfile)).toBe(supplierProfileFingerprint(reordered));
+  });
+
+  it("任一诊断/画像字段变化 → 指纹变化", () => {
+    const changed = { company: "甲公司", ungm_status: "未注册", tender_experience: "3-5 次" } as never;
+    expect(supplierProfileFingerprint(baseProfile)).not.toBe(supplierProfileFingerprint(changed));
+  });
+
+  it("未绑定供应商 → 固定哈希，且不同于任意画像", () => {
+    expect(supplierProfileFingerprint(null)).toBe(supplierProfileFingerprint(null));
+    expect(supplierProfileFingerprint(null)).not.toBe(supplierProfileFingerprint(baseProfile));
   });
 });
