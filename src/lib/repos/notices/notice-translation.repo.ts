@@ -12,6 +12,7 @@
  *              id 语义 = `notice.id`（与详情/列表/SEO 同一套 id）。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
+import { toSimplified } from "../../utils/zh-convert";
 
 function columnsOf(lang: string): { title: "title_zh" | "title_en"; desc: "content_zh" | "content_en" } | null {
   if (lang === "zh") return { title: "title_zh", desc: "content_zh" };
@@ -44,7 +45,7 @@ export class NoticeTranslationRepo {
     if (!cols) return;
     await this.pool.query(
       `UPDATE notice SET ${cols.desc} = ? WHERE id = ?`,
-      [descriptionTr, noticeId],
+      [lang === "zh" ? toSimplified(descriptionTr) : descriptionTr, noticeId],
     );
   }
 
@@ -58,12 +59,14 @@ export class NoticeTranslationRepo {
   ): Promise<void> {
     const cols = columnsOf(lang);
     if (!cols) return;
+    const title = lang === "zh" ? toSimplified(titleTr) : titleTr;
+    const description = lang === "zh" && descriptionTr != null ? toSimplified(descriptionTr) : descriptionTr;
     await this.pool.query(
       `UPDATE notice
           SET ${cols.title} = COALESCE(?, ${cols.title}),
               ${cols.desc} = COALESCE(?, ${cols.desc})
         WHERE id = ?`,
-      [titleTr || null, descriptionTr, noticeId],
+      [title || null, description, noticeId],
     );
   }
 

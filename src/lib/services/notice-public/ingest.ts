@@ -118,8 +118,9 @@ let _platformIdCache: { map: Map<string, number>; at: number } | null = null;
 /**
  * 通道/平台码 → `platform.id` 的唯一索引。
  *
- * 平台身份只来自采集通道（`platform.code` 或其登记别名 `notice_channel_platform.channel`）。
- * 不再用平台名/URL 域名推断——那两条是过渡期补丁，源库通道已 199/199 覆盖。
+ * 平台身份只来自采集通道（`platform.code` 或其登记别名 `platform.aliases` /
+ * `notice_channel_platform.channel`）。
+ * 不再用平台名/URL 域名推断——那两条是过渡期补丁，源库通道已全部能解析到平台。
  */
 async function getPlatformIdMap(pool: Pool): Promise<Map<string, number>> {
   if (_platformIdCache && Date.now() - _platformIdCache.at < CTX_TTL_MS) {
@@ -137,7 +138,7 @@ async function getPlatformIdMap(pool: Pool): Promise<Map<string, number>> {
     // 平台别名（换行分隔）：源库通道码与 code 写法不一致时靠它兜底
     for (const alias of String(r.aliases ?? "").split(/\r?\n/)) put(alias, id);
   }
-  // 通道别名：notice_channel_platform 是「通道码 → 平台」的登记表（含 16 个别名写法），
+  // 通道别名：platform.aliases（换行分隔）+ notice_channel_platform 登记表，
   // 与 platform.code 共用同一个 map（键统一大写），命中任一种即可。
   try {
     const [chanRows] = await pool.query(`SELECT channel, platform_id FROM notice_channel_platform`);
@@ -349,14 +350,15 @@ async function deactivateNotices(pool: Pool, oldIds: number[]): Promise<number[]
     (bidRows as RowDataPacket[]).map((r) => String(r.notice_id ?? "")).filter(Boolean),
   )];
   if (sourceIds.length === 0) return [];
+  // 只停用爬虫行（platform_id > 0）；平台行 platform_id=0，不参与按源公告号的批量停用
   const [rows] = await pool.query(
-    `SELECT id FROM notice WHERE source_notice_id IN (${sourceIds.map(() => "?").join(",")})`,
+    `SELECT id FROM notice WHERE source_notice_id IN (${sourceIds.map(() => "?").join(",")}) AND platform_id > 0`,
     sourceIds,
   );
   const ids = [...new Set((rows as RowDataPacket[]).map((r) => Number(r.id)).filter((n) => n > 0))];
   if (ids.length === 0) return [];
   await pool.query(
-    `UPDATE notice SET lifecycle = 0 WHERE id IN (${ids.map(() => "?").join(",")})`,
+    `UPDATE notice SET lifecycle = 0 WHERE id IN (${ids.map(() => "?").join(",")}) AND platform_id > 0`,
     ids,
   );
   return ids;

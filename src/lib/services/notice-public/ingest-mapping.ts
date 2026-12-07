@@ -5,6 +5,8 @@
  * @description 从 ingest.ts 拆出：旧码 → 新枚举的映射表、JSON 数组解析、
  *              insert/update 列清单与 `noticeValues`。纯映射，不含数据库访问。
  */
+import { toSimplified } from "../../utils/zh-convert";
+
 export const PROCUREMENT_TYPE: Record<string, number> = {
   ITB: 1, RESTRICTED: 2, RFQ: 3, RFP: 4, RFI: 5, EOI: 6, PQ: 7,
   COMPETITIVE: 8, DIRECT_CONTRACTING: 9, FRAMEWORK: 10, AUCTION: 11,
@@ -104,8 +106,8 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
     source_url: sourceUrl,
     title_orig: titleOrig,
     content_orig: c.get("description") ?? null,
-    title_zh: c.get("title_cn") ?? null,
-    content_zh: c.get("description_cn") ?? null,
+    title_zh: toSimplified(String(c.get("title_cn") ?? "")) || null,
+    content_zh: toSimplified(String(c.get("description_cn") ?? "")) || null,
     published_at: c.get("published_ts") ?? null,
     published_precision: 0,
     deadline_at: c.get("deadline_ts") ?? null,

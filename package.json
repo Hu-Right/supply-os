@@ -80,7 +80,6 @@
     "db:migrate": "npx tsx --env-file=.env scripts/tools/apply-migrations.ts",
     "db:seed-ledger": "npx tsx --env-file=.env scripts/tools/seed-schema-ledger.ts",
     "pre-push": "npm run check:encoding && npm run check-i18n && npm run check-i18n-ui:self-test && npm run typecheck && npm run lint && npm run test && npm run test:integration && npm run test:css-compat && npm run build",
-    "check:feasibility-eval": "npx tsx scripts/tools/feasibility-eval.ts",
     "check:api-e2e-coverage": "node scripts/gates/check-api-e2e-coverage.mjs",
     "check:error-codes": "node scripts/gates/check-error-codes.mjs"
   },
@@ -120,6 +119,7 @@
     "mysql2": "^3.22.4",
     "next": "^16.4.6",
     "nodemailer": "^9.0.5",
+    "opencc-js": "^1.4.2",
     "pdf-parse": "^2.4.5",
     "postcss": "^8.5.26",
     "prop-types": "^15.8.1",
@@ -180,3 +180,4 @@
     "protobufjs@7.6.6": true
   }
 }
+
