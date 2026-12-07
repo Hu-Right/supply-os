@@ -152,7 +152,7 @@
   "procurement_startDate": "开始日期",
   "procurement_endDate": "结束日期",
   "procurement_procurementMethod": "采购方式",
-  "procurement_budgetAmount": "预算金额（原币种）",
+  "procurement_budgetAmount": "预算金额",
   "procurement_minValue": "最小值",
   "procurement_maxValue": "最大值",
   "procurement_resultsCount": "搜索结果 {count}+ 个机会",

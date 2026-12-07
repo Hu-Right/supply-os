@@ -152,7 +152,7 @@
   "procurement_startDate": "Дата начала",
   "procurement_endDate": "Дата окончания",
   "procurement_procurementMethod": "Метод закупки",
-  "procurement_budgetAmount": "Бюджет (исходная валюта)",
+  "procurement_budgetAmount": "Сумма бюджета",
   "procurement_minValue": "Мин",
   "procurement_maxValue": "Макс",
   "procurement_resultsCount": "Найдено {count}+ возможностей",
