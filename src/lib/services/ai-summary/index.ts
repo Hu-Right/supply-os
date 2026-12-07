@@ -118,7 +118,7 @@ export async function getOrGenerateAiSummary(
   const profileHash = supplierProfileFingerprint(supplier);
 
   const cached = await summaryRepo.find(userId, noticeId);
-  if (cached && cached.profile_hash === profileHash) {
+  if (cached && cached.profile_hash === profileHash && String(cached.core_deliverables ?? "").trim()) {
     return toResult(cached, true, cached.model || "", cached.input_tokens ?? null, cached.output_tokens ?? null);
   }
   // 旧版本缓存（profile_hash 为 NULL）或画像已变更：删掉旧结果，避免「生成失败后仍展示过期摘要」
