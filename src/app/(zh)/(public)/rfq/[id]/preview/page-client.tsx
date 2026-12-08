@@ -64,6 +64,13 @@ export default function RfqAnnouncementPreviewPage() {
   const budget = detail.budgetAmount != null
     ? `${detail.budgetAmount.toLocaleString()} ${detail.budgetCurrency ?? ""}`
     : null;
+  const compliance = detail.compliance as { flags?: string[]; note?: string } | null;
+  const guaranteeLines = (detail.guaranteeConfig ?? []).map((g) => {
+    const name = g.type === "other" ? g.otherName || t("pc_guar_other") : t(`pc_guar_${g.type}`);
+    const value = g.value == null ? "" : ` · ${g.value}${g.basis === "percent" ? "%" : ""}`;
+    const note = g.note ? ` · ${g.note}` : "";
+    return `${name} · ${t(`pc_gform_${g.form}`)}${value}${note}`;
+  });
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-6">
@@ -122,6 +129,8 @@ export default function RfqAnnouncementPreviewPage() {
           industry: t2("行业", "Industry"),
           budget: t2("预算/金额", "Budget/amount"),
           sourcePlatform: t2("来源平台", "Source"),
+          incoterm: t2("贸易术语", "Incoterms"),
+          paymentTerms: t2("付款方式", "Payment"),
         }}
         reference={detail.reference}
         buyer={buyer}
@@ -132,6 +141,8 @@ export default function RfqAnnouncementPreviewPage() {
         industry={null}
         budget={budget}
         budgetPlaceholder="—"
+        incoterm={detail.incoterm ? `${detail.incoterm} ${detail.incotermPlace}` : null}
+        paymentTerms={detail.paymentTerms || null}
       />
 
       <section className="border border-slate-200 bg-white">
@@ -139,8 +150,20 @@ export default function RfqAnnouncementPreviewPage() {
         <div className="space-y-1 px-4 py-3 text-sm text-slate-700">
           <p>{t2("采购标的分类", "Category")}：{detail.objectTypes.map((o) => t(`pc_obj_${o}`)).join(" / ") || "—"}</p>
           <p>{t2("采购方式", "Procurement method")}：{t(`pc_method_${detail.method}`)}</p>
+          <p>{t2("采购性质", "Nature")}：{t(`pc_purpose_${detail.purpose}`)}</p>
           <p>{t2("预算金额", "Budget")}：{budget ?? "—"}</p>
           <p>{t2("交付地点", "Delivery")}：{detail.deliveryCountry} {detail.deliveryCity} {detail.deliveryAddress}</p>
+          <p>{t2("最晚交付", "Latest delivery")}：{detail.deadlineDate || "—"}</p>
+          <p>
+            {t2("分批交付", "Batch delivery")}：{detail.batchDelivery ? t("pc_yes") : t("pc_no")}
+            {detail.batchNote ? ` · ${detail.batchNote}` : ""}
+          </p>
+          {detail.installNeeds.length > 0 && (
+            <p>{t2("安装调试", "Installation")}：{detail.installNeeds.map((o) => t(`pc_install_${o}`)).join(" / ")}</p>
+          )}
+          {detail.logisticsNote && (
+            <p>{t2("运输/清关", "Logistics")}：{detail.logisticsNote}</p>
+          )}
         </div>
       </section>
 
@@ -194,6 +217,18 @@ export default function RfqAnnouncementPreviewPage() {
                       {lot.warrantyTerms && (
                         <div><dt className="font-semibold">{t("pc_lot_warranty")}</dt><dd>{lot.warrantyTerms}</dd></div>
                       )}
+                      {lot.deliveryDays != null && (
+                        <div><dt className="font-semibold">{t("pc_lot_delivery_days")}</dt><dd>{lot.deliveryDays}</dd></div>
+                      )}
+                      {lot.deliveryNote && (
+                        <div><dt className="font-semibold">{t("pc_lot_delivery_note")}</dt><dd>{lot.deliveryNote}</dd></div>
+                      )}
+                      {lot.awardMethod && (
+                        <div><dt className="font-semibold">{t("pc_lot_award_method")}</dt><dd>{t(`pc_lot_award_${lot.awardMethod}`)}</dd></div>
+                      )}
+                      {lot.awardNote && (
+                        <div><dt className="font-semibold">{t("pc_lot_award_note")}</dt><dd>{lot.awardNote}</dd></div>
+                      )}
                     </dl>
                   </div>
                 );
@@ -246,14 +281,44 @@ export default function RfqAnnouncementPreviewPage() {
       </section>
 
       <section className="border border-slate-200 bg-white">
-        <NoticeSectionHeader title={t2("资格与商务", "Qualification and commercial")} />
+        <NoticeSectionHeader title={t2("资格条件", "Qualification")} />
+        <div className="grid gap-2 px-4 py-3 text-sm text-slate-700 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <span className="font-semibold">{t2("资质要求", "Requirements")}：</span>
+            {detail.certRequirements.length > 0
+              ? detail.certRequirements.map((r) => `${r.name}${r.mandatory ? `（${t("pc_cert_mandatory")}）` : ""}`).join("；")
+              : "—"}
+          </div>
+          <p><span className="font-semibold">{t("pc_supplierType")}：</span>{t(`pc_supplier_type_${detail.supplierType}`)}</p>
+          <p>
+            <span className="font-semibold">{t("pc_allow_partial_bid")}：</span>
+            {detail.allowPartialBid ? t("pc_yes") : t("pc_no")}
+            {detail.allowPartialBid && detail.maxAwardLots != null
+              ? ` · ${t("pc_max_award_lots")} ${detail.maxAwardLots}`
+              : ""}
+          </p>
+          <div className="sm:col-span-2">
+            <span className="font-semibold">{t("pc_compliance")}：</span>
+            {compliance?.flags?.length
+              ? compliance.flags.map((f) => t(`pc_comp_${f}`)).join(" / ")
+              : "—"}
+            {compliance?.note ? ` · ${compliance.note}` : ""}
+          </div>
+        </div>
+      </section>
+
+      <section className="border border-slate-200 bg-white">
+        <NoticeSectionHeader title={t2("商务条款", "Commercial terms")} />
         <div className="grid gap-2 px-4 py-3 text-sm text-slate-700 sm:grid-cols-2">
           <p><span className="font-semibold">{t2("采购方式", "Method")}：</span>{t(`pc_method_${detail.method}`)}</p>
-          <p><span className="font-semibold">{t2("报价截止", "Deadline")}：</span>{deadline}</p>
+          <p><span className="font-semibold">{t("pc_quoteDeadline")}：</span>{deadline}</p>
           <p><span className="font-semibold">{t("pc_paymentTerms")}：</span>{detail.paymentTerms || "—"}</p>
           <p><span className="font-semibold">{t("pc_incoterm")}：</span>{detail.incoterm || "—"} {detail.incotermPlace || ""}</p>
-          <p><span className="font-semibold">{t("pc_deliveryCity")}：</span>{detail.deliveryCountry} {detail.deliveryCity}</p>
           <p><span className="font-semibold">{t("pc_qty_tolerance")}：</span>{detail.qtyTolerance || "—"}</p>
+          <div className="sm:col-span-2">
+            <span className="font-semibold">{t("pc_guarantees")}：</span>
+            {guaranteeLines.length > 0 ? guaranteeLines.join("；") : "—"}
+          </div>
         </div>
       </section>
     </div>
