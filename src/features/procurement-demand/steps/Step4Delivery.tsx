@@ -95,7 +95,12 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
   const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
 
   return (
-        <div className="grid gap-4">
+        <div className="grid gap-6">
+          <section className="grid gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-secondary-800">{t("pc_delivery_section")}</h3>
+              <p className="mt-0.5 text-xs text-secondary-400">{t("pc_delivery_section_hint")}</p>
+            </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <label className={labelCls}>
               {t("pc_deliveryCountry")} *
@@ -134,6 +139,12 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
             </span>
             <input value={form.qtyTolerance} onChange={(e) => field("qtyTolerance", e.target.value)} placeholder={t("pc_qty_tolerance_ph")} className={inputCls} />
           </label>
+          </section>
+          <section className="grid gap-3 border-t border-secondary-100 pt-5">
+            <div>
+              <h3 className="text-sm font-bold text-secondary-800">{t("pc_trade_section")}</h3>
+              <p className="mt-0.5 text-xs text-secondary-400">{t("pc_trade_section_hint")}</p>
+            </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className={labelCls}>
               <span className="flex items-center gap-1.5">
@@ -242,6 +253,7 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               </div>
             </div>
           </div>
+          </section>
         </div>
   );
 }
