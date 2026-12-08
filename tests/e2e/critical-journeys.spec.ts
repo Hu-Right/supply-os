@@ -96,7 +96,7 @@ test.describe("投标流程旅程", () => {
    * 因此用 toPass 重试整段导航；断言本身不变（面板出现才算通过）。
    */
   async function openProcurement(page: import("@playwright/test").Page) {
-    const keywordInput = page.locator('input[placeholder*="输入产品、项目、机构、品类关键词"]');
+    const keywordInput = page.locator('input[placeholder*="输入产品、项目"]');
     await expect(async () => {
       await page.goto(`${TEST_BASE_URL}/procurement`);
       await expect(keywordInput).toBeVisible({ timeout: 15_000 });
@@ -125,7 +125,7 @@ test.describe("投标流程旅程", () => {
 
     // 等待高级搜索面板与结果列表加载（公告卡片以 level-4 标题呈现）
     await expect(
-      page.locator('input[placeholder*="输入产品、项目、机构、品类关键词"]'),
+      page.locator('input[placeholder*="输入产品、项目"]'),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       page.getByRole("heading", { level: 4 }).first(),
