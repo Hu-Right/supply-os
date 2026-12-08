@@ -160,42 +160,24 @@ export async function fetchMyBuyer(): Promise<BuyerInfo | null> {
   return r.buyer;
 }
 
-/** 同账号供应商身份已上传的执照（采购方表单可「沿用」） */
-export interface SupplierLicenseOption {
-  filename: string;
-  url: string;
-  hash: string | null;
-  company: string;
-  regNo: string | null;
-  verifyStatus: string | null;
-  /** 与当前采购主体是否同主体；无采购主体时为 null（保存时服务端再校验） */
-  sameEntity: boolean | null;
-}
-
 /** 主体 + 核验留痕 + 查重/风险提示（F01） */
 export async function fetchMyBuyerWithVerifications(): Promise<{
   buyer: BuyerInfo | null;
   verifications: BuyerVerification[];
   duplicates: Array<{ buyerId: number; orgName: string; matchedField: string }>;
   riskFlags: string[];
-  supplierLicense: SupplierLicenseOption | null;
-  licenseStale: boolean;
 }> {
   const r = await api<{
     buyer: BuyerInfo | null;
     verifications?: BuyerVerification[];
     duplicates?: Array<{ buyerId: number; orgName: string; matchedField: string }>;
     riskFlags?: string[];
-    supplierLicense?: SupplierLicenseOption | null;
-    licenseStale?: boolean;
   }>("/api/procurement/buyer");
   return {
     buyer: r.buyer,
     verifications: r.verifications ?? [],
     duplicates: r.duplicates ?? [],
     riskFlags: r.riskFlags ?? [],
-    supplierLicense: r.supplierLicense ?? null,
-    licenseStale: Boolean(r.licenseStale),
   };
 }
 

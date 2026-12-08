@@ -18,12 +18,7 @@ vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: poolExecute }) }));
 
 vi.mock("@/lib/db/context", () => ({ getContext: vi.fn() }));
 vi.mock("@/lib/middleware/auth", () => ({ requireUserKeyOrThrow: vi.fn() }));
-vi.mock("@/lib/services/file-upload", () => ({
-  deleteFile: vi.fn(),
-  LICENSE_URL_PREFIX: "/api/user/enterprise/license",
-  licenseFilenameFromUrl: (url: string) => typeof url === "string" && url.includes("/") ? url.slice(url.lastIndexOf("/") + 1) || null : null,
-  getLicenseFile: vi.fn(async () => ({ buffer: Buffer.from("license"), contentType: "image/png" })),
-}));
+vi.mock("@/lib/services/file-upload", () => ({ deleteFile: vi.fn() }));
 
 import { POST } from "@/app/api/user/enterprise/route";
 import { getContext } from "@/lib/db/context";
@@ -61,10 +56,7 @@ function buildCtx(boundSubjectRow: Record<string, unknown> | null, pendingClaim 
     findProfileById: vi.fn().mockResolvedValue({ id: 42, supplier_id: 100, supplier_link_status: "verified" }),
     bindSupplier: vi.fn().mockResolvedValue(undefined),
   };
-  return {
-    ctx: { user: { usersRepo }, supplier: { directoryRepo, claimRepo }, dbPool: { query: vi.fn(async () => [[], []]) } },
-    directoryRepo, claimRepo, usersRepo,
-  };
+  return { ctx: { user: { usersRepo }, supplier: { directoryRepo, claimRepo } }, directoryRepo, claimRepo, usersRepo };
 }
 
 function postReq(body: Record<string, unknown>) {

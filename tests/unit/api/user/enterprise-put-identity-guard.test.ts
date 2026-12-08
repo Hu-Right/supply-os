@@ -17,12 +17,7 @@ vi.mock("@/lib/db/context", () => ({ getContext: vi.fn() }));
 // 但必须把真 pool 隔掉，否则 jsdom 环境会撞上 server-only。
 vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ execute: vi.fn().mockResolvedValue([{ affectedRows: 0 }]) }) }));
 vi.mock("@/lib/middleware/auth", () => ({ requireUserKeyOrThrow: vi.fn() }));
-vi.mock("@/lib/services/file-upload", () => ({
-  deleteFile: vi.fn(),
-  LICENSE_URL_PREFIX: "/api/user/enterprise/license",
-  licenseFilenameFromUrl: (url: string) => typeof url === "string" && url.includes("/") ? url.slice(url.lastIndexOf("/") + 1) || null : null,
-  getLicenseFile: vi.fn(async () => ({ buffer: Buffer.from("license"), contentType: "image/png" })),
-}));
+vi.mock("@/lib/services/file-upload", () => ({ deleteFile: vi.fn(), licenseFilenameFromUrl: (url: string) => typeof url === "string" && url.includes("/") ? url.slice(url.lastIndexOf("/") + 1) || null : null }));
 
 import { PUT } from "@/app/api/user/enterprise/route";
 import { getContext } from "@/lib/db/context";
@@ -56,7 +51,7 @@ function buildCtx(rowOverride: Record<string, unknown> = {}) {
     bindSupplier: vi.fn(),
   };
   return {
-    ctx: { user: { usersRepo }, supplier: { directoryRepo, claimRepo }, dbPool: { query: vi.fn(async () => [[], []]) } },
+    ctx: { user: { usersRepo }, supplier: { directoryRepo, claimRepo } },
     directoryRepo,
     claimRepo,
   };

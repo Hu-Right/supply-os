@@ -206,8 +206,6 @@ export default function EnterpriseSettingsClient() {
           onSubmit={handleSubmit}
           onCancel={() => setEditing(false)}
           licenseUrl={enterprise.enterprise?.licenseUrl ? String(enterprise.enterprise.licenseUrl) : null}
-          buyerLicense={enterprise.buyerLicense}
-          licenseStale={enterprise.licenseStale}
           onClaimRequest={setClaimTarget}
         />
       ) : (

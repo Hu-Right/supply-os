@@ -14,8 +14,6 @@ import { EC_INTERNAL_ERROR, EC_INVALID_PARAMS } from "@/shared/constants/api";
 import { getBuyerByUserId, upsertBuyer, listBuyerVerifications, type BuyerRow } from "@/lib/services/procurement/buyers";
 import { buyerViewOf, buyerVerificationViewOf } from "@/lib/services/procurement/views";
 import { buyerRiskFlags, findBuyerDuplicates } from "@/lib/services/procurement/buyer-compliance";
-import { sameEntity, sha256OfLicenseFile, supplierLicenseOfUser, licenseBelongsToUser } from "@/lib/services/license-sharing";
-import { licenseFilenameFromUrl } from "@/lib/services/file-upload";
 import { missingBuyerFields, BUYER_REQUIRED_FIELD_LABELS_ZH } from "@/shared/constants/buyer-form";
 import {
   DEFAULT_REGISTRATION_ID_TYPE,
@@ -30,26 +28,7 @@ export const GET = withRoute(async (req: NextRequest) => {
   try {
     const pool = getPool();
     const row = await getBuyerByUserId(pool, auth.userId);
-    if (!row) {
-      // 还没有采购主体：同账号若已有供应商执照，也返回给表单做「沿用」候选
-      const supplierLicense = await supplierLicenseOfUser(pool, auth.userId).catch(() => null);
-      return NextResponse.json({
-        buyer: null,
-        verifications: [],
-        supplierLicense: supplierLicense
-          ? {
-              filename: supplierLicense.filename,
-              url: supplierLicense.url,
-              hash: supplierLicense.hash,
-              company: supplierLicense.company,
-              regNo: supplierLicense.creditCode,
-              verifyStatus: supplierLicense.verifyStatus,
-              sameEntity: null,
-            }
-          : null,
-        licenseStale: false,
-      });
-    }
+    if (!row) return NextResponse.json({ buyer: null, verifications: [] });
     const buyer = (row as unknown as BuyerRow) || null;
     /** 我的主体视图（含核验留痕、查重结果与风险提示，F01 可追溯） */
     const buyerViewOfMine = (
@@ -72,35 +51,7 @@ export const GET = withRoute(async (req: NextRequest) => {
       email: buyer.official_email,
       phone: buyer.official_phone,
     });
-    // 营业执照共享：同账号已有供应商执照时返回，供表单「沿用」；只共享文件，不共享审核结论
-    const supplierLicense = await supplierLicenseOfUser(pool, auth.userId).catch(() => null);
-    const sameBuyerEntity = supplierLicense
-      ? sameEntity(
-          { name: buyer.org_name, regNo: buyer.reg_no },
-          { name: supplierLicense.company, regNo: supplierLicense.creditCode },
-        )
-      : null;
-    const licenseStale = Boolean(
-      sameBuyerEntity === true &&
-        buyer.license_file_hash &&
-        supplierLicense?.hash &&
-        buyer.license_file_hash !== supplierLicense.hash,
-    );
-    return NextResponse.json({
-      ...buyerViewOfMine(buyer, verifications, duplicates, buyerRiskFlags(buyer)),
-      supplierLicense: supplierLicense
-        ? {
-            filename: supplierLicense.filename,
-            url: supplierLicense.url,
-            hash: supplierLicense.hash,
-            company: supplierLicense.company,
-            regNo: supplierLicense.creditCode,
-            verifyStatus: supplierLicense.verifyStatus,
-            sameEntity: sameBuyerEntity,
-          }
-        : null,
-      licenseStale,
-    });
+    return NextResponse.json(buyerViewOfMine(buyer, verifications, duplicates, buyerRiskFlags(buyer)));
   } catch (err) {
     if (err instanceof RouteError) throw err;
     console.warn("[api/procurement/buyer] load failed:", (err as Error).message);
@@ -144,38 +95,6 @@ export const PUT = withRoute(async (req: NextRequest) => {
     const licenseKey = pick(["licenseFileKey", "license_file_key"], existing?.license_file_key);
     const agentAuthKey = pick(["agentAuthFileKey", "agent_auth_file_key"], existing?.agent_auth_file_key);
 
-    // 营业执照：文件名必须是本账号上传的文件，hash 以服务端重算为准。
-    // 若文件名与同账号供应商执照相同，视为「沿用」，强校验同主体（注册号优先，缺失比名称）。
-    let finalLicenseKey = licenseKey ? (licenseFilenameFromUrl(licenseKey) ?? licenseKey) : "";
-    let finalLicenseHash: string | null = existing?.license_file_hash ? String(existing.license_file_hash) : null;
-    if (finalLicenseKey) {
-      const unchanged = existing?.license_file_key === finalLicenseKey && Boolean(existing.license_file_hash);
-      if (unchanged) {
-        finalLicenseHash = String(existing!.license_file_hash);
-      } else {
-        if (!licenseBelongsToUser(finalLicenseKey, auth.userId)) {
-          routeError(400, EC_INVALID_PARAMS, "执照文件不属于当前账号，请重新上传");
-        }
-        const computed = await sha256OfLicenseFile(finalLicenseKey);
-        if (!computed) routeError(400, EC_INVALID_PARAMS, "执照文件不存在，请重新上传");
-        finalLicenseHash = computed;
-        const supplierLicense = await supplierLicenseOfUser(pool, auth.userId).catch(() => null);
-        if (supplierLicense && supplierLicense.filename === finalLicenseKey) {
-          const entityOk = sameEntity(
-            { name: orgName, regNo },
-            { name: supplierLicense.company, regNo: supplierLicense.creditCode },
-          );
-          if (!entityOk) {
-            routeError(
-              400,
-              EC_INVALID_PARAMS,
-              "该营业执照属于供应商身份的另一主体，不能沿用；请上传本主体的营业执照",
-            );
-          }
-        }
-      }
-    }
-
     // 页面标 `*` 的字段每次保存都必须齐全；前端相同判定（shared/constants/buyer-form）
     const missing = missingBuyerFields({
       orgName,
@@ -184,7 +103,7 @@ export const PUT = withRoute(async (req: NextRequest) => {
       regNo,
       officialEmail,
       authContactName,
-      hasLicense: Boolean(finalLicenseKey),
+      hasLicense: Boolean(licenseKey),
       hasAgentAuthDoc: Boolean(agentAuthKey),
     });
     if (missing.length > 0) {
@@ -220,7 +139,12 @@ export const PUT = withRoute(async (req: NextRequest) => {
         official_email: officialEmail || undefined,
         official_phone: body.officialPhone,
         external_rules: body.externalRules,
-        ...(finalLicenseKey ? { license_file_key: finalLicenseKey, license_file_hash: finalLicenseHash } : {}),
+        ...(body.licenseFileKey !== undefined || body.license_file_key !== undefined
+          ? { license_file_key: body.licenseFileKey ?? body.license_file_key }
+          : {}),
+        ...(body.licenseFileHash !== undefined || body.license_file_hash !== undefined
+          ? { license_file_hash: body.licenseFileHash ?? body.license_file_hash }
+          : {}),
         ...(body.agentAuthFileKey !== undefined ? { agent_auth_file_key: body.agentAuthFileKey } : {}),
         ...(body.agentAuthFileHash !== undefined ? { agent_auth_file_hash: body.agentAuthFileHash } : {}),
         ...(body.authContactName !== undefined ? { auth_contact_name: authContactName } : {}),

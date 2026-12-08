@@ -1120,14 +1120,5 @@
   "detail_reqGroupPreferredEmpty": "Não foram indicados requisitos preferenciais para este anúncio",
   "detail_reqVerify": "Requer verificação",
   "detail_reqViewOriginal": "Ver original",
-  "detail_reqNotExtracted": "Os requisitos de qualificação estruturados ainda não foram extraídos para este anúncio; consulte o documento de concurso original.",
-  "pc_license_reuse_title": "Reutilizar licença comercial enviada",
-  "pc_license_reuse_supplier_hint": "Esta licença vem da identidade de fornecedor da mesma conta; apenas o ficheiro da licença é partilhado, e as revisões de fornecedor e comprador continuam separadas.",
-  "pc_license_reuse_buyer_hint": "Esta licença vem da identidade de comprador da mesma conta; apenas o ficheiro da licença é partilhado, e as revisões de fornecedor e comprador continuam separadas.",
-  "pc_license_reuse_apply": "Reutilizar esta licença",
-  "pc_license_reuse_applied": "Reutilização selecionada; entra em vigor após guardar",
-  "pc_license_reuse_stale": "A outra identidade pode ter atualizado a licença; não é o mesmo ficheiro guardado aqui.",
-  "pc_license_reuse_sync": "Usar a licença mais recente da outra identidade",
-  "pc_license_reuse_view": "Ver licença",
-  "pc_license_reuse_recheck": "Guardar irá reiniciar a revisão"
+  "detail_reqNotExtracted": "Os requisitos de qualificação estruturados ainda não foram extraídos para este anúncio; consulte o documento de concurso original."
 }

@@ -54,7 +54,6 @@ vi.mock("@/lib/services/enterprise-binding", () => ({
 vi.mock("@/lib/services/file-upload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/file-upload")>()),
   deleteFile: vi.fn().mockResolvedValue(undefined),
-  getLicenseFile: vi.fn(async () => ({ buffer: Buffer.from("license"), contentType: "image/png" })),
 }));
 
 vi.mock("@/lib/db/pool", () => ({
@@ -63,7 +62,6 @@ vi.mock("@/lib/db/pool", () => ({
 
 vi.mock("@/lib/db/context", () => ({
   getContext: () => ({
-    dbPool: { query: vi.fn(async () => [[], []]) },
     supplier: {
       claimRepo: { findByUserAndSupplier, insertClaim },
       directoryRepo: { findById, getClaimOwnership },
@@ -190,7 +188,7 @@ describe("POST /api/supplier-claims — 成功认领落库", () => {
     const { POST } = await import("@/app/api/supplier-claims/route");
     await POST(claimPost({
       supplier_id: 18084,
-      license_url: "/api/user/enterprise/license/license_5_1794000000000.png",
+      license_url: "/api/user/enterprise/license/license_abc123.png",
     }));
     const supplierUpdate = poolExecute.mock.calls.find(([sql]: string[]) =>
       String(sql).includes("license_url") && String(sql).includes("UPDATE supplier"));

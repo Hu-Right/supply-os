@@ -1120,14 +1120,5 @@
   "detail_reqGroupPreferredEmpty": "本公告未列出加分项",
   "detail_reqVerify": "待核验",
   "detail_reqViewOriginal": "查看原文",
-  "detail_reqNotExtracted": "本公告尚未抽取结构化资格要求，完整要求请以原始招标文件为准。",
-  "pc_license_reuse_title": "沿用已上传的营业执照",
-  "pc_license_reuse_supplier_hint": "该执照来自同账号的供应商认证；只共用执照文件，供应商与采购方审核仍各自进行。",
-  "pc_license_reuse_buyer_hint": "该执照来自同账号的采购方认证；只共用执照文件，供应商与采购方审核仍各自进行。",
-  "pc_license_reuse_apply": "沿用这张执照",
-  "pc_license_reuse_applied": "已选择沿用，保存后生效",
-  "pc_license_reuse_stale": "对方身份的营业执照可能已更新，与当前留存的不是同一张。",
-  "pc_license_reuse_sync": "使用对方最新执照",
-  "pc_license_reuse_view": "查看执照",
-  "pc_license_reuse_recheck": "保存后将重新进入核验"
+  "detail_reqNotExtracted": "本公告尚未抽取结构化资格要求，完整要求请以原始招标文件为准。"
 }
