@@ -34,14 +34,11 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
   return (
     <div className="grid gap-6">
       <section className="grid gap-4">
-        <div>
-          <h3 className="text-sm font-bold text-secondary-800">{t("pc_section_basic")}</h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_section_basic_hint")}</p>
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelCls}>
-            {t("pc_titleZh")} <span className="text-rose-500">*</span>
+            <span className="flex items-center gap-1">
+              {t("pc_titleZh")} <span className="text-rose-500">*</span>
+            </span>
             <input
               value={form.titleZh}
               onChange={(e) => field("titleZh", e.target.value)}
@@ -76,7 +73,9 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelCls}>
-            {t("pc_purpose")} <span className="text-rose-500">*</span>
+            <span className="flex items-center gap-1">
+              {t("pc_purpose")} <span className="text-rose-500">*</span>
+            </span>
             <Select value={form.purpose} onChange={(e) => field("purpose", e.target.value)} className={inputCls}>
               {PURPOSE_OPTIONS.map((p) => <option key={p} value={p}>{t(`pc_purpose_${p}`)}</option>)}
             </Select>
@@ -93,7 +92,9 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
         </div>
 
         <div className={labelCls}>
-          {t("pc_objectTypes")} <span className="text-rose-500">*</span>
+          <span className="flex items-center gap-1">
+            {t("pc_objectTypes")} <span className="text-rose-500">*</span>
+          </span>
           <div className="mt-1 flex flex-wrap gap-2">
             {OBJECT_OPTIONS.map((o) => (
               <button

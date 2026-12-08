@@ -103,7 +103,9 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
             </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <label className={labelCls}>
-              {t("pc_deliveryCountry")} *
+              <span className="flex items-center gap-1">
+                {t("pc_deliveryCountry")} <span className="text-rose-500">*</span>
+              </span>
               <SearchableSelect
                 options={countrySelectOptions}
                 value={form.deliveryCountry || null}
@@ -113,7 +115,9 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               />
             </label>
             <label className={labelCls}>
-              {t("pc_deliveryCity")} *
+              <span className="flex items-center gap-1">
+                {t("pc_deliveryCity")} <span className="text-rose-500">*</span>
+              </span>
               <input value={form.deliveryCity} onChange={(e) => field("deliveryCity", e.target.value)} className={inputCls} />
             </label>
             <label className={labelCls}>
@@ -187,7 +191,9 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               />
             </label>
             <label className={labelCls}>
-              {form.method === "eoi" ? t("pc_deadline_eoi") : t("pc_quoteDeadline")} *
+              <span className="flex items-center gap-1">
+                {form.method === "eoi" ? t("pc_deadline_eoi") : t("pc_quoteDeadline")} <span className="text-rose-500">*</span>
+              </span>
               <input type="date" value={form.quoteDeadlineDate} onChange={(e) => field("quoteDeadlineDate", e.target.value)} className={inputCls} />
             </label>
           </div>
