@@ -50,6 +50,7 @@ const NAV_GROUPS: Array<{ titleKey: string; items: NavItem[] }> = [
     items: [
       { href: "/settings/supplier-pool", labelKey: "settingsSupplierPool", icon: Package },
       { href: "/settings/rfq", labelKey: "settingsMyRfq", icon: ClipboardList },
+      { href: "/settings/quotes", labelKey: "settingsMyQuotes", icon: ClipboardList },
       { href: "/settings/keyword-library", labelKey: "settingsKeywordLibrary", icon: KeyRound },
     ],
   },
