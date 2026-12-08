@@ -13,6 +13,8 @@ export interface WizardValidationState {
   items: ItemRow[];
   /** 品目三级节点的推导码；空表示未选类目 */
   derivedUgt: string;
+  /** 标包元信息：key = lotNo；用于提交前标包完整性校验 */
+  lotMeta?: Record<string, { title: string; scopeNote: string }>;
 }
 
 /** 步骤索引的语义：0 基本信息 / 1 类目 / 2 品目与资质 / 3 预算 / 4 交付 / 5 确认 */
@@ -28,6 +30,14 @@ export function validateWizardStep(
   if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
     return t("pc_err_budget");
+  }
+  // 多标包时，不允许一部分品目有标包、另一部分未分配；否则发布后供应商无法按包响应
+  if (index === 3) {
+    const filled = items.filter((it) => it.nameZh.trim());
+    const lotNos = new Set(filled.map((it) => it.lotNo.trim()).filter(Boolean));
+    if (lotNos.size > 0 && filled.some((it) => !it.lotNo.trim())) {
+      return t("pc_err_lot_unassigned");
+    }
   }
   if (index === 4) {
     if (!form.deliveryCountry.trim() || !form.deliveryCity.trim()) return t("pc_err_delivery");

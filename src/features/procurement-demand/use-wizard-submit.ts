@@ -16,6 +16,7 @@ import type { FormState, ItemRow } from "./wizard-model";
 export interface WizardSubmitParams {
   form: FormState;
   items: ItemRow[];
+  lotMeta: Record<string, { title: string; scopeNote: string }>;
   derivedUgt: string;
   files: File[];
   attachKind: string;
@@ -40,11 +41,11 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, items, derivedUgt, files, attachKind, projectId, loadFailed, t,
+    form, items, lotMeta, derivedUgt, files, attachKind, projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, onSubmitted,
   } = p;
-  const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt }, t);
+  const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt, lotMeta }, t);
 
   const saveDraft = async (): Promise<number | null> => {
     let pid = projectId;

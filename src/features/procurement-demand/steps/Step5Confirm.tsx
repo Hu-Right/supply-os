@@ -92,10 +92,78 @@ import {
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step5Confirm({ scope }: { scope: WizardScope }) {
-  const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+  const { step, setStep, form, setForm, items, setItems, lotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+
+  const filledItems = items.filter((it) => it.nameZh.trim());
+  const lotNos = [...new Set(filledItems.map((it) => it.lotNo.trim()).filter(Boolean))];
+  const unassignedCount = lotNos.length > 0 ? filledItems.filter((it) => !it.lotNo.trim()).length : 0;
+  const lotRows = lotNos.map((no) => {
+    const rows = filledItems.filter((it) => it.lotNo.trim() === no);
+    const qty = rows.reduce((sum, it) => {
+      const n = Number(String(it.quantity).replace(/[,，\s]/g, ""));
+      return sum + (Number.isFinite(n) ? n : 0);
+    }, 0);
+    return {
+      no,
+      title: lotMeta[no]?.title?.trim() || "",
+      scopeNote: lotMeta[no]?.scopeNote?.trim() || "",
+      count: rows.length,
+      qty,
+    };
+  });
+  const missingQty = filledItems.filter((it) => {
+    const raw = String(it.quantity).trim();
+    return !raw || !Number.isFinite(Number(raw.replace(/[,，\s]/g, "")));
+  }).length;
+  const missingSpec = filledItems.filter((it) => !it.spec.trim()).length;
 
   return (
         <div className="grid gap-4">
+          {lotNos.length > 0 && (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-bold text-teal-800">{t("pc_lot_preview_title")}</div>
+                <span className="text-xs font-semibold text-teal-700">
+                  {t("pc_lot_preview_summary", { lots: lotNos.length, items: filledItems.length })}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-teal-700">{t("pc_lot_preview_hint")}</p>
+              {unassignedCount > 0 && (
+                <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                  {t("pc_lot_preview_unassigned", { count: unassignedCount })}
+                </p>
+              )}
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {lotRows.map((lot) => (
+                  <div key={lot.no} className="rounded-lg border border-teal-100 bg-white p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-teal-600 px-1.5 py-0.5 text-2xs font-black text-white">{lot.no}</span>
+                      <span className={`text-sm font-bold ${lot.title ? "text-secondary-800" : "text-rose-600"}`}>
+                        {lot.title || t("pc_lot_preview_unnamed")}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-secondary-500">
+                      {t("pc_lot_preview_items", { count: lot.count })} · {t("pc_lot_preview_qty", { qty: lot.qty.toLocaleString() })}
+                    </p>
+                    {!lot.scopeNote && (
+                      <p className="mt-1 text-2xs font-semibold text-amber-600">{t("pc_lot_preview_no_scope")}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {(missingQty > 0 || missingSpec > 0) && (
+                <p className="mt-2 text-xs font-semibold text-amber-700">
+                  {missingQty > 0 && t("pc_lot_preview_missing_qty", { count: missingQty })}
+                  {missingQty > 0 && missingSpec > 0 && " · "}
+                  {missingSpec > 0 && t("pc_lot_preview_missing_spec", { count: missingSpec })}
+                </p>
+              )}
+              {unassignedCount === 0 && lotRows.every((l) => l.title && l.scopeNote) && missingQty === 0 && missingSpec === 0 && (
+                <p className="mt-2 text-xs font-semibold text-teal-700">{t("pc_lot_preview_ok")}</p>
+              )}
+            </div>
+          )}
+
           <div className="border-b border-secondary-100 pb-1 text-sm font-bold text-secondary-700">{t("pc_supplierReqs")}</div>
           <label className={labelCls}>
             {t("pc_supplierType")}

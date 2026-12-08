@@ -40,6 +40,16 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(3, ok, t)).toBe("");
   });
 
+  it("步骤 3：多标包时不允许部分明细未分配标包", () => {
+    const items = [
+      { ...EMPTY_ITEM, nameZh: "锄头", lotNo: "LOT-01" },
+      { ...EMPTY_ITEM, nameZh: "砍刀", lotNo: "" },
+    ];
+    expect(validateWizardStep(3, { ...base, items }, t)).toBe("pc_err_lot_unassigned");
+    const allAssigned = items.map((it) => ({ ...it, lotNo: it.lotNo || "LOT-02" }));
+    expect(validateWizardStep(3, { ...base, items: allAssigned }, t)).toBe("");
+  });
+
   it("步骤 4：交付地点/报价截止必填", () => {
     const noDelivery = { ...base, form: { ...base.form, quoteDeadlineDate: "2026-12-31" } };
     expect(validateWizardStep(4, noDelivery, t)).toBe("pc_err_delivery");
