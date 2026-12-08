@@ -674,6 +674,7 @@
   "pc_err_budget": "Budget must be a number (thousands separators allowed)",
   "pc_currency": "Currency",
   "pc_budgetPublic": "Budget may be shown to suppliers",
+  "pc_budget_public_follows_disclosure": "Budget visibility is set together with contact disclosure in step 6.",
   "pc_deliveryCountry": "Delivery country",
   "pc_delivery_section": "Delivery place and time",
   "pc_delivery_section_hint": "Where and when to deliver, and whether delivery is batched.",

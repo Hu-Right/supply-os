@@ -674,6 +674,7 @@
   "pc_err_budget": "O orçamento deve ser um número (separadores de milhar permitidos)",
   "pc_currency": "Moeda",
   "pc_budgetPublic": "Orçamento visível aos fornecedores",
+  "pc_budget_public_follows_disclosure": "A visibilidade do orçamento é definida com a divulgação do comprador na etapa 6.",
   "pc_deliveryCountry": "País de entrega",
   "pc_delivery_section": "Local e prazo de entrega",
   "pc_delivery_section_hint": "Onde e quando entregar, e se é parcelado.",

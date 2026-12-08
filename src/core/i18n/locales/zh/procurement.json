@@ -763,6 +763,7 @@
   "pc_err_budget": "预算金额需为数字（可带千分位逗号）",
   "pc_currency": "币种",
   "pc_budgetPublic": "预算可向供应商公开",
+  "pc_budget_public_follows_disclosure": "预算是否公开，由第 6 步「采购方信息公开范围」统一设置。",
   "pc_deliveryCountry": "交付国家",
   "pc_delivery_section": "交付地点与时间",
   "pc_delivery_section_hint": "先确定交付到哪里、什么时候交付、是否分批。",

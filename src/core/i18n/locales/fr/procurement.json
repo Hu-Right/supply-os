@@ -674,6 +674,7 @@
   "pc_err_budget": "Le budget doit être un nombre (séparateurs de milliers acceptés)",
   "pc_currency": "Devise",
   "pc_budgetPublic": "Budget visible aux fournisseurs",
+  "pc_budget_public_follows_disclosure": "La visibilité du budget se règle avec la divulgation de l'acheteur à l'étape 6.",
   "pc_deliveryCountry": "Pays de livraison",
   "pc_delivery_section": "Lieu et délai de livraison",
   "pc_delivery_section_hint": "Où et quand livrer, et si la livraison est fractionnée.",

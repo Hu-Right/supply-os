@@ -190,7 +190,15 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
 
         <label className={labelCls}>
           {t("pc_contactDisclosure")}
-          <Select value={form.contactDisclosure} onChange={(e) => field("contactDisclosure", e.target.value)} className={inputCls}>
+          <Select
+            value={form.contactDisclosure}
+            onChange={(e) => {
+              const next = e.target.value;
+              field("contactDisclosure", next);
+              field("budgetPublic", next === "budget_all");
+            }}
+            className={inputCls}
+          >
             {CONTACT_DISCLOSURE.map((v) => <option key={v} value={v}>{t(`pc_disc_${v}`)}</option>)}
           </Select>
         </label>

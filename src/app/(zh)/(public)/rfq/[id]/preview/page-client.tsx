@@ -129,7 +129,7 @@ export default function RfqAnnouncementPreviewPage() {
         noticeType={t(`pc_method_${detail.method}`)}
         publishDate={publishDate}
         deadline={deadline}
-        industry={detail.objectTypes.join(" / ") || null}
+        industry={null}
         budget={budget}
         budgetPlaceholder="—"
       />
@@ -137,7 +137,7 @@ export default function RfqAnnouncementPreviewPage() {
       <section className="border border-slate-200 bg-white">
         <NoticeSectionHeader title={t2("公告概览", "Announcement overview")} />
         <div className="space-y-1 px-4 py-3 text-sm text-slate-700">
-          <p>{t2("采购标的分类", "Category")}：{detail.objectTypes.join(" / ") || "—"}</p>
+          <p>{t2("采购标的分类", "Category")}：{detail.objectTypes.map((o) => t(`pc_obj_${o}`)).join(" / ") || "—"}</p>
           <p>{t2("采购方式", "Procurement method")}：{t(`pc_method_${detail.method}`)}</p>
           <p>{t2("预算金额", "Budget")}：{budget ?? "—"}</p>
           <p>{t2("交付地点", "Delivery")}：{detail.deliveryCountry} {detail.deliveryCity} {detail.deliveryAddress}</p>

@@ -245,10 +245,9 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
             </Select>
           </label>
         </div>
-        <label className="flex items-center gap-2 text-sm text-secondary-700">
-          <input type="checkbox" checked={form.budgetPublic} onChange={(e) => field("budgetPublic", e.target.checked)} />
-          {t("pc_budgetPublic")}
-        </label>
+        <p className="text-[11px] leading-relaxed text-secondary-400">
+          {t("pc_budget_public_follows_disclosure")}
+        </p>
       </section>
     </div>
   );
