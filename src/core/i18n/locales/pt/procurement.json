@@ -648,8 +648,8 @@
   "pc_category_l3": "Nível 3 (recomendado)",
   "pc_category_hint": "Escolha a categoria mais fina; a correspondência agrega no nível 1.",
   "pc_items": "Lista de itens",
-  "pc_items_section_hint": "Primeiro as linhas; quantidades, unidades e lotes são agrupados na etapa seguinte.",
-  "pc_items_lot_hint": "Os lotes são agrupados na etapa seguinte; listas importadas são detetadas automaticamente.",
+  "pc_items_section_hint": "Uma linha por item; nome, especificação, quantidade, unidade e lote numa tabela.",
+  "pc_items_lot_hint": "Deixe o lote vazio para itens sem lote; os requisitos são definidos depois.",
   "pc_attachments_section_hint": "Desenhos, especificações, BOM e fotos; podem ser associados a um lote.",
   "pc_item_name": "Nome do produto",
   "pc_item_spec": "Especificações",
@@ -782,6 +782,8 @@
   "pc_bauthcontact_email": "Email do contacto autorizado",
   "pc_item_lot": "N.º do lote (opcional)",
   "pc_lot_settings": "Configuração de lotes",
+  "pc_lot_unassigned_hint": "{count} linhas sem número de lote; linhas sem lote não são agrupadas.",
+  "pc_lot_empty_hint": "Ainda não há lotes. Adicione o número do lote nas linhas; os lotes aparecem aqui.",
   "pc_event_defaults": "Padrões do projeto (todos os lotes)",
   "pc_event_defaults_hint": "As condições do projeto são o padrão; os lotes podem substituí-las. As linhas são a unidade mínima de proposta e adjudicação.",
   "pc_structure": "Lotes e linhas",
@@ -966,7 +968,7 @@
   "pc_attach_lot_none": "Sem lote / nível do projeto",
   "pc_attach_existing": "Anexos enviados",
   "pc_bexternalrules": "Regras externas de compra aplicáveis (Banco Mundial / ONU / governo)",
-  "pc_step4": "Quantidades e orçamento",
+  "pc_step4": "Lotes e orçamento",
   "pc_step5": "Entrega e comercial",
   "pc_step6": "Fornecedores e conformidade",
   "pc_autosave_hint": "O rascunho é guardado automaticamente",
@@ -1223,4 +1225,6 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Os requisitos de qualificação estruturados ainda não foram extraídos para este anúncio; consulte o documento de concurso original."
 }
+
+
 

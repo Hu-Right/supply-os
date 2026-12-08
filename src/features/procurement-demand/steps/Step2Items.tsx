@@ -78,51 +78,75 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-lg border border-secondary-200">
-          <div className="hidden bg-secondary-50 px-3 py-2 text-[11px] font-semibold text-secondary-500 sm:grid sm:grid-cols-[32px_minmax(0,1fr)_minmax(0,1.5fr)_90px_36px] sm:gap-3">
-            <span>#</span>
-            <span>{t("pc_item_name")}</span>
-            <span>{t("pc_item_spec")}</span>
-            <span>{t("pc_item_alt")}</span>
-            <span />
-          </div>
-          <div className="divide-y divide-secondary-100">
-            {items.map((it, idx) => (
-              <div
-                key={idx}
-                className="grid gap-2 px-3 py-2.5 sm:grid-cols-[32px_minmax(0,1fr)_minmax(0,1.5fr)_90px_36px] sm:items-center sm:gap-3"
-              >
-                <span className="hidden text-[11px] font-semibold text-secondary-400 sm:block">{idx + 1}</span>
-                <input
-                  value={it.nameZh}
-                  onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, nameZh: e.target.value } : row)))}
-                  placeholder={t("pc_item_name")}
-                  className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
-                />
-                <input
-                  value={it.spec}
-                  onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, spec: e.target.value } : row)))}
-                  placeholder={t("pc_item_spec")}
-                  className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
-                />
-                <label className="flex items-center gap-1.5 text-xs text-secondary-600">
-                  <input
-                    type="checkbox"
-                    checked={it.alternativesAllowed}
-                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, alternativesAllowed: e.target.checked } : row)))}
-                  />
-                  {t("pc_item_alt")}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setItems((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p))}
-                  className="justify-self-end rounded px-2 py-1 text-xs text-secondary-400 hover:bg-rose-50 hover:text-rose-600"
-                  aria-label={t("pc_remove_item")}
+        <div className="overflow-x-auto rounded-lg border border-secondary-200">
+          <div className="min-w-0 sm:min-w-[820px]">
+            <div className="hidden bg-secondary-50 px-3 py-2 text-[11px] font-semibold text-secondary-500 sm:grid sm:grid-cols-[32px_minmax(0,1.15fr)_minmax(0,1.35fr)_64px_64px_84px_76px_32px] sm:gap-2">
+              <span>#</span>
+              <span>{t("pc_item_name")}</span>
+              <span>{t("pc_item_spec")}</span>
+              <span>{t("pc_item_qty")}</span>
+              <span>{t("pc_item_unit")}</span>
+              <span>{t("pc_item_lot")}</span>
+              <span>{t("pc_item_alt")}</span>
+              <span />
+            </div>
+            <div className="divide-y divide-secondary-100">
+              {items.map((it, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-2 px-3 py-2.5 sm:grid-cols-[32px_minmax(0,1.15fr)_minmax(0,1.35fr)_64px_64px_84px_76px_32px] sm:items-center sm:gap-2"
                 >
-                  ✕
-                </button>
-              </div>
-            ))}
+                  <span className="hidden text-[11px] font-semibold text-secondary-400 sm:block">{idx + 1}</span>
+                  <input
+                    value={it.nameZh}
+                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, nameZh: e.target.value } : row)))}
+                    placeholder={t("pc_item_name")}
+                    className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
+                  />
+                  <input
+                    value={it.spec}
+                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, spec: e.target.value } : row)))}
+                    placeholder={t("pc_item_spec")}
+                    className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
+                  />
+                  <input
+                    value={it.quantity}
+                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, quantity: e.target.value } : row)))}
+                    placeholder={t("pc_item_qty")}
+                    inputMode="decimal"
+                    className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
+                  />
+                  <input
+                    value={it.qtyUnit}
+                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, qtyUnit: e.target.value } : row)))}
+                    placeholder={t("pc_item_unit")}
+                    className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
+                  />
+                  <input
+                    value={it.lotNo}
+                    onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, lotNo: e.target.value } : row)))}
+                    placeholder={t("pc_item_lot")}
+                    className="w-full rounded border border-transparent px-2 py-1.5 text-sm hover:border-secondary-200 focus:border-teal-500 focus:outline-none"
+                  />
+                  <label className="flex items-center gap-1.5 text-xs text-secondary-600">
+                    <input
+                      type="checkbox"
+                      checked={it.alternativesAllowed}
+                      onChange={(e) => setItems((p) => p.map((row, i) => (i === idx ? { ...row, alternativesAllowed: e.target.checked } : row)))}
+                    />
+                    {t("pc_item_alt")}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setItems((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p))}
+                    className="justify-self-end rounded px-2 py-1 text-xs text-secondary-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label={t("pc_remove_item")}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

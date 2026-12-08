@@ -648,8 +648,8 @@
   "pc_category_l3": "Nivel 3 (recomendado)",
   "pc_category_hint": "Elija la categoría más fina; la asociación agrega a nivel 1.",
   "pc_items": "Lista de artículos",
-  "pc_items_section_hint": "Primero las líneas; cantidades, unidades y lotes se agrupan en el paso siguiente.",
-  "pc_items_lot_hint": "Los lotes se agrupan en el paso siguiente; las listas importadas se detectan solas.",
+  "pc_items_section_hint": "Una fila por línea; nombre, especificación, cantidad, unidad y lote en una tabla.",
+  "pc_items_lot_hint": "Deja el lote vacío para líneas sin asignar; los requisitos se definen después.",
   "pc_attachments_section_hint": "Planos, especificaciones, BOM y fotos; se pueden asociar a un lote.",
   "pc_item_name": "Nombre",
   "pc_item_spec": "Especificaciones",
@@ -782,6 +782,8 @@
   "pc_bauthcontact_email": "Correo del contacto autorizado",
   "pc_item_lot": "N.º de lote (opcional)",
   "pc_lot_settings": "Configuración de lotes",
+  "pc_lot_unassigned_hint": "{count} líneas sin número de lote; las líneas sin lote no se agrupan.",
+  "pc_lot_empty_hint": "Aún no hay lotes. Añade el número de lote en las líneas y aparecerán aquí.",
   "pc_event_defaults": "Valores del proyecto (todos los lotes)",
   "pc_event_defaults_hint": "Las condiciones del proyecto son el valor por defecto; los lotes pueden sobrescribirlas. Las líneas son la unidad mínima de oferta y adjudicación.",
   "pc_structure": "Lotes y líneas",
@@ -966,7 +968,7 @@
   "pc_attach_lot_none": "Sin lote / nivel de proyecto",
   "pc_attach_existing": "Adjuntos subidos",
   "pc_bexternalrules": "Normas externas de compra aplicables (Banco Mundial / ONU / gobierno)",
-  "pc_step4": "Cantidades y presupuesto",
+  "pc_step4": "Lotes y presupuesto",
   "pc_step5": "Entrega y comercial",
   "pc_step6": "Proveedores y cumplimiento",
   "pc_autosave_hint": "El borrador se guarda automáticamente",
@@ -1223,4 +1225,6 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Aún no se han extraído los requisitos de calificación estructurados de este anuncio; consulte el pliego original."
 }
+
+
 

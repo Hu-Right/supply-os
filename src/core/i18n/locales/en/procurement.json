@@ -648,8 +648,8 @@
   "pc_category_l3": "Level 3 (recommended)",
   "pc_category_hint": "Pick the finest category; supplier matching aggregates at level 1.",
   "pc_items": "Item list",
-  "pc_items_section_hint": "Enter line items first; quantities, units and lots are grouped in the next step.",
-  "pc_items_lot_hint": "Lots are grouped in the next step; imported lists are detected automatically.",
+  "pc_items_section_hint": "One row per item; name, spec, quantity, unit and lot in one table.",
+  "pc_items_lot_hint": "Leave lot blank for unassigned items; lot requirements are maintained next.",
   "pc_attachments_section_hint": "Drawings, technical specs, BOM, sample photos; can be linked to a lot.",
   "pc_item_name": "Product/service name",
   "pc_item_spec": "Spec / technical",
@@ -782,6 +782,8 @@
   "pc_bauthcontact_email": "Authorized contact email",
   "pc_item_lot": "Lot no. (optional)",
   "pc_lot_settings": "Lot settings",
+  "pc_lot_unassigned_hint": "{count} items have no lot number; unassigned items are not grouped into any lot.",
+  "pc_lot_empty_hint": "No lots yet. Add a lot number to items in Line items; lots appear here automatically.",
   "pc_event_defaults": "Event defaults (all lots)",
   "pc_event_defaults_hint": "Project-level terms are defaults; lots may override them. Line items are the smallest bid/award unit.",
   "pc_structure": "Lots and line items",
@@ -966,7 +968,7 @@
   "pc_attach_lot_none": "No lot / project-level",
   "pc_attach_existing": "Uploaded attachments",
   "pc_bexternalrules": "Applicable external procurement rules (World Bank / UN / government)",
-  "pc_step4": "Quantities & budget",
+  "pc_step4": "Lots and budget",
   "pc_step5": "Delivery & commercial",
   "pc_step6": "Suppliers & compliance",
   "pc_autosave_hint": "Draft is saved automatically as you type",
@@ -1223,4 +1225,6 @@
   "detail_reqViewOriginal": "View original",
   "detail_reqNotExtracted": "Structured qualification requirements have not been extracted for this notice yet; refer to the original tender document."
 }
+
+
 

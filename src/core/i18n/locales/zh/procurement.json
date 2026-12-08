@@ -737,8 +737,8 @@
   "pc_category_l3": "三级品类（推荐）",
   "pc_category_hint": "发布定位到最细品类，供应商匹配按一级品类聚合。",
   "pc_items": "采购明细",
-  "pc_items_section_hint": "先录明细；数量、单位和标包在下一步归类。",
-  "pc_items_lot_hint": "标包号可在下一步按包归组；导入的清单会自动识别。",
+  "pc_items_section_hint": "一行一条；名称、规格、数量、单位、标包都在同一张表里。",
+  "pc_items_lot_hint": "标包号留空则作为未分包明细；下一步统一维护标包要求。",
   "pc_attachments_section_hint": "图纸、技术需求书、BOM、样品照片等；可按标包归属。",
   "pc_item_name": "产品/服务名称",
   "pc_item_spec": "规格/技术要求",
@@ -871,6 +871,8 @@
   "pc_bauthcontact_email": "授权联系人邮箱",
   "pc_item_lot": "标包号（可选）",
   "pc_lot_settings": "标包设置",
+  "pc_lot_unassigned_hint": "还有 {count} 条明细未填标包号；未分包明细不会归入任何标包。",
+  "pc_lot_empty_hint": "还没有标包。回到「采购明细」给明细填写标包号，系统会在这里自动生成标包。",
   "pc_event_defaults": "事件默认（所有标包）",
   "pc_event_defaults_hint": "项目级条件作为默认，标包可覆盖；明细是报价和授标的最小单位。",
   "pc_structure": "标包与明细",
@@ -1055,7 +1057,7 @@
   "pc_attach_lot_none": "未分包 / 项目级",
   "pc_attach_existing": "已上传附件",
   "pc_bexternalrules": "适用外部采购规则（世行/联合国/政府等）",
-  "pc_step4": "数量与预算",
+  "pc_step4": "标包与预算",
   "pc_step5": "交付与商务",
   "pc_step6": "供应商与合规",
   "pc_autosave_hint": "填写后自动保存草稿",
@@ -1223,4 +1225,6 @@
   "detail_reqViewOriginal": "查看原文",
   "detail_reqNotExtracted": "本公告尚未抽取结构化资格要求，完整要求请以原始招标文件为准。"
 }
+
+
 

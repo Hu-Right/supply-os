@@ -648,8 +648,8 @@
   "pc_category_l3": "Niveau 3 (recommandé)",
   "pc_category_hint": "Choisissez la catégorie la plus fine; l'association agrège au niveau 1.",
   "pc_items": "Liste des articles",
-  "pc_items_section_hint": "Saisissez d'abord les lignes ; quantités, unités et lots se regroupent à l'étape suivante.",
-  "pc_items_lot_hint": "Les lots sont regroupés à l'étape suivante ; les listes importées sont détectées automatiquement.",
+  "pc_items_section_hint": "Une ligne par article ; nom, spécification, quantité, unité et lot dans un tableau.",
+  "pc_items_lot_hint": "Laissez le lot vide pour les lignes non affectées ; les exigences se définissent ensuite.",
   "pc_attachments_section_hint": "Plans, spécifications, BOM, photos ; rattachables à un lot.",
   "pc_item_name": "Nom du produit",
   "pc_item_spec": "Spécifications",
@@ -782,6 +782,8 @@
   "pc_bauthcontact_email": "E-mail du contact autorisé",
   "pc_item_lot": "N° de lot (facultatif)",
   "pc_lot_settings": "Paramètres des lots",
+  "pc_lot_unassigned_hint": "{count} lignes sans numéro de lot ; les lignes non affectées ne sont pas regroupées.",
+  "pc_lot_empty_hint": "Aucun lot. Ajoutez un numéro de lot aux lignes ; les lots apparaîtront ici.",
   "pc_event_defaults": "Valeurs du projet (tous les lots)",
   "pc_event_defaults_hint": "Les conditions du projet sont les valeurs par défaut ; les lots peuvent les remplacer. Les lignes sont l'unité minimale d'offre et d'attribution.",
   "pc_structure": "Lots et lignes",
@@ -966,7 +968,7 @@
   "pc_attach_lot_none": "Aucun lot / niveau projet",
   "pc_attach_existing": "Pièces jointes téléversées",
   "pc_bexternalrules": "Règles d'achat externes applicables (Banque mondiale / ONU / gouvernement)",
-  "pc_step4": "Quantités et budget",
+  "pc_step4": "Lots et budget",
   "pc_step5": "Livraison et commercial",
   "pc_step6": "Fournisseurs et conformité",
   "pc_autosave_hint": "Le brouillon est enregistré automatiquement",
@@ -1223,4 +1225,6 @@
   "detail_reqViewOriginal": "Voir l'original",
   "detail_reqNotExtracted": "Les exigences de qualification structurées n'ont pas encore été extraites pour cet avis ; reportez-vous au dossier d'appel d'offres original."
 }
+
+
 
