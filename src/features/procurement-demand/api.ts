@@ -107,6 +107,7 @@ export interface ProjectDetail extends ProjectSummary {
     title: string;
     scopeNote: string;
     qualificationRequirements: string;
+    qualificationRequirementsJson: import("@/shared/constants/procurement-cert-requirements").CertRequirement[];
     technicalRequirements: string;
     acceptanceMethod: string;
     warrantyTerms: string;
@@ -268,6 +269,7 @@ export async function replaceItems(
     title: string;
     scopeNote?: string;
     qualificationRequirements?: string;
+    qualificationRequirementsJson?: import("@/shared/constants/procurement-cert-requirements").CertRequirement[];
     technicalRequirements?: string;
     acceptanceMethod?: string;
     warrantyTerms?: string;

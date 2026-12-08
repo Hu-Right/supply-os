@@ -1876,6 +1876,7 @@ CREATE TABLE `procurement_lots` (
   `technical_requirements` text COMMENT '标包级技术标准/规格要求（自由文本）',
   `acceptance_method` text COMMENT '标包级验收方式（抽检/第三方检测/现场调试等）',
   `warranty_terms` varchar(500) DEFAULT NULL COMMENT '标包级质保/备件要求',
+  `qualification_requirements_json` json DEFAULT NULL COMMENT '标包级结构化资质要求：[{code,name,custom,mandatory}]；旧文本列保留兼容',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_lot_project_no` (`project_id`,`lot_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='标包：一项目可拆多标包（家具/电子白板分别采购）';

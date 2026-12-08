@@ -771,6 +771,7 @@
   "pc_lot_qualification": "Requisitos de qualificação ou certificação",
   "pc_lot_qualification_ph": "ex.: obrigatório ISO 9001, CE; pontuável ISO 14001, projetos similares",
   "pc_lot_inherit_hint": "As condições do projeto são a base de todos os lotes; os campos do lote aplicam-se apenas a este lote e os vazios herdam o projeto.",
+  "pc_lot_copy_baseline": "Copiar base do projeto",
   "pc_lot_inherit_add": "Base do projeto + adição do lote",
   "pc_lot_inherit_override": "Vazio herda o projeto",
   "pc_lot_inherit_lot_only": "Apenas este lote",

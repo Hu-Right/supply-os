@@ -14,6 +14,7 @@
  */
 import { AWARD_METHOD_BY_METHOD } from "@/shared/constants/procurement";
 import type { FormState, LotMeta } from "./wizard-model";
+import { certRequirementsText } from "./lot-cert-text";
 
 export type LotInheritanceMode = "additive" | "override" | "lot-only";
 
@@ -42,7 +43,9 @@ function projectQualificationText(form: FormState): string {
 /** 资质：项目基线 + 本包追加 */
 export function resolveLotQualification(lot: LotMeta | undefined, form: FormState): EffectiveText {
   const project = projectQualificationText(form);
-  const own = lot?.qualificationRequirements?.trim() || "";
+  const own = certRequirementsText(lot?.qualificationRequirementsJson)
+    || lot?.qualificationRequirements?.trim()
+    || "";
   if (project && own) return { source: "project+lot", text: `${project}；本包追加：${own}` };
   if (project) return { source: "project", text: project };
   if (own) return { source: "lot", text: own };

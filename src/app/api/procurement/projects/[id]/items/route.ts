@@ -12,6 +12,7 @@ import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handle
 import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND, EC_RFQ_STATE_INVALID } from "@/shared/constants/api";
 import { isProjectOwnedBy, replaceDraftItems } from "@/lib/services/procurement/projects";
 import { AWARD_METHOD } from "@/shared/constants/procurement";
+import { parseCertRequirements } from "@/shared/constants/procurement-cert-requirements";
 
 interface Ctx {
   params: Promise<{ id: string }>;
@@ -52,6 +53,7 @@ export const PUT = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     title: String(l.title ?? "").trim(),
     scopeNote: l.scopeNote == null ? null : String(l.scopeNote),
     qualificationRequirements: l.qualificationRequirements == null ? null : String(l.qualificationRequirements),
+    qualificationRequirementsJson: parseCertRequirements(l.qualificationRequirementsJson),
     technicalRequirements: l.technicalRequirements == null ? null : String(l.technicalRequirements),
     acceptanceMethod: l.acceptanceMethod == null ? null : String(l.acceptanceMethod),
     warrantyTerms: l.warrantyTerms == null ? null : String(l.warrantyTerms),

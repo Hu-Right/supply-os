@@ -860,6 +860,7 @@
   "pc_lot_qualification": "资质/认证要求",
   "pc_lot_qualification_ph": "如：强制 ISO 9001、CE；加分 ISO 14001、同类业绩",
   "pc_lot_inherit_hint": "项目级条件是所有包的基线；本包填写的资质/技术/交付/评标只对本包生效，未填按项目默认。",
+  "pc_lot_copy_baseline": "从项目基线复制",
   "pc_lot_inherit_add": "项目基线 + 本包追加",
   "pc_lot_inherit_override": "未填按项目默认",
   "pc_lot_inherit_lot_only": "仅本包",

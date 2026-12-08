@@ -10,6 +10,8 @@
  */
 import { useState } from "react";
 import { FieldHintTooltip, Select } from "@/shared/ui";
+import { CertRequirementsEditor } from "../CertRequirementsEditor";
+import { certRequirementsText } from "../lot-cert-text";
 import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
 import { AWARD_METHOD } from "@/shared/constants/procurement";
 import {
@@ -151,17 +153,29 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
             className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
           />
         </div>
-        <label className="text-xs font-semibold text-secondary-600">
-          {t("pc_lot_qualification")}
-          <span className="ml-1 rounded bg-teal-50 px-1 py-0.5 text-2xs font-semibold text-teal-700">{t("pc_lot_inherit_add")}</span>
-          <textarea
-            value={meta.qualificationRequirements}
-            onChange={(e) => updateLot(no, { qualificationRequirements: e.target.value })}
-            rows={2}
-            placeholder={t("pc_lot_qualification_ph")}
-            className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
-          />
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-semibold text-secondary-600">
+            {t("pc_lot_qualification")}
+            <span className="ml-1 rounded bg-teal-50 px-1 py-0.5 text-2xs font-semibold text-teal-700">{t("pc_lot_inherit_add")}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateLot(no, {
+              qualificationRequirementsJson: form.certRequirements,
+              qualificationRequirements: certRequirementsText(form.certRequirements),
+            })}
+            className="rounded-lg border border-secondary-300 px-2 py-1 text-2xs font-semibold text-secondary-600 hover:bg-secondary-50"
+          >
+            {t("pc_lot_copy_baseline")}
+          </button>
+        </div>
+        <CertRequirementsEditor
+          value={meta.qualificationRequirementsJson}
+          onChange={(next) => updateLot(no, {
+            qualificationRequirementsJson: next,
+            qualificationRequirements: certRequirementsText(next),
+          })}
+        />
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs font-semibold text-secondary-600">
             {t("pc_lot_technical")}

@@ -36,6 +36,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/core/i18n";
 import { fetchCommodityTreeChildren, type CommodityTreeOption } from "@/core/api/commodityTree";
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
+import { certRequirementsFromText, certRequirementsText } from "./lot-cert-text";
 import { FlowStepper } from "./FlowStepper";
 import { useWizardAutosave } from "./use-wizard-autosave";
 import { useWizardSubmit } from "./use-wizard-submit";
@@ -238,18 +239,24 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
             .map((l) => [l.id as number, l.lotNo]),
         );
         setLotMeta(Object.fromEntries(
-          d.lots.map((l) => [l.lotNo, {
-            title: l.title || l.lotNo,
-            scopeNote: l.scopeNote || "",
-            qualificationRequirements: l.qualificationRequirements || "",
-            technicalRequirements: l.technicalRequirements || "",
-            acceptanceMethod: l.acceptanceMethod || "",
-            warrantyTerms: l.warrantyTerms || "",
-            deliveryDays: l.deliveryDays == null ? "" : String(l.deliveryDays),
-            deliveryNote: l.deliveryNote || "",
-            awardMethod: l.awardMethod || "",
-            awardNote: l.awardNote || "",
-          } satisfies LotMeta]),
+          d.lots.map((l) => {
+            const certs = l.qualificationRequirementsJson?.length
+              ? l.qualificationRequirementsJson
+              : certRequirementsFromText(l.qualificationRequirements);
+            return [l.lotNo, {
+              title: l.title || l.lotNo,
+              scopeNote: l.scopeNote || "",
+              qualificationRequirements: certRequirementsText(certs),
+              qualificationRequirementsJson: certs,
+              technicalRequirements: l.technicalRequirements || "",
+              acceptanceMethod: l.acceptanceMethod || "",
+              warrantyTerms: l.warrantyTerms || "",
+              deliveryDays: l.deliveryDays == null ? "" : String(l.deliveryDays),
+              deliveryNote: l.deliveryNote || "",
+              awardMethod: l.awardMethod || "",
+              awardNote: l.awardNote || "",
+            } satisfies LotMeta];
+          }),
         ));
         setAttachments(d.attachments);
         setItems(
@@ -352,13 +359,17 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
       for (const it of r.items) {
         if (!it.lotNo) continue;
         const current = importedMeta[it.lotNo];
+        const ownCertText = it.lotQualification.trim();
+        const certs = ownCertText
+          ? certRequirementsFromText(ownCertText)
+          : current?.qualificationRequirementsJson ?? [];
         importedMeta[it.lotNo] = {
           ...EMPTY_LOT_META,
           ...current,
           title: current?.title || it.lotTitle.trim(),
           scopeNote: current?.scopeNote || it.lotScopeNote.trim(),
-          qualificationRequirements:
-            current?.qualificationRequirements || it.lotQualification.trim(),
+          qualificationRequirements: certRequirementsText(certs),
+          qualificationRequirementsJson: certs,
           technicalRequirements: current?.technicalRequirements || it.lotTechnical.trim(),
           acceptanceMethod: current?.acceptanceMethod || it.lotAcceptance.trim(),
           warrantyTerms: current?.warrantyTerms || it.lotWarranty.trim(),

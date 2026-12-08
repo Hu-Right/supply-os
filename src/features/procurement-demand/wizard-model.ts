@@ -135,6 +135,7 @@ export interface LotMeta {
   title: string;
   scopeNote: string;
   qualificationRequirements: string;
+  qualificationRequirementsJson: CertRequirement[];
   technicalRequirements: string;
   acceptanceMethod: string;
   warrantyTerms: string;
@@ -148,6 +149,7 @@ export const EMPTY_LOT_META: LotMeta = {
   title: "",
   scopeNote: "",
   qualificationRequirements: "",
+  qualificationRequirementsJson: [],
   technicalRequirements: "",
   acceptanceMethod: "",
   warrantyTerms: "",

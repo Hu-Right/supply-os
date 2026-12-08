@@ -13,6 +13,7 @@ import { api } from "@/core/http";
 import { EVAL_TEMPLATE_PRESET_70_30 } from "@/shared/constants/procurement";
 import { buildProjectPatch } from "./wizard-patch";
 import { createProject, patchProject, replaceItems, type ItemDraft } from "./api";
+import { certRequirementsText } from "./lot-cert-text";
 import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardAutosaveParams {
@@ -77,7 +78,8 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
         lotNo: no,
         title: lotMeta[no]?.title?.trim() || no,
         scopeNote: lotMeta[no]?.scopeNote?.trim() || undefined,
-        qualificationRequirements: lotMeta[no]?.qualificationRequirements?.trim() || undefined,
+        qualificationRequirements: certRequirementsText(lotMeta[no]?.qualificationRequirementsJson) || undefined,
+        qualificationRequirementsJson: lotMeta[no]?.qualificationRequirementsJson ?? [],
         technicalRequirements: lotMeta[no]?.technicalRequirements?.trim() || undefined,
         acceptanceMethod: lotMeta[no]?.acceptanceMethod?.trim() || undefined,
         warrantyTerms: lotMeta[no]?.warrantyTerms?.trim() || undefined,

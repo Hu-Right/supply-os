@@ -771,6 +771,7 @@
   "pc_lot_qualification": "Exigences de qualification ou certification",
   "pc_lot_qualification_ph": "ex. : obligatoire ISO 9001, CE ; noté ISO 14001, projets similaires",
   "pc_lot_inherit_hint": "Les conditions du projet servent de base à tous les lots ; les champs du lot ne s'appliquent qu'à ce lot, les champs vides héritent du projet.",
+  "pc_lot_copy_baseline": "Copier la base du projet",
   "pc_lot_inherit_add": "Base projet + ajout du lot",
   "pc_lot_inherit_override": "Vide = hérite du projet",
   "pc_lot_inherit_lot_only": "Lot uniquement",

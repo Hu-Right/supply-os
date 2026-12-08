@@ -771,6 +771,7 @@
   "pc_lot_qualification": "Qualification or certification requirements",
   "pc_lot_qualification_ph": "e.g. mandatory ISO 9001, CE; scored ISO 14001, similar projects",
   "pc_lot_inherit_hint": "Project-level terms are the baseline for every lot; lot-level qualification/technical/delivery/award apply only to this lot, empty fields inherit the project default.",
+  "pc_lot_copy_baseline": "Copy project baseline",
   "pc_lot_inherit_add": "Project baseline + lot addition",
   "pc_lot_inherit_override": "Empty inherits project",
   "pc_lot_inherit_lot_only": "Lot only",
