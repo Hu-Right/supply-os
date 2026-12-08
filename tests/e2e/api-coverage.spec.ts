@@ -18,7 +18,7 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const MEMBER = process.env.E2E_VIP_USER ?? "vip@qq.com";
 const FREE = process.env.E2E_FREE_USER ?? "free@qq.com";
 const PASSWORD = process.env.E2E_TEST_PASSWORD ?? "admin123";
-const NOTICE_PK = Number(process.env.E2E_NOTICE_PK ?? 1788410859);
+let NOTICE_PK = Number(process.env.E2E_NOTICE_PK ?? 0);
 
 type Auth = "member" | "free" | "none";
 type BodyType = "object" | "array" | "jsonnull" | "html" | "text" | "binary";
@@ -300,6 +300,36 @@ test.beforeAll(async ({ request }) => {
   // 文件级 hook：两个 describe 的用例都能拿到 token；文件缓存避免重复登录触发限流
   memberToken = await getToken(request, MEMBER);
   freeToken = await getToken(request, FREE);
+
+  // 公告夹具不再写死 ID（生产库没有 1788410859 这条公告）。
+  // 动态取一条真实、有标题和正文的公告，整组公告 API 用例共用。
+  if (!NOTICE_PK) {
+    const searchRes = await request.get(`${BASE_URL}/api/notices/unified-search?limit=20`, {
+      headers: { Authorization: `Bearer ${memberToken}` },
+    });
+    expect(searchRes.ok(), "公告夹具：统一搜索失败").toBeTruthy();
+    const searchBody = await searchRes.json();
+    const ids = (Array.isArray(searchBody.items) ? searchBody.items : [])
+      .map((it: { id?: number }) => Number(it.id))
+      .filter((id: number) => Number.isFinite(id) && id > 0)
+      .slice(0, 20);
+    expect(ids.length, "公告夹具：搜索没有返回公告").toBeGreaterThan(0);
+
+    for (const id of ids) {
+      const detailRes = await request.get(`${BASE_URL}/api/notices/${id}/detail`, {
+        headers: { Authorization: `Bearer ${memberToken}` },
+      });
+      if (!detailRes.ok()) continue;
+      const detail = await detailRes.json();
+      const hasTitle = Boolean(detail.titleZh || detail.titleOrig || detail.title);
+      const hasContent = Boolean(detail.contentZh || detail.contentOrig || detail.snippet || detail.description);
+      if (hasTitle && hasContent) {
+        NOTICE_PK = id;
+        break;
+      }
+    }
+    expect(NOTICE_PK, "公告夹具：没有找到有标题/正文的真实公告").toBeGreaterThan(0);
+  }
 });
 
 test.describe("API 端点全量冒烟（状态码 + 契约）", () => {
@@ -374,13 +404,13 @@ test.describe("核心业务断言（访问控制 / 数据契约）", () => {
     expectErrorEnvelope(await res.json(), "登录失败");
   });
 
-  test("会员可读公告详情：reference/title/industry", async ({ request }) => {
+  test("会员可读公告详情：id/title/类型字段", async ({ request }) => {
     const res = await request.get(`${BASE_URL}/api/notices/${NOTICE_PK}/detail`, { headers: { Authorization: `Bearer ${memberToken}` } });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body.reference).toBeTruthy();
-    expect(body.title).toBeTruthy();
-    expect(body.industry).toBeTruthy();
+    expect(body.id).toBe(NOTICE_PK);
+    expect(body.titleZh || body.titleOrig || body.title).toBeTruthy();
+    expect(body.procurementType ?? body.industryCode).toBeTruthy();
   });
 
   test("免费用户公告详情：核心内容锁定但资质可读（free 档 qualification_access=1）", async ({ request }) => {
@@ -397,7 +427,7 @@ test.describe("核心业务断言（访问控制 / 数据契约）", () => {
     const res = await request.get(`${BASE_URL}/api/notices/${NOTICE_PK}/content`, { headers: { Authorization: `Bearer ${memberToken}` } });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    const text = body.description ?? body.originalDescription ?? "";
+    const text = body.contentZh ?? body.contentOrig ?? body.description ?? body.originalDescription ?? "";
     expect(String(text).length, "公告内容为空").toBeGreaterThan(0);
   });
 
