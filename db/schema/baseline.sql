@@ -1650,7 +1650,7 @@ CREATE TABLE `platform_notice_guard` (
   `expected_notice_type` varchar(16) NOT NULL DEFAULT 'RFQ' COMMENT '预期公告类型码（按发布方式映射：RFQ/ITB/RFP/EOI）',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登记时间',
   PRIMARY KEY (`notice_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台公告守护登记表（平替 rfq_guard）：登记每条平台行预期归属与类型码，对账检出被爬虫改写/消失/类型漂移';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台公告守护登记表';
 
 -- ── platform_run ──
 CREATE TABLE `platform_run` (
