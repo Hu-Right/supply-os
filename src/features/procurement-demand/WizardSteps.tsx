@@ -5,8 +5,10 @@
  *
  * @module features/procurement-demand/WizardSteps
  * @description 一张采购单：单据头 + 左侧章节 + 右侧正文 + 底部保存/发布条。
- *              不再使用大卡片套步骤条的营销式向导。
+ *              提交前强制确认供应商视角预览，确认后走原有提交/审核链路。
  */
+import { useState } from "react";
+import { Modal } from "@/shared/ui";
 import type { WizardScope } from "./use-wizard-scope";
 import { Step0Basics } from "./steps/Step0Basics";
 import { Step1Category } from "./steps/Step1Category";
@@ -21,6 +23,8 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
     validateStep, STEPS, form, items, lotMeta, projectId,
   } = scope;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [previewChecked, setPreviewChecked] = useState(false);
 
   if (loading) {
     return <div className="py-10 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
@@ -169,7 +173,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
                 <button
                   type="button"
                   disabled={submitting || !!loadFailed}
-                  onClick={onSubmit}
+                  onClick={() => { setPreviewChecked(false); setConfirmOpen(true); }}
                   className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   {submitting ? t("pc_submitting") : t("pc_submit_confirm")}
@@ -179,6 +183,54 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={confirmOpen}
+        onClose={() => { if (!submitting) setConfirmOpen(false); }}
+        title={t("pc_submit_review_title")}
+        closeDisabled={submitting}
+      >
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-secondary-600">{t("pc_submit_review_body")}</p>
+          {projectId && (
+            <a
+              href={`/rfq/${projectId}/preview`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+            >
+              {t("pc_submit_review_open")}
+            </a>
+          )}
+          <label className="flex items-start gap-2 text-sm text-secondary-700">
+            <input
+              type="checkbox"
+              checked={previewChecked}
+              onChange={(e) => setPreviewChecked(e.target.checked)}
+              className="mt-0.5"
+            />
+            {t("pc_submit_review_check")}
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setConfirmOpen(false)}
+              className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-semibold text-secondary-600 disabled:opacity-50"
+            >
+              {t("pc_submit_review_cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={!previewChecked || submitting}
+              onClick={() => { setConfirmOpen(false); void onSubmit(); }}
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? t("pc_submitting") : t("pc_submit_review_ok")}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
