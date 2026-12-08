@@ -3,7 +3,8 @@
 /**
  * 保函/质保金编辑器（F02 商务条款）
  *
- * @description 类型用 chip 选择；选中后逐项填写形式、比例或金额、有效期/退还节点。
+ * @description 类型用 chip 选择；选中后按“类型块 + 两列表单”填写，
+ *              不再把形式/比例/数值/节点挤在一行。
  */
 import { useLocale } from "@/core/i18n";
 import { Select } from "@/shared/ui";
@@ -19,6 +20,7 @@ import {
 
 const inputCls =
   "w-full rounded-lg border border-secondary-300 bg-white px-2.5 py-1.5 text-xs text-secondary-800 outline-none focus:border-teal-500";
+const fieldLabel = "grid gap-1 text-[11px] font-semibold text-secondary-500";
 
 export function GuaranteeEditor({
   value,
@@ -65,73 +67,84 @@ export function GuaranteeEditor({
       <p className="text-[11px] leading-relaxed text-secondary-400">{t("pc_guarantees_hint")}</p>
 
       {value.map((item, index) => (
-        <div
-          key={item.type}
-          className="grid gap-2 rounded-lg border border-secondary-200 bg-white p-2 sm:grid-cols-[1.1fr_1fr_1.1fr_1.6fr_auto] sm:items-center"
-        >
-          {item.type === "other" ? (
-            <input
-              value={item.otherName}
-              onChange={(e) => patch(index, { otherName: e.target.value })}
-              placeholder={t("pc_guar_other_ph")}
-              className={inputCls}
-              aria-label={t("pc_guar_other")}
-            />
-          ) : (
-            <span className="truncate text-xs font-semibold text-secondary-700">{t(`pc_guar_${item.type}`)}</span>
-          )}
-
-          <Select
-            value={item.form}
-            onChange={(e) => patch(index, { form: e.target.value as GuaranteeRequirement["form"] })}
-            className={inputCls}
-            aria-label={t("pc_guar_form")}
-          >
-            {GUARANTEE_FORMS.map((form) => (
-              <option key={form} value={form}>{t(`pc_gform_${form}`)}</option>
-            ))}
-          </Select>
-
-          <div className="flex items-center gap-1">
-            <Select
-              value={item.basis}
-              onChange={(e) => patch(index, { basis: e.target.value as GuaranteeRequirement["basis"] })}
-              className={`${inputCls} w-24 shrink-0`}
-              aria-label={t("pc_guar_basis")}
+        <div key={item.type} className="grid gap-2 border-t border-secondary-100 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            {item.type === "other" ? (
+              <input
+                value={item.otherName}
+                onChange={(e) => patch(index, { otherName: e.target.value })}
+                placeholder={t("pc_guar_other_ph")}
+                className={`${inputCls} max-w-xs font-semibold`}
+                aria-label={t("pc_guar_other")}
+              />
+            ) : (
+              <span className="text-xs font-bold text-secondary-700">{t(`pc_guar_${item.type}`)}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => onChange(value.filter((_, i) => i !== index))}
+              aria-label={t("pc_guar_remove")}
+              className="rounded px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50"
             >
-              {GUARANTEE_BASES.map((basis) => (
-                <option key={basis} value={basis}>{t(`pc_gbasis_${basis}`)}</option>
-              ))}
-            </Select>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={item.value ?? ""}
-              onChange={(e) => patch(index, { value: e.target.value === "" ? null : Number(e.target.value) })}
-              placeholder={item.basis === "percent" ? "%" : "0.00"}
-              className={inputCls}
-              aria-label={t("pc_guar_value")}
-            />
+              {t("pc_guar_remove")}
+            </button>
           </div>
 
-          <input
-            value={item.note}
-            onChange={(e) => patch(index, { note: e.target.value.slice(0, GUARANTEE_NOTE_MAX) })}
-            placeholder={t("pc_guar_note_ph")}
-            maxLength={GUARANTEE_NOTE_MAX}
-            className={inputCls}
-            aria-label={t("pc_guar_note")}
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={fieldLabel}>
+              {t("pc_guar_form")}
+              <Select
+                value={item.form}
+                onChange={(e) => patch(index, { form: e.target.value as GuaranteeRequirement["form"] })}
+                className={inputCls}
+                aria-label={t("pc_guar_form")}
+              >
+                {GUARANTEE_FORMS.map((form) => (
+                  <option key={form} value={form}>{t(`pc_gform_${form}`)}</option>
+                ))}
+              </Select>
+            </label>
 
-          <button
-            type="button"
-            onClick={() => onChange(value.filter((_, i) => i !== index))}
-            aria-label={t("pc_guar_remove")}
-            className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
-          >
-            ×
-          </button>
+            <label className={fieldLabel}>
+              {t("pc_guar_basis")}
+              <Select
+                value={item.basis}
+                onChange={(e) => patch(index, { basis: e.target.value as GuaranteeRequirement["basis"] })}
+                className={inputCls}
+                aria-label={t("pc_guar_basis")}
+              >
+                {GUARANTEE_BASES.map((basis) => (
+                  <option key={basis} value={basis}>{t(`pc_gbasis_${basis}`)}</option>
+                ))}
+              </Select>
+            </label>
+
+            <label className={fieldLabel}>
+              {t("pc_guar_value")}
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={item.value ?? ""}
+                onChange={(e) => patch(index, { value: e.target.value === "" ? null : Number(e.target.value) })}
+                placeholder={item.basis === "percent" ? "%" : "0.00"}
+                className={inputCls}
+                aria-label={t("pc_guar_value")}
+              />
+            </label>
+
+            <label className={fieldLabel}>
+              {t("pc_guar_note")}
+              <input
+                value={item.note}
+                onChange={(e) => patch(index, { note: e.target.value.slice(0, GUARANTEE_NOTE_MAX) })}
+                placeholder={t("pc_guar_note_ph")}
+                maxLength={GUARANTEE_NOTE_MAX}
+                className={inputCls}
+                aria-label={t("pc_guar_note")}
+              />
+            </label>
+          </div>
         </div>
       ))}
     </div>
