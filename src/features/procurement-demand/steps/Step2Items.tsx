@@ -92,7 +92,17 @@ import {
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step2Items({ scope }: { scope: WizardScope }) {
-  const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, onExportExcel, STEPS, inputCls, labelCls, } = scope;
+  const { step, setStep, form, setForm, items, setItems, lotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, onExportExcel, STEPS, inputCls, labelCls, } = scope;
+
+  const importedLotNos = [...new Set(items.map((it) => it.lotNo.trim()).filter(Boolean))];
+  const importedLots = importedLotNos.map((no) => ({
+    no,
+    title: lotMeta[no]?.title || no,
+    count: items.filter((it) => it.lotNo.trim() === no && it.nameZh.trim()).length,
+    qualification: lotMeta[no]?.qualificationRequirements || "",
+    deliveryDays: lotMeta[no]?.deliveryDays || "",
+    awardMethod: lotMeta[no]?.awardMethod || "",
+  }));
 
   return (
         <div className="grid gap-4">
@@ -120,6 +130,36 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             </div>
           </div>
           {importMsg && <div className="rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">{importMsg}</div>}
+          {importMsg && importedLots.length > 0 && (
+            <div className="rounded-lg border border-teal-200 bg-white p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-teal-800">{t("pc_lot_preview_title")}</div>
+                <span className="text-[11px] font-semibold text-teal-700">
+                  {t("pc_lot_preview_summary", { lots: importedLots.length, items: items.filter((it) => it.nameZh.trim()).length })}
+                </span>
+              </div>
+              <div className="mt-2 grid max-h-56 gap-1.5 overflow-y-auto">
+                {importedLots.map((lot) => (
+                  <div key={lot.no} className="rounded border border-secondary-100 px-2.5 py-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-teal-600 px-1.5 py-0.5 text-2xs font-black text-white">{lot.no}</span>
+                      <span className="font-semibold text-secondary-700">{lot.title}</span>
+                      <span className="text-secondary-400">{t("pc_lot_preview_items", { count: lot.count })}</span>
+                    </div>
+                    {lot.qualification && (
+                      <p className="mt-1 text-secondary-500">{t("pc_lot_qualification")}: {lot.qualification}</p>
+                    )}
+                    {lot.deliveryDays && (
+                      <p className="mt-0.5 text-secondary-500">{t("pc_lot_delivery_days")}: {lot.deliveryDays}</p>
+                    )}
+                    {lot.awardMethod && (
+                      <p className="mt-0.5 text-secondary-500">{t("pc_lot_award_method")}: {t(`pc_lot_award_${lot.awardMethod}`)}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="grid gap-2">
             {items.map((it, idx) => (
               <div key={idx} className="grid gap-2 rounded-lg border border-secondary-200 p-3 sm:grid-cols-[2fr_3fr_auto_auto_auto]">
