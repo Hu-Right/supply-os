@@ -10,7 +10,7 @@
 import { useRouter } from "next/navigation";
 import { api } from "@/core/http";
 import { validateWizardStep } from "./wizard-validation";
-import { createProject, submitProject } from "./api";
+import { createProject, submitProject, type ProjectDetail } from "./api";
 import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardSubmitParams {
@@ -20,6 +20,7 @@ export interface WizardSubmitParams {
   derivedUgt: string;
   files: File[];
   attachKind: string;
+  attachLotNo: string;
   projectId: number | null;
   loadFailed: string;
   t: (key: string) => string;
@@ -35,15 +36,16 @@ export interface WizardSubmitParams {
   setLastSavedAt: (ts: number) => void;
   setSaveState: (state: "idle" | "saving" | "saved" | "error") => void;
   setSaveError: (message: string) => void;
+  setAttachments: (updater: (prev: ProjectDetail["attachments"]) => ProjectDetail["attachments"]) => void;
   onSubmitted?: () => void;
 }
 
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, items, lotMeta, derivedUgt, files, attachKind, projectId, loadFailed, t,
+    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
-    setNotice, setLastSavedAt, setSaveState, setSaveError, onSubmitted,
+    setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
   } = p;
   const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt, lotMeta }, t);
 
@@ -60,7 +62,25 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       const fd = new FormData();
       fd.append("file", f);
       fd.append("kind", attachKind);
-      await api(`/api/procurement/projects/${pid}/attachments`, { method: "POST", body: fd });
+      if (attachLotNo.trim()) fd.append("lotNo", attachLotNo.trim());
+      const uploaded = await api<{ id: number; fileUrl: string }>(`/api/procurement/projects/${pid}/attachments`, {
+        method: "POST",
+        body: fd,
+      });
+      setAttachments((prev) => [
+        ...prev,
+        {
+          id: uploaded.id,
+          versionNo: 0,
+          kind: attachKind,
+          filename: f.name,
+          fileUrl: uploaded.fileUrl,
+          fileHash: "",
+          sizeBytes: f.size,
+          uploadedAt: Math.floor(Date.now() / 1000),
+          lotNo: attachLotNo.trim(),
+        },
+      ]);
     }
     return pid;
   };

@@ -243,6 +243,7 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
       fileHash: toStr(a.file_hash),
       sizeBytes: Number(a.size_bytes),
       uploadedAt: toNum(a.uploaded_at),
+      lotNo: a.lot_no == null ? "" : toStr(a.lot_no),
     })),
     reviews: bundle.reviews.map((r) => ({
       id: Number(r.id),

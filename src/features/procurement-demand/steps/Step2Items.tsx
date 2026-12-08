@@ -92,7 +92,7 @@ import {
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step2Items({ scope }: { scope: WizardScope }) {
-  const { step, setStep, form, setForm, items, setItems, lotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+  const { step, setStep, form, setForm, items, setItems, lotMeta, files, setFiles, attachKind, setAttachKind, attachLotNo, setAttachLotNo, attachments, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
 
   const importedLotNos = [...new Set(items.map((it) => it.lotNo.trim()).filter(Boolean))];
   const importedLots = importedLotNos.map((no) => ({
@@ -176,9 +176,15 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
               <FieldHintTooltip label={t("pc_attachments")} content={t("pc_attachments_hint")} />
             </span>
             <div className="mt-1">
-              <Select value={attachKind} onChange={(e) => setAttachKind(e.target.value)} className="mb-2 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64">
-                {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
-              </Select>
+              <div className="mb-2 flex flex-wrap gap-2">
+                <Select value={attachKind} onChange={(e) => setAttachKind(e.target.value)} className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64">
+                  {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
+                </Select>
+                <Select value={attachLotNo} onChange={(e) => setAttachLotNo(e.target.value)} className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64" aria-label={t("pc_attach_lot")}>
+                  <option value="">{t("pc_attach_lot_none")}</option>
+                  {importedLotNos.map((no) => <option key={no} value={no}>{no}</option>)}
+                </Select>
+              </div>
               <FileDropzone
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip"
                 maxSizeBytes={20 * 1024 * 1024}
@@ -187,6 +193,19 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
                 onFilesChange={setFiles}
                 onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
               />
+              {attachments.length > 0 && (
+                <div className="mt-2 max-h-36 space-y-1 overflow-y-auto rounded-lg border border-secondary-200 bg-white p-2">
+                  <p className="text-[11px] font-bold text-secondary-500">{t("pc_attach_existing")}</p>
+                  {attachments.map((a) => (
+                    <div key={a.id} className="flex flex-wrap items-center gap-2 text-xs text-secondary-600">
+                      <span className="truncate">{a.filename}</span>
+                      <span className="rounded bg-secondary-100 px-1.5 py-0.5 text-2xs font-semibold text-secondary-500">
+                        {a.lotNo || t("pc_attach_lot_none")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

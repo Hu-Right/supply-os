@@ -41,6 +41,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       fileHash: String(a.file_hash),
       sizeBytes: Number(a.size_bytes),
       uploadedAt: Number(a.uploaded_at),
+      lotNo: a.lot_no == null ? null : String(a.lot_no),
     })),
     total: list.length,
   });
@@ -62,6 +63,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const formData = await req.formData();
   const file = formData.get("file") as File | null;
   const kind = String(formData.get("kind") || "requirement");
+  const lotNo = String(formData.get("lotNo") || "").trim() || null;
   if (!file) routeError(400, EC_INVALID_PARAMS, "请选择要上传的文件");
 
   const pool = getPool();
@@ -77,6 +79,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       contentType: file.type,
       buffer: Buffer.from(await file.arrayBuffer()),
       kind,
+      lotNo,
     });
     if (!result.ok) {
       if (result.reason === "bad_type") routeError(400, EC_INVALID_PARAMS, "不支持的文件格式（pdf/图片/office/zip）");

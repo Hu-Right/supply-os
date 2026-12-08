@@ -132,6 +132,7 @@ export interface ProjectDetail extends ProjectSummary {
     fileHash: string;
     sizeBytes: number;
     uploadedAt: number | null;
+    lotNo: string;
   }>;
   reviews: Array<{
     id: number;

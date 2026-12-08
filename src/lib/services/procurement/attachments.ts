@@ -35,6 +35,7 @@ export interface AttachmentRow extends RowDataPacket {
   size_bytes: number;
   uploaded_by: number;
   uploaded_at: number;
+  lot_no: string | null;
 }
 
 export type AddAttachmentResult =
@@ -51,6 +52,8 @@ export async function addAttachment(
     contentType: string;
     buffer: Buffer;
     kind?: string;
+    /** 所属标包号；不传=项目级/未分包 */
+    lotNo?: string | null;
     at?: number;
   },
 ): Promise<AddAttachmentResult> {
@@ -71,9 +74,19 @@ export async function addAttachment(
 
   const [ins] = await db.query(
     `INSERT INTO procurement_attachments
-       (project_id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_by, uploaded_at)
-     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?)`,
-    [input.projectId, input.kind || "requirement", input.filename, fileKey, fileHash, input.buffer.length, input.uploadedBy, at],
+       (project_id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_by, uploaded_at, lot_no)
+     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.projectId,
+      input.kind || "requirement",
+      input.filename,
+      fileKey,
+      fileHash,
+      input.buffer.length,
+      input.uploadedBy,
+      at,
+      input.lotNo?.trim() || null,
+    ],
   );
   return { ok: true, id: Number((ins as { insertId?: number }).insertId ?? 0), fileUrl: url };
 }

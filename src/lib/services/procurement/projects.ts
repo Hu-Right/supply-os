@@ -204,7 +204,7 @@ export async function submitProject(
       return { ok: false, reason: "buyer_not_verified" };
     }
     const [atts] = await conn.query(
-      "SELECT filename, file_key, file_hash, kind FROM procurement_attachments WHERE project_id = ? AND version_no = 0",
+      "SELECT filename, file_key, file_hash, kind, lot_no FROM procurement_attachments WHERE project_id = ? AND version_no = 0",
       [input.projectId],
     );
     const [lots] = await conn.query(
@@ -389,7 +389,7 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
   const [lots] = await db.query("SELECT * FROM procurement_lots WHERE project_id = ? ORDER BY lot_no", [projectId]);
   const [items] = await db.query("SELECT * FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no", [projectId]);
   const [attachments] = await db.query(
-    "SELECT id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_at FROM procurement_attachments WHERE project_id = ? ORDER BY id",
+    "SELECT id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_at, lot_no FROM procurement_attachments WHERE project_id = ? ORDER BY id",
     [projectId],
   );
   const [reviews] = await db.query(

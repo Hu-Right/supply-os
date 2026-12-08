@@ -1681,6 +1681,7 @@ CREATE TABLE `procurement_attachments` (
   `size_bytes` int unsigned NOT NULL COMMENT '文件大小',
   `uploaded_by` int unsigned NOT NULL COMMENT '上传账号',
   `uploaded_at` int unsigned NOT NULL COMMENT '上传时间（秒）',
+  `lot_no` varchar(20) DEFAULT NULL COMMENT '所属标包号（NULL=项目级/未分包）；按业务编号而非 lot_id，避免标包重建后悬空',
   PRIMARY KEY (`id`),
   KEY `idx_patt_project` (`project_id`,`version_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='需求附件（图纸/技术需求书/BOM/样品照片）：字节入库+哈希，随版本冻结';
