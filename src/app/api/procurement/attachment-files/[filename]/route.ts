@@ -3,8 +3,8 @@
  *
  * @module app/api/procurement/attachment-files/[filename]/route
  * @description 文件名 attach_<projectId>_<uid>_<ts>.<ext>，按项目归属（buyers.user_id）
- *              鉴权。已发布需求的附件对公开面不开放（全案最小权限口径：附件仅
- *              采购方与获邀供应商可见，获邀分发 P3）。
+ *              鉴权。草稿附件仅采购方可见；已发布需求的需求附件对登录供应商开放，
+ *              以便供应商下载图纸/技术需求书/BOM/样品等报价必需文件。
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
@@ -30,12 +30,20 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   }
   const pool = getPool();
   const [rows] = await pool.query(
-    `SELECT p.id FROM procurement_projects p
-      JOIN procurement_buyers b ON b.id = p.buyer_id
-      WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
-    [projectId, auth.userId],
+    `SELECT p.status, b.user_id, a.id AS attachment_id
+       FROM procurement_projects p
+       JOIN procurement_buyers b ON b.id = p.buyer_id
+       LEFT JOIN procurement_attachments a ON a.project_id = p.id AND a.file_key = ?
+      WHERE p.id = ? LIMIT 1`,
+    [filename, projectId],
   );
-  if ((rows as RowDataPacket[]).length === 0) {
+  const row = (rows as RowDataPacket[])[0] as
+    | { status: string; user_id: number; attachment_id: number | null }
+    | undefined;
+  if (!row) routeError(404, EC_NOT_FOUND, "文件不存在");
+  const isOwner = Number(row.user_id) === auth.userId;
+  const isPublishedAttachment = row.status === "published" && row.attachment_id != null;
+  if (!isOwner && !isPublishedAttachment) {
     routeError(404, EC_NOT_FOUND, "文件不存在");
   }
   const file = await getProcurementFile(filename);

@@ -178,7 +178,8 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
 
   if (!isOwner) {
     // 公开详情：供应商/游客必须能看到"买什么、多少、什么规格"才可能响应（F17 前置）；
-    // 附件/核验记录/内部编号等非公开信息不外泄。
+    // 需求附件（图纸/技术需求书/BOM/样品）属于报价必需文件，登录供应商可下载；
+    // 核验记录、内部编号等非公开信息不外泄。
     return {
       ...base,
       lots: bundle.lots.map((l) => ({
@@ -208,6 +209,17 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
         qtyUnit: toStr(it.qty_unit),
             ugtCode: toStr(it.ugt_code),
         alternativesAllowed: Number(it.alternatives_allowed) === 1,
+      })),
+      attachments: bundle.attachments.map((a) => ({
+        id: Number(a.id),
+        versionNo: Number(a.version_no),
+        kind: toStr(a.kind),
+        filename: toStr(a.filename),
+        fileUrl: `/api/procurement/attachment-files/${toStr(a.file_key)}`,
+        fileHash: toStr(a.file_hash),
+        sizeBytes: Number(a.size_bytes),
+        uploadedAt: toNum(a.uploaded_at),
+        lotNo: a.lot_no == null ? "" : toStr(a.lot_no),
       })),
       itemCount: bundle.items.length,
     };

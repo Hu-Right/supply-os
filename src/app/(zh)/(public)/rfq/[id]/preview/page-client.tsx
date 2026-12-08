@@ -211,6 +211,41 @@ export default function RfqAnnouncementPreviewPage() {
       </section>
 
       <section className="border border-slate-200 bg-white">
+        <NoticeSectionHeader title={t2("附件", "Attachments")} />
+        <div className="px-4 py-3">
+          {(detail.attachments ?? []).length === 0 ? (
+            <p className="text-sm text-slate-400">{t2("暂无附件", "No attachments")}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {(detail.attachments ?? []).map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <a
+                    href={a.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-teal-700 hover:underline"
+                  >
+                    {a.filename}
+                  </a>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">
+                    {t(`pc_attach_${a.kind}`)}
+                  </span>
+                  {a.lotNo && (
+                    <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[11px] text-teal-700">
+                      {a.lotNo}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-slate-400">
+                    {(a.sizeBytes / 1024).toFixed(1)} KB
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="border border-slate-200 bg-white">
         <NoticeSectionHeader title={t2("资格与商务", "Qualification and commercial")} />
         <div className="grid gap-2 px-4 py-3 text-sm text-slate-700 sm:grid-cols-2">
           <p><span className="font-semibold">{t2("采购方式", "Method")}：</span>{t(`pc_method_${detail.method}`)}</p>

@@ -85,7 +85,7 @@ const REVIEW_STAGE_LABEL: Record<string, { zh: string; en: string }> = {
 
 export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
   const params = useParams<{ id: string }>();
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [error, setError] = useState("");
   const [previewVersion, setPreviewVersion] = useState<"current" | "submitted">("current");
@@ -232,6 +232,25 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {(detail.attachments ?? []).length > 0 && (
+          <div className="mt-6">
+            <h2 className="text-sm font-bold text-secondary-900">{t2("附件", "Attachments")}</h2>
+            <ul className="mt-2 divide-y divide-secondary-100 rounded-lg border border-secondary-200 px-3">
+              {(detail.attachments ?? []).map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <a href={a.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-700 hover:underline">
+                    {a.filename}
+                  </a>
+                  <span className="rounded bg-secondary-100 px-1.5 py-0.5 text-[11px] text-secondary-500">
+                    {t(`pc_attach_${a.kind}`)}
+                  </span>
+                  {a.lotNo && <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[11px] text-teal-700">{a.lotNo}</span>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
