@@ -85,7 +85,6 @@ const COMING_SOON_BENEFITS: ReadonlySet<string> = new Set([
   "joint_bid_match",
   "order_crm",
   "evidence_library",
-  "ai_bid_review",
 ]);
 
 /**
