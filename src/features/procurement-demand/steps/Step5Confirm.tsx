@@ -107,6 +107,9 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
       no,
       title: lotMeta[no]?.title?.trim() || "",
       scopeNote: lotMeta[no]?.scopeNote?.trim() || "",
+      qualificationRequirements: lotMeta[no]?.qualificationRequirements?.trim() || "",
+      deliveryDays: lotMeta[no]?.deliveryDays?.trim() || "",
+      awardMethod: lotMeta[no]?.awardMethod?.trim() || "",
       count: rows.length,
       qty,
     };
@@ -147,6 +150,21 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
                     </p>
                     {!lot.scopeNote && (
                       <p className="mt-1 text-2xs font-semibold text-amber-600">{t("pc_lot_preview_no_scope")}</p>
+                    )}
+                    {lot.qualificationRequirements && (
+                      <p className="mt-1 text-2xs text-secondary-500">
+                        {t("pc_lot_qualification")}: {lot.qualificationRequirements}
+                      </p>
+                    )}
+                    {lot.deliveryDays && (
+                      <p className="mt-1 text-2xs text-secondary-500">
+                        {t("pc_lot_delivery_days")}: {lot.deliveryDays}
+                      </p>
+                    )}
+                    {lot.awardMethod && (
+                      <p className="mt-1 text-2xs text-secondary-500">
+                        {t("pc_lot_award_method")}: {t(`pc_lot_award_${lot.awardMethod}`)}
+                      </p>
                     )}
                   </div>
                 ))}

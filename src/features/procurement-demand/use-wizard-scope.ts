@@ -90,6 +90,8 @@ import {
   PURPOSE_OPTIONS,
   type FormState,
   type ItemRow,
+  type LotMeta,
+  EMPTY_LOT_META,
 } from "./wizard-model";
 
 
@@ -99,8 +101,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [items, setItems] = useState<ItemRow[]>([{ ...EMPTY_ITEM }]);
-  /** 标包元信息：key = lotNo；向导只维护编号，名称/范围在这里补 */
-  const [lotMeta, setLotMeta] = useState<Record<string, { title: string; scopeNote: string }>>({});
+  /** 标包元信息：key = lotNo；向导只维护编号，名称/范围/资质/交付/评标在这里补 */
+  const [lotMeta, setLotMeta] = useState<Record<string, LotMeta>>({});
   const [files, setFiles] = useState<File[]>([]);
   const [attachKind, setAttachKind] = useState("requirement");
   const [l1Options, setL1Options] = useState<CommodityTreeOption[]>([]);
@@ -228,11 +230,19 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
         // 旧实现写死 lotNo:""，把"编辑一次"变成"把整张标包表删空"（persist 以 lotNo 反推 lots）。
         const lotNoById = new Map<number, string>(
           d.lots
-            .filter((l): l is { id: number; lotNo: string; title: string; scopeNote: string } => l.id != null)
-            .map((l) => [l.id, l.lotNo]),
+            .filter((l) => l.id != null)
+            .map((l) => [l.id as number, l.lotNo]),
         );
         setLotMeta(Object.fromEntries(
-          d.lots.map((l) => [l.lotNo, { title: l.title || l.lotNo, scopeNote: l.scopeNote || "" }]),
+          d.lots.map((l) => [l.lotNo, {
+            title: l.title || l.lotNo,
+            scopeNote: l.scopeNote || "",
+            qualificationRequirements: l.qualificationRequirements || "",
+            deliveryDays: l.deliveryDays == null ? "" : String(l.deliveryDays),
+            deliveryNote: l.deliveryNote || "",
+            awardMethod: l.awardMethod || "",
+            awardNote: l.awardNote || "",
+          } satisfies LotMeta]),
         ));
         setItems(
           d.items.length
@@ -335,6 +345,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
           const title = it.lotTitle.trim();
           const scopeNote = it.lotScopeNote.trim();
           next[it.lotNo] = {
+            ...EMPTY_LOT_META,
+            ...next[it.lotNo],
             title: title || next[it.lotNo]?.title || "",
             scopeNote: scopeNote || next[it.lotNo]?.scopeNote || "",
           };

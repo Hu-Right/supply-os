@@ -208,7 +208,9 @@ export async function submitProject(
       [input.projectId],
     );
     const [lots] = await conn.query(
-      "SELECT lot_no, title, scope_note FROM procurement_lots WHERE project_id = ? ORDER BY lot_no",
+      `SELECT lot_no, title, scope_note, qualification_requirements,
+              delivery_days, delivery_note, award_method, award_note
+         FROM procurement_lots WHERE project_id = ? ORDER BY lot_no`,
       [input.projectId],
     );
 
@@ -331,7 +333,12 @@ export async function copyProjectAsDraft(
     );
 
     await conn.query(
-      "INSERT INTO procurement_lots (project_id, lot_no, title, scope_note, created_at) SELECT ?, lot_no, title, scope_note, ? FROM procurement_lots WHERE project_id = ?",
+      `INSERT INTO procurement_lots
+         (project_id, lot_no, title, scope_note, qualification_requirements,
+          delivery_days, delivery_note, award_method, award_note, created_at)
+       SELECT ?, lot_no, title, scope_note, qualification_requirements,
+              delivery_days, delivery_note, award_method, award_note, ?
+         FROM procurement_lots WHERE project_id = ?`,
       [projectId, at, input.sourceProjectId],
     );
     await conn.query(

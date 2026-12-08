@@ -185,6 +185,11 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
         lotNo: toStr(l.lot_no),
         title: toStr(l.title),
         scopeNote: toStr(l.scope_note),
+        qualificationRequirements: toStr(l.qualification_requirements),
+        deliveryDays: toNum(l.delivery_days),
+        deliveryNote: toStr(l.delivery_note),
+        awardMethod: toStr(l.award_method),
+        awardNote: toStr(l.award_note),
       })),
       items: bundle.items.map((it) => ({
         id: Number(it.id),
@@ -210,6 +215,11 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
       lotNo: toStr(l.lot_no),
       title: toStr(l.title),
       scopeNote: toStr(l.scope_note),
+      qualificationRequirements: toStr(l.qualification_requirements),
+      deliveryDays: toNum(l.delivery_days),
+      deliveryNote: toStr(l.delivery_note),
+      awardMethod: toStr(l.award_method),
+      awardNote: toStr(l.award_note),
     })),
     items: bundle.items.map((it) => ({
       id: Number(it.id),

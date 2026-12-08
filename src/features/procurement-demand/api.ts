@@ -99,7 +99,17 @@ export interface ProjectDetail extends ProjectSummary {
   /** 仅 owner 返回：预算是否可公开（编辑回填用，避免用"有金额"反推） */
   budgetPublic?: boolean;
   itemCount?: number;
-  lots: Array<{ id: number | null; lotNo: string; title: string; scopeNote: string }>;
+  lots: Array<{
+    id: number | null;
+    lotNo: string;
+    title: string;
+    scopeNote: string;
+    qualificationRequirements: string;
+    deliveryDays: number | null;
+    deliveryNote: string;
+    awardMethod: string;
+    awardNote: string;
+  }>;
   items: Array<{
     id: number;
     lotId: number | null;
@@ -239,7 +249,16 @@ export async function patchProject(id: number, fields: Record<string, unknown>):
 
 export async function replaceItems(
   id: number,
-  lots: Array<{ lotNo: string; title: string; scopeNote?: string }>,
+  lots: Array<{
+    lotNo: string;
+    title: string;
+    scopeNote?: string;
+    qualificationRequirements?: string;
+    deliveryDays?: number;
+    deliveryNote?: string;
+    awardMethod?: string;
+    awardNote?: string;
+  }>,
   items: ItemDraft[],
 ): Promise<{ itemCount: number }> {
   return api(`/api/procurement/projects/${id}/items`, {

@@ -13,13 +13,13 @@ import { api } from "@/core/http";
 import { EVAL_TEMPLATE_PRESET_70_30 } from "@/shared/constants/procurement";
 import { buildProjectPatch } from "./wizard-patch";
 import { createProject, patchProject, replaceItems, type ItemDraft } from "./api";
-import type { FormState, ItemRow } from "./wizard-model";
+import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardAutosaveParams {
   form: FormState;
   items: ItemRow[];
   /** 标包元信息：key = lotNo；没有则回退 title=lotNo */
-  lotMeta: Record<string, { title: string; scopeNote: string }>;
+  lotMeta: Record<string, LotMeta>;
   locale: string;
   derivedUgt: string;
   recommendedMethod: string;
@@ -77,6 +77,11 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
         lotNo: no,
         title: lotMeta[no]?.title?.trim() || no,
         scopeNote: lotMeta[no]?.scopeNote?.trim() || undefined,
+        qualificationRequirements: lotMeta[no]?.qualificationRequirements?.trim() || undefined,
+        deliveryDays: lotMeta[no]?.deliveryDays?.trim() ? Number(lotMeta[no].deliveryDays) : undefined,
+        deliveryNote: lotMeta[no]?.deliveryNote?.trim() || undefined,
+        awardMethod: lotMeta[no]?.awardMethod?.trim() || undefined,
+        awardNote: lotMeta[no]?.awardNote?.trim() || undefined,
       })),
       filled.map<ItemDraft>((it) => ({
         lotNo: it.lotNo.trim() || undefined,

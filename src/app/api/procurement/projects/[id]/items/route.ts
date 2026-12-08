@@ -11,6 +11,7 @@ import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND, EC_RFQ_STATE_INVALID } from "@/shared/constants/api";
 import { isProjectOwnedBy, replaceDraftItems } from "@/lib/services/procurement/projects";
+import { AWARD_METHOD } from "@/shared/constants/procurement";
 
 interface Ctx {
   params: Promise<{ id: string }>;
@@ -50,6 +51,11 @@ export const PUT = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     lotNo: String(l.lotNo ?? "").trim(),
     title: String(l.title ?? "").trim(),
     scopeNote: l.scopeNote == null ? null : String(l.scopeNote),
+    qualificationRequirements: l.qualificationRequirements == null ? null : String(l.qualificationRequirements),
+    deliveryDays: l.deliveryDays == null || l.deliveryDays === "" ? null : Number(l.deliveryDays),
+    deliveryNote: l.deliveryNote == null ? null : String(l.deliveryNote),
+    awardMethod: l.awardMethod == null || l.awardMethod === "" ? null : String(l.awardMethod),
+    awardNote: l.awardNote == null ? null : String(l.awardNote),
   }));
   const items = (body.items ?? []).map((it) => ({
     lotNo: it.lotNo == null ? null : String(it.lotNo),
@@ -64,6 +70,13 @@ export const PUT = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   }));
   if (items.some((it) => !it.nameZh)) routeError(400, EC_INVALID_PARAMS, "明细产品名称必填");
   if (lots.some((l) => !l.lotNo || !l.title)) routeError(400, EC_INVALID_PARAMS, "标包号与名称必填");
+  if (lots.some((l) => l.deliveryDays != null && (!Number.isFinite(l.deliveryDays) || l.deliveryDays < 0))) {
+    routeError(400, EC_INVALID_PARAMS, "标包交付天数必须是非负数字");
+  }
+  const awardMethods = new Set<string>(Object.values(AWARD_METHOD));
+  if (lots.some((l) => l.awardMethod != null && !awardMethods.has(l.awardMethod))) {
+    routeError(400, EC_INVALID_PARAMS, "标包评标方式不合法");
+  }
 
   try {
     const result = await replaceDraftItems(pool, { projectId, lots, items });

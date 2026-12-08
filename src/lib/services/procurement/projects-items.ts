@@ -23,6 +23,11 @@ export interface LotInput {
   lotNo: string;
   title: string;
   scopeNote?: string | null;
+  qualificationRequirements?: string | null;
+  deliveryDays?: number | null;
+  deliveryNote?: string | null;
+  awardMethod?: string | null;
+  awardNote?: string | null;
 }
 
 /**
@@ -53,8 +58,22 @@ export async function replaceDraftItems(
     const lotIds = new Map<string, number>();
     for (const lot of input.lots) {
       const [ins] = await conn.query(
-        "INSERT INTO procurement_lots (project_id, lot_no, title, scope_note, created_at) VALUES (?, ?, ?, ?, ?)",
-        [input.projectId, lot.lotNo, lot.title, lot.scopeNote ?? null, at],
+        `INSERT INTO procurement_lots
+           (project_id, lot_no, title, scope_note, qualification_requirements,
+            delivery_days, delivery_note, award_method, award_note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          input.projectId,
+          lot.lotNo,
+          lot.title,
+          lot.scopeNote ?? null,
+          lot.qualificationRequirements ?? null,
+          lot.deliveryDays ?? null,
+          lot.deliveryNote ?? null,
+          lot.awardMethod ?? null,
+          lot.awardNote ?? null,
+          at,
+        ],
       );
       lotIds.set(lot.lotNo, Number((ins as { insertId?: number }).insertId ?? 0));
     }

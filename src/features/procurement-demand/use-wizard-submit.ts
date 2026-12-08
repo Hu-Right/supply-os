@@ -11,12 +11,12 @@ import { useRouter } from "next/navigation";
 import { api } from "@/core/http";
 import { validateWizardStep } from "./wizard-validation";
 import { createProject, submitProject } from "./api";
-import type { FormState, ItemRow } from "./wizard-model";
+import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardSubmitParams {
   form: FormState;
   items: ItemRow[];
-  lotMeta: Record<string, { title: string; scopeNote: string }>;
+  lotMeta: Record<string, LotMeta>;
   derivedUgt: string;
   files: File[];
   attachKind: string;

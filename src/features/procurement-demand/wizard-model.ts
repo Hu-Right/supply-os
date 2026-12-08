@@ -124,4 +124,25 @@ export interface ItemRow {
   alternativesAllowed: boolean;
 }
 
+/** 标包级扩展信息：名称/范围 + 资质/交付/评标（项目级字段作为缺省） */
+export interface LotMeta {
+  title: string;
+  scopeNote: string;
+  qualificationRequirements: string;
+  deliveryDays: string;
+  deliveryNote: string;
+  awardMethod: string;
+  awardNote: string;
+}
+
+export const EMPTY_LOT_META: LotMeta = {
+  title: "",
+  scopeNote: "",
+  qualificationRequirements: "",
+  deliveryDays: "",
+  deliveryNote: "",
+  awardMethod: "",
+  awardNote: "",
+};
+
 export const EMPTY_ITEM: ItemRow = { lotNo: "", nameZh: "", spec: "", quantity: "", qtyUnit: "件", alternativesAllowed: true };

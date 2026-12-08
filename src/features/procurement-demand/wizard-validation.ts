@@ -6,7 +6,7 @@
  *              返回错误文案 key（调用方翻译），空串表示通过。
  */
 import { parseBudgetAmount } from "@/shared/constants/procurement-currencies";
-import type { FormState, ItemRow } from "./wizard-model";
+import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardValidationState {
   form: FormState;
@@ -14,7 +14,7 @@ export interface WizardValidationState {
   /** 品目三级节点的推导码；空表示未选类目 */
   derivedUgt: string;
   /** 标包元信息：key = lotNo；用于提交前标包完整性校验 */
-  lotMeta?: Record<string, { title: string; scopeNote: string }>;
+  lotMeta?: Record<string, LotMeta>;
 }
 
 /** 步骤索引的语义：0 基本信息 / 1 类目 / 2 品目与资质 / 3 预算 / 4 交付 / 5 确认 */

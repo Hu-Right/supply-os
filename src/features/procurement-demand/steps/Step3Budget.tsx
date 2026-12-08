@@ -57,6 +57,7 @@ import {
   migrateIncoterm,
 } from "@/shared/constants/incoterms";
 import {
+  AWARD_METHOD,
   AWARD_METHOD_BY_METHOD,
   PROCUREMENT_METHOD_AVAILABLE,
   SEALED_BY_METHOD,
@@ -86,6 +87,8 @@ import {
   PURPOSE_OPTIONS,
   type FormState,
   type ItemRow,
+  type LotMeta,
+  EMPTY_LOT_META,
 } from "../wizard-model";
 
 
@@ -95,11 +98,18 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
   const { step, setStep, form, setForm, items, setItems, lotMeta, setLotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
 
   const lotNos = [...new Set(items.map((it) => it.lotNo.trim()).filter(Boolean))];
-  const updateLot = (no: string, patch: Partial<{ title: string; scopeNote: string }>) =>
+  const updateLot = (no: string, patch: Partial<LotMeta>) =>
     setLotMeta((prev) => ({
       ...prev,
-      [no]: { title: prev[no]?.title ?? "", scopeNote: prev[no]?.scopeNote ?? "", ...patch },
+      [no]: { ...EMPTY_LOT_META, ...prev[no], ...patch },
     }));
+  const awardOptions = [
+    { value: "", key: "pc_lot_award_follow" },
+    { value: AWARD_METHOD.LOWEST_PRICE, key: "pc_lot_award_lowest_price" },
+    { value: AWARD_METHOD.LOWEST_EVALUATED, key: "pc_lot_award_lowest_evaluated" },
+    { value: AWARD_METHOD.COMPREHENSIVE, key: "pc_lot_award_comprehensive" },
+    { value: AWARD_METHOD.ELIGIBILITY_FILTER, key: "pc_lot_award_eligibility_filter" },
+  ];
 
   return (
         <div className="grid gap-4">
@@ -108,23 +118,91 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
               <div className="text-sm font-semibold text-secondary-700">{t("pc_lot_settings")}</div>
               <p className="mt-1 text-[11px] leading-relaxed text-secondary-500">{t("pc_lot_settings_hint")}</p>
               <div className="mt-2 grid gap-2">
-                {lotNos.map((no) => (
-                  <div key={no} className="grid gap-2 sm:grid-cols-[96px_1fr_1.5fr]">
-                    <div className="flex items-center rounded-lg bg-white px-3 py-2 text-xs font-bold text-secondary-700">{no}</div>
-                    <input
-                      value={lotMeta[no]?.title ?? ""}
-                      onChange={(e) => updateLot(no, { title: e.target.value })}
-                      placeholder={t("pc_lot_title_ph")}
-                      className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
-                    />
-                    <input
-                      value={lotMeta[no]?.scopeNote ?? ""}
-                      onChange={(e) => updateLot(no, { scopeNote: e.target.value })}
-                      placeholder={t("pc_lot_scope_ph")}
-                      className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                ))}
+                {lotNos.map((no) => {
+                  const meta = lotMeta[no] ?? EMPTY_LOT_META;
+                  return (
+                    <details key={no} className="rounded-lg border border-secondary-200 bg-white">
+                      <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm font-semibold text-secondary-700">
+                        <span className="rounded bg-teal-600 px-1.5 py-0.5 text-2xs font-black text-white">{no}</span>
+                        <span className={meta.title ? "" : "text-rose-600"}>
+                          {meta.title || t("pc_lot_preview_unnamed")}
+                        </span>
+                        <span className="text-[11px] font-normal text-secondary-400">
+                          {t("pc_lot_settings_summary")}
+                        </span>
+                      </summary>
+                      <div className="grid gap-3 border-t border-secondary-100 p-3">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <input
+                            value={meta.title}
+                            onChange={(e) => updateLot(no, { title: e.target.value })}
+                            placeholder={t("pc_lot_title_ph")}
+                            className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
+                          />
+                          <input
+                            value={meta.scopeNote}
+                            onChange={(e) => updateLot(no, { scopeNote: e.target.value })}
+                            placeholder={t("pc_lot_scope_ph")}
+                            className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <label className="text-xs font-semibold text-secondary-600">
+                          {t("pc_lot_qualification")}
+                          <textarea
+                            value={meta.qualificationRequirements}
+                            onChange={(e) => updateLot(no, { qualificationRequirements: e.target.value })}
+                            rows={2}
+                            placeholder={t("pc_lot_qualification_ph")}
+                            className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                          />
+                        </label>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_delivery_days")}
+                            <input
+                              type="number"
+                              min={0}
+                              value={meta.deliveryDays}
+                              onChange={(e) => updateLot(no, { deliveryDays: e.target.value })}
+                              placeholder={t("pc_lot_delivery_days_ph")}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            />
+                          </label>
+                          <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_delivery_note")}
+                            <input
+                              value={meta.deliveryNote}
+                              onChange={(e) => updateLot(no, { deliveryNote: e.target.value })}
+                              placeholder={t("pc_lot_delivery_note_ph")}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            />
+                          </label>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_award_method")}
+                            <select
+                              value={meta.awardMethod}
+                              onChange={(e) => updateLot(no, { awardMethod: e.target.value })}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            >
+                              {awardOptions.map((o) => <option key={o.value} value={o.value}>{t(o.key)}</option>)}
+                            </select>
+                          </label>
+                          <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_award_note")}
+                            <input
+                              value={meta.awardNote}
+                              onChange={(e) => updateLot(no, { awardNote: e.target.value })}
+                              placeholder={t("pc_lot_award_note_ph")}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </details>
+                  );
+                })}
               </div>
             </div>
           )}
