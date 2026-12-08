@@ -19,7 +19,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
   const {
     step, setStep, t, error, setError, submitting, loadFailed, setReloadKey,
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
-    validateStep, STEPS, form, items, lotMeta,
+    validateStep, STEPS, form, items, lotMeta, projectId,
   } = scope;
 
   if (loading) {
@@ -127,14 +127,26 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
           </div>
 
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-secondary-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={onSaveDraft}
-              className="rounded-lg border border-secondary-300 px-3 py-2 text-xs font-semibold text-secondary-600 hover:bg-secondary-50 disabled:opacity-50"
-            >
-              {t("pc_save_draft")}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onSaveDraft}
+                className="rounded-lg border border-secondary-300 px-3 py-2 text-xs font-semibold text-secondary-600 hover:bg-secondary-50 disabled:opacity-50"
+              >
+                {t("pc_save_draft")}
+              </button>
+              {projectId && (
+                <a
+                  href={`/rfq/${projectId}/preview`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                >
+                  {t("pc_preview_supplier")}
+                </a>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               {step > 0 && (
                 <button

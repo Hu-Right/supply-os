@@ -258,6 +258,11 @@ export async function fetchProject(id: number): Promise<ProjectDetail> {
   return api(`/api/procurement/projects/${id}`);
 }
 
+/** 发布前供应商视角预览（owner-only，草稿也可预览） */
+export async function fetchProjectPreview(id: number): Promise<ProjectDetail> {
+  return api(`/api/procurement/projects/${id}/preview`);
+}
+
 export async function patchProject(id: number, fields: Record<string, unknown>): Promise<{ changed: number }> {
   return api(`/api/procurement/projects/${id}`, { method: "PATCH", body: fields });
 }
