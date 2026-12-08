@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useLocale } from "@/core/i18n";
-import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
+import { fetchProject, fetchProjectPreview, type ProjectDetail } from "@/features/procurement-demand/api";
 
 const VERIFY_BADGE: Record<string, string> = {
   pass: "bg-teal-100 text-teal-800",
@@ -83,20 +83,29 @@ const REVIEW_STAGE_LABEL: Record<string, { zh: string; en: string }> = {
   fund: { zh: "资金核验", en: "Funding verification" },
 };
 
-function RfqDetailContent() {
+export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
   const params = useParams<{ id: string }>();
   const { locale } = useLocale();
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [error, setError] = useState("");
+  const [previewVersion, setPreviewVersion] = useState<"current" | "submitted">("current");
+
+  useEffect(() => {
+    if (!preview || typeof window === "undefined") return;
+    setPreviewVersion(new URLSearchParams(window.location.search).get("version") === "submitted" ? "submitted" : "current");
+  }, [preview]);
 
   useEffect(() => {
     if (!params?.id) return;
     let cancelled = false;
-    fetchProject(Number(params.id))
+    const request = preview
+      ? fetchProjectPreview(Number(params.id), previewVersion === "submitted" ? "submitted" : undefined)
+      : fetchProject(Number(params.id));
+    request
       .then((d) => { if (!cancelled) setDetail(d); })
       .catch((err) => { if (!cancelled) setError((err as Error).message); });
     return () => { cancelled = true; };
-  }, [params?.id]);
+  }, [params?.id, preview, previewVersion]);
 
   if (error) return <div className="py-16 text-center text-sm text-secondary-500">{error}</div>;
   if (!detail) return <div className="py-16 text-center text-sm text-secondary-400">…</div>;
@@ -108,6 +117,31 @@ function RfqDetailContent() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
+      {preview && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="text-sm font-bold text-amber-800">{t2("供应商视角预览", "Supplier preview")}</div>
+          <p className="mt-0.5 text-xs text-amber-700">
+            {t2("这是供应商将看到的公告页；发布前请确认内容、标包和截止时间。", "This is the notice suppliers will see; check content, lots and deadline before publishing.")}
+          </p>
+          <div className="mt-2 flex gap-2 text-[11px]">
+            <a
+              href={`/rfq/${params?.id ?? ""}/preview`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${previewVersion === "current" ? "bg-amber-700 text-white" : "bg-white text-amber-700"}`}
+            >
+              {t2("当前版本", "Current")}
+            </a>
+            <a
+              href={`/rfq/${params?.id ?? ""}/preview?version=submitted`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${previewVersion === "submitted" ? "bg-amber-700 text-white" : "bg-white text-amber-700"}`}
+            >
+              {t2("已提交版本", "Submitted")}
+            </a>
+            <a href={`/rfq/${params?.id ?? ""}/publish`} className="ml-auto font-semibold text-amber-800 underline">
+              {t2("返回编辑", "Back to edit")}
+            </a>
+          </div>
+        </div>
+      )}
       <div className="rounded-2xl border border-secondary-200 bg-white p-8 shadow-xs">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-extrabold text-secondary-900">{zh ? detail.titleZh : detail.titleEn || detail.titleZh}</h1>
