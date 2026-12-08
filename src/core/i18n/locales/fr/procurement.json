@@ -912,6 +912,7 @@
   "pc_import_excel": "Importer une liste Excel",
   "pc_import_template_xlsx": "Télécharger le modèle Excel",
   "pc_import_done": "Importé",
+  "pc_import_done_replace": "La liste importée a remplacé les lignes actuelles :",
   "pc_import_skipped": "ignoré(s)",
   "pc_import_failed": "Échec de l'import de la liste",
   "pc_err_delivery": "Veuillez indiquer le pays et la ville de livraison",

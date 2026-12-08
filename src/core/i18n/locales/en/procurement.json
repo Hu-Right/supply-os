@@ -912,6 +912,7 @@
   "pc_import_excel": "Import Excel list",
   "pc_import_template_xlsx": "Download Excel template",
   "pc_import_done": "Imported",
+  "pc_import_done_replace": "Imported list replaced current items:",
   "pc_import_skipped": "skipped",
   "pc_import_failed": "Failed to import the list",
   "pc_err_delivery": "Please fill in delivery country and city",

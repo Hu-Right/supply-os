@@ -1001,6 +1001,7 @@
   "pc_import_excel": "导入 Excel 清单",
   "pc_import_template_xlsx": "下载 Excel 模板",
   "pc_import_done": "已导入",
+  "pc_import_done_replace": "已用导入清单替换当前明细，共",
   "pc_import_skipped": "跳过",
   "pc_import_failed": "清单导入失败",
   "pc_err_delivery": "请填写交付国家与城市",

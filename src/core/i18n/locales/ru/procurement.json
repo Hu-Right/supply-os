@@ -912,6 +912,7 @@
   "pc_import_excel": "Импорт списка Excel",
   "pc_import_template_xlsx": "Скачать шаблон Excel",
   "pc_import_done": "Импортировано",
+  "pc_import_done_replace": "Импортированный список заменил текущие позиции:",
   "pc_import_skipped": "пропущено",
   "pc_import_failed": "Не удалось импортировать список",
   "pc_err_delivery": "Укажите страну и город поставки",

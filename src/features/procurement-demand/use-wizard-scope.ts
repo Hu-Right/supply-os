@@ -337,33 +337,31 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
         qtyUnit: it.qtyUnit || "件",
         alternativesAllowed: true,
       }));
-      setItems((prev) => [...prev.filter((it) => it.nameZh.trim()), ...rows]);
-      // Excel 里的标包名称/范围优先回填；同一包多行只取第一个非空值，空值不覆盖已有编辑
-      setLotMeta((prev) => {
-        const next = { ...prev };
-        for (const it of r.items) {
-          if (!it.lotNo) continue;
-          const title = it.lotTitle.trim();
-          const scopeNote = it.lotScopeNote.trim();
-          next[it.lotNo] = {
-            ...EMPTY_LOT_META,
-            ...next[it.lotNo],
-            title: title || next[it.lotNo]?.title || "",
-            scopeNote: scopeNote || next[it.lotNo]?.scopeNote || "",
-            qualificationRequirements:
-              it.lotQualification.trim() || next[it.lotNo]?.qualificationRequirements || "",
-            deliveryDays:
-              it.lotDeliveryDays != null
-                ? String(it.lotDeliveryDays)
-                : next[it.lotNo]?.deliveryDays || "",
-            deliveryNote: it.lotDeliveryNote.trim() || next[it.lotNo]?.deliveryNote || "",
-            awardMethod: it.lotAwardMethod.trim() || next[it.lotNo]?.awardMethod || "",
-            awardNote: it.lotAwardNote.trim() || next[it.lotNo]?.awardNote || "",
-          };
-        }
-        return next;
-      });
-      setImportMsg(`${t("pc_import_done")} ${rows.length}${r.skipped ? ` · ${t("pc_import_skipped")} ${r.skipped}` : ""}`);
+      // 导入视为「整张清单替换」，与导出当前清单再导入的回流语义一致；
+      // 追加式导入会把导出的 132 行再追加一遍，造成整单重复。
+      setItems(rows);
+      // Excel 里的标包信息随整张清单一起替换；同一包多行只取第一个非空值
+      const importedMeta: Record<string, LotMeta> = {};
+      for (const it of r.items) {
+        if (!it.lotNo) continue;
+        const current = importedMeta[it.lotNo];
+        importedMeta[it.lotNo] = {
+          ...EMPTY_LOT_META,
+          ...current,
+          title: current?.title || it.lotTitle.trim(),
+          scopeNote: current?.scopeNote || it.lotScopeNote.trim(),
+          qualificationRequirements:
+            current?.qualificationRequirements || it.lotQualification.trim(),
+          deliveryDays:
+            current?.deliveryDays ||
+            (it.lotDeliveryDays != null ? String(it.lotDeliveryDays) : ""),
+          deliveryNote: current?.deliveryNote || it.lotDeliveryNote.trim(),
+          awardMethod: current?.awardMethod || it.lotAwardMethod.trim(),
+          awardNote: current?.awardNote || it.lotAwardNote.trim(),
+        };
+      }
+      setLotMeta(importedMeta);
+      setImportMsg(`${t("pc_import_done_replace")} ${rows.length}${r.skipped ? ` · ${t("pc_import_skipped")} ${r.skipped}` : ""}`);
     } catch (err) {
       setError((err as Error).message || t("pc_import_failed"));
     } finally {

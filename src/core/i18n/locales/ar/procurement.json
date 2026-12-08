@@ -912,6 +912,7 @@
   "pc_import_excel": "استيراد قائمة Excel",
   "pc_import_template_xlsx": "تنزيل قالب Excel",
   "pc_import_done": "تم الاستيراد",
+  "pc_import_done_replace": "تم استبدال البنود الحالية بالقائمة المستوردة:",
   "pc_import_skipped": "تم التخطي",
   "pc_import_failed": "فشل استيراد القائمة",
   "pc_err_delivery": "يرجى إدخال بلد ومدينة التسليم",
