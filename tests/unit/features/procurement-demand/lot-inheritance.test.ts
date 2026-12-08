@@ -24,6 +24,7 @@ describe("lot inheritance", () => {
     expect(r.source).toBe("project+lot");
     expect(r.text).toContain("ISO 9001（强制）");
     expect(r.text).toContain("本包追加：CE");
+    expect(r.text).not.toContain("近三年同类业绩");
   });
 
   it("资质：只有项目基线时来源为 project", () => {

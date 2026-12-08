@@ -132,6 +132,7 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-teal-700">{t("pc_lot_preview_hint")}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-teal-600">{t("pc_lot_effective_hint")}</p>
               {unassignedCount > 0 && (
                 <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
                   {t("pc_lot_preview_unassigned", { count: unassignedCount })}
@@ -228,13 +229,17 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
               ))}
             </Select>
           </label>
-          <label className={labelCls}>
-            <span className="flex items-center gap-1.5">
-              {t("pc_supplierQuals")}
-              <FieldHintTooltip label={t("pc_supplierQuals")} content={t("pc_supplierQuals_hint")} />
-            </span>
-            <textarea value={form.supplierQuals} onChange={(e) => field("supplierQuals", e.target.value)} rows={2} className={inputCls} />
-          </label>
+          <div className="rounded-lg border border-teal-100 bg-teal-50/40 p-3">
+            <div className="text-sm font-bold text-teal-800">{t("pc_cert_baseline_title")}</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-teal-700">{t("pc_cert_baseline_hint")}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {form.certRequirements.length > 0 ? form.certRequirements.map((r) => (
+                <span key={`${r.code}-${r.name}`} className="rounded-full bg-white px-2 py-1 text-2xs font-semibold text-teal-700">
+                  {r.name}{r.mandatory ? ` · ${t("pc_cert_mandatory")}` : ""}
+                </span>
+              )) : <span className="text-xs text-teal-700">{t("pc_cert_empty")}</span>}
+            </div>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={labelCls}>
               {t("pc_supplierConfirmDate")}

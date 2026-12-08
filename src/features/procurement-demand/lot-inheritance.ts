@@ -33,11 +33,10 @@ export interface EffectiveText {
 }
 
 function projectQualificationText(form: FormState): string {
-  const certs = form.certRequirements
+  return form.certRequirements
     .map((r) => `${r.name}${r.mandatory ? "（强制）" : "（加分）"}`)
-    .filter(Boolean);
-  const note = form.supplierQuals.trim();
-  return [...certs, note].filter(Boolean).join("；");
+    .filter(Boolean)
+    .join("；");
 }
 
 /** 资质：项目基线 + 本包追加 */
