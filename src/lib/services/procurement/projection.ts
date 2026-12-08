@@ -30,6 +30,13 @@ export interface ProjectionSource {
   buyerUserId: number | null;
   row: ProjectRow;
   description: string;
+  /** 需求附件：投影到 notice_doc，公告详情/文件页可见 */
+  attachments?: Array<{
+    filename: string;
+    file_key: string;
+    file_hash: string;
+    size_bytes: number;
+  }>;
 }
 
 /** 采购方式 → 公告类型码（与 notice-type 的归一码一致；LTA 不投影为标讯） */
@@ -148,16 +155,38 @@ export async function upsertProjection(
     const params = NOTICE_UPDATE_COLS.map((c) => values[c] ?? null);
     params.push(noticeId);
     await db.query(`UPDATE notice SET ${sets.join(", ")} WHERE id = ?`, params);
-    return noticeId;
+  } else {
+    const cols = [...NOTICE_COLS];
+    const [result] = await db.query(
+      `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
+       VALUES (${cols.map(() => "?").join(", ")})`,
+      cols.map((c) => values[c] ?? null),
+    );
+    noticeId = Number((result as { insertId?: number }).insertId ?? 0);
   }
 
-  const cols = [...NOTICE_COLS];
-  const [result] = await db.query(
-    `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
-     VALUES (${cols.map(() => "?").join(", ")})`,
-    cols.map((c) => values[c] ?? null),
-  );
-  noticeId = Number((result as { insertId?: number }).insertId ?? 0);
+  // 需求附件投影为 notice_doc：公告详情/文件页直接可下载
+  await db.query("DELETE FROM notice_doc WHERE notice_id = ? AND kind = 1", [noticeId]);
+  const attachments = src.attachments ?? [];
+  if (attachments.length > 0) {
+    await db.query(
+      `INSERT INTO notice_doc
+         (notice_id, seq, kind, name, source_url, mime, size_bytes, content_hash, text_status, fetched_at)
+       VALUES ?`,
+      [attachments.slice(0, 100).map((a, i) => [
+        noticeId,
+        i,
+        1,
+        a.filename.slice(0, 500),
+        `/api/procurement/attachment-files/${a.file_key}`,
+        null,
+        a.size_bytes,
+        a.file_hash,
+        1,
+        publishedAtSec,
+      ])],
+    );
+  }
   return noticeId;
 }
 

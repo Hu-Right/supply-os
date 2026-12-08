@@ -198,16 +198,21 @@ describe("projectDetailViewOf — 公开详情给供应商脱敏明细", () => {
     authorization: { status: "verified" as const, signerName: "张三", signedAt: 2 },
   } as unknown as ProjectDetailBundle;
 
-  it("非 owner：能看明细与标包，但看不到附件/核验记录/内部编号/准确地址", () => {
+  it("非 owner：能看明细、标包和需求附件，但看不到核验记录/内部编号", () => {
     const view = projectDetailViewOf(bundle, { isOwner: false }) as Record<string, unknown>;
     expect(view.items).toHaveLength(1);
     expect((view.items as Array<Record<string, unknown>>)[0]).toMatchObject({ nameZh: "学生课桌", quantity: 2000 });
     expect(view.itemCount).toBe(1);
     expect(view.lots).toHaveLength(1);
-    expect(view).not.toHaveProperty("attachments");
+    expect(view.attachments).toHaveLength(1);
+    expect((view.attachments as Array<Record<string, unknown>>)[0]).toMatchObject({
+      filename: "a.pdf",
+      kind: "requirement",
+      fileUrl: "/api/procurement/attachment-files/attach_1",
+    });
     expect(view).not.toHaveProperty("reviews");
     expect(view.internalProjectNo).toBe("");
-    // 交付地址/物流要求属需求信息（供应商报价必需），公开；预算/附件/核验记录仍受控
+    // 交付地址/物流要求属需求信息（供应商报价必需），公开；预算/核验记录仍受控
     expect(view.deliveryAddress).toBe("某学校");
     expect(view.logisticsNote).toBe("特殊包装");
     expect(view.budgetAmount).toBeNull();

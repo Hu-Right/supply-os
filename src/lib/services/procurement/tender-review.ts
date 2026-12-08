@@ -281,6 +281,10 @@ export async function applyReviewDecision(
         "SELECT name_zh, spec, quantity, qty_unit FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no",
         [input.projectId],
       );
+      const [attachmentRows] = await conn.query(
+        "SELECT filename, file_key, file_hash, size_bytes FROM procurement_attachments WHERE project_id = ? AND version_no = ? ORDER BY id",
+        [input.projectId, row.version_no],
+      );
       const description = buildPublicDescription(
         row as unknown as Parameters<typeof buildPublicDescription>[0],
         itemRows as Array<{ name_zh: string; spec: string | null; quantity: string | number | null; qty_unit: string }>,
@@ -296,6 +300,12 @@ export async function applyReviewDecision(
           buyerUserId: buyer?.user_id == null ? null : Number(buyer.user_id),
           row: row as unknown as ProjectRow,
           description,
+          attachments: attachmentRows as Array<{
+            filename: string;
+            file_key: string;
+            file_hash: string;
+            size_bytes: number;
+          }>,
         },
         at,
       );
