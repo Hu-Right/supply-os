@@ -25,6 +25,25 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
   } = scope;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewChecked, setPreviewChecked] = useState(false);
+  const [previewBusy, setPreviewBusy] = useState(false);
+
+  const openPreview = async () => {
+    // 先同步开空白页，避免 await 之后被浏览器弹窗拦截
+    const win = window.open("", "_blank");
+    setPreviewBusy(true);
+    const pid = await onSaveDraft();
+    setPreviewBusy(false);
+    if (pid) {
+      if (win) {
+        win.opener = null;
+        win.location.href = `/rfq/${pid}/preview`;
+      } else {
+        window.open(`/rfq/${pid}/preview`, "_blank", "noopener,noreferrer");
+      }
+    } else {
+      win?.close();
+    }
+  };
 
   if (loading) {
     return <div className="py-10 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
@@ -141,14 +160,14 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
                 {t("pc_save_draft")}
               </button>
               {step === STEPS.length - 1 && projectId && (
-                <a
-                  href={`/rfq/${projectId}/preview`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                <button
+                  type="button"
+                  disabled={previewBusy || submitting}
+                  onClick={() => void openPreview()}
+                  className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
                 >
-                  {t("pc_preview_supplier")}
-                </a>
+                  {previewBusy ? t("pc_autosave_saving") : t("pc_preview_supplier")}
+                </button>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -193,14 +212,14 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-secondary-600">{t("pc_submit_review_body")}</p>
           {projectId && (
-            <a
-              href={`/rfq/${projectId}/preview`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-block rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+            <button
+              type="button"
+              disabled={previewBusy || submitting}
+              onClick={() => void openPreview()}
+              className="inline-block rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
             >
-              {t("pc_submit_review_open")}
-            </a>
+              {previewBusy ? t("pc_autosave_saving") : t("pc_submit_review_open")}
+            </button>
           )}
           <label className="flex items-start gap-2 text-sm text-secondary-700">
             <input

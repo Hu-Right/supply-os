@@ -106,7 +106,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
     }
   };
 
-  const onSaveDraft = async () => {
+  const onSaveDraft = async (): Promise<number | null> => {
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -119,10 +119,12 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       setNotice(t("pc_save_draft_ok"));
       // 首次保存后绑定 URL；**不跳走**（填到一半被带到工作台是旧行为）
       syncUrl(pid);
+      return pid;
     } catch (err) {
       setError((err as Error).message || t("pc_err_generic"));
       setSaveState("error");
       setSaveError((err as Error).message || t("pc_err_generic"));
+      return null;
     } finally {
       setSubmitting(false);
     }
