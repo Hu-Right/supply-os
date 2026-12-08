@@ -64,7 +64,6 @@ export function GuaranteeEditor({
           );
         })}
       </div>
-      <p className="text-[11px] leading-relaxed text-secondary-400">{t("pc_guarantees_hint")}</p>
 
       {value.map((item, index) => (
         <div key={item.type} className="grid gap-2 border-t border-secondary-100 pt-3">

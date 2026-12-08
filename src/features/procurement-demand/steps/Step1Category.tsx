@@ -24,7 +24,6 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
             {t("pc_category")} <span className="text-rose-500">*</span>
             <FieldHintTooltip label={t("pc_category")} content={t("pc_category_hint")} />
           </h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_category_section_hint")}</p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
           <Select
@@ -73,7 +72,6 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3 border-t border-secondary-100 pt-5">
         <div>
           <h3 className="text-sm font-bold text-secondary-800">{t("pc_cert_baseline_title")}</h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_cert_baseline_hint")}</p>
         </div>
         <CertRequirementsEditor
           value={form.certRequirements}

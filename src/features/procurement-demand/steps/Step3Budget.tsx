@@ -167,7 +167,6 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3">
         <div>
           <h3 className="text-sm font-bold text-secondary-800">{t("pc_lot_settings")}</h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_lot_settings_hint")}</p>
           <p className="mt-0.5 text-[11px] text-teal-700">{t("pc_lot_inherit_hint")}</p>
         </div>
 
@@ -245,9 +244,6 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
             </Select>
           </label>
         </div>
-        <p className="text-[11px] leading-relaxed text-secondary-400">
-          {t("pc_budget_public_follows_disclosure")}
-        </p>
       </section>
     </div>
   );

@@ -27,7 +27,6 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-secondary-800">{t("pc_items")} <span className="text-rose-500">*</span></h3>
-            <p className="mt-0.5 text-xs text-secondary-400">{t("pc_items_section_hint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <a
@@ -166,7 +165,6 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             {t("pc_attachments")}
             <FieldHintTooltip label={t("pc_attachments")} content={t("pc_attachments_hint")} />
           </h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_attachments_section_hint")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Select value={attachKind} onChange={(e) => setAttachKind(e.target.value)} className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64">

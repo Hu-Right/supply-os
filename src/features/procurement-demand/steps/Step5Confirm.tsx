@@ -116,7 +116,6 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3 border-t border-secondary-100 pt-5">
         <div>
           <h3 className="text-sm font-bold text-secondary-800">{t("pc_supplierReqs")}</h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_supplier_section_hint")}</p>
         </div>
 
         <div className="grid gap-3">
@@ -178,7 +177,6 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
 
         <div>
           <div className="text-xs font-bold text-secondary-600">{t("pc_cert_baseline_title")}</div>
-          <p className="mt-0.5 text-[11px] text-secondary-400">{t("pc_cert_baseline_hint")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {form.certRequirements.length > 0 ? form.certRequirements.map((r) => (
               <span key={`${r.code}-${r.name}`} className="rounded-full border border-secondary-200 px-2 py-1 text-2xs font-semibold text-secondary-600">

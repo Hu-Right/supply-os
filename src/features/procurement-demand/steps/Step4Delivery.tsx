@@ -99,7 +99,6 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
           <section className="grid gap-3">
             <div>
               <h3 className="text-sm font-bold text-secondary-800">{t("pc_delivery_section")}</h3>
-              <p className="mt-0.5 text-xs text-secondary-400">{t("pc_delivery_section_hint")}</p>
             </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <label className={labelCls}>
@@ -147,7 +146,6 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
           <section className="grid gap-3 border-t border-secondary-100 pt-5">
             <div>
               <h3 className="text-sm font-bold text-secondary-800">{t("pc_trade_section")}</h3>
-              <p className="mt-0.5 text-xs text-secondary-400">{t("pc_trade_section_hint")}</p>
             </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className={labelCls}>
