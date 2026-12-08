@@ -140,7 +140,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               >
                 {t("pc_save_draft")}
               </button>
-              {projectId && (
+              {step === STEPS.length - 1 && projectId && (
                 <a
                   href={`/rfq/${projectId}/preview`}
                   target="_blank"
