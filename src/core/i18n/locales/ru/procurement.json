@@ -543,6 +543,8 @@
   "pc_doc_draft": "Черновик",
   "pc_preview_supplier": "Предпросмотр для поставщика",
   "pc_preview_banner": "Так это увидит поставщик; проверьте содержание, лоты и срок до публикации.",
+  "pc_preview_current": "Текущая версия",
+  "pc_preview_submitted": "Отправленная версия",
   "pc_preview_back": "Вернуться к редактированию",
   "pc_doc_untitled": "Заявка без названия",
   "pc_doc_items": "Позиций: {count}",

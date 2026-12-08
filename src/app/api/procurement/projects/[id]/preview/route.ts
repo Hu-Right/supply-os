@@ -35,5 +35,29 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   );
   if ((rows as unknown[]).length === 0) routeError(403, EC_FORBIDDEN, "无权预览该需求");
 
-  return NextResponse.json(projectDetailViewOf(bundle, { isOwner: false }));
+  const url = new URL(req.url);
+  const wantSubmitted = url.searchParams.get("version") === "submitted";
+
+  let previewBundle = bundle;
+  if (wantSubmitted) {
+    const [revRows] = await pool.query(
+      "SELECT snapshot FROM procurement_revisions WHERE project_id = ? ORDER BY version_no DESC LIMIT 1",
+      [projectId],
+    );
+    const rawSnapshot = (revRows as Array<{ snapshot: unknown }>)[0]?.snapshot;
+    const snapshot = typeof rawSnapshot === "string"
+      ? (JSON.parse(rawSnapshot) as Record<string, unknown>)
+      : (rawSnapshot as Record<string, unknown> | undefined);
+    if (snapshot) {
+      previewBundle = {
+        ...bundle,
+        project: { ...bundle.project, ...(snapshot.project as object | undefined) },
+        lots: (snapshot.lots as typeof bundle.lots | undefined) ?? bundle.lots,
+        items: (snapshot.items as typeof bundle.items | undefined) ?? bundle.items,
+        attachments: (snapshot.attachments as typeof bundle.attachments | undefined) ?? bundle.attachments,
+      };
+    }
+  }
+
+  return NextResponse.json(projectDetailViewOf(previewBundle, { isOwner: false }));
 });

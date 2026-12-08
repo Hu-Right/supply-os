@@ -543,6 +543,8 @@
   "pc_doc_draft": "Brouillon",
   "pc_preview_supplier": "Aperçu fournisseur",
   "pc_preview_banner": "Voici ce que verra le fournisseur ; vérifiez contenu, lots et date limite avant publication.",
+  "pc_preview_current": "Version actuelle",
+  "pc_preview_submitted": "Version soumise",
   "pc_preview_back": "Retour à l'édition",
   "pc_doc_untitled": "Demande sans titre",
   "pc_doc_items": "{count} lignes",

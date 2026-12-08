@@ -632,6 +632,8 @@
   "pc_doc_draft": "草稿",
   "pc_preview_supplier": "供应商视角预览",
   "pc_preview_banner": "这是供应商将看到的页面；发布前请确认内容、标包和截止时间。",
+  "pc_preview_current": "当前版本",
+  "pc_preview_submitted": "已提交版本",
   "pc_preview_back": "返回编辑",
   "pc_doc_untitled": "未命名采购需求",
   "pc_doc_items": "明细 {count} 条",

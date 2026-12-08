@@ -194,9 +194,19 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
                 {detail.titleZh || detail.titleEn || t("pc_summary_title")}
               </h1>
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[detail.status] ?? "bg-secondary-100"}`}>
-              {t(`pc_wb_status_${detail.status}`)}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[detail.status] ?? "bg-secondary-100"}`}>
+                {t(`pc_wb_status_${detail.status}`)}
+              </span>
+              <Link
+                href={`/rfq/${projectId}/preview`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+              >
+                {t("pc_preview_supplier")}
+              </Link>
+            </div>
           </div>
           <div className="mt-3">
             <FlowStepper current={currentStep(detail)} compact />

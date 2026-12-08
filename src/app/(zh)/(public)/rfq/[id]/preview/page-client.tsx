@@ -22,15 +22,21 @@ export default function RfqPreviewPageClient() {
   const { t } = useLocale();
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setSubmitted(new URLSearchParams(window.location.search).get("version") === "submitted");
+  }, []);
 
   useEffect(() => {
     if (!params?.id) return;
     let cancelled = false;
-    fetchProjectPreview(Number(params.id))
+    fetchProjectPreview(Number(params.id), submitted ? "submitted" : undefined)
       .then((d) => { if (!cancelled) setDetail(d); })
       .catch((err) => { if (!cancelled) setError((err as Error).message); });
     return () => { cancelled = true; };
-  }, [params?.id]);
+  }, [params?.id, submitted]);
 
   if (error) {
     return (
@@ -53,6 +59,20 @@ export default function RfqPreviewPageClient() {
         <div>
           <div className="text-sm font-bold text-amber-800">{t("pc_preview_supplier")}</div>
           <p className="mt-0.5 text-xs text-amber-700">{t("pc_preview_banner")}</p>
+          <div className="mt-2 flex gap-2 text-[11px]">
+            <Link
+              href={`/rfq/${params?.id ?? ""}/preview`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${submitted ? "bg-white text-amber-700" : "bg-amber-700 text-white"}`}
+            >
+              {t("pc_preview_current")}
+            </Link>
+            <Link
+              href={`/rfq/${params?.id ?? ""}/preview?version=submitted`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${submitted ? "bg-amber-700 text-white" : "bg-white text-amber-700"}`}
+            >
+              {t("pc_preview_submitted")}
+            </Link>
+          </div>
         </div>
         <Link
           href={`/rfq/${params?.id ?? ""}/publish`}

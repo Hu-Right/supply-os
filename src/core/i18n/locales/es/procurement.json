@@ -543,6 +543,8 @@
   "pc_doc_draft": "Borrador",
   "pc_preview_supplier": "Vista del proveedor",
   "pc_preview_banner": "Esto es lo que verá el proveedor; revisa contenido, lotes y plazo antes de publicar.",
+  "pc_preview_current": "Versión actual",
+  "pc_preview_submitted": "Versión enviada",
   "pc_preview_back": "Volver a editar",
   "pc_doc_untitled": "Solicitud sin título",
   "pc_doc_items": "{count} líneas",
