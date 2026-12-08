@@ -35,6 +35,16 @@ export interface ParsedProductList {
   skipped: number;
 }
 
+/** 标准模板表头校验失败：调用方据此返回明确的“请下载模板”错误 */
+export class ProductListHeaderError extends Error {
+  readonly missing: string[];
+  constructor(missing: string[]) {
+    super("PRODUCT_LIST_HEADER_INVALID");
+    this.name = "ProductListHeaderError";
+    this.missing = missing;
+  }
+}
+
 const LOT_ALIASES = ["标包号", "包号", "标段号", "标包", "标段", "lot"];
 const LOT_TITLE_ALIASES = ["标包名称", "标段名称", "包名称", "lot title", "lottitle"];
 const LOT_SCOPE_ALIASES = ["投标范围说明", "标包范围说明", "标包范围", "范围说明", "lot scope", "lotscope", "scope"];
@@ -123,7 +133,10 @@ export async function parseXlsx(buffer: Buffer): Promise<string[][]> {
 }
 
 /** 表头映射 → 明细行（无表头时按 名称/规格/数量/单位/标包 顺序） */
-export function rowsToItems(rows: string[][]): ParsedProductList {
+export function rowsToItems(
+  rows: string[][],
+  options: { requireHeader?: boolean } = {},
+): ParsedProductList {
   const nonEmpty = rows.filter((r) => r.some((c) => String(c ?? "").trim() !== ""));
   if (nonEmpty.length === 0) return { items: [], skipped: 0 };
 
@@ -143,6 +156,11 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
     unit: pickIndex(header, UNIT_ALIASES),
   };
   const hasHeader = idx.name >= 0;
+  // 平台只接受按标准模板整理的清单：没有可识别的“产品/服务名称”列时，
+  // 不能把第一行当数据硬导（否则外部表头会被拆成错列垃圾数据）。
+  if (options.requireHeader && !hasHeader) {
+    throw new ProductListHeaderError(["产品/服务名称"]);
+  }
   const body = hasHeader ? nonEmpty.slice(1) : nonEmpty;
   const items: ImportedItemRow[] = [];
   let skipped = 0;
@@ -179,10 +197,14 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
 }
 
 /** 统一入口：按扩展名选择解析器 */
-export async function parseProductList(buffer: Buffer, filename: string): Promise<ParsedProductList> {
+export async function parseProductList(
+  buffer: Buffer,
+  filename: string,
+  options: { requireHeader?: boolean } = {},
+): Promise<ParsedProductList> {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".xlsx")) {
-    return rowsToItems(await parseXlsx(buffer));
+    return rowsToItems(await parseXlsx(buffer), options);
   }
   throw new Error("UNSUPPORTED_FORMAT");
 }

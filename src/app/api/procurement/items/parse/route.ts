@@ -10,7 +10,7 @@ import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { EC_INVALID_PARAMS } from "@/shared/constants/api";
-import { parseProductList } from "@/lib/services/procurement/spreadsheet";
+import { parseProductList, ProductListHeaderError } from "@/lib/services/procurement/spreadsheet";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ALLOWED_EXT = [".xlsx"];
@@ -38,13 +38,18 @@ export const POST = withRoute(async (req: NextRequest) => {
   }
 
   try {
-    const parsed = await parseProductList(Buffer.from(await file.arrayBuffer()), file.name);
+    const parsed = await parseProductList(Buffer.from(await file.arrayBuffer()), file.name, {
+      requireHeader: true,
+    });
     if (parsed.items.length === 0) routeError(400, EC_INVALID_PARAMS, "未从文件中识别出任何产品行");
     /** 解析结果视图（不落库，待采购方确认） */
     const parsedItemsViewOf = (items: typeof parsed.items, skipped: number) => ({ items, skipped });
     return NextResponse.json(parsedItemsViewOf(parsed.items, parsed.skipped));
   } catch (err) {
     if (err instanceof RouteError) throw err;
+    if (err instanceof ProductListHeaderError) {
+      routeError(400, EC_INVALID_PARAMS, "表头不符合平台标准模板：必须包含「产品/服务名称」列，请下载模板后填写");
+    }
     console.warn("[api/procurement/items/parse] failed:", (err as Error).message);
     routeError(400, EC_INVALID_PARAMS, "清单解析失败，请检查文件格式");
   }

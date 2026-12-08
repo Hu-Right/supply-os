@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import JSZip from "jszip";
-import { parseProductList, parseXlsx, rowsToItems } from "@/lib/services/procurement/spreadsheet";
+import { parseProductList, parseXlsx, rowsToItems, ProductListHeaderError } from "@/lib/services/procurement/spreadsheet";
 
 describe("明细行映射", () => {
   it("无表头：按 名称/规格/数量/单位/标包 顺序", () => {
@@ -33,6 +33,13 @@ describe("明细行映射", () => {
       lotScopeNote: "锄头、砍刀、铲、耙、镰刀",
       nameZh: "锄头",
     });
+  });
+
+  it("标准模板校验：外部表头没有「产品/服务名称」→ 明确拒绝，不把首行当数据", () => {
+    expect(() => rowsToItems([
+      ["Description", "Qty", "Unit"],
+      ["锄头", "400", "把"],
+    ], { requireHeader: true })).toThrow(ProductListHeaderError);
   });
 });
 
