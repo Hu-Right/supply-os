@@ -85,7 +85,7 @@ export function buildAwardViewModel(data: AwardsData, t: AwardTranslateFn): Awar
   const statsCards: StatCard[] =
     hasReal && stats
       ? [
-          { label: t("awardStatRecords"), value: stats.total.toLocaleString(), sub: monthsDesc[0] ? t("awardStatLatestMonth", { n: monthsDesc[0].count }) : "" },
+          { label: t("awardStatRecords"), value: stats.total.toLocaleString("en-US"), sub: monthsDesc[0] ? t("awardStatLatestMonth", { n: monthsDesc[0].count }) : "" },
           { label: t("awardStatAgencies"), value: String(stats.byAgency.length), sub: t("awardStatCountries", { n: countries.length }) },
           { label: t("awardStatCompetitors"), value: `${data.topWinners.length}`, sub: t("awardStatOngoing") },
           { label: t("awardStatTracking"), value: coverage.earliestYear ? t("awardStatSinceYear", { y: coverage.earliestYear }) : "—", sub: t("awardStatOngoing") },
@@ -96,7 +96,7 @@ export function buildAwardViewModel(data: AwardsData, t: AwardTranslateFn): Awar
   const infoCards: InfoCard[] =
     hasReal && stats
       ? [
-          { title: t("awardInfoSourcesTitle"), value: sources.join(enumSep) || t("awardConnecting"), sub: t("awardRecordsCount", { n: coverage.recordCount.toLocaleString() }), badge: t("awardBadgeCoverage"), link: "trend", linkLabelKey: "awardCardLinkTrend" },
+          { title: t("awardInfoSourcesTitle"), value: sources.join(enumSep) || t("awardConnecting"), sub: t("awardRecordsCount", { n: coverage.recordCount.toLocaleString("en-US") }), badge: t("awardBadgeCoverage"), link: "trend", linkLabelKey: "awardCardLinkTrend" },
           { title: t("awardInfoAmountTitle"), value: amountAvailable ? compactUsd(totalValueUsd) : t("awardAmountNotPublic"), sub: amountAvailable ? t("awardAmountConvertedSub") : t("awardAmountMissingSub"), badge: t("awardBadgeAmount"), link: "category", linkLabelKey: "awardCardLinkCategory" },
           { title: t("awardInfoWinnersTitle"), value: t("awardWinnersTrackable", { n: data.topWinners.length }), sub: "", badge: t("awardBadgeIntel"), link: "winners", linkLabelKey: "awardCardLinkWinners" },
           { title: t("awardInfoTimespanTitle"), value: coverage.earliestYear && coverage.latestYear ? `${coverage.earliestYear}–${coverage.latestYear}` : "—", sub: "", badge: t("awardBadgeTrend"), link: "reminder", linkLabelKey: "awardCardLinkReminder" },
@@ -153,4 +153,5 @@ export function buildAwardViewModel(data: AwardsData, t: AwardTranslateFn): Awar
 
   return { coverage, statsCards, infoCards, trend, buyerProfile, topWinners, categories, recentAwards, copy, loading: data.loading, error: data.error };
 }
+
 

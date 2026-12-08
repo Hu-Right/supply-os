@@ -69,7 +69,7 @@ export const CnCaseSection = memo(function CnCaseSection({ note, onOpenDetail }:
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {displayed.map((c) => {
-                  const fmtAmt = c.amountUSD ? `USD ${c.amountUSD.toLocaleString()}` : c.amountText;
+                  const fmtAmt = c.amountUSD ? `USD ${c.amountUSD.toLocaleString("en-US")}` : c.amountText;
                   return (
                     <div key={c.id} onClick={() => onOpenDetail(c)}
                       className="border border-slate-200 rounded-lg p-3.5 hover:border-teal-300 hover:shadow-sm cursor-pointer transition-all group">
@@ -103,3 +103,4 @@ export const CnCaseSection = memo(function CnCaseSection({ note, onOpenDetail }:
     </section>
   );
 });
+

@@ -196,7 +196,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                       {lotMeta[no]?.title || t("pc_lot_preview_unnamed")}
                     </span>
                     <span className="text-[11px] text-secondary-400">
-                      {t("pc_lot_preview_items", { count: rows.length })} · {t("pc_lot_preview_qty", { qty: qty.toLocaleString() })}
+                      {t("pc_lot_preview_items", { count: rows.length })} · {t("pc_lot_preview_qty", { qty: qty.toLocaleString("en-US") })}
                     </span>
                   </summary>
                   {renderLotFields(no)}
@@ -248,3 +248,4 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
     </div>
   );
 }
+

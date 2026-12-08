@@ -77,7 +77,7 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
                     {lot.title || t("pc_lot_preview_unnamed")}
                   </span>
                   <span className="text-xs text-secondary-500">{t("pc_lot_preview_items", { count: lot.count })}</span>
-                  <span className="text-xs text-secondary-500">{t("pc_lot_preview_qty", { qty: lot.qty.toLocaleString() })}</span>
+                  <span className="text-xs text-secondary-500">{t("pc_lot_preview_qty", { qty: lot.qty.toLocaleString("en-US") })}</span>
                 </div>
                 {!lot.scopeNote && (
                   <p className="mt-1 text-2xs font-semibold text-amber-600">{t("pc_lot_preview_no_scope")}</p>
@@ -249,3 +249,4 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
     </div>
   );
 }
+

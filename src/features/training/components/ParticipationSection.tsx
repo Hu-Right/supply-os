@@ -42,7 +42,7 @@ export function ParticipationSection({ course, onConsult }: ParticipationSection
           </div>
           <p className="mt-2 text-xs text-slate-600">{t("tlPartADesc")}</p>
           <p className="mt-4 text-2xl font-black text-[#069E78]">
-            {course ? course.unitPrice.toLocaleString() : TRAINING_FALLBACK_UNIT_PRICE.toLocaleString()}
+            {course ? course.unitPrice.toLocaleString("en-US") : TRAINING_FALLBACK_UNIT_PRICE.toLocaleString("en-US")}
             <span className="ml-1 text-sm font-bold">{t("tlPricePerPerson")}</span>
           </p>
           <ul className="mt-4 space-y-2">
@@ -84,3 +84,4 @@ export function ParticipationSection({ course, onConsult }: ParticipationSection
     </div>
   );
 }
+

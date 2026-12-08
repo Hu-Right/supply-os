@@ -28,7 +28,7 @@ export function ResultsHeader({
     <div className="flex items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4">
       <div className="flex flex-wrap items-center gap-2 text-sm min-w-0">
         <span className="font-extrabold text-slate-900">
-          {t("procurement_resultsCount", { count: displayTotal.toLocaleString() })}
+          {t("procurement_resultsCount", { count: displayTotal.toLocaleString("en-US") })}
         </span>
         {/* 已筛条件标签 */}
         {(query.activeCountry || query.activeQ) && (
@@ -92,3 +92,4 @@ export function ResultsHeader({
     </div>
   );
 }
+

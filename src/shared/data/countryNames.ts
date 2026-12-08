@@ -149,7 +149,14 @@ function resolveRegionDisplayName(value: string): string | null {
  * @returns 中文环境下返回中文名（含区域值解析），其他语言回退英文原名
  */
 export function getCountryDisplayName(englishName: string, locale: string): string {
-  const raw = /^[A-Za-z]{2}$/.test(englishName)
+  const isIso2 = /^[A-Za-z]{2}$/.test(englishName);
+  // ISO2 → 中文优先走 Intl：服务端没有运行时映射、客户端首帧有映射时，
+  // 两侧会渲染出不同国名，触发 React 水合失败（首页热门商机实测）。
+  if (locale === "zh" && isIso2) {
+    const zhName = new Intl.DisplayNames(["zh"], { type: "region" }).of(englishName.toUpperCase());
+    if (zhName) return zhName;
+  }
+  const raw = isIso2
     ? (new Intl.DisplayNames(["en"], { type: "region" }).of(englishName.toUpperCase()) ?? englishName)
     : englishName;
   if (locale !== "zh") {

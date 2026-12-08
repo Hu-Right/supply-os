@@ -25,7 +25,7 @@ export function ResultHeader({ total, sortBy, setSortBy, viewMode, setViewMode, 
         <Skeleton width={180} height={16} />
       ) : (
         <p className="text-sm font-bold text-slate-700">
-          {t("supplierFound", { count: total.toLocaleString() })}
+          {t("supplierFound", { count: total.toLocaleString("en-US") })}
         </p>
       )}
       <div className="flex items-center gap-3">
@@ -62,3 +62,4 @@ export function ResultHeader({ total, sortBy, setSortBy, viewMode, setViewMode, 
     </div>
   );
 }
+

@@ -58,14 +58,14 @@ export function formatCompactNumber(num: number): string {
   if (num >= 10000) {
     return `${(num / 10000).toFixed(1)}万+`;
   }
-  return num.toLocaleString() + "+";
+  return num.toLocaleString("en-US") + "+";
 }
 
 /**
  * 纯数字格式化（不带+后缀）：用于需要精确数值的场景。
  */
 export function formatPlainNumber(num: number): string {
-  return num.toLocaleString();
+  return num.toLocaleString("en-US");
 }
 
 /**
@@ -114,8 +114,8 @@ export function currencySymbol(code: string): string {
 
 /**
  * 订阅/服务标价格式化：符号 + 千分位整数（¥239 / $4,800）。
- * 2026-10-31 收编 membership 四处内联 `${symbol}${x.toLocaleString()}` 与手写 ¥/$ 三元。
- * 千分位显式钉 en-US：裸 toLocaleString() 随运行环境变化（fr 会变窄空格分隔），
+ * 2026-10-31 收编 membership 四处内联 `${symbol}${x.toLocaleString("en-US")}` 与手写 ¥/$ 三元。
+ * 千分位显式钉 en-US：裸 toLocaleString("en-US") 随运行环境变化（fr 会变窄空格分隔），
  * SSR 与客户端环境不同会水合不一致。
  */
 export function formatPrice(value: number | string, currency: string): string {
@@ -137,3 +137,4 @@ export function avatarColorFromName(name: string): string {
   const hue = Math.abs(hash) % 360;
   return `hsl(${hue}, 55%, 50%)`;
 }
+

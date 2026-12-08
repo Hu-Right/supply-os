@@ -90,7 +90,7 @@ export function TrainingEcoBlock() {
       <div className="flex items-center gap-4 flex-shrink-0">
         <div className="text-right">
           <p className="text-lg font-black text-teal-700 leading-none">
-            <span className="align-top text-xs">¥</span>{course.unitPrice.toLocaleString()}
+            <span className="align-top text-xs">¥</span>{course.unitPrice.toLocaleString("en-US")}
             <span className="ml-0.5 text-xs font-bold text-slate-400">{t("svcTrainingPerPerson")}</span>
           </p>
         </div>
@@ -106,3 +106,4 @@ export function TrainingEcoBlock() {
 }
 
 TrainingEcoBlock.displayName = "TrainingEcoBlock";
+

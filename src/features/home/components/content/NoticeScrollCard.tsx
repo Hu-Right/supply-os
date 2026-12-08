@@ -77,7 +77,7 @@ export function NoticeScrollCard({
       <p className={`text-[15px] font-extrabold text-slate-900 ${hover} transition-colors line-clamp-2 mt-2`}>
         {notice.titleOrig}
       </p>
-      <p className="text-xs text-slate-500 mt-1.5 truncate">
+      <p suppressHydrationWarning className="text-xs text-slate-500 mt-1.5 truncate">
         {isRfq ? [buyer, country].filter(Boolean).join(" / ") : [country, buyer].filter(Boolean).join(" / ")}
       </p>
       <div className="flex items-center justify-between mt-2">

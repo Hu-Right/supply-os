@@ -75,10 +75,11 @@ export function startReportCacheCleanup(cfg: ReportCacheCleanupConfig): () => vo
   };
 
   schedule();
-  console.log(`[report-cache] monthly cleanup scheduled (1st of month 08:00, next: ${nextMonthlyRunAt(new Date()).toLocaleString()})`);
+  console.log(`[report-cache] monthly cleanup scheduled (1st of month 08:00, next: ${nextMonthlyRunAt(new Date()).toLocaleString("en-US")})`);
 
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
   };
 }
+

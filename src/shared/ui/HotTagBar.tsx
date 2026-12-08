@@ -48,7 +48,7 @@ export function HotTagBar({
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 hover:border-teal-400 hover:text-teal-700 transition-colors"
         >
           <span className="max-w-[160px] truncate">{item.label}</span>
-          <span className="font-bold text-teal-600">{item.count.toLocaleString()}</span>
+          <span className="font-bold text-teal-600">{item.count.toLocaleString("en-US")}</span>
         </a>
       ))}
       {hasMore && (
@@ -63,3 +63,4 @@ export function HotTagBar({
     </div>
   );
 }
+

@@ -124,7 +124,7 @@ export function WorldMapChart({ countries }: WorldMapChartProps) {
             return `
               <div style="padding: 4px 8px;">
                 <div style="font-weight: 700; margin-bottom: 4px; font-size: 14px;">${displayName}</div>
-                <div style="color: #0d9488; font-weight: 600;">${t("chartUiMapTooltipCount", { n: count.toLocaleString() })}</div>
+                <div style="color: #0d9488; font-weight: 600;">${t("chartUiMapTooltipCount", { n: count.toLocaleString("en-US") })}</div>
               </div>
             `;
           },
@@ -236,3 +236,4 @@ export function WorldMapChart({ countries }: WorldMapChartProps) {
     </div>
   );
 }
+

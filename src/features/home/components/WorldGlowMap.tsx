@@ -185,7 +185,7 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
         >
           <div className="text-slate-600">{tip.name}</div>
           <div className="font-semibold text-teal-700">
-            {t("chartUiMapTooltipCount", { n: tip.count.toLocaleString() })} · {tip.pct.toFixed(1)}%
+            {t("chartUiMapTooltipCount", { n: tip.count.toLocaleString("en-US") })} · {tip.pct.toFixed(1)}%
           </div>
         </div>
       )}
@@ -215,6 +215,7 @@ export function WorldGlowMap({ countries }: { countries: CountryDatum[] }) {
     </div>
   );
 }
+
 
 
 

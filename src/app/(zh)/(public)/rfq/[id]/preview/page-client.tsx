@@ -62,7 +62,7 @@ export default function RfqAnnouncementPreviewPage() {
   const publishDate = fmtDate(detail.publishedAt ?? detail.createdAt);
   const deadline = fmtDate(detail.quoteDeadlineAt);
   const budget = detail.budgetAmount != null
-    ? `${detail.budgetAmount.toLocaleString()} ${detail.budgetCurrency ?? ""}`
+    ? `${detail.budgetAmount.toLocaleString("en-US")} ${detail.budgetCurrency ?? ""}`
     : null;
   const compliance = detail.compliance as { flags?: string[]; note?: string } | null;
   const guaranteeLines = (detail.guaranteeConfig ?? []).map((g) => {
@@ -324,3 +324,4 @@ export default function RfqAnnouncementPreviewPage() {
     </div>
   );
 }
+

@@ -58,7 +58,7 @@ export function ListingStatsBar({ stats, loading = false }: ListingStatsBarProps
             {t("procurement_poolTitleNew")}
             {!loading && stats.active > 0 && (
               <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-2xs sm:text-xs font-bold">
-                {animActive.toLocaleString()}+ {t("procurement_searchableBadge")}
+                {animActive.toLocaleString("en-US")}+ {t("procurement_searchableBadge")}
               </span>
             )}
           </h1>
@@ -68,7 +68,7 @@ export function ListingStatsBar({ stats, loading = false }: ListingStatsBarProps
             <Skeleton className="mt-1.5 sm:hidden" width={220} height={12} />
           ) : (
             <p className="sm:hidden mt-1 text-2xs text-slate-500 truncate">
-              {animTodayNew.toLocaleString()} {t("procurement_statTodayNewDesc")}（{changeLabel}）· {animDeadline30.toLocaleString()} {t("procurement_statDeadline30Desc")} · {animWithDocs.toLocaleString()} {t("procurement_statWithDocsDesc")}
+              {animTodayNew.toLocaleString("en-US")} {t("procurement_statTodayNewDesc")}（{changeLabel}）· {animDeadline30.toLocaleString("en-US")} {t("procurement_statDeadline30Desc")} · {animWithDocs.toLocaleString("en-US")} {t("procurement_statWithDocsDesc")}
             </p>
           )}
         </div>
@@ -123,7 +123,7 @@ export function ListingStatsBar({ stats, loading = false }: ListingStatsBarProps
                 key={s.label}
                 className={`rounded-xl border px-4 py-3 ${theme.bg} ${theme.border}`}
               >
-                <p className={`text-xl font-extrabold ${theme.accent}`}>{s.value.toLocaleString()}</p>
+                <p className={`text-xl font-extrabold ${theme.accent}`}>{s.value.toLocaleString("en-US")}</p>
                 <p className="text-xs mt-0.5 font-bold text-slate-700">{s.label}</p>
                 <p className="text-2xs mt-0.5 flex items-center gap-1 text-slate-400">
                   {"changeRate" in s && s.changeRate != null && s.changeRate > 0 && (
@@ -139,3 +139,4 @@ export function ListingStatsBar({ stats, loading = false }: ListingStatsBarProps
     </section>
   );
 }
+

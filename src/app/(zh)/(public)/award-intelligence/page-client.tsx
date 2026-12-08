@@ -71,7 +71,7 @@ export default function PageClient({ initialAwards }: { initialAwards?: UseAward
         ) : (
           <div className="mt-3 flex flex-wrap gap-2 text-2xs text-teal-200">
             <span className="px-2 py-0.5 rounded bg-white/10">{t("awardHeroSources", { sources: vm.coverage.sources.join(t("awardEnumSep")) || t("awardConnecting") })}</span>
-            <span className="px-2 py-0.5 rounded bg-white/10">{t("awardRecordsCount", { n: vm.coverage.recordCount.toLocaleString() })}</span>
+            <span className="px-2 py-0.5 rounded bg-white/10">{t("awardRecordsCount", { n: vm.coverage.recordCount.toLocaleString("en-US") })}</span>
             <span className="px-2 py-0.5 rounded bg-white/10">{t("awardHeroCountries", { n: vm.coverage.countries.length })}</span>
             {vm.coverage.amountAvailable
               ? <span className="px-2 py-0.5 rounded bg-white/10">{t("awardAmountReady")}</span>
@@ -140,3 +140,4 @@ export default function PageClient({ initialAwards }: { initialAwards?: UseAward
     </ErrorBoundary>
   );
 }
+

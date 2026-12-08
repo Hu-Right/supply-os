@@ -15,7 +15,7 @@ import { Info } from "./_shared";
 export const CnCaseDetailModal = memo(function CnCaseDetailModal({ open, onClose, caseItem }: { open: boolean; onClose: () => void; caseItem: CnAwardCase | null }) {
   const { t } = useLocale();
   if (!caseItem) return null;
-  const fmtAmount = caseItem.amountUSD ? `USD ${caseItem.amountUSD.toLocaleString()}` : caseItem.amountText;
+  const fmtAmount = caseItem.amountUSD ? `USD ${caseItem.amountUSD.toLocaleString("en-US")}` : caseItem.amountText;
   return (
     <Modal open={open} onClose={onClose} title={t("awardUiCaseTitle", { id: caseItem.id, winner: caseItem.winnerCN })} className="max-w-2xl">
       <div className="space-y-4 text-sm">
@@ -56,3 +56,4 @@ export const CnCaseDetailModal = memo(function CnCaseDetailModal({ open, onClose
     </Modal>
   );
 });
+
