@@ -327,6 +327,20 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
         alternativesAllowed: true,
       }));
       setItems((prev) => [...prev.filter((it) => it.nameZh.trim()), ...rows]);
+      // Excel 里的标包名称/范围优先回填；同一包多行只取第一个非空值，空值不覆盖已有编辑
+      setLotMeta((prev) => {
+        const next = { ...prev };
+        for (const it of r.items) {
+          if (!it.lotNo) continue;
+          const title = it.lotTitle.trim();
+          const scopeNote = it.lotScopeNote.trim();
+          next[it.lotNo] = {
+            title: title || next[it.lotNo]?.title || "",
+            scopeNote: scopeNote || next[it.lotNo]?.scopeNote || "",
+          };
+        }
+        return next;
+      });
       setImportMsg(`${t("pc_import_done")} ${rows.length}${r.skipped ? ` · ${t("pc_import_skipped")} ${r.skipped}` : ""}`);
     } catch (err) {
       setError((err as Error).message || t("pc_import_failed"));

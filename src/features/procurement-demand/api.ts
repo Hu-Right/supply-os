@@ -183,6 +183,8 @@ export async function fetchMyBuyerWithVerifications(): Promise<{
 
 export interface ImportedItem {
   lotNo: string;
+  lotTitle: string;
+  lotScopeNote: string;
   nameZh: string;
   spec: string;
   quantity: number | null;

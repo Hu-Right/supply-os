@@ -9,6 +9,10 @@ import JSZip from "jszip";
 
 export interface ImportedItemRow {
   lotNo: string;
+  /** 标包名称（可选；同一标包取第一非空值） */
+  lotTitle: string;
+  /** 投标范围说明（可选；同一标包取第一非空值） */
+  lotScopeNote: string;
   nameZh: string;
   spec: string;
   quantity: number | null;
@@ -21,7 +25,9 @@ export interface ParsedProductList {
   skipped: number;
 }
 
-const LOT_ALIASES = ["标包", "标段", "lot", "包号"];
+const LOT_ALIASES = ["标包号", "包号", "标段号", "标包", "标段", "lot"];
+const LOT_TITLE_ALIASES = ["标包名称", "标段名称", "包名称", "lot title", "lottitle"];
+const LOT_SCOPE_ALIASES = ["投标范围说明", "标包范围说明", "标包范围", "范围说明", "lot scope", "lotscope", "scope"];
 const NAME_ALIASES = ["产品", "名称", "品名", "货物", "服务", "name", "item", "product"];
 const SPEC_ALIASES = ["规格", "型号", "参数", "技术要求", "spec", "model", "description"];
 const QTY_ALIASES = ["数量", "qty", "quantity", "采购数量"];
@@ -31,8 +37,16 @@ function norm(s: string): string {
   return s.replace(/\s+/g, "").toLowerCase();
 }
 
-function pickIndex(header: string[], aliases: string[]): number {
-  return header.findIndex((h) => aliases.some((a) => norm(h).includes(norm(a))));
+/** 先精确匹配（避免「标包名称」被「标包」抢走），再退回包含匹配 */
+function pickIndex(header: string[], aliases: string[], exclude: string[] = []): number {
+  const normalized = header.map(norm);
+  for (const alias of aliases) {
+    const exact = normalized.indexOf(norm(alias));
+    if (exact >= 0) return exact;
+  }
+  return normalized.findIndex(
+    (h) => !exclude.some((e) => h.includes(norm(e))) && aliases.some((a) => h.includes(norm(a))),
+  );
 }
 
 function colIndex(ref: string): number {
@@ -100,8 +114,10 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
 
   const header = nonEmpty[0].map((c) => String(c ?? ""));
   const idx = {
-    lot: pickIndex(header, LOT_ALIASES),
-    name: pickIndex(header, NAME_ALIASES),
+    lot: pickIndex(header, LOT_ALIASES, ["名称", "范围", "title", "scope"]),
+    lotTitle: pickIndex(header, LOT_TITLE_ALIASES),
+    lotScope: pickIndex(header, LOT_SCOPE_ALIASES),
+    name: pickIndex(header, NAME_ALIASES, ["标包", "标段", "包号", "lot"]),
     spec: pickIndex(header, SPEC_ALIASES),
     qty: pickIndex(header, QTY_ALIASES),
     unit: pickIndex(header, UNIT_ALIASES),
@@ -122,6 +138,8 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
     const quantity = qtyRaw && Number.isFinite(Number(qtyRaw)) ? Number(qtyRaw) : null;
     items.push({
       lotNo: hasHeader ? get(idx.lot) : String(r[4] ?? "").trim(),
+      lotTitle: hasHeader ? get(idx.lotTitle) : "",
+      lotScopeNote: hasHeader ? get(idx.lotScope) : "",
       nameZh,
       spec: hasHeader ? get(idx.spec) : String(r[1] ?? "").trim(),
       quantity,
