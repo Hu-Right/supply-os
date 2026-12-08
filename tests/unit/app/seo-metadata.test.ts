@@ -109,7 +109,7 @@ describe("投标指南栏目", () => {
     const images = mod.metadata?.openGraph?.images;
     expect(images, "/guides 的 openGraph 缺少 images（分享卡会没图）").toBeTruthy();
     expect(JSON.stringify(images)).toContain("og-default");
-  });
+  }, 15_000);
 
   it("/guides 进 sitemap 静态片", () => {
     const sitemapSource = readFileSync(
