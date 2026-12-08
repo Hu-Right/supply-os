@@ -730,6 +730,8 @@
   "pc_rule_doc_package": "9 件套核心件齐备方可发布（附件区上传）",
   "pc_deadline_eoi": "意向征集截止",
   "pc_category": "采购品类（UGT 树码）",
+  "pc_category_section_hint": "先选一级/二级/三级品类；标包和明细都会归到这个品类下。",
+  "pc_usageEnv_ph": "如：学校教室、高温高湿车间、户外道路",
   "pc_category_l1": "一级品类",
   "pc_category_l2": "二级品类",
   "pc_category_l3": "三级品类（推荐）",

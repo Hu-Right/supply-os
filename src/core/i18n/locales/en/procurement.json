@@ -641,6 +641,8 @@
   "pc_rule_doc_package": "All 9 core bidding documents required before publication (upload in attachments)",
   "pc_deadline_eoi": "EOI deadline",
   "pc_category": "Category (UGT code)",
+  "pc_category_section_hint": "Choose L1/L2/L3; lots and line items will be grouped under this category.",
+  "pc_usageEnv_ph": "e.g. school classroom, hot/humid workshop, outdoor road",
   "pc_category_l1": "Level 1",
   "pc_category_l2": "Level 2",
   "pc_category_l3": "Level 3 (recommended)",

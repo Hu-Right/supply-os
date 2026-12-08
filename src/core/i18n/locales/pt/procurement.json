@@ -641,6 +641,8 @@
   "pc_rule_doc_package": "Os 9 documentos essenciais são exigidos antes da publicação (enviar nos anexos)",
   "pc_deadline_eoi": "Prazo de manifestação de interesse",
   "pc_category": "Categoria (código UGT)",
+  "pc_category_section_hint": "Escolha nível 1/2/3; lotes e linhas serão agrupados nesta categoria.",
+  "pc_usageEnv_ph": "ex.: sala de aula, oficina quente/úmida, via externa",
   "pc_category_l1": "Nível 1",
   "pc_category_l2": "Nível 2",
   "pc_category_l3": "Nível 3 (recomendado)",
