@@ -7,6 +7,7 @@
  *              裁剪；未发布需求一律 404 防猜 ID）。owner 额外看到核验时间线（F04/F05）。
  */
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { fetchProject, fetchProjectPreview, type ProjectDetail } from "@/features/procurement-demand/api";
@@ -145,6 +146,14 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
       <div className="rounded-2xl border border-secondary-200 bg-white p-8 shadow-xs">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-extrabold text-secondary-900">{zh ? detail.titleZh : detail.titleEn || detail.titleZh}</h1>
+          {detail.status === "published" && !detail.isOwner && (
+            <Link
+              href={`/rfq/${detail.id}/quote`}
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+            >
+              {t("quote_cta")}
+            </Link>
+          )}
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${VERIFY_BADGE[detail.requirementVerify] ?? "bg-secondary-100 text-secondary-600"}`}>
             {t2("需求核验", "Requirement")}: {VERIFY_TEXT[detail.requirementVerify]?.[zh ? 0 : 1] ?? detail.requirementVerify}
           </span>
