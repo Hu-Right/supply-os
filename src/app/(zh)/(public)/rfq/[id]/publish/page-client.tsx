@@ -198,6 +198,14 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[detail.status] ?? "bg-secondary-100"}`}>
                 {t(`pc_wb_status_${detail.status}`)}
               </span>
+              {["published", "submitted", "under_review", "closed"].includes(detail.status) && (
+                <Link
+                  href={`/rfq/${projectId}/responses`}
+                  className="rounded-lg border border-secondary-300 px-3 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-50"
+                >
+                  {t("quote_responses_title")}
+                </Link>
+              )}
               <Link
                 href={`/rfq/${projectId}/preview`}
                 target="_blank"

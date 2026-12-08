@@ -1,0 +1,155 @@
+"use client";
+
+/**
+ * 采购方响应与比价页
+ *
+ * @module app/(public)/rfq/[id]/responses/page-client
+ * @description 只给项目 owner：截止前只显示份数，开标后按标包展示报价与比价矩阵。
+ */
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useAuth } from "@/core/auth";
+import { useLocale } from "@/core/i18n";
+import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
+import {
+  fetchBuyerResponses,
+  fetchCompareMatrix,
+  type BuyerResponseSummary,
+  type CompareMatrix,
+} from "@/features/procurement-demand/response-buyer-api";
+
+function fmtDate(epoch: number | null): string {
+  return epoch ? new Date(epoch * 1000).toISOString().slice(0, 16).replace("T", " ") : "—";
+}
+
+export default function BuyerResponsesPageClient() {
+  const params = useParams<{ id: string }>();
+  const { authReady, authUser } = useAuth();
+  const { t } = useLocale();
+  const projectId = Number(params?.id);
+
+  const [detail, setDetail] = useState<ProjectDetail | null>(null);
+  const [summary, setSummary] = useState<BuyerResponseSummary | null>(null);
+  const [matrix, setMatrix] = useState<CompareMatrix | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!authReady || !authUser || !projectId) return;
+    let cancelled = false;
+    Promise.all([fetchProject(projectId), fetchBuyerResponses(projectId)])
+      .then(([d, s]) => {
+        if (cancelled) return;
+        setDetail(d);
+        setSummary(s);
+        if (s.opened) {
+          return fetchCompareMatrix(projectId).then((m) => { if (!cancelled) setMatrix(m); });
+        }
+      })
+      .catch((err) => { if (!cancelled) setError((err as Error).message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [authReady, authUser, projectId]);
+
+  const lots = useMemo(() => {
+    if (!matrix) return [];
+    const byLot = new Map<string, { lotId: number | null; name: string; items: CompareMatrix["items"] }>();
+    for (const item of matrix.items) {
+      const key = item.lotId == null ? "__none__" : String(item.lotId);
+      const current = byLot.get(key) ?? {
+        lotId: item.lotId,
+        name: item.lotId == null
+          ? t("pc_unassigned_items")
+          : (() => {
+              const lot = detail?.lots.find((l) => l.id === item.lotId);
+              return lot ? `${lot.lotNo} · ${lot.title || lot.lotNo}` : `LOT-${item.lotId}`;
+            })(),
+        items: [],
+      };
+      current.items.push(item);
+      byLot.set(key, current);
+    }
+    return [...byLot.values()];
+  }, [matrix, detail, t]);
+
+  if (!authReady || loading) return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
+  if (!authUser) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <p className="text-sm text-secondary-600">{t("quote_login")}</p>
+        <Link href={`/rfq/${projectId}`} className="mt-3 inline-block text-sm font-semibold text-teal-700 underline">{t("quote_back")}</Link>
+      </div>
+    );
+  }
+  if (error) return <div className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-red-600">{error}</div>;
+  if (!detail || !summary) return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_load_failed")}</div>;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <Link href={`/rfq/${projectId}/publish`} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_responses_back")}</Link>
+          <h1 className="mt-1 text-xl font-extrabold text-secondary-900">{t("quote_responses_title")}</h1>
+          <p className="mt-0.5 text-xs text-secondary-500">{detail.titleZh || detail.titleEn} · {detail.reference}</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${summary.opened ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-800"}`}>
+          {summary.opened ? t("quote_responses_opened") : t("quote_responses_sealed")}
+        </span>
+      </div>
+
+      {!summary.opened ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">
+          <p className="text-sm font-semibold text-amber-900">{t("quote_responses_sealed_hint", { count: summary.count })}</p>
+          <p className="mt-1 text-xs text-amber-700">{t("quote_responses_sealed_note")}</p>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          <section className="rounded-xl border border-secondary-200 bg-white">
+            <div className="border-b border-secondary-100 px-4 py-2.5 text-sm font-bold text-secondary-800">{t("quote_responses_totals")}</div>
+            <div className="divide-y divide-secondary-100">
+              {summary.items.map((r) => (
+                <div key={r.responseId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                  <span className="font-semibold text-secondary-800">{r.company}</span>
+                  <span className="text-xs text-secondary-500">{t("quote_responses_submitted")}: {fmtDate(r.submittedAt)}</span>
+                  <span className="font-bold text-teal-700">{r.total ?? "—"} {r.currency ?? ""}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {lots.map((lot) => (
+            <section key={lot.lotId ?? "none"} className="rounded-xl border border-secondary-200 bg-white">
+              <div className="border-b border-secondary-100 px-4 py-2.5 text-sm font-bold text-secondary-800">
+                {t("quote_responses_lot")}: {lot.name}
+              </div>
+              <div className="divide-y divide-secondary-100">
+                {lot.items.map((item) => (
+                  <div key={item.itemId ?? item.name} className="px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold text-secondary-800">{item.name}{item.spec ? ` · ${item.spec}` : ""}</span>
+                      <span className="text-xs text-secondary-500">{item.quantity ?? "—"} {item.unit ?? ""}</span>
+                    </div>
+                    <div className="mt-2 overflow-x-auto">
+                      <div className="min-w-[520px] divide-y divide-secondary-100">
+                        {item.offers.map((o) => (
+                          <div key={`${item.itemId}-${o.supplierId}`} className="grid grid-cols-[1fr_100px_80px_120px] gap-2 py-1.5 text-xs text-secondary-600">
+                            <span>{o.company}</span>
+                            <span className="font-semibold text-secondary-800">{o.unitPrice ?? "—"}</span>
+                            <span>{o.leadTimeDays == null ? "—" : `${o.leadTimeDays} d`}</span>
+                            <span>{o.brandModel ?? "—"}</span>
+                          </div>
+                        ))}
+                        {item.offers.length === 0 && <p className="py-2 text-xs text-secondary-400">{t("quote_responses_no_offers")}</p>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
