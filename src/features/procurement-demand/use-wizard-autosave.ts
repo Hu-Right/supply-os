@@ -18,6 +18,8 @@ import type { FormState, ItemRow } from "./wizard-model";
 export interface WizardAutosaveParams {
   form: FormState;
   items: ItemRow[];
+  /** 标包元信息：key = lotNo；没有则回退 title=lotNo */
+  lotMeta: Record<string, { title: string; scopeNote: string }>;
   locale: string;
   derivedUgt: string;
   recommendedMethod: string;
@@ -38,7 +40,7 @@ export interface WizardAutosaveParams {
 
 export function useWizardAutosave(p: WizardAutosaveParams) {
   const {
-    form, items, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
+    form, items, lotMeta, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
     setProjectId, setSaveState, setSaveError, setLastSavedAt,
   } = p;
@@ -71,7 +73,11 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
     const lotNos = [...new Set(filled.map((it) => it.lotNo.trim()).filter(Boolean))];
     await replaceItems(
       pid,
-      lotNos.map((no) => ({ lotNo: no, title: no })),
+      lotNos.map((no) => ({
+        lotNo: no,
+        title: lotMeta[no]?.title?.trim() || no,
+        scopeNote: lotMeta[no]?.scopeNote?.trim() || undefined,
+      })),
       filled.map<ItemDraft>((it) => ({
         lotNo: it.lotNo.trim() || undefined,
         nameZh: it.nameZh.trim(),
@@ -82,7 +88,7 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
         alternativesAllowed: it.alternativesAllowed,
       })),
     );
-  }, [buildPatch, items, derivedUgt, form.method, recommendedMethod, decisionNote, advisorInputs, publishMode, qaDeadlineDate]);
+  }, [buildPatch, items, lotMeta, derivedUgt, form.method, recommendedMethod, decisionNote, advisorInputs, publishMode, qaDeadlineDate]);
 
   /**
    * 把"新建草稿的 id"写进 URL（/rfq/{id}/publish），让刷新 / 换设备能续填。

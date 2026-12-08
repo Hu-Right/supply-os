@@ -92,10 +92,43 @@ import {
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step3Budget({ scope }: { scope: WizardScope }) {
-  const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+  const { step, setStep, form, setForm, items, setItems, lotMeta, setLotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+
+  const lotNos = [...new Set(items.map((it) => it.lotNo.trim()).filter(Boolean))];
+  const updateLot = (no: string, patch: Partial<{ title: string; scopeNote: string }>) =>
+    setLotMeta((prev) => ({
+      ...prev,
+      [no]: { title: prev[no]?.title ?? "", scopeNote: prev[no]?.scopeNote ?? "", ...patch },
+    }));
 
   return (
         <div className="grid gap-4">
+          {lotNos.length > 0 && (
+            <div className="rounded-lg border border-secondary-200 bg-secondary-50/40 p-3">
+              <div className="text-sm font-semibold text-secondary-700">{t("pc_lot_settings")}</div>
+              <p className="mt-1 text-[11px] leading-relaxed text-secondary-500">{t("pc_lot_settings_hint")}</p>
+              <div className="mt-2 grid gap-2">
+                {lotNos.map((no) => (
+                  <div key={no} className="grid gap-2 sm:grid-cols-[96px_1fr_1.5fr]">
+                    <div className="flex items-center rounded-lg bg-white px-3 py-2 text-xs font-bold text-secondary-700">{no}</div>
+                    <input
+                      value={lotMeta[no]?.title ?? ""}
+                      onChange={(e) => updateLot(no, { title: e.target.value })}
+                      placeholder={t("pc_lot_title_ph")}
+                      className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={lotMeta[no]?.scopeNote ?? ""}
+                      onChange={(e) => updateLot(no, { scopeNote: e.target.value })}
+                      placeholder={t("pc_lot_scope_ph")}
+                      className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className={labelCls}>
             {t("pc_items")}
             <div className="mt-1 grid gap-2">

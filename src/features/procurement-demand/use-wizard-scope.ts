@@ -99,6 +99,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [items, setItems] = useState<ItemRow[]>([{ ...EMPTY_ITEM }]);
+  /** 标包元信息：key = lotNo；向导只维护编号，名称/范围在这里补 */
+  const [lotMeta, setLotMeta] = useState<Record<string, { title: string; scopeNote: string }>>({});
   const [files, setFiles] = useState<File[]>([]);
   const [attachKind, setAttachKind] = useState("requirement");
   const [l1Options, setL1Options] = useState<CommodityTreeOption[]>([]);
@@ -229,6 +231,9 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
             .filter((l): l is { id: number; lotNo: string; title: string; scopeNote: string } => l.id != null)
             .map((l) => [l.id, l.lotNo]),
         );
+        setLotMeta(Object.fromEntries(
+          d.lots.map((l) => [l.lotNo, { title: l.title || l.lotNo, scopeNote: l.scopeNote || "" }]),
+        ));
         setItems(
           d.items.length
             ? d.items.map((it) => ({
@@ -295,7 +300,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
 
   /** 主表 + 明细落库（不含附件；附件只在显式保存/提交时上传） */
   const { persist, syncUrl } = useWizardAutosave({
-    form, items, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
+    form, items, lotMeta, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
     setProjectId, setSaveState, setSaveError, setLastSavedAt,
   });
@@ -342,6 +347,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     setForm,
     items,
     setItems,
+    lotMeta,
+    setLotMeta,
     files,
     setFiles,
     attachKind,
