@@ -11,7 +11,7 @@ import { getPool } from "@/lib/db/pool";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND, EC_RFQ_STATE_INVALID } from "@/shared/constants/api";
-import { getProjectBundle, isProjectOwnedBy, removeProject, updateProject } from "@/lib/services/procurement/projects";
+import { getProjectBundle, getProjectRevisionBundle, isProjectOwnedBy, removeProject, updateProject } from "@/lib/services/procurement/projects";
 import { projectDetailViewOf } from "@/lib/services/procurement/views";
 
 interface Ctx {
@@ -38,9 +38,14 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
   }
 
+  // 公开面读确认版本快照：发布后供应商看到的不是可变的草稿表。
+  const viewBundle = !isOwner && bundle.project.status === "published"
+    ? (await getProjectRevisionBundle(pool, projectId)) ?? bundle
+    : bundle;
+
   /** 项目详情视图（owner 全量 / 公开裁剪） */
-  const projectDetailPublicViewOf = (b: typeof bundle) => projectDetailViewOf(b, { isOwner });
-  return NextResponse.json(projectDetailPublicViewOf(bundle));
+  const projectDetailPublicViewOf = (b: typeof viewBundle) => projectDetailViewOf(b, { isOwner });
+  return NextResponse.json(projectDetailPublicViewOf(viewBundle));
 });
 
 export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {

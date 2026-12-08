@@ -10,7 +10,7 @@ import { getPool } from "@/lib/db/pool";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError } from "@/lib/middleware/route-handler";
 import { EC_FORBIDDEN, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND } from "@/shared/constants/api";
-import { getProjectBundle } from "@/lib/services/procurement/projects";
+import { getProjectBundle, getProjectRevisionBundle } from "@/lib/services/procurement/projects";
 import { projectDetailViewOf } from "@/lib/services/procurement/views";
 
 interface Ctx {
@@ -40,23 +40,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
 
   let previewBundle = bundle;
   if (wantSubmitted) {
-    const [revRows] = await pool.query(
-      "SELECT snapshot FROM procurement_revisions WHERE project_id = ? ORDER BY version_no DESC LIMIT 1",
-      [projectId],
-    );
-    const rawSnapshot = (revRows as Array<{ snapshot: unknown }>)[0]?.snapshot;
-    const snapshot = typeof rawSnapshot === "string"
-      ? (JSON.parse(rawSnapshot) as Record<string, unknown>)
-      : (rawSnapshot as Record<string, unknown> | undefined);
-    if (snapshot) {
-      previewBundle = {
-        ...bundle,
-        project: { ...bundle.project, ...(snapshot.project as object | undefined) },
-        lots: (snapshot.lots as typeof bundle.lots | undefined) ?? bundle.lots,
-        items: (snapshot.items as typeof bundle.items | undefined) ?? bundle.items,
-        attachments: (snapshot.attachments as typeof bundle.attachments | undefined) ?? bundle.attachments,
-      };
-    }
+    previewBundle = (await getProjectRevisionBundle(pool, projectId)) ?? bundle;
   }
 
   return NextResponse.json(projectDetailViewOf(previewBundle, { isOwner: false }));

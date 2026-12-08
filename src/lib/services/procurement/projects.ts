@@ -385,8 +385,7 @@ export async function copyProjectAsDraft(
   };
 }
 
-export async function getProjectBundle(db: Pool, projectId: number): Promise<ProjectDetailBundle | null> {
-  const project = await getProjectById(db, projectId);
+export async function getProjectBundle(db: Pool, projectId: number): Promise<ProjectDetailBundle | null> {  const project = await getProjectById(db, projectId);
   if (!project) return null;
   const [buyerRows] = await db.query(
     "SELECT org_name, status FROM procurement_buyers WHERE id = ? LIMIT 1",
@@ -420,5 +419,44 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
       signerName: authRec ? String(authRec.signer_name ?? "") : null,
       signedAt: authRec ? Number(authRec.signed_at ?? 0) : null,
     },
+  };
+}
+
+/**
+ * 已确认版本的快照 bundle。
+ *
+ * 公开面/供应商预览读这份快照，而不是草稿表：采购单在提交时冻结，
+ * 发布后即使有人改了草稿表，供应商看到的仍是确认版本。
+ * 没有 revision（历史数据）时回退当前 bundle。
+ */
+export async function getProjectRevisionBundle(
+  db: Pool,
+  projectId: number,
+): Promise<ProjectDetailBundle | null> {
+  const bundle = await getProjectBundle(db, projectId);
+  if (!bundle) return null;
+  const [rows] = await db.query(
+    "SELECT snapshot FROM procurement_revisions WHERE project_id = ? ORDER BY version_no DESC LIMIT 1",
+    [projectId],
+  );
+  const raw = (rows as Array<{ snapshot: unknown }>)[0]?.snapshot;
+  let snapshot: Record<string, unknown> | undefined;
+  try {
+    snapshot = typeof raw === "string"
+      ? (JSON.parse(raw) as Record<string, unknown>)
+      : (raw as Record<string, unknown> | undefined);
+  } catch {
+    return bundle;
+  }
+  if (!snapshot) return bundle;
+  return {
+    ...bundle,
+    project: {
+      ...bundle.project,
+      ...((snapshot.project as Partial<ProjectRow> | undefined) ?? {}),
+    },
+    lots: (snapshot.lots as ProjectDetailBundle["lots"] | undefined) ?? bundle.lots,
+    items: (snapshot.items as ProjectDetailBundle["items"] | undefined) ?? bundle.items,
+    attachments: (snapshot.attachments as ProjectDetailBundle["attachments"] | undefined) ?? bundle.attachments,
   };
 }
