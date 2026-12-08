@@ -37,47 +37,44 @@ function RfqPageContent() {
   const statusCls = buyer ? BUYER_STATUS_BADGE[buyer.status] ?? "bg-secondary-100 text-secondary-600" : "";
 
   return (
-    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8 bg-[#F5F8FB] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="rounded-2xl bg-gradient-to-r from-teal-700 to-teal-600 p-6 text-white">
-          <h1 className="text-xl font-extrabold">{t("pc_hero_title")}</h1>
-          <p className="mt-1 text-sm text-teal-50">{t("pc_hero_desc")}</p>
-        </div>
+    <div className="-mx-4 -my-6 bg-[#F6F8FA] sm:-mx-6 lg:-mx-8">
+      <div className="border-b border-secondary-200 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-lg font-extrabold text-secondary-900">{t("pc_hero_title")}</h1>
+              <p className="mt-0.5 text-xs text-secondary-500">{t("pc_hero_desc")}</p>
+            </div>
+          </div>
 
-        {/* 第 1 步：采购方认证状态 */}
-        {checked && (
-          <div className="rounded-2xl border border-secondary-200 bg-white p-5 shadow-xs">
-            {buyer ? (
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="text-sm text-secondary-700">
-                  <span className="font-semibold">{t("pc_buyer_org")}:</span> {buyer.orgName}
-                  <span className={`ml-2 rounded-full px-3 py-1 text-xs font-semibold ${statusCls}`}>
+          {checked && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-600">
+              {buyer ? (
+                <>
+                  <span>{t("pc_buyer_org")}：{buyer.orgName}</span>
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${statusCls}`}>
                     {t(`pc_buyer_status_${buyer.status}`)}
                   </span>
-                </div>
-                <Link className="text-sm font-semibold text-teal-600 underline" href="/settings/buyer">
-                  {t("pc_buyer_manage")}
-                </Link>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="text-sm text-secondary-700">{t("pc_buyer_missing")}</div>
-                <Link className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white" href="/settings/buyer">
-                  {t("pc_buyer_go_verify")}
-                </Link>
-              </div>
-            )}
-            <p className="mt-2 text-xs text-secondary-400">{t("pc_buyer_hint")}</p>
-          </div>
-        )}
-
-        {/* 第 2/3 步：发布向导 */}
-        <div>
-          <h2 className="mb-3 text-lg font-extrabold text-secondary-900">{t("pc_wizard_title")}</h2>
-          <ProcurementWizard />
+                  <Link className="font-semibold text-teal-600 hover:underline" href="/settings/buyer">
+                    {t("pc_buyer_manage")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <span>{t("pc_buyer_missing")}</span>
+                  <Link className="font-semibold text-teal-600 hover:underline" href="/settings/buyer">
+                    {t("pc_buyer_go_verify")}
+                  </Link>
+                </>
+              )}
+              <span className="text-secondary-400">{t("pc_buyer_hint")}</span>
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* 第 7 步对外面：广场 */}
+      <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        <ProcurementWizard />
         <ProcurementPlaza />
       </div>
     </div>
