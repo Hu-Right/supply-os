@@ -651,7 +651,7 @@
   "pc_section_method_hint": "系统根据标的和竞争情况推荐；你可以改，改推荐方式需说明理由。",
   "pc_titleZh_ph": "如：2027 年刚果（金）学校课桌椅采购",
   "pc_titleEn_ph": "Optional English title",
-  "pc_background_ph": "简述项目背景、使用场景和采购目的",
+  "pc_background_ph": "简述项目背景、立项原因、采购目标",
   "pc_internalNo_ph": "内部立项/预算编号（选填）",
   "pc_method_rfq_desc": "规格清楚、金额较小；一次报价，按最低价/最低评审价定标。",
   "pc_method_itb_desc": "正式招标；密封投标，先资格/技术评审，再开商务。",
@@ -672,7 +672,7 @@
   "pc_titleZh": "项目名称（中文）",
   "pc_titleEn": "项目名称（英文，选填）",
   "pc_background": "项目背景/采购目的",
-  "pc_background_hint": "此处仅需描述采购背景与目的。产品规格、数量、技术要求、分包方式等，请在后续「采购明细」步骤中逐项填写，或直接上传采购清单文件由系统解析。",
+  "pc_background_hint": "此处仅写采购背景、立项原因和采购目的。使用环境、产品规格、数量、技术要求、分包方式请在后续步骤填写。",
   "pc_purpose": "采购性质",
   "pc_purpose_real": "真实采购",
   "pc_purpose_budgeting": "预算阶段采购",
@@ -1010,7 +1010,8 @@
   "pc_verify_buyer_rejected": "主体未通过",
   "pc_fv_unverified": "未核验",
   "pc_fv_verified": "已核验",
-  "pc_usageEnv": "用途及使用环境",
+  "pc_usageEnv": "使用环境/工况",
+  "pc_usageEnv_hint": "使用地点、室内/室外、温湿度、海拔、电压、清洁/消毒等工况；不要重复写采购背景。",
   "pc_cert_title": "认证要求",
   "pc_cert_hint": "按认证字典选择；字典未收录的可选“其他（自输入）”。",
   "pc_cert_select": "选择认证项…",
@@ -1237,6 +1238,7 @@
   "detail_reqViewOriginal": "查看原文",
   "detail_reqNotExtracted": "本公告尚未抽取结构化资格要求，完整要求请以原始招标文件为准。"
 }
+
 
 
 

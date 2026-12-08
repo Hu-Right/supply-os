@@ -57,7 +57,10 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
       </section>
 
       <section className="grid gap-2 border-t border-secondary-100 pt-5">
-        <h3 className="text-sm font-bold text-secondary-800">{t("pc_usageEnv")}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-bold text-secondary-800">
+          {t("pc_usageEnv")}
+          <FieldHintTooltip label={t("pc_usageEnv")} content={t("pc_usageEnv_hint")} />
+        </h3>
         <textarea
           value={form.usageEnv}
           onChange={(e) => field("usageEnv", e.target.value)}

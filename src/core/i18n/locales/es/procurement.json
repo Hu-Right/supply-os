@@ -562,7 +562,7 @@
   "pc_section_method_hint": "Se recomienda según el objeto y la competencia; puedes cambiarlo con motivo.",
   "pc_titleZh_ph": "p. ej.: 2027 pupitres y sillas escolares, RDC",
   "pc_titleEn_ph": "Optional English title",
-  "pc_background_ph": "Breve contexto, uso y finalidad",
+  "pc_background_ph": "Breve contexto, motivo y objetivo de la compra",
   "pc_internalNo_ph": "N.º interno de proyecto/presupuesto (opcional)",
   "pc_method_rfq_desc": "Especificaciones claras y menor valor; una ronda de precios, menor precio/evaluado.",
   "pc_method_itb_desc": "Licitación formal; ofertas selladas, primero calificación/técnica y luego comercial.",
@@ -583,7 +583,7 @@
   "pc_titleZh": "Título (chino)",
   "pc_titleEn": "Título (inglés, opcional)",
   "pc_background": "Antecedentes / propósito",
-  "pc_background_hint": "Describa aquí solo el contexto y el propósito de la compra. Las especificaciones, cantidades, requisitos técnicos y lotes se completan por artículo en el paso posterior de Detalles de compra — o suba su archivo de lista y deje que el sistema lo analice.",
+  "pc_background_hint": "Aquí solo contexto, motivo y objetivo. El entorno de uso, especificaciones, cantidades y lotes van en pasos posteriores.",
   "pc_purpose": "Naturaleza de la compra",
   "pc_purpose_real": "Compra real",
   "pc_purpose_budgeting": "Fase presupuestaria",
@@ -921,7 +921,8 @@
   "pc_verify_buyer_rejected": "Comprador rechazado",
   "pc_fv_unverified": "Sin verificar",
   "pc_fv_verified": "Verificado",
-  "pc_usageEnv": "Uso y entorno de utilización",
+  "pc_usageEnv": "Entorno / condiciones de uso",
+  "pc_usageEnv_hint": "Ubicación, interior/exterior, temperatura, humedad, altitud, voltaje, limpieza; no repitas el contexto.",
   "pc_cert_title": "Requisitos de certificación",
   "pc_cert_hint": "Selecciona del diccionario; usa «Otro» para lo no listado.",
   "pc_cert_select": "Selecciona una certificación…",
@@ -1237,6 +1238,7 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Aún no se han extraído los requisitos de calificación estructurados de este anuncio; consulte el pliego original."
 }
+
 
 
 

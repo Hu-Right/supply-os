@@ -562,7 +562,7 @@
   "pc_section_method_hint": "Recommandé selon l'objet et la concurrence ; modifiable avec justification.",
   "pc_titleZh_ph": "ex. : 2027 tables et chaises scolaires, RDC",
   "pc_titleEn_ph": "Optional English title",
-  "pc_background_ph": "Contexte, usage et objectif en bref",
+  "pc_background_ph": "Contexte, motif et objectif de l'achat",
   "pc_internalNo_ph": "N° interne projet/budget (facultatif)",
   "pc_method_rfq_desc": "Spécifications claires, faible valeur ; une cotation, prix le plus bas/évalué.",
   "pc_method_itb_desc": "Appel d'offres formel ; offres scellées, qualification/technique puis commercial.",
@@ -583,7 +583,7 @@
   "pc_titleZh": "Titre (chinois)",
   "pc_titleEn": "Titre (anglais, optionnel)",
   "pc_background": "Contexte / objectif",
-  "pc_background_hint": "Décrivez ici uniquement le contexte et l'objet de l'achat. Les spécifications, quantités, exigences techniques et lots sont à renseigner par article à l'étape « Détails d'achat » — ou importez votre fichier de liste et laissez le système l'analyser.",
+  "pc_background_hint": "Indiquez seulement le contexte, le motif et l'objectif. Environnement d'usage, spécifications, quantités et lots se saisissent plus tard.",
   "pc_purpose": "Nature de l'achat",
   "pc_purpose_real": "Achat réel",
   "pc_purpose_budgeting": "Phase budgétaire",
@@ -921,7 +921,8 @@
   "pc_verify_buyer_rejected": "Acheteur rejeté",
   "pc_fv_unverified": "Non vérifié",
   "pc_fv_verified": "Vérifié",
-  "pc_usageEnv": "Usage et environnement d'utilisation",
+  "pc_usageEnv": "Environnement / conditions d'utilisation",
+  "pc_usageEnv_hint": "Lieu, intérieur/extérieur, température, humidité, altitude, tension, nettoyage ; ne répétez pas le contexte.",
   "pc_cert_title": "Exigences de certification",
   "pc_cert_hint": "Choisissez dans le référentiel ; utilisez « Autre » pour un élément non listé.",
   "pc_cert_select": "Choisir une certification…",
@@ -1237,6 +1238,7 @@
   "detail_reqViewOriginal": "Voir l'original",
   "detail_reqNotExtracted": "Les exigences de qualification structurées n'ont pas encore été extraites pour cet avis ; reportez-vous au dossier d'appel d'offres original."
 }
+
 
 
 

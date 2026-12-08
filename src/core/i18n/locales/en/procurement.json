@@ -562,7 +562,7 @@
   "pc_section_method_hint": "Recommended from the object and competition; you may change it with a reason.",
   "pc_titleZh_ph": "e.g. 2027 school desks and chairs, DR Congo",
   "pc_titleEn_ph": "Optional English title",
-  "pc_background_ph": "Brief background, use case and purpose",
+  "pc_background_ph": "Brief project background, rationale and procurement objective",
   "pc_internalNo_ph": "Internal project/budget no. (optional)",
   "pc_method_rfq_desc": "Clear specs, lower value; one round of pricing, lowest price/evaluated price.",
   "pc_method_itb_desc": "Formal tender; sealed bids, qualification/technical first, then commercial.",
@@ -583,7 +583,7 @@
   "pc_titleZh": "Project title (Chinese)",
   "pc_titleEn": "Project title (English, optional)",
   "pc_background": "Background / purpose",
-  "pc_background_hint": "Only describe the procurement background and purpose here. Product specifications, quantities, technical requirements and lot splitting are filled per item in the later Procurement Details step — or upload your product list file and let the system parse it.",
+  "pc_background_hint": "Only background, rationale and objective here. Usage environment, specifications, quantities and lots go in later steps.",
   "pc_purpose": "Procurement nature",
   "pc_purpose_real": "Real procurement",
   "pc_purpose_budgeting": "Budget-stage",
@@ -921,7 +921,8 @@
   "pc_verify_buyer_rejected": "Buyer rejected",
   "pc_fv_unverified": "Unverified",
   "pc_fv_verified": "Verified",
-  "pc_usageEnv": "Usage and operating environment",
+  "pc_usageEnv": "Usage environment / conditions",
+  "pc_usageEnv_hint": "Location, indoor/outdoor, temperature, humidity, altitude, voltage, cleaning; do not repeat the project background.",
   "pc_cert_title": "Certification requirements",
   "pc_cert_hint": "Select from the certification dictionary; use \"Other\" for items not listed.",
   "pc_cert_select": "Select a certification…",
@@ -1237,6 +1238,7 @@
   "detail_reqViewOriginal": "View original",
   "detail_reqNotExtracted": "Structured qualification requirements have not been extracted for this notice yet; refer to the original tender document."
 }
+
 
 
 

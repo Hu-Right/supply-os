@@ -562,7 +562,7 @@
   "pc_section_method_hint": "Recomendado pelo objeto e concorrência; pode alterar com justificativa.",
   "pc_titleZh_ph": "ex.: 2027 carteiras e cadeiras escolares, RDC",
   "pc_titleEn_ph": "Optional English title",
-  "pc_background_ph": "Contexto, uso e finalidade em resumo",
+  "pc_background_ph": "Contexto, motivo e objetivo da compra",
   "pc_internalNo_ph": "N.º interno do projeto/orçamento (opcional)",
   "pc_method_rfq_desc": "Especificações claras e menor valor; uma rodada de preços, menor preço/avaliado.",
   "pc_method_itb_desc": "Concorrência formal; propostas seladas, qualificação/técnica e depois comercial.",
@@ -583,7 +583,7 @@
   "pc_titleZh": "Título (chinês)",
   "pc_titleEn": "Título (inglês, opcional)",
   "pc_background": "Contexto / propósito",
-  "pc_background_hint": "Descreva aqui apenas o contexto e o objetivo da compra. Especificações, quantidades, requisitos técnicos e lotes são preenchidos por item na etapa posterior de Detalhes da compra — ou envie seu arquivo de lista e deixe o sistema analisá-lo.",
+  "pc_background_hint": "Aqui apenas contexto, motivo e objetivo. Ambiente de uso, especificações, quantidades e lotes vão nas etapas seguintes.",
   "pc_purpose": "Natureza da compra",
   "pc_purpose_real": "Compra real",
   "pc_purpose_budgeting": "Fase orçamentária",
@@ -921,7 +921,8 @@
   "pc_verify_buyer_rejected": "Comprador rejeitado",
   "pc_fv_unverified": "Não verificado",
   "pc_fv_verified": "Verificado",
-  "pc_usageEnv": "Utilização e ambiente de operação",
+  "pc_usageEnv": "Ambiente / condições de uso",
+  "pc_usageEnv_hint": "Local, interior/exterior, temperatura, humidade, altitude, tensão, limpeza; não repita o contexto.",
   "pc_cert_title": "Requisitos de certificação",
   "pc_cert_hint": "Selecione no dicionário; use «Outro» para itens não listados.",
   "pc_cert_select": "Selecionar certificação…",
@@ -1237,6 +1238,7 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Os requisitos de qualificação estruturados ainda não foram extraídos para este anúncio; consulte o documento de concurso original."
 }
+
 
 
 
