@@ -135,6 +135,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
             <div className="rounded-lg border border-secondary-200 bg-secondary-50/40 p-3">
               <div className="text-sm font-semibold text-secondary-700">{t("pc_lot_settings")}</div>
               <p className="mt-1 text-[11px] leading-relaxed text-secondary-500">{t("pc_lot_settings_hint")}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-teal-700">{t("pc_lot_inherit_hint")}</p>
               <div className="mt-2 grid gap-2">
                 {lotNos.map((no) => {
                   const meta = lotMeta[no] ?? EMPTY_LOT_META;
@@ -166,6 +167,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         </div>
                         <label className="text-xs font-semibold text-secondary-600">
                           {t("pc_lot_qualification")}
+                          <span className="ml-1 rounded bg-teal-50 px-1 py-0.5 text-2xs font-semibold text-teal-700">{t("pc_lot_inherit_add")}</span>
                           <textarea
                             value={meta.qualificationRequirements}
                             onChange={(e) => updateLot(no, { qualificationRequirements: e.target.value })}
@@ -177,6 +179,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="text-xs font-semibold text-secondary-600">
                             {t("pc_lot_technical")}
+                            <span className="ml-1 rounded bg-secondary-100 px-1 py-0.5 text-2xs font-semibold text-secondary-500">{t("pc_lot_inherit_lot_only")}</span>
                             <textarea
                               value={meta.technicalRequirements}
                               onChange={(e) => updateLot(no, { technicalRequirements: e.target.value })}
@@ -187,6 +190,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                           </label>
                           <label className="text-xs font-semibold text-secondary-600">
                             {t("pc_lot_acceptance")}
+                            <span className="ml-1 rounded bg-secondary-100 px-1 py-0.5 text-2xs font-semibold text-secondary-500">{t("pc_lot_inherit_lot_only")}</span>
                             <textarea
                               value={meta.acceptanceMethod}
                               onChange={(e) => updateLot(no, { acceptanceMethod: e.target.value })}
@@ -198,6 +202,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         </div>
                         <label className="text-xs font-semibold text-secondary-600">
                           {t("pc_lot_warranty")}
+                          <span className="ml-1 rounded bg-secondary-100 px-1 py-0.5 text-2xs font-semibold text-secondary-500">{t("pc_lot_inherit_lot_only")}</span>
                           <input
                             value={meta.warrantyTerms}
                             onChange={(e) => updateLot(no, { warrantyTerms: e.target.value })}
@@ -208,6 +213,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="text-xs font-semibold text-secondary-600">
                             {t("pc_lot_delivery_days")}
+                            <span className="ml-1 rounded bg-secondary-100 px-1 py-0.5 text-2xs font-semibold text-secondary-500">{t("pc_lot_inherit_override")}</span>
                             <input
                               type="number"
                               min={0}
@@ -230,6 +236,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="text-xs font-semibold text-secondary-600">
                             {t("pc_lot_award_method")}
+                            <span className="ml-1 rounded bg-secondary-100 px-1 py-0.5 text-2xs font-semibold text-secondary-500">{t("pc_lot_inherit_override")}</span>
                             <select
                               value={meta.awardMethod}
                               onChange={(e) => updateLot(no, { awardMethod: e.target.value })}

@@ -90,6 +90,7 @@ import {
 
 
 import type { WizardScope } from "../use-wizard-scope";
+import { resolveLotAward, resolveLotDelivery, resolveLotQualification } from "../lot-inheritance";
 
 export function Step5Confirm({ scope }: { scope: WizardScope }) {
   const { step, setStep, form, setForm, items, setItems, lotMeta, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
@@ -107,9 +108,9 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
       no,
       title: lotMeta[no]?.title?.trim() || "",
       scopeNote: lotMeta[no]?.scopeNote?.trim() || "",
-      qualificationRequirements: lotMeta[no]?.qualificationRequirements?.trim() || "",
-      deliveryDays: lotMeta[no]?.deliveryDays?.trim() || "",
-      awardMethod: lotMeta[no]?.awardMethod?.trim() || "",
+      qualification: resolveLotQualification(lotMeta[no], form),
+      delivery: resolveLotDelivery(lotMeta[no], form),
+      award: resolveLotAward(lotMeta[no], form),
       count: rows.length,
       qty,
     };
@@ -151,21 +152,20 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
                     {!lot.scopeNote && (
                       <p className="mt-1 text-2xs font-semibold text-amber-600">{t("pc_lot_preview_no_scope")}</p>
                     )}
-                    {lot.qualificationRequirements && (
+                    {lot.qualification.text && (
                       <p className="mt-1 text-2xs text-secondary-500">
-                        {t("pc_lot_qualification")}: {lot.qualificationRequirements}
+                        {t("pc_lot_qualification")}: {lot.qualification.text}
                       </p>
                     )}
-                    {lot.deliveryDays && (
+                    {lot.delivery.text && (
                       <p className="mt-1 text-2xs text-secondary-500">
-                        {t("pc_lot_delivery_days")}: {lot.deliveryDays}
+                        {t("pc_lot_delivery_days")}: {lot.delivery.text}
                       </p>
                     )}
-                    {lot.awardMethod && (
-                      <p className="mt-1 text-2xs text-secondary-500">
-                        {t("pc_lot_award_method")}: {t(`pc_lot_award_${lot.awardMethod}`)}
-                      </p>
-                    )}
+                    <p className="mt-1 text-2xs text-secondary-500">
+                      {t("pc_lot_award_method")}: {t(`pc_lot_award_${lot.award.method}`)}
+                      {lot.award.source === "project" && `（${t("pc_lot_inherit_follow_project")}）`}
+                    </p>
                   </div>
                 ))}
               </div>
