@@ -112,6 +112,7 @@ import { migration as benefitBidReportRelabelMigration } from "./migrations/099-
 import { migration as procurementLotsRequirementsMigration } from "./migrations/100-procurement-lots-requirements";
 import { migration as procurementAttachmentsLotMigration } from "./migrations/101-procurement-attachments-lot";
 import { migration as procurementLotsTechnicalMigration } from "./migrations/102-procurement-lots-technical";
+import { migration as procurementAwardRulesMigration } from "./migrations/104-procurement-award-rules";
 import { migration as retireAiBidReviewMigration } from "./migrations/103-retire-ai-bid-review";
 
 /**
@@ -211,6 +212,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementLotsRequirementsMigration,
   procurementAttachmentsLotMigration,
   procurementLotsTechnicalMigration,
+  procurementAwardRulesMigration,
   retireAiBidReviewMigration,
 ];
 

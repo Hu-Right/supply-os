@@ -54,6 +54,8 @@ export interface ProjectRow extends RowDataPacket {
   compliance: string | null;
   authorize_publish: number;
   contact_disclosure: string;
+  allow_partial_bid: number;
+  max_award_lots: number | null;
   primary_ugt_code: string | null;
   requirement_verify: string;
   fund_verify: string;
@@ -152,6 +154,8 @@ export const PROJECT_EDITABLE_COLUMNS = [
   "compliance",
   "authorize_publish",
   "contact_disclosure",
+  "allow_partial_bid",
+  "max_award_lots",
 ] as const;
 
 /**

@@ -183,6 +183,31 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
           )}
 
           <div className="border-b border-secondary-100 pb-1 text-sm font-bold text-secondary-700">{t("pc_supplierReqs")}</div>
+          <div className="rounded-xl border border-secondary-200 bg-secondary-50/40 p-3">
+            <div className="text-sm font-bold text-secondary-700">{t("pc_award_rules")}</div>
+            <label className="mt-2 flex items-center gap-2 text-sm text-secondary-700">
+              <input
+                type="checkbox"
+                checked={form.allowPartialBid}
+                onChange={(e) => field("allowPartialBid", e.target.checked)}
+              />
+              {t("pc_allow_partial_bid")}
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-secondary-500">{t("pc_allow_partial_bid_hint")}</p>
+            <label className={labelCls}>
+              {t("pc_max_award_lots")}
+              <input
+                type="number"
+                min={1}
+                value={form.maxAwardLots}
+                disabled={!form.allowPartialBid}
+                onChange={(e) => field("maxAwardLots", e.target.value)}
+                placeholder={t("pc_max_award_lots_ph")}
+                className={`${inputCls} disabled:cursor-not-allowed disabled:bg-secondary-100`}
+              />
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-secondary-500">{t("pc_max_award_lots_hint")}</p>
+          </div>
           <label className={labelCls}>
             {t("pc_supplierType")}
             <Select value={form.supplierType} onChange={(e) => field("supplierType", e.target.value)} className={inputCls}>

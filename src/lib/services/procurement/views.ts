@@ -157,6 +157,8 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
     supplierType: toStr(row.supplier_type) || "any",
     supplierConfirmDate: toDateStr(row.supplier_confirm_date),
     contractDate: toDateStr(row.contract_date),
+    allowPartialBid: Number(row.allow_partial_bid) === 1,
+    maxAwardLots: toNum(row.max_award_lots),
     contactDisclosure: level,
     quoteDeadlineAt: toNum(row.quote_deadline_at),
     compliance: toJsonValue(row.compliance),

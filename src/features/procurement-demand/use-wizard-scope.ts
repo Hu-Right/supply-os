@@ -224,6 +224,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
           complianceNote: d.compliance && typeof d.compliance.note === "string" ? d.compliance.note : "",
           authorizePublish: true,
           contactDisclosure: d.contactDisclosure || "org_only",
+          allowPartialBid: d.allowPartialBid !== false,
+          maxAwardLots: d.maxAwardLots == null ? "" : String(d.maxAwardLots),
           categoryL3: d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "",
           categoryL2: (d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "").slice(0, 7),
           categoryL1: (d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "").slice(0, 6),

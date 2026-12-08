@@ -1935,6 +1935,8 @@ CREATE TABLE `procurement_projects` (
   `guarantee_config` json DEFAULT NULL COMMENT '保函/质保金要求：[{type,otherName,form,basis,value,note}]；guarantees 保留类型列表',
   `supplier_type` varchar(24) NOT NULL DEFAULT 'any' COMMENT '供应商类型：any / manufacturer_or_agent / manufacturer_only',
   `removed_ts` int unsigned DEFAULT NULL COMMENT '采购方从工作台列表移除（软隐藏）时间（秒）；NULL=正常显示',
+  `allow_partial_bid` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否允许供应商只投部分标包（1=允许）',
+  `max_award_lots` int unsigned DEFAULT NULL COMMENT '同一供应商最多中标包数；NULL=不限',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_project_reference` (`reference`),
   KEY `idx_proj_buyer` (`buyer_id`,`status`),

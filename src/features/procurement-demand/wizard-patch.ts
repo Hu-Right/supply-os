@@ -53,5 +53,9 @@ export function buildProjectPatch(form: FormState, locale: string): Record<strin
     compliance: JSON.stringify({ flags: form.complianceFlags, note: form.complianceNote.trim() || null }),
     authorizePublish: form.authorizePublish ? 1 : 0,
     contactDisclosure: form.contactDisclosure,
+    allowPartialBid: form.allowPartialBid ? 1 : 0,
+    maxAwardLots: form.allowPartialBid && form.maxAwardLots.trim() && Number.isFinite(Number(form.maxAwardLots))
+      ? Math.max(1, Math.floor(Number(form.maxAwardLots)))
+      : null,
   };
 }

@@ -46,6 +46,10 @@ export interface FormState {
   complianceNote: string;
   authorizePublish: boolean;
   contactDisclosure: string;
+  /** 是否允许供应商只投部分标包 */
+  allowPartialBid: boolean;
+  /** 同一供应商最多中标包数；空=不限 */
+  maxAwardLots: string;
   fundingSource: string;
   contractingMode: string;
   qtyTolerance: string;
@@ -89,6 +93,8 @@ export const DEFAULT_FORM: FormState = {
   complianceNote: "",
   authorizePublish: true,
   contactDisclosure: "org_only",
+  allowPartialBid: true,
+  maxAwardLots: "",
   fundingSource: "",
   contractingMode: "",
   qtyTolerance: "",

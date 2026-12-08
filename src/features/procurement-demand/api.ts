@@ -83,6 +83,8 @@ export interface ProjectDetail extends ProjectSummary {
   supplierQuals: string;
   supplierConfirmDate: string;
   contractDate: string;
+  allowPartialBid: boolean;
+  maxAwardLots: number | null;
   contactDisclosure: string;
   compliance: Record<string, unknown> | null;
   buyerOrgName: string;

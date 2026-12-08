@@ -46,4 +46,21 @@ describe("buildProjectPatch", () => {
     expect(JSON.parse(String(patch.compliance))).toEqual({ flags: ["medical"], note: "需许可" });
     expect(typeof patch.quoteDeadlineAt).toBe("number");
   });
+
+  it("授标规则：默认允许按包投标、最多包数留空", () => {
+    const patch = buildProjectPatch(DEFAULT_FORM, "zh");
+    expect(patch.allowPartialBid).toBe(1);
+    expect(patch.maxAwardLots).toBeNull();
+  });
+
+  it("授标规则：填写最多包数时落数字；关闭按包投标时清空", () => {
+    const withMax = buildProjectPatch({ ...DEFAULT_FORM, maxAwardLots: "3" }, "zh");
+    expect(withMax.maxAwardLots).toBe(3);
+    const disabled = buildProjectPatch(
+      { ...DEFAULT_FORM, allowPartialBid: false, maxAwardLots: "3" },
+      "zh",
+    );
+    expect(disabled.allowPartialBid).toBe(0);
+    expect(disabled.maxAwardLots).toBeNull();
+  });
 });
