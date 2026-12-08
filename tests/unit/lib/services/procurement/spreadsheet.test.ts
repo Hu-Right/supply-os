@@ -57,7 +57,12 @@ describe("XLSX 解析", () => {
     const rows = await parseXlsx(await makeXlsx());
     expect(rows[0]).toEqual(["产品名称", "规格", "数量", "单位"]);
     const r = rowsToItems(rows);
-    expect(r.items).toEqual([{ lotNo: "", lotTitle: "", lotScopeNote: "", nameZh: "课桌", spec: "双人", quantity: 1500, qtyUnit: "套" }]);
+    expect(r.items).toEqual([{
+      lotNo: "", lotTitle: "", lotScopeNote: "",
+      lotQualification: "", lotDeliveryDays: null, lotDeliveryNote: "",
+      lotAwardMethod: "", lotAwardNote: "",
+      nameZh: "课桌", spec: "双人", quantity: 1500, qtyUnit: "套",
+    }]);
   });
 
   it("只接受 xlsx：pdf / csv 一律明确报错", async () => {
@@ -74,6 +79,8 @@ describe("XLSX 解析", () => {
     expect(r.items[0]).toMatchObject({
       nameZh: "学生课桌椅", quantity: 5000, qtyUnit: "套",
       lotTitle: "学生课桌椅与白板", lotScopeNote: "教室家具：学生课桌椅 5000 套、教室白板 120 块",
+      lotQualification: "强制：ISO 9001；加分：同类业绩", lotDeliveryDays: 45,
+      lotDeliveryNote: "分批交付，含培训", lotAwardMethod: "lowest_price", lotAwardNote: "最低价",
     });
   });
 });

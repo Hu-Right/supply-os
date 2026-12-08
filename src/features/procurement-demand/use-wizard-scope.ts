@@ -34,6 +34,7 @@ import { FieldHintTooltip, SearchableSelect, Select } from "@/shared/ui";
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/core/i18n";
+import { getAuthToken } from "@/core/http";
 import { fetchCommodityTreeChildren, type CommodityTreeOption } from "@/core/api/commodityTree";
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
 import { FlowStepper } from "./FlowStepper";
@@ -349,6 +350,15 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
             ...next[it.lotNo],
             title: title || next[it.lotNo]?.title || "",
             scopeNote: scopeNote || next[it.lotNo]?.scopeNote || "",
+            qualificationRequirements:
+              it.lotQualification.trim() || next[it.lotNo]?.qualificationRequirements || "",
+            deliveryDays:
+              it.lotDeliveryDays != null
+                ? String(it.lotDeliveryDays)
+                : next[it.lotNo]?.deliveryDays || "",
+            deliveryNote: it.lotDeliveryNote.trim() || next[it.lotNo]?.deliveryNote || "",
+            awardMethod: it.lotAwardMethod.trim() || next[it.lotNo]?.awardMethod || "",
+            awardNote: it.lotAwardNote.trim() || next[it.lotNo]?.awardNote || "",
           };
         }
         return next;
@@ -358,6 +368,33 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
       setError((err as Error).message || t("pc_import_failed"));
     } finally {
       setImporting(false);
+    }
+  };
+
+
+  const onExportExcel = async () => {
+    if (!projectId) {
+      setError(t("pc_export_need_save"));
+      return;
+    }
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`/api/procurement/projects/${projectId}/items/export`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "same-origin",
+      });
+      if (!res.ok) throw new Error(`export ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `采购清单-${projectId}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError((err as Error).message || t("pc_export_failed"));
     }
   };
 
@@ -446,6 +483,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     advisorInputs,
     countrySelectOptions,
     onImportExcel,
+    onExportExcel,
     STEPS,
     inputCls,
     labelCls,

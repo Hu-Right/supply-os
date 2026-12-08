@@ -13,6 +13,16 @@ export interface ImportedItemRow {
   lotTitle: string;
   /** 投标范围说明（可选；同一标包取第一非空值） */
   lotScopeNote: string;
+  /** 标包级资质/认证要求（可选） */
+  lotQualification: string;
+  /** 标包交付天数（可选） */
+  lotDeliveryDays: number | null;
+  /** 标包交付说明（可选） */
+  lotDeliveryNote: string;
+  /** 标包评标方式（可选，AWARD_METHOD 值） */
+  lotAwardMethod: string;
+  /** 标包评标说明（可选） */
+  lotAwardNote: string;
   nameZh: string;
   spec: string;
   quantity: number | null;
@@ -28,6 +38,11 @@ export interface ParsedProductList {
 const LOT_ALIASES = ["标包号", "包号", "标段号", "标包", "标段", "lot"];
 const LOT_TITLE_ALIASES = ["标包名称", "标段名称", "包名称", "lot title", "lottitle"];
 const LOT_SCOPE_ALIASES = ["投标范围说明", "标包范围说明", "标包范围", "范围说明", "lot scope", "lotscope", "scope"];
+const LOT_QUALIFICATION_ALIASES = ["资质要求", "资质/认证", "认证要求", "qualification", "qualificationrequirements"];
+const LOT_DELIVERY_DAYS_ALIASES = ["交付天数", "交货天数", "deliverydays", "leadtime"];
+const LOT_DELIVERY_NOTE_ALIASES = ["交付说明", "交货说明", "deliverynote"];
+const LOT_AWARD_METHOD_ALIASES = ["评标方式", "评标方法", "awardmethod"];
+const LOT_AWARD_NOTE_ALIASES = ["评标说明", "awardnote"];
 const NAME_ALIASES = ["产品", "名称", "品名", "货物", "服务", "name", "item", "product"];
 const SPEC_ALIASES = ["规格", "型号", "参数", "技术要求", "spec", "model", "description"];
 const QTY_ALIASES = ["数量", "qty", "quantity", "采购数量"];
@@ -117,6 +132,11 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
     lot: pickIndex(header, LOT_ALIASES, ["名称", "范围", "title", "scope"]),
     lotTitle: pickIndex(header, LOT_TITLE_ALIASES),
     lotScope: pickIndex(header, LOT_SCOPE_ALIASES),
+    lotQualification: pickIndex(header, LOT_QUALIFICATION_ALIASES),
+    lotDeliveryDays: pickIndex(header, LOT_DELIVERY_DAYS_ALIASES),
+    lotDeliveryNote: pickIndex(header, LOT_DELIVERY_NOTE_ALIASES),
+    lotAwardMethod: pickIndex(header, LOT_AWARD_METHOD_ALIASES),
+    lotAwardNote: pickIndex(header, LOT_AWARD_NOTE_ALIASES),
     name: pickIndex(header, NAME_ALIASES, ["标包", "标段", "包号", "lot"]),
     spec: pickIndex(header, SPEC_ALIASES),
     qty: pickIndex(header, QTY_ALIASES),
@@ -136,10 +156,19 @@ export function rowsToItems(rows: string[][]): ParsedProductList {
     }
     const qtyRaw = (hasHeader ? get(idx.qty) : String(r[2] ?? "")).replace(/[,，\s]/g, "");
     const quantity = qtyRaw && Number.isFinite(Number(qtyRaw)) ? Number(qtyRaw) : null;
+    const deliveryDaysRaw = (hasHeader ? get(idx.lotDeliveryDays) : "").replace(/[,，\s]/g, "");
+    const lotDeliveryDays = deliveryDaysRaw && Number.isFinite(Number(deliveryDaysRaw))
+      ? Number(deliveryDaysRaw)
+      : null;
     items.push({
       lotNo: hasHeader ? get(idx.lot) : String(r[4] ?? "").trim(),
       lotTitle: hasHeader ? get(idx.lotTitle) : "",
       lotScopeNote: hasHeader ? get(idx.lotScope) : "",
+      lotQualification: hasHeader ? get(idx.lotQualification) : "",
+      lotDeliveryDays: hasHeader ? lotDeliveryDays : null,
+      lotDeliveryNote: hasHeader ? get(idx.lotDeliveryNote) : "",
+      lotAwardMethod: hasHeader ? get(idx.lotAwardMethod) : "",
+      lotAwardNote: hasHeader ? get(idx.lotAwardNote) : "",
       nameZh,
       spec: hasHeader ? get(idx.spec) : String(r[1] ?? "").trim(),
       quantity,

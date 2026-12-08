@@ -110,6 +110,24 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
     { value: AWARD_METHOD.COMPREHENSIVE, key: "pc_lot_award_comprehensive" },
     { value: AWARD_METHOD.ELIGIBILITY_FILTER, key: "pc_lot_award_eligibility_filter" },
   ];
+  const [selectedItems, setSelectedItems] = useState<number[]>([]);
+  const [bulkLotNo, setBulkLotNo] = useState("");
+  const selectableIndexes = items
+    .map((it, idx) => (it.nameZh.trim() ? idx : -1))
+    .filter((idx) => idx >= 0);
+  const allSelected = selectableIndexes.length > 0 && selectableIndexes.every((idx) => selectedItems.includes(idx));
+  const toggleAll = () => setSelectedItems(allSelected ? [] : selectableIndexes);
+  const toggleItem = (idx: number) =>
+    setSelectedItems((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
+  const assignBulkLot = () => {
+    const lotNo = bulkLotNo.trim();
+    if (!lotNo || selectedItems.length === 0) return;
+    setItems((prev) => prev.map((it, idx) => (
+      selectedItems.includes(idx) && it.nameZh.trim() ? { ...it, lotNo } : it
+    )));
+    setSelectedItems([]);
+    setBulkLotNo("");
+  };
 
   return (
         <div className="grid gap-4">
@@ -209,9 +227,37 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
 
           <div className={labelCls}>
             {t("pc_items")}
+            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-secondary-200 bg-secondary-50/40 p-2 text-xs">
+              <label className="flex items-center gap-1.5 font-semibold text-secondary-600">
+                <input type="checkbox" checked={allSelected} onChange={toggleAll} />
+                {t("pc_bulk_select_all")}
+              </label>
+              <span className="text-secondary-500">{t("pc_bulk_selected", { count: selectedItems.length })}</span>
+              <input
+                value={bulkLotNo}
+                onChange={(e) => setBulkLotNo(e.target.value)}
+                placeholder={t("pc_bulk_lot_ph")}
+                className="w-32 rounded-lg border border-secondary-300 px-2 py-1 text-xs"
+              />
+              <button
+                type="button"
+                onClick={assignBulkLot}
+                disabled={!bulkLotNo.trim() || selectedItems.length === 0}
+                className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t("pc_bulk_assign")}
+              </button>
+            </div>
             <div className="mt-1 grid gap-2">
               {items.map((it, idx) => (
-                <div key={idx} className="grid gap-2 rounded-lg border border-secondary-200 p-3 sm:grid-cols-[1fr_2fr_1fr_1fr]">
+                <div key={idx} className="grid gap-2 rounded-lg border border-secondary-200 p-3 sm:grid-cols-[auto_1fr_2fr_1fr_1fr]">
+                  <input
+                    type="checkbox"
+                    checked={selectedItems.includes(idx)}
+                    disabled={!it.nameZh.trim()}
+                    onChange={() => toggleItem(idx)}
+                    className="self-center"
+                  />
                   <input placeholder={t("pc_item_lot")} value={it.lotNo} onChange={(e) => setItem(idx, { lotNo: e.target.value })} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm" />
                   <div className="truncate text-sm text-secondary-600">{it.nameZh || "—"}</div>
                   <input placeholder={t("pc_item_qty")} value={it.quantity} onChange={(e) => setItem(idx, { quantity: e.target.value })} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm" />

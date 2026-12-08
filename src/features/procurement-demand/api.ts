@@ -195,6 +195,11 @@ export interface ImportedItem {
   lotNo: string;
   lotTitle: string;
   lotScopeNote: string;
+  lotQualification: string;
+  lotDeliveryDays: number | null;
+  lotDeliveryNote: string;
+  lotAwardMethod: string;
+  lotAwardNote: string;
   nameZh: string;
   spec: string;
   quantity: number | null;
