@@ -1873,6 +1873,9 @@ CREATE TABLE `procurement_lots` (
   `delivery_note` varchar(500) DEFAULT NULL COMMENT '标包交付说明（分批/安装/调试/培训等）',
   `award_method` varchar(32) DEFAULT NULL COMMENT '标包评标方式：lowest_price/lowest_evaluated/comprehensive/eligibility_filter；NULL=跟随项目',
   `award_note` varchar(500) DEFAULT NULL COMMENT '标包评标说明（权重/门槛/特殊规则）',
+  `technical_requirements` text COMMENT '标包级技术标准/规格要求（自由文本）',
+  `acceptance_method` text COMMENT '标包级验收方式（抽检/第三方检测/现场调试等）',
+  `warranty_terms` varchar(500) DEFAULT NULL COMMENT '标包级质保/备件要求',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_lot_project_no` (`project_id`,`lot_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='标包：一项目可拆多标包（家具/电子白板分别采购）';

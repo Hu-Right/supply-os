@@ -15,6 +15,12 @@ export interface ImportedItemRow {
   lotScopeNote: string;
   /** 标包级资质/认证要求（可选） */
   lotQualification: string;
+  /** 标包级技术标准/规格要求（可选） */
+  lotTechnical: string;
+  /** 标包级验收方式（可选） */
+  lotAcceptance: string;
+  /** 标包级质保/备件要求（可选） */
+  lotWarranty: string;
   /** 标包交付天数（可选） */
   lotDeliveryDays: number | null;
   /** 标包交付说明（可选） */
@@ -49,6 +55,9 @@ const LOT_ALIASES = ["标包号", "包号", "标段号", "标包", "标段", "lo
 const LOT_TITLE_ALIASES = ["标包名称", "标段名称", "包名称", "lot title", "lottitle"];
 const LOT_SCOPE_ALIASES = ["投标范围说明", "标包范围说明", "标包范围", "范围说明", "lot scope", "lotscope", "scope"];
 const LOT_QUALIFICATION_ALIASES = ["资质要求", "资质/认证", "认证要求", "qualification", "qualificationrequirements"];
+const LOT_TECHNICAL_ALIASES = ["技术要求", "技术标准", "technicalrequirements", "technicalspec"];
+const LOT_ACCEPTANCE_ALIASES = ["验收方式", "验收标准", "acceptancemethod", "acceptance"];
+const LOT_WARRANTY_ALIASES = ["质保要求", "质保", "warrantyterms", "warranty"];
 const LOT_DELIVERY_DAYS_ALIASES = ["交付天数", "交货天数", "deliverydays", "leadtime"];
 const LOT_DELIVERY_NOTE_ALIASES = ["交付说明", "交货说明", "deliverynote"];
 const LOT_AWARD_METHOD_ALIASES = ["评标方式", "评标方法", "awardmethod"];
@@ -146,6 +155,9 @@ export function rowsToItems(
     lotTitle: pickIndex(header, LOT_TITLE_ALIASES),
     lotScope: pickIndex(header, LOT_SCOPE_ALIASES),
     lotQualification: pickIndex(header, LOT_QUALIFICATION_ALIASES),
+    lotTechnical: pickIndex(header, LOT_TECHNICAL_ALIASES),
+    lotAcceptance: pickIndex(header, LOT_ACCEPTANCE_ALIASES),
+    lotWarranty: pickIndex(header, LOT_WARRANTY_ALIASES),
     lotDeliveryDays: pickIndex(header, LOT_DELIVERY_DAYS_ALIASES),
     lotDeliveryNote: pickIndex(header, LOT_DELIVERY_NOTE_ALIASES),
     lotAwardMethod: pickIndex(header, LOT_AWARD_METHOD_ALIASES),
@@ -183,6 +195,9 @@ export function rowsToItems(
       lotTitle: hasHeader ? get(idx.lotTitle) : "",
       lotScopeNote: hasHeader ? get(idx.lotScope) : "",
       lotQualification: hasHeader ? get(idx.lotQualification) : "",
+      lotTechnical: hasHeader ? get(idx.lotTechnical) : "",
+      lotAcceptance: hasHeader ? get(idx.lotAcceptance) : "",
+      lotWarranty: hasHeader ? get(idx.lotWarranty) : "",
       lotDeliveryDays: hasHeader ? lotDeliveryDays : null,
       lotDeliveryNote: hasHeader ? get(idx.lotDeliveryNote) : "",
       lotAwardMethod: hasHeader ? get(idx.lotAwardMethod) : "",

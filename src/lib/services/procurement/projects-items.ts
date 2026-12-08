@@ -24,6 +24,9 @@ export interface LotInput {
   title: string;
   scopeNote?: string | null;
   qualificationRequirements?: string | null;
+  technicalRequirements?: string | null;
+  acceptanceMethod?: string | null;
+  warrantyTerms?: string | null;
   deliveryDays?: number | null;
   deliveryNote?: string | null;
   awardMethod?: string | null;
@@ -60,14 +63,18 @@ export async function replaceDraftItems(
       const [ins] = await conn.query(
         `INSERT INTO procurement_lots
            (project_id, lot_no, title, scope_note, qualification_requirements,
+            technical_requirements, acceptance_method, warranty_terms,
             delivery_days, delivery_note, award_method, award_note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.projectId,
           lot.lotNo,
           lot.title,
           lot.scopeNote ?? null,
           lot.qualificationRequirements ?? null,
+          lot.technicalRequirements ?? null,
+          lot.acceptanceMethod ?? null,
+          lot.warrantyTerms ?? null,
           lot.deliveryDays ?? null,
           lot.deliveryNote ?? null,
           lot.awardMethod ?? null,

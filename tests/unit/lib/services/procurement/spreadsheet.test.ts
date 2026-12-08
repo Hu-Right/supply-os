@@ -66,7 +66,8 @@ describe("XLSX 解析", () => {
     const r = rowsToItems(rows);
     expect(r.items).toEqual([{
       lotNo: "", lotTitle: "", lotScopeNote: "",
-      lotQualification: "", lotDeliveryDays: null, lotDeliveryNote: "",
+      lotQualification: "", lotTechnical: "", lotAcceptance: "", lotWarranty: "",
+      lotDeliveryDays: null, lotDeliveryNote: "",
       lotAwardMethod: "", lotAwardNote: "",
       nameZh: "课桌", spec: "双人", quantity: 1500, qtyUnit: "套",
     }]);
@@ -87,6 +88,9 @@ describe("XLSX 解析", () => {
       nameZh: "学生课桌椅", quantity: 5000, qtyUnit: "套",
       lotTitle: "学生课桌椅与白板", lotScopeNote: "教室家具：学生课桌椅 5000 套、教室白板 120 块",
       lotQualification: "强制：ISO 9001；加分：同类业绩", lotDeliveryDays: 45,
+      lotTechnical: "符合 GB/T 3325、EN 1729；钢架壁厚≥1.5mm",
+      lotAcceptance: "出厂抽检 + 第三方尺寸/承重检测",
+      lotWarranty: "24 个月质保，5 年备件",
       lotDeliveryNote: "分批交付，含培训", lotAwardMethod: "lowest_price", lotAwardNote: "最低价",
     });
   });

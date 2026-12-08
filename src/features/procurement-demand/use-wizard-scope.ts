@@ -240,6 +240,9 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
             title: l.title || l.lotNo,
             scopeNote: l.scopeNote || "",
             qualificationRequirements: l.qualificationRequirements || "",
+            technicalRequirements: l.technicalRequirements || "",
+            acceptanceMethod: l.acceptanceMethod || "",
+            warrantyTerms: l.warrantyTerms || "",
             deliveryDays: l.deliveryDays == null ? "" : String(l.deliveryDays),
             deliveryNote: l.deliveryNote || "",
             awardMethod: l.awardMethod || "",
@@ -354,6 +357,9 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
           scopeNote: current?.scopeNote || it.lotScopeNote.trim(),
           qualificationRequirements:
             current?.qualificationRequirements || it.lotQualification.trim(),
+          technicalRequirements: current?.technicalRequirements || it.lotTechnical.trim(),
+          acceptanceMethod: current?.acceptanceMethod || it.lotAcceptance.trim(),
+          warrantyTerms: current?.warrantyTerms || it.lotWarranty.trim(),
           deliveryDays:
             current?.deliveryDays ||
             (it.lotDeliveryDays != null ? String(it.lotDeliveryDays) : ""),

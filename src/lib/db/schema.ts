@@ -111,6 +111,7 @@ import { migration as noticeAiSummaryProfileHashMigration } from "./migrations/0
 import { migration as benefitBidReportRelabelMigration } from "./migrations/099-benefit-bid-report-relabel";
 import { migration as procurementLotsRequirementsMigration } from "./migrations/100-procurement-lots-requirements";
 import { migration as procurementAttachmentsLotMigration } from "./migrations/101-procurement-attachments-lot";
+import { migration as procurementLotsTechnicalMigration } from "./migrations/102-procurement-lots-technical";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -208,6 +209,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   benefitBidReportRelabelMigration,
   procurementLotsRequirementsMigration,
   procurementAttachmentsLotMigration,
+  procurementLotsTechnicalMigration,
 ];
 
 /**

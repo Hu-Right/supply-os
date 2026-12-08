@@ -176,6 +176,37 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
                         </label>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_technical")}
+                            <textarea
+                              value={meta.technicalRequirements}
+                              onChange={(e) => updateLot(no, { technicalRequirements: e.target.value })}
+                              rows={2}
+                              placeholder={t("pc_lot_technical_ph")}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            />
+                          </label>
+                          <label className="text-xs font-semibold text-secondary-600">
+                            {t("pc_lot_acceptance")}
+                            <textarea
+                              value={meta.acceptanceMethod}
+                              onChange={(e) => updateLot(no, { acceptanceMethod: e.target.value })}
+                              rows={2}
+                              placeholder={t("pc_lot_acceptance_ph")}
+                              className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                            />
+                          </label>
+                        </div>
+                        <label className="text-xs font-semibold text-secondary-600">
+                          {t("pc_lot_warranty")}
+                          <input
+                            value={meta.warrantyTerms}
+                            onChange={(e) => updateLot(no, { warrantyTerms: e.target.value })}
+                            placeholder={t("pc_lot_warranty_ph")}
+                            className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                          />
+                        </label>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <label className="text-xs font-semibold text-secondary-600">
                             {t("pc_lot_delivery_days")}
                             <input
                               type="number"

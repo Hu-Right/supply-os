@@ -105,6 +105,9 @@ export interface ProjectDetail extends ProjectSummary {
     title: string;
     scopeNote: string;
     qualificationRequirements: string;
+    technicalRequirements: string;
+    acceptanceMethod: string;
+    warrantyTerms: string;
     deliveryDays: number | null;
     deliveryNote: string;
     awardMethod: string;
@@ -197,6 +200,9 @@ export interface ImportedItem {
   lotTitle: string;
   lotScopeNote: string;
   lotQualification: string;
+  lotTechnical: string;
+  lotAcceptance: string;
+  lotWarranty: string;
   lotDeliveryDays: number | null;
   lotDeliveryNote: string;
   lotAwardMethod: string;
@@ -260,6 +266,9 @@ export async function replaceItems(
     title: string;
     scopeNote?: string;
     qualificationRequirements?: string;
+    technicalRequirements?: string;
+    acceptanceMethod?: string;
+    warrantyTerms?: string;
     deliveryDays?: number;
     deliveryNote?: string;
     awardMethod?: string;
