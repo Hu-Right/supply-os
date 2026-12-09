@@ -34,7 +34,6 @@ function makeRow(over: Record<string, unknown> = {}): RowDataPacket {
     rfq_status: null, visibility: null, budget_confidential: 0,
     update_time: null, is_opportunity: 0,
     title_clean: null, title_quality: null, title_updated_at: null,
-    body_text: null, body_chars: null, content_level: null,
     deadline_state: null, deadline_type: null, deadline_timezone: null,
     effective_ts: null, confidence: null, title_cn: null, description_cn_tr: null,
     ...over,

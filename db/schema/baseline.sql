@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 160 张，导出 147 张，排除 13 张。
+--           源库共 174 张，导出 159 张，排除 15 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -46,6 +46,7 @@ CREATE TABLE `accounts` (
   `password_hash` varchar(200) NOT NULL,
   `display_name` varchar(100) NOT NULL COMMENT '显示姓名',
   `employee_id` int unsigned DEFAULT NULL COMMENT '关联 crm_employees.id',
+  `employee_only` tinyint(1) NOT NULL DEFAULT '1' COMMENT '员工账号：1=只能访问本人考核接口，0=保留后台权限',
   `is_super` tinyint(1) NOT NULL DEFAULT '0' COMMENT '超管：恒有全部权限',
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
   `session_version` int unsigned NOT NULL DEFAULT '0' COMMENT '登录会话版本：登录/强制下线 +1，旧 JWT 立即失效',
@@ -565,6 +566,10 @@ CREATE TABLE `employees` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   `invitation_code` varchar(20) DEFAULT NULL COMMENT '员工邀请码',
+  `department_name` varchar(60) DEFAULT NULL COMMENT '所属部门（考核表头用，仅文本，不建部门体系）',
+  `leader_id` int unsigned DEFAULT NULL COMMENT '直接上级 employees.id（绩效审核范围）',
+  `perf_base_salary` decimal(10,2) DEFAULT NULL COMMENT '月度绩效工资基数（元）',
+  `perf_group_id` int unsigned DEFAULT NULL COMMENT '所属考核组 perf_group.id；NULL=按模板全员生成',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_employee_no` (`employee_no`),
   UNIQUE KEY `invitation_code` (`invitation_code`)
@@ -1019,19 +1024,6 @@ CREATE TABLE `notice_backbone_nodes` (
   PRIMARY KEY (`notice_id`,`node`),
   KEY `idx_node` (`node`,`notice_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告×品目骨架节点码倒排表';
-
--- ── notice_body ──
-CREATE TABLE `notice_body` (
-  `notice_pk` int NOT NULL,
-  `body_text` longtext,
-  `body_chars` int NOT NULL DEFAULT '0',
-  `body_source` varchar(20) NOT NULL,
-  `content_level` varchar(20) NOT NULL,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`notice_pk`),
-  KEY `idx_chars` (`body_chars`),
-  KEY `idx_level` (`content_level`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ── notice_channel_platform ──
 CREATE TABLE `notice_channel_platform` (
@@ -1546,6 +1538,222 @@ CREATE TABLE `payment_provider_configs` (
   KEY `idx_provider_active` (`provider`,`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付信息配置';
 
+-- ── perf_action ──
+CREATE TABLE `perf_action` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `sheet_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `node` varchar(24) NOT NULL COMMENT '所在节点',
+  `action` varchar(24) NOT NULL COMMENT 'ACK/SUBMIT/LEADER_CONFIRM/HR_APPROVE/…',
+  `actor_account_id` int unsigned NOT NULL,
+  `actor_employee_id` int unsigned DEFAULT NULL,
+  `actor_name` varchar(100) NOT NULL DEFAULT '',
+  `from_status` varchar(24) NOT NULL,
+  `to_status` varchar(24) NOT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `ip` varchar(64) DEFAULT NULL,
+  `ua` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_action_sheet` (`sheet_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='考核单流程留痕';
+
+-- ── perf_cycle ──
+CREATE TABLE `perf_cycle` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `cycle_month` char(7) NOT NULL COMMENT 'YYYY-MM',
+  `template_id` bigint unsigned NOT NULL,
+  `start_at` date NOT NULL,
+  `end_at` date NOT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'active' COMMENT 'active=进行中 closed=已关闭',
+  `remark` varchar(300) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_perf_cycle_month_tpl` (`cycle_month`,`template_id`),
+  KEY `idx_perf_cycle_month` (`cycle_month`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='月度考核周期';
+
+-- ── perf_grade ──
+CREATE TABLE `perf_grade` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `template_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `min_score` decimal(5,2) NOT NULL,
+  `max_score` decimal(5,2) NOT NULL,
+  `grade_name` varchar(20) NOT NULL COMMENT 'A+ 卓越 / B 合格 …',
+  `coefficient` decimal(4,2) NOT NULL COMMENT '绩效系数',
+  `meaning` varchar(200) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_grade_tpl` (`template_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='绩效得分-等级-系数表';
+
+-- ── perf_group ──
+CREATE TABLE `perf_group` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(60) NOT NULL COMMENT '考核组名（研发/销售/职能…）',
+  `remark` varchar(300) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_perf_group_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='绩效考核组';
+
+-- ── perf_sheet ──
+CREATE TABLE `perf_sheet` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `cycle_id` bigint unsigned NOT NULL,
+  `employee_id` int unsigned NOT NULL,
+  `template_id` bigint unsigned NOT NULL,
+  `template_version` int unsigned NOT NULL DEFAULT '1',
+  `status` varchar(24) NOT NULL DEFAULT 'ack_pending' COMMENT 'ack_pending/ack_objected/filling/leader_review/hr_review/employee_sign/ceo_sign/archived/voided',
+  `base_salary` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '绩效工资基数（生成时快照）',
+  `ack_at` datetime DEFAULT NULL,
+  `ack_objection` varchar(500) DEFAULT NULL,
+  `scored_at` datetime DEFAULT NULL,
+  `total_score` decimal(5,2) DEFAULT NULL COMMENT '各项得分之和',
+  `grade` varchar(20) DEFAULT NULL,
+  `coefficient` decimal(4,2) DEFAULT NULL,
+  `reward` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '专项奖励',
+  `adjustment` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '其他经制度确认的调整',
+  `payable` decimal(10,2) DEFAULT NULL COMMENT '应发绩效工资',
+  `improvement` text COMMENT '绩效改进事项',
+  `locked_at` datetime DEFAULT NULL COMMENT '归档锁定时间',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_perf_sheet_cycle_emp` (`cycle_id`,`employee_id`),
+  KEY `idx_perf_sheet_emp` (`employee_id`),
+  KEY `idx_perf_sheet_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='员工月度考核单';
+
+-- ── perf_sheet_item ──
+CREATE TABLE `perf_sheet_item` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `sheet_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `dimension` varchar(30) NOT NULL DEFAULT '',
+  `name` varchar(200) NOT NULL,
+  `weight` decimal(5,2) NOT NULL,
+  `target_desc` text,
+  `score_rule` text,
+  `data_source` varchar(300) DEFAULT NULL,
+  `allow_bands` tinyint NOT NULL DEFAULT '0',
+  `bands_json` json DEFAULT NULL COMMENT '档位快照 [{label,min,max,score}]',
+  `actual_desc` mediumtext COMMENT '实际完成（员工填写的证据说明）',
+  `self_score` decimal(5,2) DEFAULT NULL COMMENT '员工自评',
+  `leader_score` decimal(5,2) DEFAULT NULL COMMENT '直属领导评分',
+  `boss_score` decimal(5,2) DEFAULT NULL COMMENT '老板最终评分',
+  `score` decimal(5,2) DEFAULT NULL COMMENT '最终得分（员工填、领导可改）',
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_sheet_item` (`sheet_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='考核单指标明细（模板快照）';
+
+-- ── perf_sheet_subitem ──
+CREATE TABLE `perf_sheet_subitem` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `item_id` bigint unsigned NOT NULL COMMENT 'perf_sheet_item.id',
+  `seq` int NOT NULL DEFAULT '0',
+  `name` varchar(200) NOT NULL,
+  `max_score` decimal(5,2) NOT NULL,
+  `score_rule` text,
+  `allow_bands` tinyint NOT NULL DEFAULT '0',
+  `bands_json` json DEFAULT NULL,
+  `score` decimal(5,2) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_sheet_subitem` (`item_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='考核单子项明细';
+
+-- ── perf_signature ──
+CREATE TABLE `perf_signature` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `sheet_id` bigint unsigned NOT NULL,
+  `node` varchar(24) NOT NULL COMMENT 'employee_ack/leader/employee_result/ceo',
+  `account_id` int unsigned NOT NULL,
+  `employee_id` int unsigned DEFAULT NULL,
+  `signer_name` varchar(100) NOT NULL,
+  `signed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ip` varchar(64) DEFAULT NULL,
+  `ua` varchar(500) DEFAULT NULL,
+  `content_hash` char(64) NOT NULL COMMENT '签字时单据内容摘要',
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_signature_sheet` (`sheet_id`,`node`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='签字回执';
+
+-- ── perf_template ──
+CREATE TABLE `perf_template` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `group_id` int unsigned DEFAULT NULL COMMENT '适用考核组；NULL=全员',
+  `name` varchar(120) NOT NULL COMMENT '模板名（含岗位口径）',
+  `company_name` varchar(120) NOT NULL DEFAULT '' COMMENT '页脚公司名',
+  `version` int unsigned NOT NULL DEFAULT '1' COMMENT '版本号，发布时锁定',
+  `effective_month` char(7) NOT NULL COMMENT '生效月份 YYYY-MM',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '0=草稿 1=已发布',
+  `remark` varchar(300) DEFAULT NULL,
+  `published_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_template_effective` (`effective_month`,`status`),
+  KEY `idx_perf_template_group` (`group_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='绩效考核模板（含版本）';
+
+-- ── perf_template_band ──
+CREATE TABLE `perf_template_band` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `owner_type` varchar(8) NOT NULL COMMENT 'item=指标项 subitem=子项',
+  `owner_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `label` varchar(60) NOT NULL COMMENT '档位名（≥120,000元）',
+  `min_val` decimal(12,2) DEFAULT NULL COMMENT '档位下界（可空=只做展示）',
+  `max_val` decimal(12,2) DEFAULT NULL,
+  `score` decimal(5,2) NOT NULL COMMENT '该档得分',
+  `note` varchar(200) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_band_owner` (`owner_type`,`owner_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='指标/子项分档';
+
+-- ── perf_template_block ──
+CREATE TABLE `perf_template_block` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `template_id` bigint unsigned NOT NULL,
+  `kind` varchar(16) NOT NULL COMMENT 'rule=计分规则 scope=岗位口径 note=加分/负面事件',
+  `seq` int NOT NULL DEFAULT '0',
+  `heading` varchar(120) DEFAULT NULL,
+  `body` mediumtext NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_block_tpl` (`template_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='模板制度文本块';
+
+-- ── perf_template_item ──
+CREATE TABLE `perf_template_item` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `template_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `dimension` varchar(30) NOT NULL DEFAULT '' COMMENT '维度：业绩/专业能力/团队合作/学习',
+  `name` varchar(200) NOT NULL COMMENT '考核指标',
+  `weight` decimal(5,2) NOT NULL COMMENT '权重=该项满分',
+  `target_desc` text COMMENT '目标/合格线',
+  `score_rule` text COMMENT '结果对应分数（分档规则文本）',
+  `data_source` varchar(300) DEFAULT NULL COMMENT '数据来源',
+  `allow_bands` tinyint NOT NULL DEFAULT '0' COMMENT '1=得分只能从档位选',
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_item_tpl` (`template_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='考核指标项';
+
+-- ── perf_template_subitem ──
+CREATE TABLE `perf_template_subitem` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `item_id` bigint unsigned NOT NULL,
+  `seq` int NOT NULL DEFAULT '0',
+  `name` varchar(200) NOT NULL COMMENT '子项名（数量分/质量分…）',
+  `max_score` decimal(5,2) NOT NULL,
+  `score_rule` text,
+  `allow_bands` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_perf_subitem_item` (`item_id`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='考核指标子项';
+
 -- ── plan_benefits ──
 CREATE TABLE `plan_benefits` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -1712,6 +1920,26 @@ CREATE TABLE `procurement_authorizations` (
   KEY `idx_pauth_project` (`project_id`,`version_no`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='发布授权书（流程第4/5步）：系统生成带编号授权书→签字盖章上传→在线确认→云境核验';
 
+-- ── procurement_award_lots ──
+CREATE TABLE `procurement_award_lots` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `project_id` bigint unsigned NOT NULL,
+  `version_no` int unsigned NOT NULL,
+  `tender_id` bigint unsigned NOT NULL,
+  `lot_id` bigint unsigned NOT NULL,
+  `response_id` bigint unsigned NOT NULL,
+  `supplier_id` bigint unsigned NOT NULL,
+  `amount` decimal(18,2) DEFAULT NULL,
+  `currency` varchar(8) DEFAULT NULL,
+  `reason` varchar(500) NOT NULL,
+  `decided_by` bigint unsigned NOT NULL,
+  `created_ts` bigint unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_award_lot` (`project_id`,`version_no`,`lot_id`),
+  KEY `idx_award_lot_response` (`response_id`),
+  KEY `idx_award_lot_supplier` (`supplier_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='按标包定标结果；一条标包一行';
+
 -- ── procurement_awards ──
 CREATE TABLE `procurement_awards` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -1732,26 +1960,6 @@ CREATE TABLE `procurement_awards` (
   UNIQUE KEY `uq_award_project_version_kind_supplier` (`project_id`,`version_no`,`kind`,`supplier_id`),
   KEY `idx_award_supplier` (`supplier_id`,`created_ts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='定标结果（P0 单家中标，服务层保证 award 唯一）';
-
--- ── procurement_award_lots ──
-CREATE TABLE `procurement_award_lots` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `project_id` int unsigned NOT NULL,
-  `version_no` int unsigned NOT NULL,
-  `tender_id` int unsigned NOT NULL,
-  `lot_id` int unsigned NOT NULL,
-  `response_id` bigint unsigned NOT NULL,
-  `supplier_id` int unsigned NOT NULL,
-  `amount` decimal(18,2) DEFAULT NULL,
-  `currency` varchar(8) DEFAULT NULL,
-  `reason` varchar(500) NOT NULL,
-  `decided_by` bigint unsigned NOT NULL,
-  `created_ts` int unsigned NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_award_lot` (`project_id`,`version_no`,`lot_id`),
-  KEY `idx_award_lot_response` (`response_id`),
-  KEY `idx_award_lot_supplier` (`supplier_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='按标包定标结果；一条标包一行';
 
 -- ── procurement_buyer_verifications ──
 CREATE TABLE `procurement_buyer_verifications` (
@@ -2255,15 +2463,6 @@ CREATE TABLE `rfq_guard` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登记时间',
   PRIMARY KEY (`rfq_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台RFQ守护登记表：记录每条RFQ预期归属，对账检出被爬虫按主键改写/消失（跨系统契约哨兵）';
-
--- ── rfx_platform_map ──
-CREATE TABLE `rfx_platform_map` (
-  `platform_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `name_zh` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `name_en` varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`platform_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ── schema_migrations ──
 CREATE TABLE `schema_migrations` (

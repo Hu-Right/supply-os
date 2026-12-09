@@ -6,7 +6,9 @@
  *
  * 归一化口径：买家/国家/机构类型走 notice-normalize/notice-core（买家实体匹配走
  * buyer/entity-index，以 buyer_alias ⋈ buyer 为唯一权威）；金额/联系方式/标题/
- * 正文分级在本模块内完成，产出即 notice 事实。
+ * 正文在本模块内完成，产出即 notice 事实。
+ *
+ * 2026-12-09：notice_body 表已退役，正文统一取 bid_notices.description。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { normalizeTitle, cleanContentText } from "../notice-content/title";
@@ -219,11 +221,9 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
             CASE WHEN n.converted_opp_id IS NOT NULL THEN 1 ELSE 0 END AS is_opportunity,
             n.update_time,
             t.title_clean, t.title_quality, t.updated_at AS title_updated_at,
-            b.body_text, b.body_chars, b.content_level,
             d.deadline_state, d.deadline_type, d.deadline_timezone, d.timezone_source, d.effective_ts, d.confidence
        FROM bid_notices n
        LEFT JOIN notice_title t ON t.notice_pk=n.id
-       LEFT JOIN notice_body b ON b.notice_pk=n.id
        LEFT JOIN notice_deadline d ON d.notice_pk=n.id
       WHERE n.id IN (${chunk.map(() => "?").join(",")})`,
     chunk,
@@ -277,9 +277,9 @@ export function buildPublicRow(
     && String(r.visibility ?? "public") === "public"
     && !isStablyExpired(r.deadline_sec);
   if (!admitted) return null;
-  const body = r.body_text ? String(r.body_text) : null;
   // 正文只显示公告原文；商机 description 不覆盖。统一解码实体、去标签、压空白。
-  const desc = cleanContentText(body || String(r.description ?? ""));
+  // 2026-12-09：notice_body 已退役，正文统一取 bid_notices.description。
+  const desc = cleanContentText(String(r.description ?? ""));
   const rawTitle = String(r.title ?? "").trim();
   const norm = normalizeTitle(rawTitle, desc);
   // 标题以公告主表为准；商机标题不再参与。
