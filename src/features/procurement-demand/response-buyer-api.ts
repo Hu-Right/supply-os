@@ -61,3 +61,30 @@ export async function fetchBuyerResponses(projectId: number): Promise<BuyerRespo
 export async function fetchCompareMatrix(projectId: number): Promise<CompareMatrix> {
   return api(`/api/procurement/projects/${projectId}/compare`);
 }
+
+export interface AwardLot {
+  id: number;
+  lotId: number;
+  lotNo: string;
+  lotTitle: string;
+  responseId: number;
+  supplierId: number;
+  company: string;
+  amount: string | null;
+  currency: string | null;
+}
+
+export async function fetchAwardLots(projectId: number): Promise<{ awards: AwardLot[] }> {
+  return api(`/api/procurement/projects/${projectId}/award-lots`);
+}
+
+export async function submitAwardLots(
+  projectId: number,
+  awards: Array<{ lotId: number; responseId: number }>,
+  reason: string,
+): Promise<{ ok: true; awards: AwardLot[] }> {
+  return api(`/api/procurement/projects/${projectId}/award-lots`, {
+    method: "POST",
+    body: JSON.stringify({ awards, reason }),
+  });
+}

@@ -1733,6 +1733,26 @@ CREATE TABLE `procurement_awards` (
   KEY `idx_award_supplier` (`supplier_id`,`created_ts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='定标结果（P0 单家中标，服务层保证 award 唯一）';
 
+-- ── procurement_award_lots ──
+CREATE TABLE `procurement_award_lots` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `project_id` int unsigned NOT NULL,
+  `version_no` int unsigned NOT NULL,
+  `tender_id` int unsigned NOT NULL,
+  `lot_id` int unsigned NOT NULL,
+  `response_id` bigint unsigned NOT NULL,
+  `supplier_id` int unsigned NOT NULL,
+  `amount` decimal(18,2) DEFAULT NULL,
+  `currency` varchar(8) DEFAULT NULL,
+  `reason` varchar(500) NOT NULL,
+  `decided_by` bigint unsigned NOT NULL,
+  `created_ts` int unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_award_lot` (`project_id`,`version_no`,`lot_id`),
+  KEY `idx_award_lot_response` (`response_id`),
+  KEY `idx_award_lot_supplier` (`supplier_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='按标包定标结果；一条标包一行';
+
 -- ── procurement_buyer_verifications ──
 CREATE TABLE `procurement_buyer_verifications` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,

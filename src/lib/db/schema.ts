@@ -114,6 +114,7 @@ import { migration as procurementAttachmentsLotMigration } from "./migrations/10
 import { migration as procurementLotsTechnicalMigration } from "./migrations/102-procurement-lots-technical";
 import { migration as procurementAwardRulesMigration } from "./migrations/104-procurement-award-rules";
 import { migration as procurementLotsCertJsonMigration } from "./migrations/105-procurement-lots-cert-json";
+import { migration as procurementAwardLotsMigration } from "./migrations/106-procurement-award-lots";
 import { migration as retireAiBidReviewMigration } from "./migrations/103-retire-ai-bid-review";
 
 /**
@@ -215,6 +216,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementLotsTechnicalMigration,
   procurementAwardRulesMigration,
   procurementLotsCertJsonMigration,
+  procurementAwardLotsMigration,
   retireAiBidReviewMigration,
 ];
 

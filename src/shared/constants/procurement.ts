@@ -264,6 +264,8 @@ export const RESPONSE_STATUS = {
   WITHDRAWN: "withdrawn", // 截止前撤回
   DISQUALIFIED: "disqualified", // 资格不符
   EVALUATED: "evaluated", // 已评审（中标或已参与评审）
+  AWARDED: "awarded", // 按标包定标后中标
+  NOT_AWARDED: "not_awarded", // 按标包定标后未中标
 } as const;
 
 /** 定标结果类型：P0/P1a 放开 award + shortlist；lta_holder 留给 P2 LTA */
@@ -283,10 +285,12 @@ export const TENDER_TRANSITIONS: Record<string, readonly string[]> = {
 /** 响应状态转移表 */
 export const RESPONSE_TRANSITIONS: Record<string, readonly string[]> = {
   [RESPONSE_STATUS.DRAFT]: [RESPONSE_STATUS.SUBMITTED, RESPONSE_STATUS.WITHDRAWN],
-  [RESPONSE_STATUS.SUBMITTED]: [RESPONSE_STATUS.WITHDRAWN, RESPONSE_STATUS.DISQUALIFIED, RESPONSE_STATUS.EVALUATED],
+  [RESPONSE_STATUS.SUBMITTED]: [RESPONSE_STATUS.WITHDRAWN, RESPONSE_STATUS.DISQUALIFIED, RESPONSE_STATUS.EVALUATED, RESPONSE_STATUS.AWARDED, RESPONSE_STATUS.NOT_AWARDED],
   [RESPONSE_STATUS.WITHDRAWN]: [RESPONSE_STATUS.SUBMITTED],
   [RESPONSE_STATUS.DISQUALIFIED]: [],
   [RESPONSE_STATUS.EVALUATED]: [],
+  [RESPONSE_STATUS.AWARDED]: [],
+  [RESPONSE_STATUS.NOT_AWARDED]: [],
 };
 
 /** 截止后未定标的宽限天数：到期仍未定标 → 项目 closed/expired 并撤投影 */

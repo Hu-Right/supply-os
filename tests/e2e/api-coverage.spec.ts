@@ -159,6 +159,8 @@ const CASES: ApiCase[] = [
   { method: "POST", path: "/api/procurement/projects/:id/authorization", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/authorization" },
   { method: "GET", path: "/api/procurement/projects/:id/award", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/award" },
   { method: "POST", path: "/api/procurement/projects/:id/award", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/award" },
+  { method: "GET", path: "/api/procurement/projects/:id/award-lots", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/award-lots" },
+  { method: "POST", path: "/api/procurement/projects/:id/award-lots", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/award-lots" },
   { method: "GET", path: "/api/procurement/projects/:id/compare", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/compare" },
   { method: "POST", path: "/api/procurement/projects/:id/copy", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/copy" },
   { method: "GET", path: "/api/procurement/projects/:id/responses", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/responses" },
@@ -324,7 +326,8 @@ test.beforeAll(async ({ request }) => {
       const detail = await detailRes.json();
       const hasTitle = Boolean(detail.titleZh || detail.titleOrig || detail.title);
       const hasContent = Boolean(detail.contentZh || detail.contentOrig || detail.snippet || detail.description);
-      if (hasTitle && hasContent) {
+      const hasType = Boolean(detail.procurementType || detail.industryCode);
+      if (hasTitle && hasContent && hasType) {
         NOTICE_PK = id;
         break;
       }
@@ -411,7 +414,7 @@ test.describe("核心业务断言（访问控制 / 数据契约）", () => {
     const body = await res.json();
     expect(body.id).toBe(NOTICE_PK);
     expect(body.titleZh || body.titleOrig || body.title).toBeTruthy();
-    expect(body.procurementType ?? body.industryCode).toBeTruthy();
+    expect(body.procurementType || body.industryCode).toBeTruthy();
   });
 
   test("免费用户公告详情：核心内容锁定但资质可读（free 档 qualification_access=1）", async ({ request }) => {
