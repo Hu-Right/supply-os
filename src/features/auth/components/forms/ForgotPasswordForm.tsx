@@ -149,7 +149,7 @@ export function ForgotPasswordForm({ forgot, onBack }: ForgotPasswordFormProps) 
             {t("authForgotContactSupport") || "如注册时使用了非真实邮箱，请联系客服协助重置密码"}
           </p>
           <a
-            href="mailto:support@supply-os.com"
+            href="mailto:info@neosilks.com"
             className="inline-flex items-center gap-1 text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline"
           >
             <Mail className="w-3.5 h-3.5" />

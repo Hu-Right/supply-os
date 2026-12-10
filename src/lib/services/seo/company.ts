@@ -3,7 +3,8 @@
  *
  * @module lib/services/seo/company
  * @description 全站（关于我们 / 联系我们 / 常见问题 / Organization 结构化数据 / 页脚）
- *              共用的主体信息。统一从 NEXT_PUBLIC_* 环境变量读取：未配置的字段保持空串，
+ *              共用的主体信息。统一从 NEXT_PUBLIC_* 环境变量读取：客服电话/邮箱带对外公示默认值
+ *              （18072876743 / info@neosilks.com），其余未配置的字段保持空串，
  *              页面侧按「不臆造」原则省略或标注待补充，避免各页各写一份导致口径漂移。
  */
 
@@ -24,10 +25,10 @@ export const COMPANY = {
   address: process.env.NEXT_PUBLIC_COMPANY_ADDRESS || "",
   /** 法定代表人 */
   legalRep: process.env.NEXT_PUBLIC_COMPANY_LEGAL_REP || "",
-  /** 客服邮箱 */
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
-  /** 客服电话 */
-  supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "",
+  /** 客服邮箱（默认值即对外公示口径，可用环境变量覆盖） */
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "info@neosilks.com",
+  /** 客服电话（默认值即对外公示口径，可用环境变量覆盖） */
+  supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "18072876743",
   /** 成立日期（工商登记口径，Organization.foundingDate 用） */
   foundedAt: "2025-07-31",
   /** ICP 备案号 */

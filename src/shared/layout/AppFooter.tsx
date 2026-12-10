@@ -30,7 +30,8 @@ export interface AppFooterProps {
 const COMPANY_NAME = process.env.NEXT_PUBLIC_COMPANY_NAME || "杭州云境智展科技有限公司";
 const COMPANY_CREDIT_CODE = process.env.NEXT_PUBLIC_COMPANY_CREDIT_CODE || "";
 const COMPANY_ADDRESS = process.env.NEXT_PUBLIC_COMPANY_ADDRESS || "";
-const SUPPORT_PHONE = process.env.NEXT_PUBLIC_SUPPORT_PHONE || "";
+const SUPPORT_PHONE = process.env.NEXT_PUBLIC_SUPPORT_PHONE || "18072876743";
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "info@neosilks.com";
 /** ICP 兜底：接口未返回/JS 未水合时也必须可见（合规 P0），可用 NEXT_PUBLIC_ICP 覆盖 */
 const ICP_FALLBACK = process.env.NEXT_PUBLIC_ICP || "浙ICP备2026027779号-3";
 
@@ -172,7 +173,22 @@ export function AppFooter({ activeTab: _a, onSwitchTab: _s, onOpenConsult: _c }:
           </p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {COMPANY_ADDRESS && <span>{COMPANY_ADDRESS}</span>}
-            {SUPPORT_PHONE && <span>{SUPPORT_PHONE}</span>}
+            {SUPPORT_PHONE && (
+              <a
+                href={`tel:${SUPPORT_PHONE.replace(/[^\d+]/g, "")}`}
+                className="transition-colors hover:text-slate-600 hover:underline"
+              >
+                {SUPPORT_PHONE}
+              </a>
+            )}
+            {SUPPORT_EMAIL && (
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="transition-colors hover:text-slate-600 hover:underline"
+              >
+                {SUPPORT_EMAIL}
+              </a>
+            )}
             {!COMPANY_ADDRESS && !SUPPORT_PHONE && <span>{COMPANY_NAME} · osneosmart.com</span>}
           </p>
         </div>
