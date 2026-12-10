@@ -122,3 +122,6 @@ blob-report/
 
 # 本地临时脚本
 .tmp-*
+
+# ===== notice-ingest 运行期产物（失败 id 清单；*.log 已被上面 *.log 覆盖）=====
+/scripts/tools/notice-ingest.failed-ids.txt
