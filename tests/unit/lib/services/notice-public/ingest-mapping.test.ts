@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   noticeValues,
+  toSimplifiedZh,
+  watermarkPrefix,
   NOTICE_INSERT_COLS,
   NOTICE_UPDATE_COLS,
   type PreparedNotice,
@@ -80,5 +82,117 @@ describe("notice 列清单", () => {
   it("source_updated_at 两边都要写（新增时落值、重抓时刷新）", () => {
     expect(NOTICE_INSERT_COLS).toContain("source_updated_at");
     expect(NOTICE_UPDATE_COLS).toContain("source_updated_at");
+  });
+});
+
+/**
+ * 中文文本入库即转简体（2026-12-10 数据质量口径）
+ *
+ * 台/港/澳等中文原文公告以繁体采集，入库映射层统一 t2s——所有展示面
+ * （列表/详情/首页/检索）无需转换逻辑即是简体，重复采集不会回退繁体。
+ */
+describe("noticeValues — 中文入库即转简体", () => {
+  it("繁体标题/正文/买家名入库即转简体", () => {
+    const row = noticeValues(prepared({
+      title: "信義國小籃球場整建工程",
+      description: "臺灣電力股份有限公司辦理公開招標",
+      buyer_name: "屏東縣政府環境保護局",
+      country_code: "TW",
+    }), 12);
+
+    expect(row.title_orig).toBe("信义国小篮球场整建工程");
+    expect(row.content_orig).toBe("台湾电力股份有限公司办理公开招标");
+    expect(row.buyer_name_raw).toBe("屏东县政府环境保护局");
+  });
+
+  it("中文派生列（title_cn/buyer_name_cn）同样转简体", () => {
+    const row = noticeValues(prepared({
+      title: "Tender for lighting equipment",
+      title_cn: "資訊作業整合平臺暨附屬設施",
+      buyer_name: "Hualien County Government",
+      buyer_name_cn: "花蓮縣政府環境保護局",
+      country_code: "TW",
+    }), 12);
+
+    expect(row.title_zh).toBe("资讯作业整合平台暨附属设施");
+    expect(row.buyer_name_zh).toBe("花莲县政府环境保护局");
+  });
+
+  it("英文原文不受影响，简体输入幂等", () => {
+    const row = noticeValues(prepared({
+      title: "Bridge construction works",
+      description: "The project includes road maintenance.",
+      buyer_name: "Ministry of Transportation",
+      country_code: "US",
+    }), 12);
+
+    expect(row.title_orig).toBe("Bridge construction works");
+    expect(row.content_orig).toBe("The project includes road maintenance.");
+    expect(row.buyer_name_raw).toBe("Ministry of Transportation");
+  });
+
+  it("JP/KR 行不转（t2s 会改日/韩汉字字形：岡→冈、鉄→铁）", () => {
+    const jp = noticeValues(prepared({
+      title: "福岡市地下鉄駅舎改良工事",
+      country_code: "JP",
+    }), 12);
+    expect(jp.title_orig).toBe("福岡市地下鉄駅舎改良工事");
+
+    const kr = noticeValues(prepared({
+      title: "부산시 항만 시설 공사",
+      country_code: "KR",
+    }), 12);
+    expect(kr.title_orig).toBe("부산시 항만 시설 공사");
+  });
+});
+
+describe("toSimplifiedZh — 独立转换函数", () => {
+  it("繁体转简体、非中文原样返回", () => {
+    expect(toSimplifiedZh("信義國小籃球場整建工程", "TW")).toBe("信义国小篮球场整建工程");
+    expect(toSimplifiedZh("Bridge construction", "US")).toBe("Bridge construction");
+    expect(toSimplifiedZh("", "TW")).toBe("");
+  });
+
+  it("JP/KR 按国家代码跳过（大小写不敏感）", () => {
+    expect(toSimplifiedZh("福岡市地下鉄駅舎改良工事", "JP")).toBe("福岡市地下鉄駅舎改良工事");
+    expect(toSimplifiedZh("福岡市地下鉄駅舎改良工事", "jp")).toBe("福岡市地下鉄駅舎改良工事");
+    expect(toSimplifiedZh("福岡市地下鉄駅舎改良工事", "KR")).toBe("福岡市地下鉄駅舎改良工事");
+    // 同一文本在非 JP/KR 行会正常转简（岡→冈 是标准映射；駅/舎 等日文特有字形保持原样）
+    expect(toSimplifiedZh("岡山縣岡北市場", "TW")).toBe("冈山县冈北市场");
+  });
+});
+
+/**
+ * 水位推进口径护栏（2026-12-10）
+ *
+ * 选行是 `id > 水位`，所以水位一旦越过「落库失败的行」就**永久跳过**它 ——
+ * 这正是 12-04/08/09/10 五次 ingest 崩溃后不敢推进水位的原因。
+ * 现在允许部分失败继续跑，水位必须停在失败批次之前。
+ */
+describe("watermarkPrefix — 失败批次不越水位", () => {
+  it("全部成功：水位可推进到本轮最大 id", () => {
+    expect(watermarkPrefix([11, 12, 13], [])).toEqual([11, 12, 13]);
+  });
+
+  it("中段失败：只保留失败 id 之前的连续前缀", () => {
+    expect(watermarkPrefix([11, 12, 13, 14, 15], [13])).toEqual([11, 12]);
+  });
+
+  it("首批失败：水位一步不动（整轮下轮重试）", () => {
+    expect(watermarkPrefix([11, 12, 13], [11, 12, 13])).toEqual([]);
+  });
+
+  it("末批失败：前缀到失败 id 为止，不回退已成功的行", () => {
+    expect(watermarkPrefix([11, 12, 13, 14], [14])).toEqual([11, 12, 13]);
+  });
+
+  it("失败集合乱序也按最小失败 id 截断", () => {
+    expect(watermarkPrefix([11, 12, 13, 14], [14, 12])).toEqual([11]);
+  });
+
+  it("不改写入参（纯函数）", () => {
+    const processed = [11, 12, 13];
+    watermarkPrefix(processed, [13]);
+    expect(processed).toEqual([11, 12, 13]);
   });
 });

@@ -5,7 +5,7 @@
  * @description 从 ingest.ts 拆出：旧码 → 新枚举的映射表、JSON 数组解析、
  *              insert/update 列清单与 `noticeValues`。纯映射，不含数据库访问。
  */
-import { toSimplified } from "../../utils/zh-convert";
+import { isConvertibleChinese, toSimplified } from "../../utils/zh-convert";
 import { sanitizeEpochSec } from "@/shared/utils/unixTs";
 
 export const PROCUREMENT_TYPE: Record<string, number> = {
@@ -22,6 +22,20 @@ export const DEADLINE_TYPE: Record<string, number> = {
 export const TIMEZONE_SOURCE: Record<string, number> = {
   explicit: 1, date: 2, assumed_utc: 3,
 };
+
+/** 简体转换跳过的国家：日/韩纯汉字文本被 t2s 处理会改字形（岡→冈、鉄→铁） */
+const JP_KR_CODES = new Set(["JP", "KR"]);
+
+/**
+ * 中文文本繁转简（2026-12-10 数据质量口径）：台/港/澳等中文原文公告以繁体采集，
+ * 统一在入库映射层繁转简（OpenCC t2s，对简体幂等），所有展示面无需转换逻辑即是简体，
+ * 重复采集也不会回退。JP/KR 纯汉字文本按国家代码跳过；非中文原样返回。
+ */
+export function toSimplifiedZh(text: string, countryCode: string): string {
+  if (!text || !isConvertibleChinese(text)) return text;
+  if (JP_KR_CODES.has(countryCode.trim().toUpperCase())) return text;
+  return toSimplified(text);
+}
 export const REGISTRATION_LEVEL: Record<string, number> = {
   basic: 1, level1: 2, level2: 3, level3: 4, medium: 5, high: 6, standard: 7,
 };
@@ -73,6 +87,22 @@ export interface PreparedNotice {
   byCol: Map<string, unknown>;
 }
 
+/**
+ * 水位可安全推进的 id 前缀。
+ *
+ * ingest 按 `bid_notices.id` 升序处理，而水位只会被「最大的已处理 id」覆盖；
+ * 一旦某批落库失败，把水位推过它就等于**永久跳过**这批公告（选行只取 `id > 水位`）。
+ * 因此失败时水位只能停在「全部成功」的那段连续前缀上，失败的 id 与它之后的全部留给下一轮重试。
+ *
+ * @param processed 本轮已处理（升序）的源行 id
+ * @param failed 本轮落库失败的源行 id
+ */
+export function watermarkPrefix(processed: readonly number[], failed: readonly number[]): number[] {
+  if (failed.length === 0) return [...processed];
+  const cutoff = Math.min(...failed);
+  return processed.filter((id) => id < cutoff);
+}
+
 export const NOTICE_INSERT_COLS = [
   "source_notice_id", "source_url", "title_orig", "content_orig", "title_zh", "content_zh",
   "published_at", "published_precision", "deadline_at", "deadline_precision",
@@ -99,7 +129,12 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
   const c = prepared.byCol;
   const sourceNoticeId = String(c.get("notice_id") ?? "").trim().slice(0, 100);
   const sourceUrl = String(c.get("source_url") ?? "").trim().slice(0, 1024);
-  const titleOrig = String(c.get("title") ?? "").trim().slice(0, 500);
+  // 中文文本入库即转简体（2026-12-10 数据质量口径）：台/港/澳等中文原文公告以繁体采集，
+  // 统一在入库映射层繁转简（OpenCC t2s，对简体幂等），所有展示面无需转换逻辑即是简体，
+  // 重复采集也不会回退。JP/KR 纯汉字标题会被 t2s 改字形（岡→冈、鉄→铁），按国家代码跳过。
+  const countryCode = String(c.get("country_code") ?? "");
+  const zh = (text: string): string => toSimplifiedZh(text, countryCode);
+  const titleOrig = zh(String(c.get("title") ?? "").trim()).slice(0, 500);
   // 源站声明的更新时间：必须过合法区间（2000~2100），脏值（如 YYYYMMDDHHMMSS 形态）一律丢弃写 NULL。
   // 契约 notice-v03-write-contract.md 明确「禁止用脏 update_time」。
   const sourceUpdatedAt = sanitizeEpochSec(c.get("updated_at")) || null;
@@ -114,7 +149,7 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
     source_notice_id: sourceNoticeId,
     source_url: sourceUrl,
     title_orig: titleOrig,
-    content_orig: c.get("description") ?? null,
+    content_orig: zh(String(c.get("description") ?? "")) || null,
     title_zh: toSimplified(String(c.get("title_cn") ?? "")) || null,
     content_zh: toSimplified(String(c.get("description_cn") ?? "")) || null,
     published_at: c.get("published_ts") ?? null,
@@ -128,8 +163,8 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
     country_code: c.get("country_code") ?? null,
     country_codes: c.get("country_codes") ?? null,
     buyer_id: c.get("buyer_id") ?? null,
-    buyer_name_raw: c.get("buyer_name") ?? null,
-    buyer_name_zh: c.get("buyer_name_cn") ?? null,
+    buyer_name_raw: zh(String(c.get("buyer_name") ?? "")) || null,
+    buyer_name_zh: zh(String(c.get("buyer_name_cn") ?? "")) || null,
     procurement_type: PROCUREMENT_TYPE[typeCode] ?? 0,
     procurement_category: PROCUREMENT_CATEGORY[typeCode] ?? 0,
     notice_kind: noticeKindOf(typeCode),
