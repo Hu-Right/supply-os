@@ -177,6 +177,13 @@ function getBeijingDateOffset(daysOffset: number): string {
  *
  * 2026-12-03：切新主表 notice，first_fetched_at 已从 bid_notices.create_time 回填，
  * 与旧「今日新增」口径一致。
+ *
+ * 2026-12-09：口径统一为「首次入库时刻」。三个写入方全部写 now()：
+ *   - 采集器 data_collection/pipeline/projection.py（本就是采集时刻）
+ *   - notice-public/ingest-mapping.ts（原为源站 updated_at，现改为 now，源站时间转记 source_updated_at）
+ *   - procurement/projection.ts（原为发布时间，现改为 now，发布时间仍走 published_at）
+ * 因此本函数不需要任何改动，也不得再为兼容历史而改读别的列。
+ * 历史行的 first_fetched_at 仍是旧口径（源站时间），无法还原，不做回填。
  */
 export async function getNoticeDailyNew(pool: Pool): Promise<{ todayNew: number; yesterdayNew: number }> {
   const todayStr = getBeijingDate();

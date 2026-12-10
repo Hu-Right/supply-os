@@ -92,6 +92,10 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
   const budgetPublic = Number(row.budget_public) === 1 && row.budget_amount != null;
   const description = src.description;
   const deadline = row.quote_deadline_at ? Number(row.quote_deadline_at) : null;
+  // `first_fetched_at` = 首次入库时刻，不取发布时间：与 notice-public/ingest-mapping.ts、
+  // 采集器（data_collection/pipeline/projection.py）保持同一口径，供 /api/notices/stats
+  // 的 todayNew 直接 COUNT。发布时间仍走 `published_at`。
+  const nowSec = Math.floor(Date.now() / 1000);
   return {
     source_notice_id: String(src.reference).slice(0, 100),
     source_url: "",
@@ -116,8 +120,8 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     lifecycle: 1,
     visibility: 1,
     entry_source: 2,
-    first_fetched_at: publishedAtSec,
-    last_fetched_at: publishedAtSec,
+    first_fetched_at: nowSec,
+    last_fetched_at: nowSec,
   };
 }
 

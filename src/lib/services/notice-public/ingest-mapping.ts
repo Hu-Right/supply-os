@@ -6,6 +6,7 @@
  *              insert/update 列清单与 `noticeValues`。纯映射，不含数据库访问。
  */
 import { toSimplified } from "../../utils/zh-convert";
+import { sanitizeEpochSec } from "@/shared/utils/unixTs";
 
 export const PROCUREMENT_TYPE: Record<string, number> = {
   ITB: 1, RESTRICTED: 2, RFQ: 3, RFP: 4, RFI: 5, EOI: 6, PQ: 7,
@@ -80,7 +81,7 @@ export const NOTICE_INSERT_COLS = [
   "procurement_type", "procurement_category", "notice_kind", "platform_id",
   "amount_value", "amount_currency", "contacts", "industry_code",
   "registration_level", "is_opportunity", "lifecycle", "visibility", "entry_source",
-  "first_fetched_at", "last_fetched_at",
+  "first_fetched_at", "last_fetched_at", "source_updated_at",
 ] as const;
 
 export const NOTICE_UPDATE_COLS = [
@@ -91,7 +92,7 @@ export const NOTICE_UPDATE_COLS = [
   "procurement_category", "notice_kind",
   "amount_value", "amount_currency", "contacts", "industry_code",
   "registration_level", "is_opportunity", "lifecycle", "visibility",
-  "last_fetched_at",
+  "last_fetched_at", "source_updated_at",
 ] as const;
 
 export function noticeValues(prepared: PreparedNotice, platformId: number): Record<string, unknown> {
@@ -99,7 +100,15 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
   const sourceNoticeId = String(c.get("notice_id") ?? "").trim().slice(0, 100);
   const sourceUrl = String(c.get("source_url") ?? "").trim().slice(0, 1024);
   const titleOrig = String(c.get("title") ?? "").trim().slice(0, 500);
-  const updatedAt = Number(c.get("updated_at")) || Math.floor(Date.now() / 1000);
+  // 源站声明的更新时间：必须过合法区间（2000~2100），脏值（如 YYYYMMDDHHMMSS 形态）一律丢弃写 NULL。
+  // 契约 notice-v03-write-contract.md 明确「禁止用脏 update_time」。
+  const sourceUpdatedAt = sanitizeEpochSec(c.get("updated_at")) || null;
+  // `first_fetched_at` = 我们首次把这条公告写进 notice 的时刻（不是源站时间）。
+  // 2026-12-09 起与采集器（data_collection/pipeline/projection.py）、平台自建单
+  // （procurement/projection.ts）统一为「入库时刻」，源站的更新时间改记 `source_updated_at`。
+  // 原因：三处写入方混用「源站时间/发布时间/采集时间」会让 /api/notices/stats 的
+  // todayNew（读 first_fetched_at）变成一个含义不明的并集。
+  const nowSec = Math.floor(Date.now() / 1000);
   const typeCode = String(c.get("notice_type_code") ?? "").trim().toUpperCase();
   return {
     source_notice_id: sourceNoticeId,
@@ -134,7 +143,8 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
     lifecycle: 1,
     visibility: 1,
     entry_source: 1,
-    first_fetched_at: updatedAt,
-    last_fetched_at: updatedAt,
+    first_fetched_at: nowSec,
+    last_fetched_at: nowSec,
+    source_updated_at: sourceUpdatedAt,
   };
 }

@@ -6,7 +6,8 @@
  *              SQL 口径全部在 lib/services/notice-search（与首页 ISR 服务端
  *              直出共用同一份，2026-10 从本路由下沉，禁止在路由内写业务 SQL）。
  *              2026-12-03 起 active/bridged/deadlineIn30d/featured 读新主表 notice；
- *              todayNew 读 notice.first_fetched_at（已从 bid_notices.create_time 回填）；
+ *              todayNew 读 notice.first_fetched_at（2026-12-09 起三处写入方
+ *              统一写「首次入库时刻」，详情见 notice-search/stats.ts）；
  *              countryCount 读 notice.country_code（主国家口径）。
  *              公开聚合数据：HTTP 层缓存 10 分钟（与服务端统计缓存同口径）。
  */
