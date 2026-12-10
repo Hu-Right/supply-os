@@ -1243,25 +1243,72 @@ async function runSyncOnce() {
 // 服务表 notice_public 已从「派生表」改为主存储：主表/商机/标题侧同步完成后，
 // 由 notice-ingest 把变更搬进服务表（只写原文与归一列，不覆盖抽取/翻译列）。
 // 可用 NOTICE_INGEST=off 关闭（回滚开关）。
-const { execFileSync } = require("node:child_process");
 const { resolve: resolvePath } = require("node:path");
+
+/** ingest 子进程全量输出落盘：崩溃现场只喷终端的话，窗口一滚就再也查不到 */
+const NOTICE_INGEST_LAST_LOG = path.join(__dirname, 'notice-ingest.last.log');
+/** 瞬时失败（隧道抖动/锁等待）原地重放间隔：重放比白等下一轮 1 小时便宜 */
+const NOTICE_INGEST_RETRY_DELAY_MS = 30_000;
+/** 单行裁剪上限：崩溃时 err.sql 是整批内联行值（几十万字符），整段回灌会把日志撑爆 */
+const NOTICE_INGEST_LOG_CLIP = 400;
+
+function clipLine(line) {
+  const s = String(line);
+  return s.length > NOTICE_INGEST_LOG_CLIP ? `${s.slice(0, NOTICE_INGEST_LOG_CLIP)}…[len=${s.length}]` : s;
+}
+
+/**
+ * 跑服务表 ingest，并把子进程输出收进日志。
+ *
+ * 2026-12-04/08/09/10 五次失败都只留下「Command failed: …」一行：`stdio: "inherit"` 让
+ * 子进程的崩溃堆栈直接喷在终端上，而 mysql2 会把失败的整条 SQL（内联了整批行值）挂在
+ * 错误对象上，Node 转储时几十万字符的 JSON 把真正的 `Error:` 行顶出了视口。
+ * 现在：输出落 `notice-ingest.last.log`；失败只回灌裁剪后的尾部 25 行；瞬时失败原地重放一次。
+ */
 function runNoticeIngest() {
   if (DRY_RUN) {
     log('  [notice-ingest] DRY：跳过（--dry-run 不写 notice）');
     return;
   }
   if (String(process.env.NOTICE_INGEST ?? "on").toLowerCase() === "off") return;
-  try {
-    const repoRoot = resolvePath(__dirname, "../..");
-    const tsxCli = resolvePath(repoRoot, "node_modules/tsx/dist/cli.mjs");
-    execFileSync(process.execPath, [tsxCli, "scripts/tools/notice-ingest.ts"], {
+
+  const repoRoot = resolvePath(__dirname, "../..");
+  const tsxCli = resolvePath(repoRoot, "node_modules/tsx/dist/cli.mjs");
+  for (let attempt = 0; ; attempt++) {
+    const startedAt = Date.now();
+    const res = spawnSync(process.execPath, [tsxCli, "scripts/tools/notice-ingest.ts"], {
       cwd: repoRoot,
-      stdio: "inherit",
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
       timeout: 30 * 60 * 1000,
       env: process.env,
+      encoding: 'utf8',
     });
-  } catch (err) {
-    log(`服务表 ingest 失败: ${err.message}`);
+    const output = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
+    try {
+      fs.writeFileSync(NOTICE_INGEST_LAST_LOG, output ? `${output}\n` : '');
+    } catch { /* 落盘失败不阻断同步 */ }
+
+    const lines = output ? output.split(/\r?\n/).filter((l) => l.trim()) : [];
+    if (!res.error && res.status === 0) {
+      if (lines.length) log(`        ${lines.slice(-3).map(clipLine).join('\n        ')}`);
+      return;
+    }
+
+    const reason = res.error
+      ? `${res.error.code ?? 'spawn 失败'}: ${String(res.error.message).slice(0, 200)}`
+      : `退出码 ${res.status ?? res.signal ?? '未知'}，运行 ${fmtDuration(Date.now() - startedAt)}`;
+    const tail = lines.length
+      ? lines.slice(-25).map(clipLine).join('\n        ')
+      : '（子进程零输出）';
+
+    if (attempt === 0) {
+      log(`  [notice-ingest] 第 1 次失败（${reason}），${NOTICE_INGEST_RETRY_DELAY_MS / 1000}s 后原地重放；输出尾部:\n        ${tail}`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, NOTICE_INGEST_RETRY_DELAY_MS);
+      continue;
+    }
+    log(`服务表 ingest 失败: ${reason}；输出尾部:\n        ${tail}\n        （全量输出: ${path.basename(NOTICE_INGEST_LAST_LOG)}）`);
+    return;
   }
 }
 

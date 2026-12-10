@@ -12,14 +12,23 @@
  *                npx tsx scripts/tools/notice-ingest.ts --limit=2000     # 单轮上限（默认 5000）
  *                npx tsx scripts/tools/notice-ingest.ts --since=2026-12-07
  *                  # 按源库 create_time 回补，不受 id 水位限制；可重复执行
+ *
+ *              失败口径（2026-12-10）：单批落库失败只隔离该批 —— 其余照常写、水位停在
+ *              失败批次之前，失败 id 落 `scripts/tools/notice-ingest.failed-ids.txt`，下轮自动重试。
+ *              顶层只打印 `code` + 截断 message：mysql2 的 `err.sql` 是整批内联行值，
+ *              原样 echo 会冲掉真正的堆栈（历史三次现场都栽在这）。
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 
 const DRY = process.argv.includes("--dry");
 const LIMIT = Number((process.argv.find((a) => a.startsWith("--limit=")) ?? "").split("=")[1] || 5000);
 const SINCE_ARG = (process.argv.find((a) => a.startsWith("--since=")) ?? "").split("=")[1];
 const IDS_ARG = (process.argv.find((a) => a.startsWith("--ids=")) ?? "").split("=")[1];
+
+/** 本轮落库失败的源行 id 清单（人工补跑 / 排障用） */
+const FAILED_IDS_FILE = fileURLToPath(new URL("./notice-ingest.failed-ids.txt", import.meta.url));
 
 for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
   const m = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
@@ -39,6 +48,10 @@ const pool = mysql.createPool({
   charset: "utf8mb4",
   connectionLimit: 3,
   enableKeepAlive: true,
+  // 服务端 wait_timeout=1800（实测）：池里闲置过久的连接可能已被服务端单方面掐掉，
+  // 取到就报「Can't add new command when connection is in closed state」，主动回收更省事
+  idleTimeout: 10 * 60 * 1000,
+  maxIdle: 2,
 });
 
 /**
@@ -91,7 +104,9 @@ async function syncIndex(noticeIds: number[], deletedNoticeIds: number[]): Promi
   }
 }
 
-async function ingestBatch(ids: number[]): Promise<number> {
+type IngestResult = Awaited<ReturnType<typeof ingestNoticeIds>>;
+
+async function ingestBatch(ids: number[], failed: number[]): Promise<IngestResult> {
   const t0 = Date.now();
   const channels = await loadSourceChannels(ids).catch((err: Error) => {
     console.warn(`[notice-ingest] 源库通道读取失败，退回名字/域名兜底: ${err.message}`);
@@ -102,8 +117,22 @@ async function ingestBatch(ids: number[]): Promise<number> {
   console.log(
     `[notice-ingest] 写入 ${result.written} 条 · 撤下 ${result.deleted} 条 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`,
   );
+  if (result.failedIds.length > 0) {
+    failed.push(...result.failedIds);
+    console.error(
+      `[notice-ingest] ${result.failedIds.length} 条落库失败已隔离；` +
+      `水位停在 ${result.safeIds.at(-1) ?? "未推进"}，这些 id 下一轮自动重试（详见 ${FAILED_IDS_FILE}）`,
+    );
+  }
   await syncIndex(result.noticeIds, result.deletedNoticeIds);
-  return result.written;
+  return result;
+}
+
+/** 失败 id 落盘：一次覆盖写，避免每批都刷盘 */
+function saveFailedIds(failed: number[]): void {
+  const unique = [...new Set(failed)].sort((a, b) => a - b);
+  if (unique.length === 0) return;
+  writeFileSync(FAILED_IDS_FILE, `${unique.join("\n")}\n`);
 }
 
 /** `--since` 支持 YYYY-MM-DD（北京时间 00:00）或 Unix 秒 */
@@ -116,46 +145,60 @@ function parseSinceSec(raw: string): number {
   return Math.floor(ms / 1000);
 }
 
-if (IDS_ARG) {
-  const ids = IDS_ARG.split(",").map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v > 0);
-  console.log(`[notice-ingest] 指定 ID ${ids.length} 条`);
-  if (!DRY && ids.length > 0) await ingestBatch(ids);
-  await pool.end();
-  process.exit(0);
-}
+async function main(): Promise<void> {
+  const failed: number[] = [];
 
-if (SINCE_ARG) {
-  const sinceSec = parseSinceSec(SINCE_ARG);
-  let afterId = 0;
-  let total = 0;
-  for (;;) {
-    const ids = await selectNoticeIdsSince(pool, { sinceSec, limit: LIMIT, afterId });
-    if (ids.length === 0) break;
-    afterId = ids[ids.length - 1]!;
-    total += ids.length;
-    if (DRY) {
-      console.log(`[notice-ingest] 回补范围命中 ${ids.length} 条（dry-run，累计 ${total}）`);
-      continue;
-    }
-    await ingestBatch(ids);
+  if (IDS_ARG) {
+    const ids = IDS_ARG.split(",").map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v > 0);
+    console.log(`[notice-ingest] 指定 ID ${ids.length} 条`);
+    if (!DRY && ids.length > 0) await ingestBatch(ids, failed);
+    saveFailedIds(failed);
+    return;
   }
-  console.log(`[notice-ingest] 回补完成：共 ${total} 条${DRY ? "（dry-run）" : ""}`);
-  await pool.end();
-  process.exit(0);
+
+  if (SINCE_ARG) {
+    const sinceSec = parseSinceSec(SINCE_ARG);
+    let afterId = 0;
+    let total = 0;
+    for (;;) {
+      const ids = await selectNoticeIdsSince(pool, { sinceSec, limit: LIMIT, afterId });
+      if (ids.length === 0) break;
+      afterId = ids[ids.length - 1]!;
+      total += ids.length;
+      if (DRY) {
+        console.log(`[notice-ingest] 回补范围命中 ${ids.length} 条（dry-run，累计 ${total}）`);
+        continue;
+      }
+      await ingestBatch(ids, failed);
+    }
+    console.log(`[notice-ingest] 回补完成：共 ${total} 条${DRY ? "（dry-run）" : ""}`);
+    saveFailedIds(failed);
+    return;
+  }
+
+  // 首次运行从 0 开始：不再把水位直接推到当前 MAX(id)，否则水位之前尚未入库的行会被永久跳过。
+  // 回补/历史量用 --since=YYYY-MM-DD 分批处理；日常增量仍按 id 水位推进。
+  await pool.query(
+    `INSERT IGNORE INTO sync_watermark (table_name, id_wm) VALUES ('notice_ingest', 0)`,
+  );
+  const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
+  console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
+  if (ids.length === 0 || DRY) return;
+
+  const result = await ingestBatch(ids, failed);
+  saveFailedIds(failed);
+  // 水位只推进到「全部成功的连续前缀」：失败的批次（含其之后的 id）留给下一轮，
+  // saveNoticeIdWatermark 本身只前进不后退，重复写同一区间也无副作用。
+  await saveNoticeIdWatermark(pool, result.safeIds);
 }
 
-// 首次运行从 0 开始：不再把水位直接推到当前 MAX(id)，否则水位之前尚未入库的行会被永久跳过。
-// 回补/历史量用 --since=YYYY-MM-DD 分批处理；日常增量仍按 id 水位推进。
-await pool.query(
-  `INSERT IGNORE INTO sync_watermark (table_name, id_wm) VALUES ('notice_ingest', 0)`,
-);
-const ids = await selectIncrementalNoticeIds(pool, { limit: LIMIT });
-console.log(`[notice-ingest] 待写 ${ids.length} 条${DRY ? "（dry-run）" : ""}`);
-if (ids.length === 0 || DRY) {
-  await pool.end();
+try {
+  await main();
+  await pool.end().catch(() => {});
   process.exit(0);
+} catch (err) {
+  const e = err as { code?: string; message?: string } | null;
+  console.error(`[notice-ingest] 致命错误 code=${e?.code ?? "?"}: ${String(e?.message ?? "").slice(0, 300)}`);
+  await pool.end().catch(() => {});
+  process.exit(1);
 }
-
-const written = await ingestBatch(ids);
-if (!DRY && written >= 0) await saveNoticeIdWatermark(pool, ids);
-await pool.end();

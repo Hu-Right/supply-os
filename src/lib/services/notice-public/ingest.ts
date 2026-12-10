@@ -29,6 +29,8 @@ import {
   codeLevel,
   noticeValues,
   parseJsonArray,
+  toSimplifiedZh,
+  watermarkPrefix,
   type PreparedNotice,
 } from "./ingest-mapping";
 
@@ -108,7 +110,75 @@ export async function saveNoticeIdWatermark(pool: Pool, processedIds: readonly n
   );
 }
 
+/** 选行/回查批大小（只读，跨隧道开销可控） */
 const BATCH = 500;
+
+/**
+ * 单条 INSERT 的行数。
+ *
+ * 目标库通常不在本机（本机 3309 是到云库的 SSH 隧道），服务端 `net_write_timeout=60s`，
+ * 500 行 × 35 列的 `content_orig` 正文一旦压满连接、或与采集管道抢行锁，就会 60s 后掐连接，
+ * 表现为 `ER_LOCK_WAIT_TIMEOUT` / `PROTOCOL_CONNECTION_LOST` 把整轮 ingest 打死。
+ * 压到 100 行：单条语句体积与持锁时间都降到 1/5。
+ */
+const WRITE_BATCH = 100;
+/** 瞬时错误原地重放次数（重放前同一批已写的行由 ON DUPLICATE 幂等兜住） */
+const WRITE_RETRY = 1;
+const WRITE_RETRY_DELAY_MS = 3000;
+
+/** 可重放的错误码：锁等待/死锁，以及隧道抖动导致的连接级错误 */
+const RETRYABLE_CODES = new Set([
+  "ER_LOCK_WAIT_TIMEOUT",
+  "ER_LOCK_DEADLOCK",
+  "PROTOCOL_CONNECTION_LOST",
+  "ER_NET_READ_ERROR",
+  "ER_NET_WRITE_ERROR",
+  "ER_CLIENT_INTERACTION_TIMEOUT",
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+function isRetryable(err: unknown): boolean {
+  const e = err as { code?: string; errno?: number } | null;
+  if (!e) return false;
+  if (e.code && RETRYABLE_CODES.has(e.code)) return true;
+  // mysql2 连接级致命错误：2006 server gone / 2013 lost during query
+  return e.errno === 2006 || e.errno === 2013;
+}
+
+/**
+ * 写一段 SQL，瞬时错误重放一次。
+ *
+ * 只记 `code` 与**截断后**的 message：mysql2 会把整条内联参数的 SQL 挂在 `err.sql` 上，
+ * 一个 500 行 INSERT 能到几十万字符，原样 echo 会把终端/日志冲掉（2026-12-08/09/10 三次现场都是这样丢的堆栈）。
+ */
+async function writeChunk<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= WRITE_RETRY || !isRetryable(err)) throw err;
+      const e = err as { code?: string; message?: string };
+      console.warn(
+        `[notice-ingest] ${label} 瞬时失败（${e.code ?? "?"}: ${String(e.message ?? "").slice(0, 160)}），` +
+        `${WRITE_RETRY_DELAY_MS}ms 后重放`,
+      );
+      await new Promise((r) => setTimeout(r, WRITE_RETRY_DELAY_MS));
+    }
+  }
+}
+
+/**
+ * 多行 VALUES 的占位符串。
+ *
+ * 刻意不用 mysql2 的 `VALUES ?` 简写：那会把整批值 format 成一条几十万字符的 SQL 字符串
+ * （既撑连接，又让 `err.sql` 变成一坨无法阅读的 dump）。
+ */
+function rowPlaceholders(rows: number, cols: number): string {
+  const one = `(${Array.from({ length: cols }, () => "?").join(",")})`;
+  return Array.from({ length: rows }, () => one).join(",");
+}
 
 // ── notice 新主表写入（旧 notice_public 已停写） ──
 
@@ -162,11 +232,13 @@ async function insertNoticeChildrenBatch(
   const docs: unknown[][] = [];
   const codes: unknown[][] = [];
   for (const { id, byCol } of items) {
+    // 附件名与主表同口径：中文文本入库即转简体（JP/KR 跳过）
+    const countryCode = String(byCol.get("country_code") ?? "");
     const parsed = parseJsonArray(byCol.get("attachments"));
     parsed.forEach((d, i) => {
       docs.push([
         id, i + 1, 1,
-        String(d.name ?? d.title ?? d.label ?? `附件${i + 1}`).slice(0, 500),
+        toSimplifiedZh(String(d.name ?? d.title ?? d.label ?? `附件${i + 1}`), countryCode).slice(0, 500),
         String(d.url ?? d.link ?? "").slice(0, 1024) || null,
         d.type == null ? null : String(d.type).slice(0, 100),
         1,
@@ -177,16 +249,23 @@ async function insertNoticeChildrenBatch(
       codes.push([id, code, codeLevel(code), 0, null]);
     }
   }
-  if (docs.length > 0) {
+  // 子表也要幂等：uk_notice_seq / uk_notice_code 撞上时（重放、或同批两条源行映到同一条
+  // notice）不能把整批写死；附件按最新一次抓取覆盖，品目码保留首次归属。
+  for (let i = 0; i < docs.length; i += WRITE_BATCH) {
+    const chunk = docs.slice(i, i + WRITE_BATCH);
     await pool.query(
-      `INSERT INTO notice_doc (notice_id, seq, kind, name, source_url, mime, text_status) VALUES ?`,
-      [docs],
+      `INSERT INTO notice_doc (notice_id, seq, kind, name, source_url, mime, text_status)
+       VALUES ${rowPlaceholders(chunk.length, 7)}
+       ON DUPLICATE KEY UPDATE name = VALUES(name), source_url = VALUES(source_url), mime = VALUES(mime)`,
+      chunk.flat(),
     );
   }
-  if (codes.length > 0) {
+  for (let i = 0; i < codes.length; i += WRITE_BATCH) {
+    const chunk = codes.slice(i, i + WRITE_BATCH);
     await pool.query(
-      `INSERT IGNORE INTO notice_item_code (notice_id, code, level, source, confidence) VALUES ?`,
-      [codes],
+      `INSERT IGNORE INTO notice_item_code (notice_id, code, level, source, confidence)
+       VALUES ${rowPlaceholders(chunk.length, 5)}`,
+      chunk.flat(),
     );
   }
 }
@@ -252,16 +331,15 @@ async function upsertNoticeRows(
 
   const noticeIds: number[] = [];
 
-  // 已映射行：批量 INSERT ... ON DUPLICATE KEY UPDATE，把逐行 UPDATE 压成每 500 行一次
+  // 已映射行：批量 INSERT ... ON DUPLICATE KEY UPDATE，把逐行 UPDATE 压成每 WRITE_BATCH 行一次
   const UPDATE_COLS = [
     "`platform_id` = IF(VALUES(`platform_id`) > 0, VALUES(`platform_id`), `platform_id`)",
     ...NOTICE_UPDATE_COLS.map((c) => `\`${c}\` = VALUES(\`${c}\`)`),
   ];
-  for (let i = 0; i < existingLive.length; i += BATCH) {
-    const chunk = existingLive.slice(i, i + BATCH);
+  for (let i = 0; i < existingLive.length; i += WRITE_BATCH) {
+    const chunk = existingLive.slice(i, i + WRITE_BATCH);
     // platform_id NOT NULL 且无默认值：即使走 ON DUPLICATE，INSERT 分支也必须显式带上
     const cols = ["id", "platform_id", ...NOTICE_UPDATE_COLS];
-    const placeholders = chunk.map(() => `(${cols.map(() => "?").join(",")})`).join(",");
     const params = chunk.flatMap(({ id, values }) => [
       id,
       Number(values.platform_id) > 0 ? values.platform_id : 0,
@@ -269,25 +347,36 @@ async function upsertNoticeRows(
     ]);
     await pool.query(
       `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(",")})
-       VALUES ${placeholders}
+       VALUES ${rowPlaceholders(chunk.length, cols.length)}
        ON DUPLICATE KEY UPDATE ${UPDATE_COLS.join(", ")}`,
       params,
     );
     noticeIds.push(...chunk.map((r) => r.id));
   }
 
-  // 未映射行：一次多行 INSERT，再按唯一键回查自增 id；最后批量写子表
+  // 未映射行：分段多行 INSERT，再按唯一键回查自增 id；最后批量写子表。
+  // 同样带 ON DUPLICATE：同批里两条源行映到同一条 notice（源库重复抓取的 1634 行就是这种）
+  // 或上一轮已部分写入时，退化为「更新原文列」，不再整批 ER_DUP_ENTRY 崩掉。
+  // 翻译/抽取列（title_zh / content_zh / first_fetched_at…）不在 UPDATE 列表里，不会被覆盖。
+  const INSERT_UPDATE_COLS = NOTICE_UPDATE_COLS
+    .filter((c) => c !== "source_notice_id")
+    .map((c) => `\`${c}\` = VALUES(\`${c}\`)`);
   const writableFresh = fresh.filter((f) => Number(f.values.platform_id) > 0);
   if (writableFresh.length > 0) {
     const cols = [...NOTICE_INSERT_COLS];
-    const placeholders = writableFresh.map(() => `(${cols.map(() => "?").join(",")})`).join(",");
-    const params = writableFresh.flatMap((f) => cols.map((c) => f.values[c] ?? null));
-    const [res] = await pool.query(
-      `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
-       VALUES ${placeholders}`,
-      params,
-    );
-    const firstId = Number((res as { insertId?: number }).insertId ?? 0);
+    // 插入分支的兜底自增 id（回查偶发查不到时用），按段记录
+    const fallbackIds = new Map<number, number>();
+    for (let i = 0; i < writableFresh.length; i += WRITE_BATCH) {
+      const chunk = writableFresh.slice(i, i + WRITE_BATCH);
+      const [res] = await pool.query(
+        `INSERT INTO notice (${cols.map((c) => `\`${c}\``).join(", ")})
+         VALUES ${rowPlaceholders(chunk.length, cols.length)}
+         ON DUPLICATE KEY UPDATE ${INSERT_UPDATE_COLS.join(", ")}`,
+        chunk.flatMap((f) => cols.map((c) => f.values[c] ?? null)),
+      );
+      const firstId = Number((res as { insertId?: number }).insertId ?? 0);
+      if (firstId > 0) chunk.forEach((_, j) => fallbackIds.set(i + j, firstId + j));
+    }
 
     // 按唯一键回查自增 id（同一 source_notice_id 可能出现在不同平台，不能用单列）
     const idByKey = new Map<string, number>();
@@ -303,15 +392,18 @@ async function upsertNoticeRows(
       }
     }
 
-    const newIds = writableFresh.map((f, i) =>
-      idByKey.get(`${f.values.platform_id}|${String(f.values.source_notice_id ?? "")}`) ??
-      (firstId > 0 ? firstId + i : 0),
-    );
-    if (newIds.every((id) => id > 0)) {
-      noticeIds.push(...newIds);
+    const resolved = writableFresh
+      .map((f, i) => ({
+        byCol: f.byCol,
+        id: idByKey.get(`${f.values.platform_id}|${String(f.values.source_notice_id ?? "")}`)
+          ?? fallbackIds.get(i) ?? 0,
+      }))
+      .filter((r) => r.id > 0);
+    if (resolved.length > 0) {
+      noticeIds.push(...resolved.map((r) => r.id));
       await insertNoticeChildrenBatch(
         pool,
-        writableFresh.map((f, i) => ({ id: newIds[i], byCol: f.byCol })),
+        resolved.map((r) => ({ id: r.id, byCol: r.byCol })),
       );
     }
   }
@@ -380,10 +472,17 @@ export async function ingestNoticeIds(
   deletedIds: number[];
   noticeIds: number[];
   deletedNoticeIds: number[];
+  /** 本轮落库失败的源行 id（下轮重试；水位不得越过其中最小值） */
+  failedIds: number[];
+  /** 可安全推进水位的 id 前缀（见 ingest-mapping.watermarkPrefix） */
+  safeIds: number[];
 }> {
   const clean = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
   if (clean.length === 0) {
-    return { written: 0, deleted: 0, writtenIds: [], deletedIds: [], noticeIds: [], deletedNoticeIds: [] };
+    return {
+      written: 0, deleted: 0, writtenIds: [], deletedIds: [],
+      noticeIds: [], deletedNoticeIds: [], failedIds: [], safeIds: [],
+    };
   }
   // 2026-12-03 起只写 notice（服务表停写）；writtenIds 仅用于日志口径
 
@@ -392,6 +491,7 @@ export async function ingestNoticeIds(
   const deletedIds: number[] = [];
   const noticeIds: number[] = [];
   const deletedNoticeIds: number[] = [];
+  const failedIds: number[] = [];
 
   for (let i = 0; i < clean.length; i += BATCH) {
     const chunk = clean.slice(i, i + BATCH);
@@ -407,16 +507,39 @@ export async function ingestNoticeIds(
       }
       const byCol = new Map<string, unknown>();
       PUBLIC_COLS.forEach((col, idx) => byCol.set(col, built[idx]));
-      writtenIds.push(Number(r.id));
       prepared.push({ oldId: Number(r.id), byCol });
     }
 
-    noticeIds.push(...await upsertNoticeRows(pool, prepared, channels));
+    // 单批失败只隔离本批：抛到顶层会整轮退出，选行水位不动、但下一轮还要从头再跑一遍；
+    // 隔离后其余批次照常入库，水位停在失败批次之前，下一轮只补这一批。
+    let chunkOk = true;
+    if (prepared.length > 0) {
+      try {
+        noticeIds.push(...await writeChunk(
+          `写入 id ${chunk[0]}~${chunk[chunk.length - 1]}`,
+          () => upsertNoticeRows(pool, prepared, channels),
+        ));
+        writtenIds.push(...prepared.map((p) => p.oldId));
+      } catch (err) {
+        chunkOk = false;
+        reportBatchFailure("写入", chunk, err);
+      }
+    }
 
     if (rejected.length > 0) {
-      deletedIds.push(...rejected);
-      deletedNoticeIds.push(...await deactivateNotices(pool, rejected));
+      try {
+        deletedIds.push(...rejected);
+        deletedNoticeIds.push(...await writeChunk(
+          `停用 id ${rejected[0]}~${rejected[rejected.length - 1]}`,
+          () => deactivateNotices(pool, rejected),
+        ));
+      } catch (err) {
+        chunkOk = false;
+        reportBatchFailure("停用", chunk, err);
+      }
     }
+
+    if (!chunkOk) failedIds.push(...chunk);
   }
 
   return {
@@ -426,6 +549,17 @@ export async function ingestNoticeIds(
     deletedIds,
     noticeIds: [...new Set(noticeIds)],
     deletedNoticeIds: [...new Set(deletedNoticeIds)],
+    failedIds: [...new Set(failedIds)],
+    safeIds: watermarkPrefix(clean, failedIds),
   };
+}
+
+/** 批次级失败：只打错误码 + 截断消息，绝不回显 err.sql（那是几十万字符的整批行值） */
+function reportBatchFailure(stage: string, chunk: readonly number[], err: unknown): void {
+  const e = err as { code?: string; message?: string } | null;
+  console.error(
+    `[notice-ingest] ${stage}失败 id ${chunk[0]}~${chunk[chunk.length - 1]}（${chunk.length} 条）` +
+    ` code=${e?.code ?? "?"}: ${String(e?.message ?? "").slice(0, 200)}`,
+  );
 }
 
