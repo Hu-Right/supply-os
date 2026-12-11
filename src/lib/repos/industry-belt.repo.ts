@@ -147,6 +147,12 @@ export class IndustryBeltRepo {
     return row ? toBeltRow(row) : null;
   }
 
+  /** 全量启用带（产业集群地图数据源；一省多带聚合在服务层做） */
+  async listEnabledWithCounts(): Promise<IndustryBeltRow[]> {
+    const [rows] = await this.pool.query(`${BELT_SELECT} FROM industry_belt b WHERE b.status = 1 ORDER BY b.program ASC, b.id ASC`);
+    return (rows as RowDataPacket[]).map(toBeltRow);
+  }
+
   /** 名录出现过的省份（筛选项；启用行去重） */
   async listProvinces(): Promise<string[]> {
     const [rows] = await this.pool.query(

@@ -29,6 +29,18 @@ export interface IndustryBeltItem {
   supplierCount: number;
 }
 
+/** 供应商页地图直出的瘦身条目（省聚合/下钻面板够用，不带名录详情长字段） */
+export interface BeltMapPoint {
+  id: number;
+  name: string;
+  /** 认定级别：national / province */
+  level: BeltLevel;
+  province: string | null;
+  city: string | null;
+  /** 归属供应商数 */
+  supplierCount: number;
+}
+
 /** 名录分页响应 */
 export interface IndustryBeltPageResult {
   items: IndustryBeltItem[];
