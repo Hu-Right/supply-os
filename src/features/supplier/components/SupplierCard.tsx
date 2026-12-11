@@ -127,7 +127,7 @@ export function SupplierCard({ supplier, onContact }: SupplierCardProps) {
           </div>
         )}
 
-        {/* 归属产业带（国家级产业集群口径；按认定级别配色，点击进带详情页，最多展示 2 个）*/}
+        {/* 归属产业集群（国家级/省级，按认定级别配色，点击进集群详情页，最多展示 2 个）*/}
         {(supplier.belts ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1">
             {supplier.belts!.slice(0, 2).map((belt) => (

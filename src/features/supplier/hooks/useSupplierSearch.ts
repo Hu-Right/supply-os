@@ -24,7 +24,7 @@ export interface SupplierSearchFilters {
   searchTerm: string;
   /** 行业主轴：行业码（UGT-I-…，门类/大类/中类/小类任一层级）；空串=不筛 */
   supplierIndustryCode?: string;
-  /** 产业带筛选：industry_belt.id；空 = 不筛 */
+  /** 产业集群筛选：industry_belt.id；空 = 不筛（与行业轴 AND 交集） */
   beltId?: number;
   /** 排序方式 */
   sortBy?: string;

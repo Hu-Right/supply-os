@@ -3,18 +3,20 @@
  * Supplier Page — Module 05 Design Mockup
  *
  * @module features/supplier/pages/SupplierPage
- * @description 按「5-全球供应商库」样图重排：页头 + 统计数据带 + 多Tab搜索面板 +
- *              热门搜索 + 结果头部（排序/视图切换）+ 供应商卡片网格/列表 + 加载更多。
- *              数据通过 useSupplierSearch Hook 走真实API，缺失展示字段用 mock 填充。
+ * @description 供应商库（2026-12-11 定稿形态）：统计数据带 + 产业集群地图下钻
+ *              （点集群就地筛 belt_id，供应商列表切换为该集群供应商）+ 多轴搜索面板
+ *              （行业级联 + 关键词）+ 结果头部（排序/视图切换）+ 供应商卡片网格/列表。
+ *              数据通过 useSupplierSearch Hook 走真实API；集群名录由 RSC 直出瘦身条目。
  */
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Building2, MapPin, Briefcase, ShieldCheck, Tags } from "lucide-react";
+import { ChevronDown, Building2, MapPin, Briefcase, ShieldCheck, Tags, X } from "lucide-react";
 import { useLocale, pickLocale } from "@/core/i18n";
 import { useAuth, useUserId } from "@/core/auth";
 import { markPageStart, markPageEnd, useRenderTimer } from "@/core/perf";
 import { formatClockHHmm } from "@/shared/utils/format";
 import type { Supplier } from "@/types";
+import type { BeltMapPoint } from "@/features/industry-belt/api";
 import { SupplierCard } from "../../components/SupplierCard";
 import { SupplierCardSkeleton } from "../../components/SupplierCardSkeleton";
 import { SupplierContactModal } from "@/shared/components/SupplierContactModal";
@@ -32,11 +34,19 @@ import { useCountUp } from "../../hooks/useCountUp";
 
 import { StatsWall } from "./StatsWall";
 import { SearchPanel } from "./SearchPanel";
+import { BeltMapDrill } from "./BeltMapDrill";
 import { ResultHeader } from "./ResultHeader";
+
+export interface SupplierPageInitial {
+  suppliers: Supplier[];
+  total: number;
+  /** 产业集群地图直出（瘦身条目，全部启用带）；缺省 = 地图段隐藏 */
+  belts?: BeltMapPoint[];
+}
 
 export default function SupplierPage({
   initial,
-}: { initial?: { suppliers: Supplier[]; total: number } } = {}) {
+}: { initial?: SupplierPageInitial } = {}) {
   const { t, locale } = useLocale();
   const { isVip } = useAuth();
   const userId = useUserId();
@@ -46,7 +56,7 @@ export default function SupplierPage({
   const [searchTerm, setSearchTerm] = useState("");
   /** 行业主轴：选中行业码（门类/大类/中类/小类任一层，空串=全部），直接喂子树筛 */
   const [industryCode, setIndustryCode] = useState("");
-  /** 产业带面：国家级产业集群（industry_belt.id，null=全部） */
+  /** 产业集群轴：industry_belt.id（null=全部），与行业轴 AND 交集 */
   const [beltId, setBeltId] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState("newest");
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
@@ -61,6 +71,24 @@ export default function SupplierPage({
     pageSize: 8,
     initial,
   });
+
+  // ── 产业集群地图数据（RSC 直出瘦身条目；缺省时整段隐藏，页面退化为行业/关键词两轴） ──
+  const belts = useMemo(() => initial?.belts ?? [], [initial]);
+  const activeBelt = useMemo(
+    () => (beltId != null ? belts.find((b) => b.id === beltId) ?? null : null),
+    [belts, beltId],
+  );
+
+  /** 地图点选集群：就地筛选供应商列表（再点取消）；选中后把结果区滚进视口给可见反馈 */
+  const handleSelectBelt = (id: number | null) => {
+    setBeltId(id);
+    setPage(1);
+    if (id != null) {
+      requestAnimationFrame(() => {
+        document.getElementById("supplier-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  };
 
   // ── 行业级联下拉：门类→大类→中类→小类，最深选中码回灌 industryCode 即筛 ──
   const industry = useIndustryCascade({
@@ -153,6 +181,11 @@ export default function SupplierPage({
         loading={realStats.loading}
       />
 
+      {/* ═══ 产业集群地图下钻：点集群就地筛选下方供应商列表（belt_id 轴） ═══ */}
+      {belts.length > 0 && (
+        <BeltMapDrill belts={belts} beltId={beltId} onSelectBelt={handleSelectBelt} t={t} />
+      )}
+
       {/* 关键词框与行业级联都走「改了条件就回第 1 页」：词框在列表 effect 的依赖里（防抖 300ms
           后落定），停在第 3 页或刚点过「加载更多」（appendMode）时直接打字，hook 会拿新条件的
           第 2 页去追加旧结果，得到一份新旧混排的列表。 */}
@@ -163,25 +196,38 @@ export default function SupplierPage({
           setPage(1);
         }}
         industry={industry}
-        beltId={beltId}
-        setBeltId={(v) => {
-          setBeltId(v);
-          setPage(1);
-        }}
         onSearch={handleSearch}
         onReset={handleReset}
         t={t}
       />
 
-      <ResultHeader
-        total={total}
-        sortBy={sortBy}
-        setSortBy={setSortBy}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        t={t}
-        loading={loading && suppliers.length === 0}
-      />
+      {/* 结果区锚点：地图点选集群后滚到这里，让筛选生效有可见落点 */}
+      <div id="supplier-results" className="space-y-4 scroll-mt-4">
+        {/* 当前集群筛选 chip（地图面板滚动走远时的可见状态） */}
+        {beltId != null && activeBelt && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-bold text-slate-400">{t("beltFilterCurrent")}</span>
+            <button
+              type="button"
+              onClick={() => handleSelectBelt(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-600 text-white font-bold hover:bg-teal-700 transition-colors"
+            >
+              {activeBelt.name}
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        <ResultHeader
+          total={total}
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          t={t}
+          loading={loading && suppliers.length === 0}
+        />
+      </div>
 
       {/* ═══ 供应商展示区 ═══ */}
       {loading && suppliers.length === 0 ? (

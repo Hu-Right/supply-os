@@ -10,7 +10,7 @@
  *              key (no numeric-id indirection).
  */
 import {
-  Home, Globe, Trophy, Users, LayoutGrid, BookOpen, FileText, Puzzle, Factory,
+  Home, Globe, Trophy, Users, LayoutGrid, BookOpen, FileText, Puzzle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { LocaleKey } from "@/core/i18n";
@@ -30,8 +30,10 @@ export const NAV_TABS: NavTab[] = [
   { path: "/procurement", labelKey: "navGlobalOpportunities", shortLabelKey: "navShortOpportunities", icon: Globe },
   { path: "/award-intelligence", labelKey: "navAwardIntelligence", shortLabelKey: "navShortAwardIntelligence", icon: Trophy },
   { path: "/supplier", labelKey: "navSupplierLibrary", shortLabelKey: "navShortSuppliers", icon: Users },
-  // 产业带（2026-12-11）：国家级产业集群口径的供应商维度，紧随供应商名录（同属"找供应商"动线）
-  { path: "/industry-belt", labelKey: "navIndustryBelt", shortLabelKey: "navShortIndustryBelt", icon: Factory },
+  // ── 2026-12-11 合并：产业集群不再独立挂导航，并入供应商库作为第二检索轴 ──
+  // 页头 Tab 条（shared/layout/SupplierHubTabs）在 /supplier 与 /industry-belt 间切换；
+  // 两个 URL 保留各自的 SEO 落地页与 sitemap 条目。恢复方式：取消下行注释并补回 Factory 图标导入。
+  // { path: "/industry-belt", labelKey: "navIndustryBelt", shortLabelKey: "navShortIndustryBelt", icon: Factory },
   { path: "/services", labelKey: "navBiddingServices", icon: LayoutGrid },
   // 投标指南（2026-12-05）：各平台的注册/资质/投标/履约操作指南。
   // 放在「投标服务」之后——同属"怎么投"，用户在服务页看完方案，下一步就是看具体平台怎么操作。

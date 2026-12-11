@@ -27,7 +27,7 @@ export interface SupplierPageParams {
   q?: string;
   /** 行业主轴：行业码（UGT-I-…，门类/大类/中类/小类任一层级），命中该节点子树内的挂靠 */
   industryCode?: string;
-  /** 产业带筛选：industry_belt.id（国家级产业集群口径） */
+  /** 产业集群筛选：industry_belt.id（与行业轴 AND 交集） */
   beltId?: number;
   /** 排序键：newest | completeness（白名单在 repo，无实现值的选项已删除） */
   sort?: string;
