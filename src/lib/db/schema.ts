@@ -116,6 +116,7 @@ import { migration as procurementAwardRulesMigration } from "./migrations/104-pr
 import { migration as procurementLotsCertJsonMigration } from "./migrations/105-procurement-lots-cert-json";
 import { migration as procurementAwardLotsMigration } from "./migrations/106-procurement-award-lots";
 import { migration as retireAiBidReviewMigration } from "./migrations/103-retire-ai-bid-review";
+import { migration as industryBeltMigration } from "./migrations/107-industry-belt";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -218,6 +219,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementLotsCertJsonMigration,
   procurementAwardLotsMigration,
   retireAiBidReviewMigration,
+  industryBeltMigration,
 ];
 
 /**

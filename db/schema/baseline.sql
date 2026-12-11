@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 174 张，导出 159 张，排除 15 张。
+--           源库共 175 张，导出 161 张，排除 14 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -594,6 +594,26 @@ CREATE TABLE `feasibility_reports` (
   KEY `idx_report_enterprise` (`enterprise_id`,`created_at`),
   KEY `idx_report_notice` (`notice_pk`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告详情页：投标可行性报告';
+
+-- ── industry_belt ──
+CREATE TABLE `industry_belt` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(200) NOT NULL COMMENT '集群名称（如 苏州市纳米新材料集群）',
+  `program` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '名录：1=国家先进制造业集群 2=中小企业特色产业集群',
+  `batch` varchar(50) DEFAULT NULL COMMENT '认定批次（如 2022第一批）',
+  `province` varchar(50) DEFAULT NULL COMMENT '集群所在省份',
+  `city` varchar(50) DEFAULT NULL COMMENT '集群所在城市',
+  `industry_summary` varchar(500) DEFAULT NULL COMMENT '主导产业描述（官方名单口径）',
+  `industry_codes` json DEFAULT NULL COMMENT '关联 UGT-I 行业码数组（供与行业筛选联动）',
+  `status` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '1=启用 0=停用',
+  `sort` int NOT NULL DEFAULT '0' COMMENT '排序权重（小在前）',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_belt_program_name` (`program`,`name`),
+  KEY `idx_belt_status_sort` (`status`,`sort`),
+  KEY `idx_belt_province` (`province`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='产业带名录（国家级产业集群口径）';
 
 -- ── industry_nodes ──
 CREATE TABLE `industry_nodes` (
@@ -2611,6 +2631,18 @@ CREATE TABLE `supplier_backbone_interests` (
   KEY `idx_supplier_l5_fast` (`supplier_table`,`level5_id`,`supplier_id`),
   KEY `idx_supplier_l4_fast` (`supplier_table`,`level4_id`,`supplier_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='供应商品目兴趣画像表';
+
+-- ── supplier_belt_rel ──
+CREATE TABLE `supplier_belt_rel` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `supplier_id` bigint unsigned NOT NULL COMMENT '供应商 id（supplier.id）',
+  `belt_id` bigint unsigned NOT NULL COMMENT '产业带 id（industry_belt.id）',
+  `source` varchar(20) NOT NULL DEFAULT 'manual' COMMENT 'manual|import',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_supplier_belt` (`supplier_id`,`belt_id`),
+  KEY `idx_belt_supplier` (`belt_id`,`supplier_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='供应商×产业带归属关系';
 
 -- ── supplier_certifications ──
 CREATE TABLE `supplier_certifications` (
