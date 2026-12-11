@@ -41,6 +41,21 @@ export async function fetchSitemapSuppliers(pool?: Pool): Promise<SitemapSupplie
   return rows as SitemapSupplierRow[];
 }
 
+/** 产业带详情 URL 上限（名录量级 96+400，上限只做防御） */
+const BELT_LIMIT = 1000;
+
+/**
+ * 产业带详情页（/industry-belt/[id]）。名录是低频维护的字典，无 lastModified 语义，
+ * 只提交 loc；只出启用带，避免 sitemap 指向 404（停用带等同不存在）。
+ */
+export async function fetchSitemapBelts(pool?: Pool): Promise<Array<{ id: number }>> {
+  const db = pool ?? getPool();
+  const [rows] = await db.query(
+    `SELECT id FROM industry_belt WHERE status = 1 ORDER BY sort ASC, id ASC LIMIT ${BELT_LIMIT}`,
+  );
+  return (rows as Array<{ id: number }>).map((r) => ({ id: Number(r.id) }));
+}
+
 /** 国别页进 sitemap 的最低有效公告数（薄页不提交收录，只保留站内可达） */
 const COUNTRY_SITEMAP_MIN = 20;
 /** 国别 URL 上限（预留公告段的余量，总量控制在协议 5 万以内） */

@@ -16,7 +16,7 @@
  */
 import type { SitemapEntry } from "./sitemap-xml";
 import { SITE_URL } from "./site";
-import { fetchSitemapCountries, fetchSitemapSuppliers } from "./sitemap-sources";
+import { fetchSitemapCountries, fetchSitemapSuppliers, fetchSitemapBelts } from "./sitemap-sources";
 import { GUIDE_SCENARIOS } from "@/shared/data/guide-scenarios";
 
 const BASE_URL = SITE_URL;
@@ -29,6 +29,7 @@ const STATIC_PATHS = [
   "/procurement/industries",
   "/rfq",
   "/supplier",
+  "/industry-belt",
   "/award-intelligence",
   "/training",
   "/membership",
@@ -84,6 +85,15 @@ export async function buildStaticEntries(): Promise<SitemapEntry[]> {
     console.error("[sitemap-static] 供应商段生成失败，已降级为空:", (err as Error).message);
   }
 
-  return [...pages, ...scenarioPages, ...countryPages, ...supplierPages];
+  // 产业带详情（2026-12-11）：名录字典无 lastModified 语义，只出 loc；表缺失时降级为空
+  let beltPages: SitemapEntry[] = [];
+  try {
+    const belts = await fetchSitemapBelts();
+    beltPages = belts.map((b) => ({ loc: `${BASE_URL}/industry-belt/${b.id}` }));
+  } catch (err) {
+    console.error("[sitemap-static] 产业带段生成失败，已降级为空:", (err as Error).message);
+  }
+
+  return [...pages, ...scenarioPages, ...countryPages, ...supplierPages, ...beltPages];
 }
 
