@@ -13,6 +13,7 @@
 import "server-only";
 import type { Supplier } from "../types/supplier";
 import type { SupplierDirectoryRow } from "../repos/suppliers";
+import type { SupplierBeltBrief } from "../repos/industry-belt.repo";
 import type { SupplierIndustryInfo } from "./industry-labels";
 import type { CountryAliasSnapshot } from "./country/alias-store";
 import { loadCountryAliasSnapshot } from "./country/alias-store";
@@ -41,7 +42,16 @@ export async function toSupplierListView(
     // 表快照拉不到 → 本次退回原文（不阻断目录）；展示仍不回落静态字典
     console.error("[suppliers] 国家展示快照加载失败，本次退回原文:", err);
   }
-  return rows.map((row) => supplierViewOf(row, industryById.get(Number(row.id)) ?? null, snap));
+  // 归属产业带批量装配：一次 rel JOIN 查回来，失败降级为不带产业带标签（不阻断目录）
+  let beltsById: Map<number, SupplierBeltBrief[]> | undefined;
+  try {
+    beltsById = await getContext().supplier.beltRepo.beltsBySupplierIds(rows.map((r) => Number(r.id)));
+  } catch (err) {
+    console.error("[suppliers] 产业带归属装配失败，本次不带产业带标签:", err);
+  }
+  return rows.map((row) =>
+    supplierViewOf(row, industryById.get(Number(row.id)) ?? null, snap, beltsById?.get(Number(row.id))),
+  );
 }
 
 export interface SupplierDirectoryPageOptions {
@@ -52,6 +62,8 @@ export interface SupplierDirectoryPageOptions {
   search?: string;
   industryCode?: string;
   industryCodes?: string[];
+  /** 产业带筛选：industry_belt.id（调用方只透传合法整数） */
+  beltId?: number;
 }
 
 /**
@@ -71,6 +83,7 @@ export async function listSupplierDirectoryPage(
     sort: opts.sort,
     industryCode: opts.industryCode,
     industryCodes: opts.industryCodes,
+    beltId: opts.beltId,
   });
   return {
     items: await toSupplierListView(items, industryRepo),

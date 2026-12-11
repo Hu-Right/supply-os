@@ -35,6 +35,8 @@ export function supplierViewOf(
   row: SupplierDirectoryRow,
   industry?: SupplierIndustryInfo | null,
   snap?: CountryAliasSnapshot,
+  /** 归属产业带（industry_belt 批量装配，见 industry-belt.repo.beltsBySupplierIds）；空数组不出字段 */
+  belts?: Array<{ id: number; name: string; level: "national" | "province" }>,
 ): Supplier {
   const industryText = splitListField(row.products)[0] || "其他";
   const standard = industry?.primary ?? null;
@@ -61,6 +63,7 @@ export function supplierViewOf(
     industryPathZh: standard ? industry?.pathZh : undefined,
     industryPathEn: standard ? industry?.pathEn : undefined,
     industryTags: standard ? industry?.tags : undefined,
+    belts: belts && belts.length > 0 ? belts : undefined,
     // supplier.country 展示统一走表解析（与归一同一入口）
     countryZh: centry?.zh || centry?.canonical || countryKey,
     countryEn: centry?.canonical || countryKey,

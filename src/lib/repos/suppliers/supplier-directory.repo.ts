@@ -203,10 +203,12 @@ export class SupplierDirectoryRepo {
      *   非空      = 按子树前缀筛，与 industryCode / 关键词是 AND 交集。
      */
     industryCodes?: readonly string[];
+    /** 产业带筛选（industry_belt.id；调用方只透传合法整数，非法/不存在自然返回空集） */
+    beltId?: number;
     /** 排序键（白名单外回落默认） */
     sort?: string;
   }): Promise<{ items: SupplierDirectoryRow[]; total: number }> {
-    const { limit, offset, search, industryCode, industryCodes, sort } = params;
+    const { limit, offset, search, industryCode, industryCodes, beltId, sort } = params;
 
     // ── WHERE 条件构建 ──
     // 展示口径只认 info_review_status='reviewed'：旧逻辑额外把 NULL 视同已认证（为外部同步的空值
@@ -216,6 +218,13 @@ export class SupplierDirectoryRepo {
       "info_review_status = 'reviewed'",
     ];
     const values: string[] = [];
+
+    if (beltId) {
+      // 产业带面：归属关系表 EXISTS 命中（industry_belt 停用行由种子/数据侧保证不挂新归属，
+      // 读侧 beltsBySupplierIds 装配时同样只认启用带，两处口径一致）
+      conditions.push("EXISTS (SELECT 1 FROM supplier_belt_rel br WHERE br.supplier_id = s.id AND br.belt_id = ?)");
+      values.push(String(beltId));
+    }
 
     if (search) {
       // 一个关键词同时搜「公司名 + 产品/关键词」：FULLTEXT 命中产品、LIKE 命中公司名，OR 取并集。

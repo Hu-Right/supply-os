@@ -27,6 +27,8 @@ export interface Supplier {
   industryPathEn?: string[];
   /** 多行业标签（supplier_industry_rel，主码在前，最多 3 个） */
   industryTags?: Array<{ code: string; nameZh: string; nameEn: string }>;
+  /** 归属产业带（industry_belt，国家级产业集群口径；无归属时不出该字段） */
+  belts?: Array<{ id: number; name: string; level: "national" | "province" }>;
   countryZh: string;
   countryEn: string;
   cityZh: string;

@@ -21,6 +21,7 @@ import {
   type SimilarMatchKind,
 } from "@/lib/services/supplier-similarity";
 import type { SupplierBackboneInterestRow, SupplierDirectoryRow } from "@/lib/repos/suppliers";
+import type { SupplierBeltBrief } from "@/lib/repos/industry-belt.repo";
 import { splitListField } from "@/lib/utils/mask";
 
 /** 同一请求内 generateMetadata 与页面共用一次取数 */
@@ -71,17 +72,27 @@ export const loadSupplierProfile = cache(async (dbId: number) => {
     return null;
   });
 
-  const [industry, snap, claimed, interests, accountContact] = await Promise.all([
+  // 归属产业带（国家级产业集群口径）；装配失败不影响页面主内容
+  const beltsPromise = ctx.supplier.beltRepo.beltsBySupplierIds([dbId]).catch((err) => {
+    console.error("[supplier/[id]] 产业带归属装配失败，本次不渲染产业带:", err);
+    return new Map<number, SupplierBeltBrief[]>();
+  });
+
+  const [industry, snap, claimed, interests, accountContact, belts] = await Promise.all([
     industryPromise,
     countrySnapshotPromise,
     claimedPromise,
     interestsPromise,
     accountContactPromise,
-    // 证书文本写入 row.certification，结果本身不需要单独取值，放最后等它一起完成
+    beltsPromise,
+    // 证书文本写入 row.certification，结果本身不需要单独取值，放最后等它一起完成（解构不取）
     certificationPromise,
   ]);
 
-  return { profile: supplierProfileViewOf(row, industry, snap, interests, accountContact), claimed };
+  return {
+    profile: supplierProfileViewOf(row, industry, snap, interests, accountContact, belts.get(dbId) ?? []),
+    claimed,
+  };
 });
 
 /** 投标能力成绩单（公开面：只认归属人提交的报告） */

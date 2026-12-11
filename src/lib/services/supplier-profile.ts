@@ -122,6 +122,8 @@ export interface SupplierProfileView {
     email: string;
     phone: string;
   };
+  /** 归属产业带（industry_belt，国家级产业集群口径；无归属为空数组） */
+  belts: Array<{ id: number; name: string; level: "national" | "province" }>;
 }
 
 /** 姓名脱敏：保留首字，其余用 * 代替（中英文都适用） */
@@ -178,6 +180,7 @@ export function supplierProfileViewOf(
   snap?: CountryAliasSnapshot,
   interests: SupplierBackboneInterestRow[] = [],
   accountContact?: BoundAccountContact | null,
+  belts: Array<{ id: number; name: string; level: "national" | "province" }> = [],
 ): SupplierProfileView {
   // 联系方式口径：绑定账号优先，供应商档案兜底（字段级合并）
   const mergedContact = mergeSupplierContact(row, accountContact ?? null);
@@ -230,6 +233,7 @@ export function supplierProfileViewOf(
     verifyStatus: row.verify_status === "done" ? "done" : "unverified",
     reviewed: row.info_review_status === "reviewed",
     dataCompleteness: supplier.dataCompleteness ?? 0,
+    belts,
     hasLicense: Boolean(String(row.license_url ?? "").trim()),
     contact: {
       person: maskPersonName(mergedContact.person),

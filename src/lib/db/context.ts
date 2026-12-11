@@ -35,6 +35,7 @@ import {
   SupplierClaimRepo,
 } from "../repos/suppliers/index";
 import { IndustryNodeRepo } from "../repos/industry-node.repo";
+import { IndustryBeltRepo } from "../repos/industry-belt.repo";
 import { CatalogRepo } from "../repos/catalog.repo";
 import { MarketRequirementRepo } from "../repos/market-requirement.repo";
 import { OpenApiRepo } from "../repos/open-api.repo";
@@ -86,6 +87,8 @@ export type SupplierContext = {
   claimRepo: SupplierClaimRepo;
   /** 行业面（industry_nodes + 挂靠表）读层：门户把行业码翻成双语标签与筛选项的唯一入口 */
   industryRepo: IndustryNodeRepo;
+  /** 产业带（国家级产业集群口径）读层：名录页 / 带详情页 / 卡片归属装配（迁移 107） */
+  beltRepo: IndustryBeltRepo;
 };
 
 export type AppContext = {
@@ -176,6 +179,7 @@ export function getContext(): AppContext {
   const directoryRepo = new SupplierDirectoryRepo(dbPool);
   const claimRepo = new SupplierClaimRepo(dbPool);
   const industryRepo = new IndustryNodeRepo(dbPool);
+  const beltRepo = new IndustryBeltRepo(dbPool);
 
   const catalogRepo = new CatalogRepo(dbPool);
   const marketRequirementRepo = new MarketRequirementRepo(dbPool);
@@ -255,7 +259,7 @@ export function getContext(): AppContext {
       paymentsRepo, serviceOrdersRepo, paymentHistoryRepo,
     },
     user: { dbPool, usersRepo, authRepo, keywordGroupsRepo, invitationRepo },
-    supplier: { dbPool, directoryRepo, claimRepo, industryRepo },
+    supplier: { dbPool, directoryRepo, claimRepo, industryRepo, beltRepo },
     benefitSystemRepo,
     benefitWriteRepo,
     opportunitiesRepo,
