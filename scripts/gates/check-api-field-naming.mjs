@@ -192,6 +192,11 @@ const DEFAULT_OPAQUE_ALLOWLIST = new Set([
   // 无 snake 键；付费墙分支只裁值不裁键。类型契约即证据，未另做运行期探针。
   "src/app/api/notices/[id]/detail/route.ts#payload",
   "src/app/api/notices/[id]/detail/route.ts#dto",
+  // 【2026-12-11 产业带】detail 出口整块透出 IndustryBeltView（lib/services/industry-belt.ts
+  // beltViewOf 显式列字段：id/name/program/batch/province/city/industrySummary/industryCodes/
+  // supplierCount，无 snake 键）；键集合由 tests/integration/api-routes/industry-belt.test.ts
+  // 的 toMatchObject 定形例钉住。类型契约即证据，走 A 组登记。
+  "src/app/api/industry-belts/[id]/route.ts#belt",
 ]);
 
 // 自测追加项（见文件头）：只影响本次进程，不改真实登记存量。
@@ -236,6 +241,16 @@ const DEFAULT_WRAPPED_ALLOWLIST = new Set([
   // suppliers-directory.ts toSupplierListView，键集合由 src/types/supplier.ts 契约钉住）。
   // 2026-10-30 RSC 直出改造：视图装配上移服务层，路由只剩转发，故走本登记面。
   "src/app/api/suppliers/route.ts#items",
+  // 产业带名录（2026-12-11）：items 是 IndustryBeltView（lib/services/industry-belt.ts
+  // beltViewOf 显式列字段）/ Supplier DTO（toSupplierListView），belt 为同一视图的快照，
+  // 路由纯转发，与 suppliers 分页端点同款走本登记面。
+  "src/app/api/industry-belts/route.ts#items",
+  "src/app/api/industry-belts/[id]/suppliers/route.ts#items",
+  "src/app/api/industry-belts/[id]/suppliers/route.ts#belt",
+  // 我的报价列表：映射在服务出口（lib/services/procurement/responses-my.ts
+  // listSupplierResponses 显式列字段：projectId/versionNo/titleZh/submittedAt/updatedAt/…），
+  // 路由只能 `json({ items })`，走本登记面（2026-12-11 补登，解除 lint 链全红）。
+  "src/app/api/procurement/responses/route.ts#items",
   // 开放 API 详情：EngineeringItemView（lib/services/open-api/view.ts 显式列字段），
   // 证据 tests/unit/lib/services/open-api/view.test.ts。
   "src/app/api/open/v1/engineering/[id]/route.ts#item",

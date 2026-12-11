@@ -52,6 +52,8 @@ const SUPPLIER_VIEW_KEYS = [
   "industryPathZh",
   "industryPathEn",
   "industryTags",
+  // 归属产业带（2026-12-11）：无归属时值 undefined，键恒在（与 industryTags 同一约定）
+  "belts",
   "countryZh",
   "countryEn",
   "cityZh",
@@ -68,7 +70,7 @@ const SUPPLIER_VIEW_KEYS = [
 ];
 
 describe("supplierViewOf — wire 键集合", () => {
-  it("键集合定形（25 键）且没有一个 snake_case 键", () => {
+  it("键集合定形（26 键）且没有一个 snake_case 键", () => {
     const view = supplierViewOf(row(), standard);
     expect([...Object.keys(view)].sort()).toEqual([...SUPPLIER_VIEW_KEYS].sort());
     expect(Object.keys(view).filter((k) => SNAKE_KEY.test(k))).toEqual([]);
