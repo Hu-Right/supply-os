@@ -140,6 +140,6 @@
   "homeWorldMapNoData": "Sin puntos = sin anuncios activos",
   "homeWorldMapNote": "Los puntos se distribuyen dentro de cada país para mostrar densidad, no la ubicación exacta",
   "homeWorldMapAria": "Mapa global de oportunidades: {countries} países / regiones, {total} anuncios activos",
-  "errBeltTitle": "Error al cargar los polos industriales",
-  "errBeltDesc": "Ocurrió un error al cargar los datos de los polos industriales. Inténtelo más tarde."
+  "errBeltTitle": "Error al cargar los clústeres industriales",
+  "errBeltDesc": "Ocurrió un error al cargar los datos de los clústeres industriales. Inténtelo más tarde."
 }

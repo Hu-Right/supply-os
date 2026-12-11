@@ -140,6 +140,6 @@
   "homeWorldMapNoData": "无点 = 无在挂商机",
   "homeWorldMapNote": "光点在国家范围内分布，表示密度，非精确标讯位置",
   "homeWorldMapAria": "全球商机分布：{countries} 个国家 / 地区，{total} 条有效商机",
-  "errBeltTitle": "产业带名录加载失败",
-  "errBeltDesc": "产业带数据加载时出现错误，请稍后重试。"
+  "errBeltTitle": "产业集群名录加载失败",
+  "errBeltDesc": "产业集群数据加载时出现错误，请稍后重试。"
 }
