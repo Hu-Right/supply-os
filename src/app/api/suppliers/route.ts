@@ -35,6 +35,9 @@ export const GET = withRoute(async (req: NextRequest) => {
       const search = req.nextUrl.searchParams.get("q")?.trim() || undefined;
       // 行业面标准口径筛选：非法码静默丢弃（等同不筛选），不拼进 SQL
       const industryCode = sanitizeIndustryCode(req.nextUrl.searchParams.get("industry_code")) || undefined;
+      // 产业带面筛选：industry_belt.id；非法值静默丢弃（等同不筛选）
+      const beltIdRaw = Number(req.nextUrl.searchParams.get("belt_id"));
+      const beltId = Number.isInteger(beltIdRaw) && beltIdRaw > 0 ? beltIdRaw : undefined;
       // 排序：只透传键名，表达式由 repo 白名单给出（用户输入永不进 ORDER BY）
       const sort = req.nextUrl.searchParams.get("sort") || undefined;
 
@@ -52,7 +55,7 @@ export const GET = withRoute(async (req: NextRequest) => {
       }
 
       const { items, total } = await listSupplierDirectoryPage({
-        page, pageSize, sort, search, industryCode, industryCodes,
+        page, pageSize, sort, search, industryCode, industryCodes, beltId,
       });
       return NextResponse.json({ items, total, page, pageSize });
     }

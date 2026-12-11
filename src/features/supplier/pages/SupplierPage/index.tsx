@@ -46,6 +46,8 @@ export default function SupplierPage({
   const [searchTerm, setSearchTerm] = useState("");
   /** 行业主轴：选中行业码（门类/大类/中类/小类任一层，空串=全部），直接喂子树筛 */
   const [industryCode, setIndustryCode] = useState("");
+  /** 产业带面：国家级产业集群（industry_belt.id，null=全部） */
+  const [beltId, setBeltId] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState("newest");
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
@@ -54,6 +56,7 @@ export default function SupplierPage({
     locale,
     searchTerm,
     supplierIndustryCode: industryCode,
+    beltId: beltId ?? undefined,
     sortBy,
     pageSize: 8,
     initial,
@@ -116,6 +119,7 @@ export default function SupplierPage({
   const handleReset = () => {
     setSearchTerm("");
     setIndustryCode("");
+    setBeltId(null);
     setPage(1);
   };
 
@@ -159,6 +163,11 @@ export default function SupplierPage({
           setPage(1);
         }}
         industry={industry}
+        beltId={beltId}
+        setBeltId={(v) => {
+          setBeltId(v);
+          setPage(1);
+        }}
         onSearch={handleSearch}
         onReset={handleReset}
         t={t}

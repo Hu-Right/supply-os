@@ -24,6 +24,8 @@ export interface SupplierSearchFilters {
   searchTerm: string;
   /** 行业主轴：行业码（UGT-I-…，门类/大类/中类/小类任一层级）；空串=不筛 */
   supplierIndustryCode?: string;
+  /** 产业带筛选：industry_belt.id；空 = 不筛 */
+  beltId?: number;
   /** 排序方式 */
   sortBy?: string;
   /** 每页条数 */
@@ -61,6 +63,7 @@ export function useSupplierSearch({
   locale,
   searchTerm,
   supplierIndustryCode,
+  beltId,
   sortBy,
   pageSize = 8,
   initial,
@@ -91,6 +94,7 @@ export function useSupplierSearch({
       pageSize,
       q: searchTermSettled || undefined,
       industryCode: supplierIndustryCode || undefined,
+      beltId: beltId || undefined,
       sort: sortBy,
     })
       .then((result) => {
@@ -116,7 +120,7 @@ export function useSupplierSearch({
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [locale, page, searchTermSettled, supplierIndustryCode, sortBy, reloadKey, appendMode, pageSize]);
+  }, [locale, page, searchTermSettled, supplierIndustryCode, beltId, sortBy, reloadKey, appendMode, pageSize]);
 
   /** 替换模式 setPage：筛选/搜索时重置到指定页 */
   const setPage = useCallback((p: number | ((prev: number) => number)) => {

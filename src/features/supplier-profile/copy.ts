@@ -32,6 +32,11 @@ export interface SupplierProfileCopy {
   productsTitle: string;
   platformCategory: string;
   industryTitle: string;
+  /** 归属产业带（国家级产业集群口径） */
+  beltTitle: string;
+  /** 认定级别文案（产业带 chip 前缀：国家级 / 省级） */
+  beltLevelNational: string;
+  beltLevelProvince: string;
   certificationsTitle: string;
   certificationNote: string;
   scorecardTitle: string;
@@ -76,6 +81,9 @@ const ZH: SupplierProfileCopy = {
   productsTitle: "主营产品",
   platformCategory: "平台归类",
   industryTitle: "行业定位",
+  beltTitle: "产业带",
+  beltLevelNational: "国家级",
+  beltLevelProvince: "省级",
   certificationsTitle: "资质与认证",
   certificationNote: "认证信息由企业提供；平台认证企业已完成执照与主体一致性审核。",
   scorecardTitle: "投标能力成绩单",
@@ -125,6 +133,9 @@ const EN: SupplierProfileCopy = {
   productsTitle: "Products",
   platformCategory: "Platform categories",
   industryTitle: "Industry",
+  beltTitle: "Industrial belt",
+  beltLevelNational: "National-level",
+  beltLevelProvince: "Provincial",
   certificationsTitle: "Certifications",
   certificationNote:
     "Certifications are provided by the company. Verified suppliers have passed platform license and entity checks.",

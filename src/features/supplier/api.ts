@@ -27,6 +27,8 @@ export interface SupplierPageParams {
   q?: string;
   /** 行业主轴：行业码（UGT-I-…，门类/大类/中类/小类任一层级），命中该节点子树内的挂靠 */
   industryCode?: string;
+  /** 产业带筛选：industry_belt.id（国家级产业集群口径） */
+  beltId?: number;
   /** 排序键：newest | completeness（白名单在 repo，无实现值的选项已删除） */
   sort?: string;
 }
@@ -48,6 +50,7 @@ export async function fetchSuppliersPaginated(
   if (params.pageSize) searchParams.set("pageSize", String(params.pageSize));
   if (params.q) searchParams.set("q", params.q);
   if (params.industryCode) searchParams.set("industry_code", params.industryCode);
+  if (params.beltId) searchParams.set("belt_id", String(params.beltId));
   if (params.sort) searchParams.set("sort", params.sort);
   return api<SupplierPageResult>(`/api/suppliers?${searchParams.toString()}`);
 }

@@ -10,7 +10,7 @@
  *              作为只读信息段并入主栏；卡片自身按会员状态展示脱敏/明文
  *              （SupplierContactCard），页头不再保留「查看联系方式」按钮。
  */
-import { Award, Building2, FileCheck2, Globe2, Target, UserRound } from "lucide-react";
+import { Award, Building2, FileCheck2, Globe2, Target, UserRound, Factory } from "lucide-react";
 import type { SupplierScorecard } from "@/shared/api/supplier";
 import type { SupplierProfileView } from "@/lib/services/supplier-profile";
 import type { SupplierProfileCopy, SupplierProfileLocale } from "../copy";
@@ -290,6 +290,28 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
               </>
             );
           })()}
+        </SectionCard>
+      )}
+
+      {profile.belts.length > 0 && (
+        <SectionCard title={copy.beltTitle} icon={<Factory className="h-5 w-5 text-amber-600" />}>
+          <div className="flex flex-wrap gap-2">
+            {profile.belts.map((belt) => (
+              <a
+                key={belt.id}
+                href={`/industry-belt/${belt.id}`}
+                className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors hover:opacity-80 ${
+                  belt.level === "national"
+                    ? "border-teal-200 bg-teal-50 text-teal-700"
+                    : "border-sky-200 bg-sky-50 text-sky-700"
+                }`}
+              >
+                {belt.level === "national" ? copy.beltLevelNational : copy.beltLevelProvince}
+                {" · "}
+                {belt.name}
+              </a>
+            ))}
+          </div>
         </SectionCard>
       )}
 
