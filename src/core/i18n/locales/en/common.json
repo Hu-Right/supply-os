@@ -452,6 +452,7 @@
   "settingsContactBinding": "Phone & email binding",
   "settingsContactBindingCta": "Manage in security",
   "settingsMembershipMoved": "Membership benefits have moved to the Membership plans page.",
-  "settingsMyFavorites": "My favorites"
+  "settingsMyFavorites": "My favorites",
+  "navIndustryBelt": "Industrial belts",
+  "navShortIndustryBelt": "Belts"
 }
-

@@ -139,5 +139,7 @@
   "homeWorldMapLegendDesc": "Densité de points = annonces actives (1 point ≈ {unit} annonces)",
   "homeWorldMapNoData": "Aucun point = aucune annonce active",
   "homeWorldMapNote": "Les points sont répartis dans chaque pays pour la densité, pas la position exacte des annonces",
-  "homeWorldMapAria": "Carte mondiale des opportunités : {countries} pays / régions, {total} annonces actives"
+  "homeWorldMapAria": "Carte mondiale des opportunités : {countries} pays / régions, {total} annonces actives",
+  "errBeltTitle": "Échec du chargement des pôles industriels",
+  "errBeltDesc": "Une erreur est survenue lors du chargement des données des pôles industriels. Veuillez réessayer plus tard."
 }

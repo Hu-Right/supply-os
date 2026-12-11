@@ -139,5 +139,7 @@
   "homeWorldMapLegendDesc": "Dot density = active notices (1 dot ≈ {unit} notices)",
   "homeWorldMapNoData": "No dots = no active notices",
   "homeWorldMapNote": "Dots are spread within each country to show density, not exact notice locations",
-  "homeWorldMapAria": "Global opportunity map: {countries} countries / regions, {total} active notices"
+  "homeWorldMapAria": "Global opportunity map: {countries} countries / regions, {total} active notices",
+  "errBeltTitle": "Failed to load industrial belts",
+  "errBeltDesc": "An error occurred while loading industrial belt data. Please try again later."
 }
