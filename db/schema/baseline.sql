@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 175 张，导出 161 张，排除 14 张。
+--           源库共 174 张，导出 160 张，排除 14 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -601,18 +601,30 @@ CREATE TABLE `industry_belt` (
   `name` varchar(200) NOT NULL COMMENT '集群名称（如 苏州市纳米新材料集群）',
   `program` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '名录：1=国家先进制造业集群 2=中小企业特色产业集群',
   `batch` varchar(50) DEFAULT NULL COMMENT '认定批次（如 2022第一批）',
-  `province` varchar(50) DEFAULT NULL COMMENT '集群所在省份',
+  `batch_year` smallint unsigned DEFAULT NULL COMMENT '认定年度（如 2022）',
+  `valid_from` date DEFAULT NULL COMMENT '有效期起（认定年度 1 月 1 日）',
+  `valid_until` date DEFAULT NULL COMMENT '有效期止（特色集群认定年+3 年 12-31；空=长期）',
+  `province` varchar(50) NOT NULL DEFAULT '' COMMENT '集群所在省份（跨省联合体留空，见 coverage_provinces）',
   `city` varchar(50) DEFAULT NULL COMMENT '集群所在城市',
+  `district` varchar(50) DEFAULT NULL COMMENT '区县（县域/区级集群；从官方名单名称解析）',
   `industry_summary` varchar(500) DEFAULT NULL COMMENT '主导产业描述（官方名单口径）',
   `industry_codes` json DEFAULT NULL COMMENT '关联 UGT-I 行业码数组（供与行业筛选联动）',
+  `source_org` varchar(100) DEFAULT NULL COMMENT '认定机构（工业和信息化部/省工信厅）',
+  `source_url` varchar(500) DEFAULT NULL COMMENT '名单公告链接',
+  `source_checked_at` datetime DEFAULT NULL COMMENT '来源核对时间',
+  `coverage_provinces` json DEFAULT NULL COMMENT '跨省联合体覆盖省份数组',
+  `coverage_cities` json DEFAULT NULL COMMENT '跨市联合体覆盖城市数组',
+  `aliases` json DEFAULT NULL COMMENT '更名/简称数组（匹配历史名称）',
   `status` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '1=启用 0=停用',
+  `promoted_to` tinyint unsigned DEFAULT NULL COMMENT '晋级去向 program（省级→国家级时=2；空=未晋级）',
   `sort` int NOT NULL DEFAULT '0' COMMENT '排序权重（小在前）',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_belt_program_name` (`program`,`name`),
+  UNIQUE KEY `uk_belt_program_prov_name` (`program`,`province`,`name`),
   KEY `idx_belt_status_sort` (`status`,`sort`),
-  KEY `idx_belt_province` (`province`)
+  KEY `idx_belt_province` (`province`),
+  KEY `idx_belt_valid` (`status`,`valid_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='产业带名录（国家级产业集群口径）';
 
 -- ── industry_nodes ──
@@ -2778,14 +2790,6 @@ CREATE TABLE `supplier_diagnosis_submit_log` (
   KEY `idx_diag_submit_created` (`created_at`),
   KEY `idx_diag_submit_result` (`result`,`error_code`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='供应商诊断提交结果埋点';
-
--- ── supplier_id_map ──
-CREATE TABLE `supplier_id_map` (
-  `old_id` int unsigned NOT NULL,
-  `new_id` int unsigned NOT NULL,
-  PRIMARY KEY (`old_id`),
-  UNIQUE KEY `new_id` (`new_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ── supplier_industry_rel ──
 CREATE TABLE `supplier_industry_rel` (

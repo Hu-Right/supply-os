@@ -220,7 +220,7 @@ export class SupplierDirectoryRepo {
     const values: string[] = [];
 
     if (beltId) {
-      // 产业带面：归属关系表 EXISTS 命中（industry_belt 停用行由种子/数据侧保证不挂新归属，
+      // 产业带面：归属关系表 EXISTS 命中（industry_belt 停用行由数据侧保证不挂新归属，
       // 读侧 beltsBySupplierIds 装配时同样只认启用带，两处口径一致）
       conditions.push("EXISTS (SELECT 1 FROM supplier_belt_rel br WHERE br.supplier_id = s.id AND br.belt_id = ?)");
       values.push(String(beltId));

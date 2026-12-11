@@ -5,7 +5,7 @@
  * @description 供应商「产业带」维度：名录字典（industry_belt，program 区分国家先进
  *              制造业集群 / 中小企业特色产业集群两套名录，可扩展）+ 供应商归属关系
  *              （supplier_belt_rel，仿 supplier_industry_rel 的关系表形态）。
- *              名录与归属数据由种子脚本（scripts/tools/seed-industry-belt.mjs）导入，
+ *              名录与归属数据以数据库为唯一事实源：仓库内不保留种子/名单文件，
  *              平台侧只读消费（名录页 / 带详情页 / 供应商列表筛选），不提供管理端写入。
  */
 import type { Pool } from "mysql2/promise";
