@@ -81,11 +81,7 @@ const CASES: ApiCase[] = [
   { method: "POST", path: "/api/crm/chat/sessions/rate", auth: "none", status: 401, bodyType: "object", src: "/api/crm/chat/sessions/rate" },
   { method: "POST", path: "/api/crm/chat/stream/ticket", auth: "none", status: 401, bodyType: "object", src: "/api/crm/chat/stream/ticket" },
   { method: "POST", path: "/api/crm/chat/upload", auth: "none", status: 401, bodyType: "object", src: "/api/crm/chat/upload" },
-  // 产业带名录（公开只读；401/404 稳定态：404 用永不存在的大 id，避免依赖种子数据）
-  { method: "GET", path: "/api/industry-belts", auth: "member", status: 200, bodyType: "object", src: "/api/industry-belts" },
-  { method: "GET", path: "/api/industry-belts/abc", auth: "member", status: 400, bodyType: "object", src: "/api/industry-belts/:id" },
-  { method: "GET", path: "/api/industry-belts/999999", auth: "member", status: 404, bodyType: "object", src: "/api/industry-belts/:id" },
-  { method: "GET", path: "/api/industry-belts/999999/suppliers", auth: "member", status: 404, bodyType: "object", src: "/api/industry-belts/:id/suppliers" },
+  // 产业集群 API 随 /industry-belt 页面下线移除（2026-12-12）
   { method: "GET", path: "/api/industries/facets", auth: "none", status: 200, bodyType: "array", src: "/api/industries/facets" },
   { method: "GET", path: "/api/industries/infer", auth: "none", status: 400, bodyType: "object", src: "/api/industries/infer" },
   { method: "GET", path: "/api/industries/tree", auth: "none", status: 400, bodyType: "object", src: "/api/industries/tree" },

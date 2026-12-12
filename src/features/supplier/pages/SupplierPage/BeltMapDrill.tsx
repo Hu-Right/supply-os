@@ -11,9 +11,8 @@
  *              兵团并入新疆、跨省只计数的口径走 aggregate.ts 共享工具。
  */
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { ArrowRight, Building2, Check, MapPin } from "lucide-react";
-import { aggregateBeltsByProvince, beltsOfProvince } from "@/features/industry-belt/aggregate";
+import { aggregateBeltsByCity, aggregateBeltsByProvince, beltsOfProvince } from "@/features/industry-belt/aggregate";
 import { ChinaClusterMap } from "@/features/industry-belt/components/ChinaClusterMap";
 import type { BeltMapPoint } from "@/features/industry-belt/api";
 
@@ -35,6 +34,8 @@ function levelBadgeClass(level: "national" | "province"): string {
 
 export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillProps) {
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
+  /** 省内城市下钻：null = 省视图（全部城市），非空 = 只看该市 */
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
 
   /** 省份聚合（集群数/国家级数），兵团并入新疆、跨省不入图（共享口径） */
   const { countsByProvince, nationalByProvince, ranking, crossCount } = useMemo(
@@ -49,42 +50,84 @@ export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillPro
   );
 
   const cityChips = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const c of provinceClusters) if (c.city) counts[c.city] = (counts[c.city] ?? 0) + 1;
+    const counts = aggregateBeltsByCity(provinceClusters);
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12);
   }, [provinceClusters]);
 
-  const nationalInProvince = provinceClusters.filter((c) => c.level === "national").length;
+  /** 选中城市后，右侧列表只看该市；地图着色仍按全省城市 */
+  const listedClusters = useMemo(
+    () => (selectedCity ? provinceClusters.filter((c) => c.city === selectedCity) : provinceClusters),
+    [provinceClusters, selectedCity],
+  );
+
+  const cityCounts = useMemo(() => aggregateBeltsByCity(provinceClusters), [provinceClusters]);
+  const nationalInProvince = listedClusters.filter((c) => c.level === "national").length;
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
-      {/* ═══ 左：中国地图 ═══ */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+    <div className="space-y-3">
+      {/* 面包屑：全国 / 省 / 市，点击可回退 */}
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 flex-wrap" aria-live="polite">
+        <button
+          type="button"
+          onClick={() => { setSelectedProvince(null); setSelectedCity(null); }}
+          className={`px-2 py-0.5 rounded-full text-xs font-bold border transition-colors ${
+            selectedProvince === null
+              ? "bg-teal-600 text-white border-teal-600"
+              : "bg-white text-slate-600 border-slate-200 hover:border-teal-300"
+          }`}
+        >
+          {t("beltMapCountry")}
+        </button>
+        {selectedProvince && (
+          <>
+            <span className="text-slate-300">/</span>
+            <button
+              type="button"
+              onClick={() => setSelectedCity(null)}
+              className={`px-2 py-0.5 rounded-full text-xs font-bold border transition-colors ${
+                selectedCity === null
+                  ? "bg-teal-600 text-white border-teal-600"
+                  : "bg-white text-slate-600 border-slate-200 hover:border-teal-300"
+              }`}
+            >
+              {selectedProvince}
+            </button>
+          </>
+        )}
+        {selectedCity && (
+          <>
+            <span className="text-slate-300">/</span>
+            <b className="text-slate-800 px-1">{selectedCity}</b>
+          </>
+        )}
+      </div>
+
+      <section className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-4">
+      {/* ═══ 左：中国地图（省 → 市下钻） ═══ */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col">
         <div className="flex items-center justify-between gap-2 px-4 pt-3">
           <div className="text-sm font-extrabold text-slate-900">{t("beltSupplierBrowseTitle")}</div>
-          <Link
-            href="/industry-belt"
-            className="inline-flex items-center gap-0.5 text-xs font-bold text-teal-600 hover:text-teal-700 transition-colors"
-          >
-            {t("beltViewAll")}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
-        <div className="text-2xs text-slate-400 px-4 pt-0.5">{t("beltMapHint")}</div>
-        <div className="px-2 pt-1">
+        <div className="text-2xs text-slate-400 px-4 pt-0.5">
+          {selectedProvince ? t("beltMapCityHint") : t("beltMapHint")}
+        </div>
+        <div className="flex-1 flex items-center justify-center px-2 pt-1">
           <ChinaClusterMap
             countsByProvince={countsByProvince}
             selected={selectedProvince}
-            onSelectProvince={(name) => setSelectedProvince(name)}
+            onSelectProvince={(name) => { setSelectedProvince(name); setSelectedCity(null); }}
+            cityCounts={cityCounts}
+            selectedCity={selectedCity}
+            onSelectCity={(name) => setSelectedCity(name)}
           />
         </div>
         <div className="flex items-center gap-1.5 px-4 pb-3 text-2xs text-slate-400 flex-wrap">
-          <span className="w-3.5 h-2.5 rounded-sm bg-slate-100 inline-block" /> 0
-          <span className="w-3.5 h-2.5 rounded-sm bg-teal-100 inline-block" /> 1–10
-          <span className="w-3.5 h-2.5 rounded-sm bg-teal-200 inline-block" /> 11–20
-          <span className="w-3.5 h-2.5 rounded-sm bg-teal-300 inline-block" /> 21–30
-          <span className="w-3.5 h-2.5 rounded-sm bg-teal-400 inline-block" /> 31–40
-          <span className="w-3.5 h-2.5 rounded-sm bg-teal-600 inline-block" /> 41+
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#e2e8f0" }} /> 0
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#ccfbf1" }} /> 1–10
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#99f6e4" }} /> 11–20
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#5eead4" }} /> 21–30
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#2dd4bf" }} /> 31–40
+          <span className="w-3.5 h-2.5 rounded-sm inline-block" style={{ background: "#0f766e" }} /> 41+
         </div>
       </div>
 
@@ -99,25 +142,24 @@ export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillPro
               </div>
             </div>
             {crossCount > 0 && (
-              <div className="mx-4 mt-3 rounded-lg bg-amber-50 px-3 py-2 text-2xs text-amber-700">
+              <div className="mx-4 mt-2.5 rounded-lg bg-amber-50 px-3 py-1.5 text-2xs text-amber-700">
                 {t("beltMapCrossNote", { n: crossCount })}
               </div>
             )}
-            <div className="overflow-y-auto max-h-[520px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-2 px-2 py-1">
               {ranking.map(([prov, n], i) => (
                 <button
                   key={prov}
                   type="button"
-                  className="w-full flex items-center gap-2.5 px-4 py-2.5 border-b border-slate-50 text-xs hover:bg-slate-50 transition-colors"
-                  onClick={() => setSelectedProvince(prov)}
+                  className="w-full flex items-center gap-1.5 px-2 py-1.5 border-b border-slate-50 text-xs hover:bg-slate-50 transition-colors"
+                  onClick={() => { setSelectedProvince(prov); setSelectedCity(null); }}
                 >
-                  <span className="w-6 text-slate-400 font-extrabold text-2xs">{i + 1}</span>
-                  <span className="flex-1 text-left font-bold text-slate-700 truncate">{prov}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 font-bold text-2xs">
+                  <span className="w-4 shrink-0 text-slate-400 font-extrabold text-2xs">{i + 1}</span>
+                  <span className="flex-1 min-w-0 text-left font-bold text-slate-700 truncate">{prov}</span>
+                  <span className="shrink-0 px-1 py-0.5 rounded bg-teal-50 text-teal-700 font-bold text-2xs">
                     {t("beltLevelNational")} {nationalByProvince[prov] ?? 0}
                   </span>
-                  <span className="font-extrabold text-teal-600">{n}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-300" />
+                  <span className="shrink-0 font-extrabold text-teal-600">{n}</span>
                 </button>
               ))}
             </div>
@@ -125,9 +167,12 @@ export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillPro
         ) : (
           <>
             <div className="px-4 pt-3.5 pb-2.5 border-b border-slate-100">
-              <div className="text-sm font-extrabold text-slate-900">{selectedProvince}</div>
+              <div className="text-sm font-extrabold text-slate-900">
+                {selectedProvince}
+                {selectedCity ? ` / ${selectedCity}` : ""}
+              </div>
               <div className="text-xs text-slate-500 mt-0.5">
-                {t("beltMapTotalCount", { n: provinceClusters.length })} · {t("beltLevelNational")}{" "}
+                {t("beltMapTotalCount", { n: listedClusters.length })} · {t("beltLevelNational")}{" "}
                 {nationalInProvince} · {t("beltMapClickFilter")}
               </div>
             </div>
@@ -136,15 +181,25 @@ export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillPro
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-2xs font-bold text-slate-500">
                   {t("beltCityDist")}
                 </span>
-                {cityChips.map(([city, n]) => (
-                  <span key={city} className="px-2 py-0.5 rounded-full bg-slate-50 text-2xs font-bold text-slate-600">
-                    {city} <b className="text-teal-600">{n}</b>
-                  </span>
-                ))}
+                {cityChips.map(([city, n]) => {
+                  const active = selectedCity === city;
+                  return (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => setSelectedCity(active ? null : city)}
+                      className={`px-2 py-0.5 rounded-full text-2xs font-bold transition-colors ${
+                        active ? "bg-teal-600 text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {city} <b className={active ? "text-white" : "text-teal-600"}>{n}</b>
+                    </button>
+                  );
+                })}
               </div>
             )}
-            <div className="overflow-y-auto max-h-[520px]">
-              {provinceClusters.map((c) => {
+            <div className="overflow-y-auto max-h-[340px]">
+              {listedClusters.map((c) => {
                 const active = beltId === c.id;
                 return (
                   <button
@@ -183,5 +238,7 @@ export function BeltMapDrill({ belts, beltId, onSelectBelt, t }: BeltMapDrillPro
         )}
       </div>
     </section>
+    </div>
   );
 }
+

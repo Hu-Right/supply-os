@@ -156,6 +156,7 @@
   "beltViewAll": "查看全部产业集群",
   "beltMapTitle": "全国产业集群分布",
   "beltMapHint": "按省级行政区着色 = 收录集群数量（颜色越深越多）；点击省份下钻",
+  "beltMapCityHint": "点击城市下钻；点集群筛选下方供应商",
   "beltMapCountry": "全国",
   "beltMapOverview": "产业集群收录总览",
   "beltMapTotalCount": "收录集群 {n} 个",

@@ -297,10 +297,9 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
         <SectionCard title={copy.beltTitle} icon={<Factory className="h-5 w-5 text-amber-600" />}>
           <div className="flex flex-wrap gap-2">
             {profile.belts.map((belt) => (
-              <a
+              <span
                 key={belt.id}
-                href={`/industry-belt/${belt.id}`}
-                className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors hover:opacity-80 ${
+                className={`rounded-full border px-3 py-1 text-xs font-bold ${
                   belt.level === "national"
                     ? "border-teal-200 bg-teal-50 text-teal-700"
                     : "border-sky-200 bg-sky-50 text-sky-700"
@@ -309,7 +308,7 @@ export function SupplierProfileBody({ profile, scorecard, copy, locale }: Suppli
                 {belt.level === "national" ? copy.beltLevelNational : copy.beltLevelProvince}
                 {" · "}
                 {belt.name}
-              </a>
+              </span>
             ))}
           </div>
         </SectionCard>

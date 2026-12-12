@@ -61,3 +61,12 @@ export function beltsOfProvince<T extends BeltAggregatable & { name?: string }>(
       return (a.name ?? "").localeCompare(b.name ?? "");
     });
 }
+
+/** 城市聚合（省份已过滤后调用）：城市全名 → 集群数 */
+export function aggregateBeltsByCity(items: Array<{ city: string | null }>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const c of items) {
+    if (c.city) counts[c.city] = (counts[c.city] ?? 0) + 1;
+  }
+  return counts;
+}

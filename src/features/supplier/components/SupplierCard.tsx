@@ -8,7 +8,6 @@
  *              能力标签 + 双按钮（查看企业主页/发询盘）。
  */
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Bookmark, Share2, Factory } from "lucide-react";
 import { useLocale, pickLocale } from "@/core/i18n";
 import { Button, Card } from "@/shared/ui";
@@ -127,23 +126,21 @@ export function SupplierCard({ supplier, onContact }: SupplierCardProps) {
           </div>
         )}
 
-        {/* 归属产业集群（国家级/省级，按认定级别配色，点击进集群详情页，最多展示 2 个）*/}
+        {/* 归属产业集群（国家级/省级，按认定级别配色；集群详情页已下线，仅展示不跳转）*/}
         {(supplier.belts ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1">
             {supplier.belts!.slice(0, 2).map((belt) => (
-              <Link
+              <span
                 key={belt.id}
-                href={`/industry-belt/${belt.id}`}
                 title={`${belt.level === "national" ? t("beltLevelNational") : t("beltLevelProvince")} · ${belt.name}`}
-                className={`px-1.5 py-0.5 rounded text-2xs font-medium transition-colors ${
+                className={`px-1.5 py-0.5 rounded text-2xs font-medium ${
                   belt.level === "national"
-                    ? "bg-teal-50 text-teal-700 hover:bg-teal-100"
-                    : "bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    ? "bg-teal-50 text-teal-700"
+                    : "bg-sky-50 text-sky-700"
                 }`}
-                onClick={(e) => e.stopPropagation()}
               >
                 {belt.name}
-              </Link>
+              </span>
             ))}
           </div>
         )}

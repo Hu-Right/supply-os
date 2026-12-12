@@ -156,6 +156,7 @@
   "beltViewAll": "Ver todos os clusters industriais",
   "beltMapTitle": "Clusters industriais pela China",
   "beltMapHint": "Colorido por província = número de clusters listados (mais escuro = mais); clique para detalhar",
+  "beltMapCityHint": "Clique numa cidade para aprofundar; num cluster para filtrar fornecedores",
   "beltMapCountry": "Toda a China",
   "beltMapOverview": "Visão geral dos clusters",
   "beltMapTotalCount": "{n} clusters listados",
