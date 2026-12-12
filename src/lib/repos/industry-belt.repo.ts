@@ -86,7 +86,9 @@ function toBeltRow(row: RowDataPacket): IndustryBeltRow {
 }
 
 const BELT_SELECT = `SELECT b.id, b.name, b.program, b.batch, b.province, b.city, b.industry_summary, b.industry_codes, b.status, b.sort,
-        (SELECT COUNT(*) FROM supplier_belt_rel r WHERE r.belt_id = b.id) AS supplier_count`;
+        (SELECT COUNT(*) FROM supplier_belt_rel r
+           JOIN supplier s ON s.id = r.supplier_id
+          WHERE r.belt_id = b.id AND s.company <> '测试' AND s.info_review_status = 'reviewed') AS supplier_count`;
 
 export class IndustryBeltRepo {
   constructor(private pool: Pool) {}
@@ -171,7 +173,10 @@ export class IndustryBeltRepo {
   }> {
     const [beltRows, coveredRows, provinceRows] = await Promise.all([
       this.pool.query(`SELECT b.program, COUNT(*) AS n FROM industry_belt b WHERE b.status = 1 GROUP BY b.program`),
-      this.pool.query(`SELECT COUNT(DISTINCT r.supplier_id) AS n FROM supplier_belt_rel r JOIN industry_belt b ON b.id = r.belt_id WHERE b.status = 1`),
+      this.pool.query(`SELECT COUNT(DISTINCT r.supplier_id) AS n FROM supplier_belt_rel r
+        JOIN industry_belt b ON b.id = r.belt_id
+        JOIN supplier s ON s.id = r.supplier_id
+       WHERE b.status = 1 AND s.company <> '测试' AND s.info_review_status = 'reviewed'`),
       this.pool.query(
         `SELECT b.province, COUNT(*) AS n FROM industry_belt b
           WHERE b.status = 1 AND b.province IS NOT NULL AND b.province <> ''
