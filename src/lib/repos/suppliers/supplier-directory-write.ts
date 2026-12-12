@@ -11,6 +11,23 @@ import {
   INTERNAL_WRITE_COLUMNS,
   TYPED_NULLABLE_COLS,
 } from "./supplier-directory-columns";
+import { composeRegionCode } from "../../services/region-code";
+
+/**
+ * 表单可能仍按省/市/区县三段提交；落库只有一列 region_code（最深已知层级）。
+ * 显式给了 region_code 就尊重；否则由三段拼一个码。识别不了则 region_code 为 NULL。
+ */
+function withRegionCode(input: Record<string, unknown>): Record<string, unknown> {
+  const has = input.region_code !== undefined && input.region_code !== null && input.region_code !== "";
+  if (has) return input;
+  if (!("province" in input) && !("city" in input) && !("district_code" in input)) return input;
+  const code = composeRegionCode(
+    input.province as string | null,
+    input.city as string | null,
+    input.district_code as string | null,
+  );
+  return { ...input, region_code: code };
+}
 
 /**
  * 过滤输入到白名单列（忽略未知键；未提供/显式 null→null，空串保留 ''）。
@@ -18,10 +35,11 @@ import {
  *   而表单里是选填；STRICT_TRANS_TABLES 下向 NOT NULL 列绑定 NULL 会直接 1048。
  */
 export function pickEditable(input: Record<string, unknown>): Record<string, unknown> {
+  const source = withRegionCode(input);
   const out: Record<string, unknown> = {};
   for (const col of [...EDITABLE_COLUMNS, ...INTERNAL_WRITE_COLUMNS]) {
-    if (!(col in input)) continue;
-    const v = input[col];
+    if (!(col in source)) continue;
+    const v = source[col];
     if (v === undefined || v === null) {
       out[col] = null;
       continue;
@@ -89,3 +107,5 @@ export async function updateLicenseUrlFor(
   );
   return oldUrl;
 }
+
+

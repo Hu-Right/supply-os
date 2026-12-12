@@ -11,8 +11,8 @@ export interface SupplierDirectoryRow {
   company: string | null;
   country: string | null;
   country_code: string | null;
-  province: string | null;
-  city: string | null;
+  /** GB/T 2260 六位码（最深已知层级：省 XX0000 / 市 XXYY00 / 区县 XXYYZZ） */
+  region_code?: string | null;
   contact: string | null;
   /** 联系人职务（企业主页展示，公开面已脱敏） */
   position?: string | null;
@@ -84,8 +84,7 @@ export interface SupplierBackboneInterestRow {
 export interface CompanyCandidateRow extends RowDataPacket {
   id: number;
   company: string | null;
-  province: string | null;
-  city: string | null;
+  region_code: string | null;
   established_at: string | null;
   legal_rep: string | null;
   credit_code: string | null;
@@ -138,3 +137,4 @@ export function maskCreditCode(value: string | null | undefined): string {
   if (v.length <= 8) return "****";
   return `${v.slice(0, 4)}****${v.slice(-4)}`;
 }
+

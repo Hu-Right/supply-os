@@ -95,10 +95,9 @@ export function EnterpriseInfoCard({
   // 省市合并为「所在地区」，国际企业直接显示国家/地区（省市对海外主体常为空）。
   const regionValue = isIntl
     ? sv(row, "country")
-    : [row.province, row.city]
+    : [...new Set([row.province, row.city]
         .map((v) => (v === null || v === undefined ? "" : String(v).trim()))
-        .filter(Boolean)
-        .join(" · ") || "-";
+        .filter(Boolean))].join(" · ") || "-";
 
   const basicCells: Cell[] = [
     {

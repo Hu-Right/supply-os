@@ -25,6 +25,7 @@
  *              （前端表单字段 key 就是列名，见 features/auth/components/enterprise-edit/fields.ts）。
  */
 import { toCamelKeys } from "@/shared/utils/case-keys";
+import { cityNameOf, provinceNameOf } from "../region-code";
 
 export interface SupplierEnterpriseView {
   id: number;
@@ -97,6 +98,11 @@ export function supplierEnterpriseViewOf(
   out.phone = String(row.phone ?? "");
   out.email = String(row.email ?? "");
   out.website = String(row.website ?? "");
+  // 库内只有 region_code（GB/T 2260 六位），企业信息页/编辑表单展示省/市名称
+  const regionCode = (out.regionCode as string | null | undefined) ?? null;
+  out.province = provinceNameOf(regionCode) || null;
+  out.city = cityNameOf(regionCode) || null;
+  delete out.regionCode;
   // 派生键：不来自行，显式赋值（布尔，缺省 false 表示无认领处理中）
   out.hasPendingClaim = hasPendingClaim === true;
   return out as unknown as SupplierEnterpriseView;

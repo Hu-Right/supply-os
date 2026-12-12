@@ -53,7 +53,7 @@ export class SupplierDirectoryRepo {
   async listDirectory(): Promise<SupplierDirectoryRow[]> {
     const [rows] = await this.pool.query(
       `SELECT id, company, country, country_code,
-              province, city,
+              region_code,
               contact, phone, email, products, industry_code, certification,
               data_quality_score
        FROM supplier
@@ -79,7 +79,7 @@ export class SupplierDirectoryRepo {
   }): Promise<SupplierDirectoryRow[]> {
     const { excludeId, industryCode, countryCode } = params;
     const limit = Math.max(1, Math.min(Math.floor(params.limit), 12));
-    const baseCols = `s.id, s.company, s.country, s.country_code, s.province, s.city,
+    const baseCols = `s.id, s.company, s.country, s.country_code, s.region_code,
               s.products, s.industry_code, s.data_quality_score`;
     const baseWhere = `s.info_review_status = 'reviewed' AND s.company <> '测试' AND s.id <> ?`;
     if (industryCode) {
@@ -137,7 +137,7 @@ export class SupplierDirectoryRepo {
     if (codes.length === 0) return [];
     const safeLimit = Math.max(1, Math.min(Math.floor(limit), 200));
     const [rows] = await this.pool.query(
-      `SELECT s.id, s.company, s.country, s.country_code, s.province, s.city,
+      `SELECT s.id, s.company, s.country, s.country_code, s.region_code,
               s.products, s.industry_code, s.data_quality_score
          FROM supplier s
          JOIN supplier_backbone_interests bi ON bi.supplier_id = s.id AND bi.supplier_table = 'supplier'
@@ -161,7 +161,7 @@ export class SupplierDirectoryRepo {
     if (!p) return [];
     const safeLimit = Math.max(1, Math.min(Math.floor(limit), 200));
     const [rows] = await this.pool.query(
-      `SELECT s.id, s.company, s.country, s.country_code, s.province, s.city,
+      `SELECT s.id, s.company, s.country, s.country_code, s.region_code,
               s.products, s.industry_code, s.data_quality_score
          FROM supplier s
         WHERE s.info_review_status = 'reviewed' AND s.company <> '测试' AND s.id <> ?
@@ -276,7 +276,7 @@ export class SupplierDirectoryRepo {
         values,
       ),
       this.pool.query(
-        `SELECT s.id, s.company, s.country, s.country_code, s.province, s.city, s.contact, s.phone, s.email, s.products, s.industry_code,
+        `SELECT s.id, s.company, s.country, s.country_code, s.region_code, s.contact, s.phone, s.email, s.products, s.industry_code,
                 s.data_quality_score
          FROM supplier s
          WHERE ${whereSql}
@@ -301,7 +301,7 @@ export class SupplierDirectoryRepo {
    */
   async findById(id: number, options?: { withCertification?: boolean }): Promise<SupplierDirectoryRow | null> {
     const [rows] = await this.pool.query(
-      `SELECT id, company, country, country_code, province, city,
+      `SELECT id, company, country, country_code, region_code,
               contact, position, phone, email, address, website, products,
               industry_code, legal_rep, established_at, registered_capital, currency,
               credit_code, credit_code_type, verify_status, info_review_status, license_url,
@@ -323,7 +323,7 @@ export class SupplierDirectoryRepo {
    */
   async findByIdAnyStatus(id: number): Promise<SupplierDirectoryRow | null> {
     const [rows] = await this.pool.query(
-      `SELECT id, company, country, country_code, province, city,
+      `SELECT id, company, country, country_code, region_code,
               contact, position, phone, email, address, website, products,
               industry_code, legal_rep, established_at, registered_capital, currency,
               credit_code, credit_code_type, verify_status, info_review_status, license_url,
@@ -379,7 +379,7 @@ export class SupplierDirectoryRepo {
   async findByCreditCode(normalizedCode: string, type: string): Promise<SupplierDirectoryRow | null> {
     if (!normalizedCode) return null;
     const [rows] = await this.pool.query(
-      `SELECT id, company, country, country_code, province, city,
+      `SELECT id, company, country, country_code, region_code,
               contact, phone, email, products, certification, verify_status, info_review_status
        FROM supplier WHERE credit_code_type = ? AND credit_code_norm = ? LIMIT 1`,
       [type, normalizedCode],
@@ -400,7 +400,7 @@ export class SupplierDirectoryRepo {
    */
   async findByCompanyBest(companyName: string): Promise<SupplierDirectoryRow | null> {
     const [rows] = await this.pool.query(
-      `SELECT id, company, country, country_code, province, city,
+      `SELECT id, company, country, country_code, region_code,
               contact, phone, email, products, certification, verify_status, info_review_status
        FROM supplier
        WHERE company = ?
@@ -445,7 +445,7 @@ export class SupplierDirectoryRepo {
     // 与 findVerifiedByNameSimilar 同口径转义 LIKE 通配符，否则用户输入 % 会退化为全表匹配
     const escaped = kw.replace(/[\\%_]/g, (c) => `\\${c}`);
     const [rows] = await this.pool.query<CompanyCandidateRow[]>(
-      `SELECT id, company, province, city,
+      `SELECT id, company, region_code,
               established_at, legal_rep, credit_code, verify_status, info_review_status,
               EXISTS(
                 SELECT 1 FROM supplier_claims pc
@@ -671,3 +671,4 @@ export class SupplierDirectoryRepo {
     return updateLicenseUrlFor(this.pool, supplierId, licenseUrl);
   }
 }
+

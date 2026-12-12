@@ -57,9 +57,7 @@ export async function generateMetadata({
 
   const { profile } = data;
   const industry = (isZh ? profile.industry.primary?.nameZh : profile.industry.primary?.nameEn) ?? (isZh ? "供应商" : "supplier");
-  const location = [isZh ? profile.country : profile.supplier.countryEn, profile.province, profile.city]
-    .filter(Boolean)
-    .join(" · ");
+  const location = [...new Set([isZh ? profile.country : profile.supplier.countryEn, profile.province, profile.city].filter(Boolean))].join(" · ");
   const productsSummary = profile.productsText.replace(/\s+/g, " ").trim().slice(0, 80);
   const title = `${profile.company} — ${industry}`;
   const description = [

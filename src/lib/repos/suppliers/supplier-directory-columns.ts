@@ -7,11 +7,11 @@
  */
 
 /** 强类型可空列：空串必须转 NULL 写入，避免 STRICT 模式 ''→DATE/DECIMAL 报错 */
-export const TYPED_NULLABLE_COLS = new Set<string>(["established_at", "registered_capital"]);
+export const TYPED_NULLABLE_COLS = new Set<string>(["established_at", "registered_capital", "region_code"]);
 
 /** 企业信息可编辑列白名单（与 supplier 最终表结构一致；certification 已移出） */
 export const EDITABLE_COLUMNS = [
-  "company", "country", "country_code", "province", "city",
+  "company", "country", "country_code", "region_code",
   "address", "contact", "position", "phone", "email",
   "website", "legal_rep",
   "established_at", "registered_capital", "credit_code", "credit_code_type",
@@ -31,3 +31,4 @@ export const PORTAL_COLUMNS = [
   "data_quality_score", "addtime", "license_url",
   "industry_code",
 ] as const;
+

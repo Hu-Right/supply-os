@@ -18,8 +18,7 @@ function row(overrides: Partial<SupplierDirectoryRow> = {}): SupplierDirectoryRo
     company: "杭州示例机械有限公司",
     country: "中国",
     country_code: "CN",
-    province: "浙江",
-    city: "杭州",
+    region_code: "330100",
     contact: "李四",
     position: "销售经理",
     phone: "13800138000",
@@ -72,8 +71,7 @@ describe("supplierProfileViewOf", () => {
       row({
         country: "United States",
         country_code: "US",
-        province: null,
-        city: null,
+        region_code: null,
         address: null,
         website: null,
         products: null,
@@ -153,3 +151,4 @@ describe("supplierProfileViewOf", () => {
     expect(view.commodityInterests[1].isPrimary).toBe(false);
   });
 });
+

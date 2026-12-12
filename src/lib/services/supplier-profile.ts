@@ -18,6 +18,7 @@ import { maskCreditCode } from "@/lib/repos/suppliers/supplier-directory.repo";
 import { maskEmail, maskPhone, splitListField } from "@/lib/utils/mask";
 import type { CountryAliasSnapshot } from "./country/alias-store";
 import { primaryCountryOf } from "./country/resolve";
+import { cityNameOf, provinceNameOf } from "./region-code";
 import { mergeSupplierContact, type BoundAccountContact } from "./supplier-contact";
 import type { SupplierIndustryInfo } from "./industry-labels";
 import { supplierViewOf } from "./suppliers";
@@ -192,9 +193,14 @@ export function supplierProfileViewOf(
   // country_code 是更可靠的国内/国际判据；缺失时按国家名回落
   const type: SupplierProfileView["type"] =
     row.country_code ? (row.country_code === "CN" ? "domestic" : "international") : supplier.type;
-  const province = String(row.province ?? "").trim();
-  const city = String(row.city ?? "").trim();
-  const address = [province, city, String(row.address ?? "").trim()]
+  const province = provinceNameOf(row.region_code);
+  const city = cityNameOf(row.region_code);
+  // 地址：省/市已由代码还原名称，原文地址若已带省/市前缀则剥离，避免「北京市 · 北京市北京…」
+  let addressDetail = String(row.address ?? "").trim();
+  for (const prefix of [province, city]) {
+    if (prefix && addressDetail.startsWith(prefix)) addressDetail = addressDetail.slice(prefix.length).trim();
+  }
+  const address = [province, city, addressDetail]
     .filter((v, i, arr) => v && arr.indexOf(v) === i)
     .join(" · ");
 
@@ -243,3 +249,6 @@ export function supplierProfileViewOf(
     },
   };
 }
+
+
+

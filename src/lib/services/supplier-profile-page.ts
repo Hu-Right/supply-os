@@ -23,6 +23,7 @@ import {
 import type { SupplierBackboneInterestRow, SupplierDirectoryRow } from "@/lib/repos/suppliers";
 import type { SupplierBeltBrief } from "@/lib/repos/industry-belt.repo";
 import { splitListField } from "@/lib/utils/mask";
+import { cityNameOf, provinceNameOf } from "./region-code";
 
 /** 同一请求内 generateMetadata 与页面共用一次取数 */
 export const loadSupplierProfile = cache(async (dbId: number) => {
@@ -206,8 +207,8 @@ export async function loadSimilarSuppliers(
           industryCode: String(row.industry_code ?? "").trim() || null,
           products: splitListField(row.products),
           countryCode: String(row.country_code ?? "").trim(),
-          province: String(row.province ?? "").trim(),
-          city: String(row.city ?? "").trim(),
+          province: provinceNameOf(row.region_code),
+          city: cityNameOf(row.region_code),
           quality: Number(row.data_quality_score ?? 0) || 0,
         };
         const result = computeSupplierSimilarity(targetInput, candidateInput);
@@ -255,8 +256,8 @@ export async function loadSimilarSuppliers(
         company: String(row.company ?? "").trim(),
         country: String(row.country ?? "").trim(),
         countryCode: String(row.country_code ?? "").trim(),
-        province: String(row.province ?? "").trim(),
-        city: String(row.city ?? "").trim(),
+        province: provinceNameOf(row.region_code),
+        city: cityNameOf(row.region_code),
         productsText: String(row.products ?? "").trim(),
         industryZh: tag?.nameZh ?? null,
         industryEn: tag?.nameEn ?? null,
@@ -270,3 +271,5 @@ export async function loadSimilarSuppliers(
     return [];
   }
 }
+
+

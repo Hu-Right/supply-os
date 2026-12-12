@@ -15,6 +15,7 @@ import { checkRateLimit } from "@/lib/middleware/rateLimiter";
 import { withRoute, routeError } from "@/lib/middleware/route-handler";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { EC_INVALID_PARAMS, EC_INTERNAL_ERROR } from "@/shared/constants/api";
+import { cityNameOf, provinceNameOf } from "@/lib/services/region-code";
 
 export const GET = withRoute(async (req: NextRequest) => {
   const auth = await requireUserKeyOrThrow(req);
@@ -30,8 +31,8 @@ export const GET = withRoute(async (req: NextRequest) => {
       list: rows.map((r) => ({
         supplierId: Number(r.id),
         company: r.company ?? "",
-        province: r.province ?? "",
-        city: r.city ?? "",
+        province: provinceNameOf(r.region_code),
+        city: cityNameOf(r.region_code),
         establishedAt: r.established_at ?? "",
         legalRep: r.legal_rep ?? "",
         // 只给掩码：足以在"同名不同主体"之间辨认，不足以取走完整信用代码
@@ -50,3 +51,4 @@ export const GET = withRoute(async (req: NextRequest) => {
     routeError(500, EC_INTERNAL_ERROR, "查询企业候选失败");
   }
 });
+

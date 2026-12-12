@@ -15,6 +15,7 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import { createHash } from "node:crypto";
 import { DIAGNOSIS_V3_COLUMNS, DIAGNOSIS_V3_FORM_FIELDS } from "@/shared/constants/diagnosis-v3";
 import { attachCertificationText } from "@/lib/repos/certification-text";
+import { cityNameOf } from "@/lib/services/region-code";
 
 /** 全字段均为字符串（NULL 归一为空串），故继承 Record<string, string>：
  *  prompt 模板与 ai-match 均按扁平字典接形，无需在调用点做双重强转。 */
@@ -69,7 +70,7 @@ export async function fetchSupplierProfile(
   if (!supplierId) return null;
 
   const [supRows] = await pool.query(
-    `SELECT s.company, s.products, s.country, s.city,
+    `SELECT s.company, s.products, s.country, s.region_code,
             s.registered_capital, s.established_at,
             ${DIAGNOSIS_V3_COLUMNS.map((column) => `q.${column} AS ${column}`).join(", ")}
      FROM supplier s
@@ -90,7 +91,7 @@ export async function fetchSupplierProfile(
     products: s(row.products),
     certification: s(row.certification),
     country: s(row.country),
-    city: s(row.city),
+    city: cityNameOf(s(row.region_code)),
     registered_capital: s(row.registered_capital),
     established_at: s(row.established_at),
   };
@@ -132,3 +133,4 @@ export function diagnosisItemsOf(profile: Record<string, unknown>): Array<[strin
     .map((column) => [column, String(profile[column] ?? "").trim()] as [string, string])
     .filter(([, value]) => value.length > 0);
 }
+

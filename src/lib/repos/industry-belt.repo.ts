@@ -217,7 +217,7 @@ export class IndustryBeltRepo {
         values,
       ),
       this.pool.query(
-        `SELECT s.id, s.company, s.country, s.country_code, s.province, s.city, s.contact, s.phone, s.email, s.products, s.industry_code,
+        `SELECT s.id, s.company, s.country, s.country_code, s.region_code, s.contact, s.phone, s.email, s.products, s.industry_code,
                 s.data_quality_score
          FROM supplier_belt_rel r
          JOIN supplier s ON s.id = r.supplier_id
@@ -262,3 +262,4 @@ export class IndustryBeltRepo {
     return out;
   }
 }
+

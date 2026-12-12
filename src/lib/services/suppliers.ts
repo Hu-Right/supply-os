@@ -8,6 +8,7 @@ import type { SupplierDirectoryRow } from "../repos/suppliers";
 import type { SupplierIndustryInfo } from "./industry-labels";
 import { maskPhone, maskEmail, splitListField } from "../utils/mask";
 import { primaryCountryOf } from "./country/resolve";
+import { cityNameOf, provinceNameOf } from "./region-code";
 import type { CountryAliasSnapshot } from "./country/alias-store";
 
 // ── 资料完整度 ─
@@ -44,7 +45,7 @@ export function supplierViewOf(
   const industryZh = standard ? standard.nameZh : industryText;
   const industryEn = standard ? standard.nameEn : industryText;
   const productsZh = splitListField(row.products);
-  const cityZh = String(row.city || "").trim() || String(row.province || "").trim() || "—";
+  const cityZh = cityNameOf(row.region_code) || provinceNameOf(row.region_code) || "—";
   const companyName = String(row.company || "").trim();
   const isInternational = Boolean(row.country_code) && row.country_code !== "CN";
   const countryRaw = String(row.country || "").trim();
@@ -80,4 +81,7 @@ export function supplierViewOf(
     dataCompleteness: readQualityScore(row),
   };
 }
+
+
+
 

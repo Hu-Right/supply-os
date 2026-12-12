@@ -6,6 +6,7 @@
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { attachCertificationText } from "./certification-text";
 import { DIAGNOSIS_V3_COLUMNS } from "@/shared/constants/diagnosis-v3";
+import { cityNameOf } from "@/lib/services/region-code";
 
 /** 事务执行器：池或同一连接（事务内必须传连接，保证读写同会话） */
 type Executor = Pool | PoolConnection;
@@ -140,7 +141,7 @@ export class UserSupplierPoolRepo {
     const [rows] = await this.pool.query(
       `SELECT p.id AS pool_id, s.id AS supplier_id,
               s.company, s.products,
-              s.country, s.city, s.registered_capital, s.established_at,
+              s.country, s.region_code, s.registered_capital, s.established_at,
               ${DIAGNOSIS_V3_COLUMNS.map((column) => `q.${column} AS ${column}`).join(", ")}
        FROM user_supplier_pool p
        INNER JOIN supplier s ON s.id = p.supplier_id
@@ -150,6 +151,10 @@ export class UserSupplierPoolRepo {
     );
     // 证书文本由能力档案批量装配（supplier.certification 已停写），供 AI 粗筛词项使用
     await attachCertificationText(this.pool, rows as Record<string, unknown>[], "supplier_id");
-    return rows as Record<string, unknown>[];
+    // supplier 库内只存 region_code；AI 画像/提示词消费的是城市名
+    return (rows as Record<string, unknown>[]).map((row) => ({
+      ...row,
+      city: cityNameOf(row.region_code as string | null),
+    }));
   }
 }
