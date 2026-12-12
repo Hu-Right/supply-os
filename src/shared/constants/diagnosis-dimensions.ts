@@ -309,6 +309,12 @@ export const DIAGNOSIS_FIELDS: readonly DiagnosisFieldDef[] = [
 /**
  * 目标市场 = 认证字典的 `scope` 码。取字典里真实出现过的地区/国家码（`global` 除外：
  * 全球通用证书不构成「某市场准入缺口」，混进来会让每个市场都白送一条应备项）。
+ *
+ * 2026-12-11 起 `CN` 刻意排除（ADR-0028）：平台服务对象是中国供应商出海，
+ * 中国侧证书（CCC/CQC/NMPA/ORGANIC-CN/GJB9001）来自旧 CRM 存量与合规伙伴的
+ * 「能力对齐」预埋，不是海外投标的目标市场，更不是当地准入要求。
+ * 迁移 108 停用 `market_scope` 的 CN 行并清空这些条目的 `requirement_kind`；
+ * 迁移 109 进一步把它们从认证字典物理删除（能力档案下拉随之消失）。
  */
 export interface QualMarketScope {
   /** 入库值（= supplier_certifications.scope） */
@@ -337,7 +343,6 @@ export const QUAL_MARKET_SCOPES: readonly QualMarketScope[] = [
   { code: "ID", labelZh: "印度尼西亚", labelEn: "Indonesia", labelKey: "diagMarketID" },
   { code: "NG", labelZh: "尼日利亚", labelEn: "Nigeria", labelKey: "diagMarketNG" },
   { code: "DE", labelZh: "德国", labelEn: "Germany", labelKey: "diagMarketDE" },
-  { code: "CN", labelZh: "中国", labelEn: "China", labelKey: "diagMarketCN" },
   { code: "ZA", labelZh: "南非", labelEn: "South Africa", labelKey: "diagMarketZA" },
   { code: "AU/NZ", labelZh: "澳大利亚及新西兰", labelEn: "Australia & New Zealand", labelKey: "diagMarketAU_NZ" },
   { code: "PH", labelZh: "菲律宾", labelEn: "Philippines", labelKey: "diagMarketPH" },
@@ -355,6 +360,19 @@ export const QUAL_MARKET_CODES: readonly string[] = QUAL_MARKET_SCOPES.map((m) =
 export const QUAL_MARKET_MAP: Readonly<Record<string, QualMarketScope>> = Object.fromEntries(
   QUAL_MARKET_SCOPES.map((m) => [m.code, m]),
 );
+
+/**
+ * 目标市场取值过滤：只保留在册市场码，其余（下线码 CN、乱码、空值）一律丢弃。
+ * 历史草稿/已存记录里可能还带着 CN（2026-11-26 ~ 12-11 之间可选），
+ * 回显与提交前都过一遍，避免旧值再次进入表单或触发 invalid 400。
+ */
+export function filterTargetMarkets(raw: unknown): string[] {
+  const allowed = new Set(QUAL_MARKET_CODES);
+  const list = Array.isArray(raw) ? raw : [];
+  return list
+    .map((code) => String(code ?? "").trim())
+    .filter((code) => allowed.has(code));
+}
 
 // ── V3 资质完善字段（不进 V2 十维评分、不进 AI 画像列清单） ──
 

@@ -16,6 +16,7 @@ import {
   isDiagnosisV3Required,
 } from "@/shared/constants/diagnosis-v3";
 import { EC_FORBIDDEN, EC_DIAGNOSIS_ENTITY_NOT_FOUND } from "@/shared/constants/api";
+import { filterTargetMarkets } from "@/shared/constants/diagnosis-dimensions";
 import {
   findSimilarCompanies,
   submitDiagnosis,
@@ -73,6 +74,16 @@ export function useDiagnosisForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<DiagnosisFormError | null>(null);
   const [result, setResult] = useState<DiagnosisSubmitResult | null>(null);
+
+  /**
+   * 目标市场按在册市场过滤（CN 已下线，见 ADR-0028）：历史草稿/已存记录里的 CN
+   * 不回显、不计入必答进度、也不会随提交发出去——否则服务端按 invalid 400 拒绝，
+   * 用户看到的是一个无法勾选也无法取消的"幽灵选项"。
+   */
+  const effectiveAnswers = useMemo<DiagnosisAnswers>(
+    () => ({ ...form.answers, target_markets: filterTargetMarkets(form.answers.target_markets) }),
+    [form.answers],
+  );
 
   const setAnswer = useCallback(
     (key: string, value: string) =>
@@ -154,16 +165,16 @@ export function useDiagnosisForm() {
   const missingRequired = useMemo(
     () =>
       DIAGNOSIS_V3_FORM_FIELDS.filter((f) => {
-        const value = form.answers[f.key];
+        const value = effectiveAnswers[f.key];
         if (!isDiagnosisV3Required(f)) return false;
         if (f.kind === "single") return !String(value ?? "").trim();
         return !Array.isArray(value) || value.length === 0;
       }).map((f) => f.key),
-    [form.answers],
+    [effectiveAnswers],
   );
 
   /** 必答题完成进度（能力题选答，不计入分母） */
-  const progress = useMemo(() => diagnosisV3Progress(form.answers), [form.answers]);
+  const progress = useMemo(() => diagnosisV3Progress(effectiveAnswers), [effectiveAnswers]);
 
   const submit = useCallback(async () => {
     if (form.company.trim().length < 2) {
@@ -188,7 +199,7 @@ export function useDiagnosisForm() {
       const data = await submitDiagnosis({
         companyName: form.company.trim(),
         supplierId: form.supplierId,
-        answers: form.answers,
+        answers: effectiveAnswers,
       });
       setResult(data);
       clearDraft();
@@ -220,12 +231,21 @@ export function useDiagnosisForm() {
     } finally {
       setSubmitting(false);
     }
-  }, [form.answers, form.company, form.supplierId, missingRequired, clearDraft]);
+  }, [effectiveAnswers, form.company, form.supplierId, missingRequired, clearDraft]);
 
   /** 载入已有诊断做修改（规范 N5：改的是同一条，不是再建一条） */
   const loadForEdit = useCallback(
     (payload: { company: string; supplierId: number; answers: DiagnosisAnswers }) => {
-      setForm({ company: payload.company, supplierId: payload.supplierId, answers: { ...emptyAnswers(), ...payload.answers } });
+      setForm({
+        company: payload.company,
+        supplierId: payload.supplierId,
+        answers: {
+          ...emptyAnswers(),
+          ...payload.answers,
+          // 下线市场（CN）不回显：留着它会出现"已选但看不到、也取消不掉"的幽灵项
+          target_markets: filterTargetMarkets(payload.answers.target_markets),
+        },
+      });
       setResult(null);
       setError(null);
       setNoMatch(false);

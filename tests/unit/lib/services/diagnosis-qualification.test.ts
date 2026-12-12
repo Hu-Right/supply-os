@@ -116,6 +116,19 @@ describe("资质分级：去重与归一", () => {
     expect(normalizeTargetMarkets(["MOON", "EU"])).toEqual(["EU", "MOON"]);
   });
 
+  it("中国已下线：归一时丢弃 CN，只选 CN 等于未选市场（未分级）", () => {
+    expect(normalizeTargetMarkets(["CN", "EU"])).toEqual(["EU"]);
+    const r = evaluateQualification({
+      targetMarkets: ["CN"],
+      dict: [...dict, { code: "CCC", name: "CCC", category: "market_access", scope: "CN", productScopes: ["all"] }],
+      heldCodes: [],
+    });
+    expect(r.breakdown.targetMarkets).toEqual([]);
+    expect(r.breakdown.requiredCodes).toEqual([]);
+    expect(r.grade).toBeNull();
+    expect(r.breakdown.unscoredReason).toBe("no_target_markets");
+  });
+
   it("逐市场明细标出「应备/已持/缺失」，供报告直接渲染", () => {
     const r = evaluateQualification({ targetMarkets: ["US"], dict, heldCodes: ["FCC"] });
     const us = r.breakdown.markets[0];

@@ -28,6 +28,13 @@ export type QualGrade = "A" | "B" | "C";
 export const QUAL_MARKET_REQUIRED_CATEGORIES = ["market_access", "product_safety"] as const;
 
 /**
+ * 已下线的目标市场：CN（中国侧剥离，2026-12-11，ADR-0028）。
+ * 历史作答里可能还带着 CN；归一时直接丢掉，避免它再被当成一个「市场」去比对
+ * CCC/CQC/NMPA 等中国侧证书。市场选项本身的唯一出处是 diagnosis-dimensions。
+ */
+export const RETIRED_TARGET_MARKET_CODES: readonly string[] = ["CN"];
+
+/**
  * 分级门槛（唯一出处）：缺 0 项 = A（可立即入驻）；缺 1~2 项 = B（补齐这 1-2 项即可）；
  * 缺 3 项及以上 = C（需系统建设）。
  */
@@ -142,13 +149,15 @@ export function certScopesOf(scope: string): string[] {
  * 字典已迁到 `market_scope` 表（迁移 083），常量只是存量市场/兜底排序——
  * 因此这里接受「已知码 + 表里新增的合法码」，未知但形制合法的码保留在末尾，
  * 避免运营在表里加了市场、提交时却被常量白名单静默丢掉。
+ * 例外：`RETIRED_TARGET_MARKET_CODES`（当前是 CN）直接丢弃——历史作答里的 CN
+ * 不能复活成一个市场，更不能拉出 CCC/CQC 之类的「应备清单」。
  */
 export function normalizeTargetMarkets(raw: readonly string[] | string | undefined): string[] {
   const list = Array.isArray(raw) ? raw : String(raw ?? "").split(/[,，;；\s]+/);
   const picked = new Set(
     list
       .map((m) => String(m).trim().toUpperCase())
-      .filter((m) => /^[A-Z0-9/]{2,16}$/.test(m)),
+      .filter((m) => /^[A-Z0-9/]{2,16}$/.test(m) && !RETIRED_TARGET_MARKET_CODES.includes(m)),
   );
   const knownOrdered = QUAL_MARKET_SCOPES.filter((m) => picked.has(m.code)).map((m) => m.code);
   const extras = [...picked].filter((code) => !QUAL_MARKET_MAP[code]);

@@ -8,6 +8,7 @@ import {
   assertDiagnosisV3Intact,
   scoreDiagnosisV3Field,
 } from "@/shared/constants/diagnosis-v3";
+import { filterTargetMarkets } from "@/shared/constants/diagnosis-dimensions";
 
 describe("diagnosis V3 constants", () => {
   it("passes structural self-check", () => {
@@ -32,13 +33,21 @@ describe("diagnosis V3 constants", () => {
     const target = DIAGNOSIS_V3_FIELD_MAP["target_markets"];
     expect(target.required).toBe(true);
     expect(target.scored).toBe(false);
-    expect(target.options).toHaveLength(27); // 2026-11-26：认证字典 150 条启用后市场码由 16 扩至 27
+    // 2026-12-11：中国侧剥离（ADR-0028），27 → 26
+    expect(target.options).toHaveLength(26);
+    expect(target.options).not.toContain("CN");
   });
 
   it("multi-select scores by option points, capped at 5", () => {
     const channels = DIAGNOSIS_V3_FIELD_MAP["target_channels"];
     expect(scoreDiagnosisV3Field(channels, [])).toBe(0);
     expect(scoreDiagnosisV3Field(channels, [...(channels.options ?? [])])).toBe(5);
+  });
+
+  it("历史目标市场值过滤：CN 与乱码丢掉，只留在册市场", () => {
+    expect(filterTargetMarkets(["CN", "EU", "MOON"])).toEqual(["EU"]);
+    expect(filterTargetMarkets("CN")).toEqual([]);
+    expect(filterTargetMarkets(undefined)).toEqual([]);
   });
 
   it("single-choice scores follow the explicit scoreMap", () => {

@@ -80,6 +80,13 @@ describe("诊断提交请求体契约", () => {
     expect(parsed).toMatchObject({ ok: false, fieldKey: "target_markets", reason: "invalid" });
   });
 
+  it("V3: 中国已从目标市场下线（ADR-0028），提交 CN 直接拒绝", () => {
+    const answers = completeAnswers();
+    answers.target_markets = ["CN"];
+    const parsed = parseDiagnosisPayload({ companyName: "杭州中建工程技术有限公司", answers });
+    expect(parsed).toMatchObject({ ok: false, fieldKey: "target_markets", reason: "invalid" });
+  });
+
   it("服务端把形状错误报成契约问题，而不是伪装成某道必答题未答", async () => {
     // 手滑把答案平铺到根层（就是这次的真实缺陷形态）
     const flat = completeAnswers() as Record<string, unknown>;

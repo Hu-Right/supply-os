@@ -363,7 +363,7 @@ export const DIAGNOSIS_V3_DERIVED_FIELDS: readonly DiagnosisV3FieldDef[] = DIAGN
 
 export const DIAGNOSIS_V3_COLUMNS: readonly string[] = DIAGNOSIS_V3_WRITABLE_FIELDS.map((f) => f.column);
 
-/** 目标市场码（沿用 legacy 的 16 个 scope 码，不新增市场） */
+/** 目标市场码（= QUAL_MARKET_SCOPES；中国侧已于 2026-12-11 下线，见 ADR-0028） */
 export const DIAGNOSIS_V3_MARKET_CODES: readonly string[] = QUAL_MARKET_SCOPES.map((m) => m.code);
 
 /** 表单必答：目标市场 + 三部分里显式 required 的字段；能力题默认选答 */

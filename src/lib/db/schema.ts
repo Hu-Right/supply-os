@@ -117,6 +117,8 @@ import { migration as procurementLotsCertJsonMigration } from "./migrations/105-
 import { migration as procurementAwardLotsMigration } from "./migrations/106-procurement-award-lots";
 import { migration as retireAiBidReviewMigration } from "./migrations/103-retire-ai-bid-review";
 import { migration as industryBeltMigration } from "./migrations/107-industry-belt";
+import { migration as diagRetireCnMarketMigration } from "./migrations/108-diag-retire-cn-market";
+import { migration as diagRetireCnCertificationsMigration } from "./migrations/109-diag-retire-cn-certifications";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -220,6 +222,8 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementAwardLotsMigration,
   retireAiBidReviewMigration,
   industryBeltMigration,
+  diagRetireCnMarketMigration,
+  diagRetireCnCertificationsMigration,
 ];
 
 /**
