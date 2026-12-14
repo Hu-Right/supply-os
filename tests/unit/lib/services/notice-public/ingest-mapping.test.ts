@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   noticeValues,
+  simplifiedChineseText,
   toSimplifiedZh,
   watermarkPrefix,
   NOTICE_INSERT_COLS,
@@ -159,6 +160,39 @@ describe("toSimplifiedZh — 独立转换函数", () => {
     expect(toSimplifiedZh("福岡市地下鉄駅舎改良工事", "KR")).toBe("福岡市地下鉄駅舎改良工事");
     // 同一文本在非 JP/KR 行会正常转简（岡→冈 是标准映射；駅/舎 等日文特有字形保持原样）
     expect(toSimplifiedZh("岡山縣岡北市場", "TW")).toBe("冈山县冈北市场");
+  });
+});
+
+describe("simplifiedChineseText — 中文列兜底填充", () => {
+  it("中文原文返回简体值", () => {
+    expect(simplifiedChineseText("信義國民小學", "TW")).toBe("信义国民小学");
+    expect(simplifiedChineseText("屏东县政府环境保护局", "TW")).toBe("屏东县政府环境保护局");
+  });
+
+  it("外文/空值返回空串（中文列不得塞入外文原文）", () => {
+    expect(simplifiedChineseText("Ministry of Health", "US")).toBe("");
+    expect(simplifiedChineseText("", "US")).toBe("");
+    // 含假名/谚文不视为中文
+    expect(simplifiedChineseText("東北地整 ゆざわ", "JP")).toBe("");
+  });
+
+  it("JP/KR 纯汉字返回空串（避免日韩机构名冒充中文）", () => {
+    expect(simplifiedChineseText("福岡市役所", "JP")).toBe("");
+    expect(simplifiedChineseText("서울특별시", "KR")).toBe("");
+  });
+
+  it("noticeValues：buyer_name_cn 缺失时从中文原文兜底，外文原文不兜底", () => {
+    const filled = noticeValues(prepared({
+      buyer_name: "屏東縣政府環境保護局",
+      country_code: "TW",
+    }), 12);
+    expect(filled.buyer_name_zh).toBe("屏东县政府环境保护局");
+
+    const foreign = noticeValues(prepared({
+      buyer_name: "Ministry of Health",
+      country_code: "US",
+    }), 12);
+    expect(foreign.buyer_name_zh).toBeNull();
   });
 });
 

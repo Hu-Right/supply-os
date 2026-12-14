@@ -36,6 +36,16 @@ export function toSimplifiedZh(text: string, countryCode: string): string {
   if (JP_KR_CODES.has(countryCode.trim().toUpperCase())) return text;
   return toSimplified(text);
 }
+
+/**
+ * 中文原文的简体值；非中文原文（含假名/谚文，或 JP/KR 纯汉字）返回空串。
+ * 用于「中文列缺失时从原文兜底填充」——保证中文列永远不会被塞入外文/日韩文原文。
+ */
+export function simplifiedChineseText(text: string, countryCode: string): string {
+  if (!text || !isConvertibleChinese(text)) return "";
+  if (JP_KR_CODES.has(countryCode.trim().toUpperCase())) return "";
+  return toSimplified(text);
+}
 export const REGISTRATION_LEVEL: Record<string, number> = {
   basic: 1, level1: 2, level2: 3, level3: 4, medium: 5, high: 6, standard: 7,
 };
@@ -164,7 +174,9 @@ export function noticeValues(prepared: PreparedNotice, platformId: number): Reco
     country_codes: c.get("country_codes") ?? null,
     buyer_id: c.get("buyer_id") ?? null,
     buyer_name_raw: zh(String(c.get("buyer_name") ?? "")) || null,
-    buyer_name_zh: zh(String(c.get("buyer_name_cn") ?? "")) || null,
+    // 中文名缺失时从中文原文兜底（英文等外文原文不塞中文列，交给译名作业）
+    buyer_name_zh: zh(String(c.get("buyer_name_cn") ?? "")) ||
+      simplifiedChineseText(String(c.get("buyer_name") ?? ""), countryCode) || null,
     procurement_type: PROCUREMENT_TYPE[typeCode] ?? 0,
     procurement_category: PROCUREMENT_CATEGORY[typeCode] ?? 0,
     notice_kind: noticeKindOf(typeCode),
