@@ -33,6 +33,7 @@ import {
   watermarkPrefix,
   type PreparedNotice,
 } from "./ingest-mapping";
+import { isCommodityNodeKey } from "@/shared/constants/commodity-code";
 
 /** 水位键：记录已处理到的最大 bid_notices.id（新行按 id 递增，前缀即已处理） */
 const WATERMARK_KEY = "notice_ingest";
@@ -246,6 +247,11 @@ async function insertNoticeChildrenBatch(
     });
     const path = String(byCol.get("backbone_path") ?? "").trim();
     for (const code of new Set(path.split(",").map((s) => s.trim()).filter(Boolean))) {
+      // 只落合法 UGT 节点码（ADR-0006/0010 退役后品目面唯一码域）。
+      // 旧码制残留（UNSPSC 8 位 / CPV `45310000-3` / eCl@ss `27.11.10.110_00001`）
+      // 一旦写进挂载表就是域外码，会直接污染 Meili 的 backbone_node 数组与行业墙筛选；
+      // 数据侧历史存量由迁移 110 收口，这里挡住新增。
+      if (!isCommodityNodeKey(code)) continue;
       codes.push([id, code, codeLevel(code), 0, null]);
     }
   }
@@ -562,4 +568,3 @@ function reportBatchFailure(stage: string, chunk: readonly number[], err: unknow
     ` code=${e?.code ?? "?"}: ${String(e?.message ?? "").slice(0, 200)}`,
   );
 }
-

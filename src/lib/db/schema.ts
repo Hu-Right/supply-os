@@ -119,6 +119,7 @@ import { migration as retireAiBidReviewMigration } from "./migrations/103-retire
 import { migration as industryBeltMigration } from "./migrations/107-industry-belt";
 import { migration as diagRetireCnMarketMigration } from "./migrations/108-diag-retire-cn-market";
 import { migration as diagRetireCnCertificationsMigration } from "./migrations/109-diag-retire-cn-certifications";
+import { migration as noticeItemCodeLegacyQuarantineMigration } from "./migrations/110-notice-item-code-legacy-quarantine";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -224,6 +225,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   industryBeltMigration,
   diagRetireCnMarketMigration,
   diagRetireCnCertificationsMigration,
+  noticeItemCodeLegacyQuarantineMigration,
 ];
 
 /**
@@ -234,7 +236,6 @@ export async function ensureProcurementSchema(dbPool: Pool): Promise<number> {
   const applied = await runMigrations(dbPool, ALL_MIGRATIONS);
   return applied;
 }
-
 
 
 

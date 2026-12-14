@@ -81,6 +81,35 @@ const CHECKS: Check[] = [
     sql: `SELECT COUNT(*) n FROM supplier s WHERE s.industry_code IS NOT NULL AND s.industry_code <> ''
             AND NOT EXISTS (SELECT 1 FROM ${IND} t WHERE t.code = s.industry_code)`,
   },
+  // ── 品目面挂载（2026-12-14，迁移 110 收口后应为全 0）──
+  // 这五条守的是「挂载表里只允许出现品目树上的 UGT 节点码」。旧码制
+  // （UNSPSC 8 位 / CPV `45310000-3` / eCl@ss `27.11.10.110_00001`）一旦回流，
+  // 会直接进 Meili 的 backbone_node 数组与行业墙筛选，等值谓词永远命中不了。
+  {
+    name: "P1 公告品目码域外（应为 0）",
+    sql: `SELECT COUNT(*) n FROM notice_item_code c
+            LEFT JOIN commodity_backbone b ON b.code = c.code WHERE b.code IS NULL`,
+  },
+  {
+    name: "P2 公告品目码形制非 UGT（应为 0）",
+    sql: `SELECT COUNT(*) n FROM notice_item_code WHERE code NOT REGEXP '^UGT-[0-9]{2}([0-9]{2}){0,4}$'`,
+  },
+  {
+    name: "P3 供应商品目兴趣域外（应为 0）",
+    sql: `SELECT COUNT(*) n FROM supplier_backbone_interests s
+            LEFT JOIN commodity_backbone b ON b.code = s.code WHERE b.code IS NULL`,
+  },
+  {
+    name: "P4 采购明细品目码域外（应为 0）",
+    sql: `SELECT COUNT(*) n FROM procurement_items i
+            LEFT JOIN commodity_backbone b ON b.code = i.ugt_code
+           WHERE i.ugt_code IS NOT NULL AND i.ugt_code <> '' AND b.code IS NULL`,
+  },
+  {
+    name: "P5 公告归属节点域外（应为 0）",
+    sql: `SELECT COUNT(*) n FROM notice_attribution_nodes a
+            LEFT JOIN commodity_backbone b ON b.code = a.node_code WHERE b.code IS NULL`,
+  },
 ];
 
 async function main() {
