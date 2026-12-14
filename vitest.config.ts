@@ -162,6 +162,8 @@ export default defineConfig({
         "src/features/procurement/hooks/search/useSearchFormState.ts",
         // 中标情报页视图模型（真实数据派生 + 诚实空态，纯函数）
         "src/features/procurement/awards/awardViewModel.ts",
+        // 联系人 JSON 归一（抓取侧 role 数字枚举码 / 字段类型漂移的展示兜底）
+        "src/features/procurement/utils/contactView.ts",
         // 公告「基本信息」表（详情页与 SEO 公开页共用，版式契约测试覆盖）
         "src/features/procurement/components/NoticeBasicInfoCard.tsx",
 

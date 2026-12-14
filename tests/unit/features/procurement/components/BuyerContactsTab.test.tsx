@@ -48,4 +48,43 @@ describe("BuyerContactsTab（联系人 Tab）", () => {
     render(<BuyerContactsTab notice={notice} coreAccessible />);
     expect(screen.getByText("procurement_noContacts")).toBeInTheDocument();
   });
+
+  // 2026-12-14 线上回归：notice.contacts[].role 是抽取侧的数字枚举码（NEA/DCSD/PMD/ICB-083/84-02）。
+  // 旧实现直接对 role 调 .trim() → TypeError，整条公告详情被路由错误边界接管。
+  it("role 为数字枚举码：正常渲染联系人，不把数字当角色展示", () => {
+    const notice = {
+      ...baseNotice,
+      contacts: [
+        {
+          org: "Procurement Management Division, Nepal Electricity Authority",
+          name: "Procurement Management Division, Nepal Electricity Authority",
+          role: 1,
+          email: null,
+          phone: null,
+          title: null,
+          source: 1,
+          address: null,
+          raw_text:
+            "Procurement Management Division, Nepal Electricity Authority / Durbarmarg, Kathmandu",
+        },
+      ],
+    } as unknown as NoticeItem;
+    render(<BuyerContactsTab notice={notice} coreAccessible />);
+    expect(screen.getByText(/Procurement Management Division/)).toBeInTheDocument();
+    expect(screen.queryByText(/·\s*1/)).toBeNull();
+  });
+
+  it("字段类型异常（对象/数字/非数组）时不崩，仍能展示可用字段", () => {
+    const notice = {
+      ...baseNotice,
+      contacts: [{ name: { en: "Broken" }, role: [1], email: 123, phone: null }],
+    } as unknown as NoticeItem;
+    render(<BuyerContactsTab notice={notice} coreAccessible />);
+    // 对象名不可展示 → 用邮箱（数字转字符串）兜底
+    expect(screen.getByText("123")).toBeInTheDocument();
+
+    const notArray = { ...baseNotice, contacts: '{"role":1}' } as unknown as NoticeItem;
+    render(<BuyerContactsTab notice={notArray} coreAccessible />);
+    expect(screen.getByText("procurement_noContacts")).toBeInTheDocument();
+  });
 });

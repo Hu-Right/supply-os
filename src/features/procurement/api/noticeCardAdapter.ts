@@ -13,6 +13,7 @@ import {
   NOTICE_TIMEZONE_SOURCE_LABELS,
   noticeTypeCodeFromNumbers,
 } from "@/shared/utils/notice-v2";
+import { toContactViews } from "../utils/contactView";
 
 export function toNoticeItemView(d: NoticeCardDto): NoticeItem {
   return {
@@ -39,7 +40,7 @@ export function toNoticeItemView(d: NoticeCardDto): NoticeItem {
     buyerNameCn: d.buyerNameZh,
     estimatedValue: d.amountValue,
     currencyCode: d.amountCurrency,
-    contacts: d.contacts as NoticeItem["contacts"],
+    contacts: toContactViews(d.contacts),
     attachments: d.attachments as NoticeItem["attachments"],
     externalLinks: [],
     registrationLevel: null,

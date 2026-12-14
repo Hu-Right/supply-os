@@ -7,6 +7,7 @@
  */
 import type { NoticeDetailDto, NoticeRequirementDto } from "@/types/notice-api";
 import type { NoticeItem, NoticeRequirementItem } from "@/types";
+import { toContactViews } from "../utils/contactView";
 
 const TYPE_CODE: Record<number, string> = {
   1: "ITB", 2: "RESTRICTED", 3: "RFQ", 4: "RFP", 5: "RFI", 6: "EOI", 7: "PQ",
@@ -53,7 +54,9 @@ function buildTimeline(d: NoticeDetailDto): Record<string, unknown> | null {
 }
 
 export function toNoticeDetailView(d: NoticeDetailDto): NoticeItem {
-  const contacts = Array.isArray(d.contacts) ? d.contacts : null;
+  // contacts 是 DB JSON 列：role 可能是数字枚举码、字段可能为 null/非字符串；
+  // 统一收敛为展示字符串，避免展示层 .trim() 在非字符串上崩掉整页。
+  const contacts = toContactViews(d.contacts);
   return {
     noticePk: d.id,
     noticeId: d.sourceNoticeId,
@@ -79,7 +82,7 @@ export function toNoticeDetailView(d: NoticeDetailDto): NoticeItem {
     buyerNameCn: d.buyerNameZh,
     estimatedValue: d.amountValue,
     currencyCode: d.amountCurrency,
-    contacts: contacts as NoticeItem["contacts"],
+    contacts,
     attachments: d.docs.map((doc) => ({ name: doc.name ?? undefined, url: doc.url ?? undefined, type: doc.mime ?? undefined })),
     externalLinks: [],
     registrationLevel: REG_LEVEL[d.registrationLevel] ?? null,
@@ -103,6 +106,6 @@ export function toNoticeDetailView(d: NoticeDetailDto): NoticeItem {
     reportAvailable: false,
     reportUrl: "",
     breakdownFileCount: d.docs.length,
-    contactCount: contacts?.length ?? 0,
+    contactCount: contacts.length,
   };
 }

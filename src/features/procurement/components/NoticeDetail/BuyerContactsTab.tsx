@@ -7,26 +7,12 @@
  *              只负责展示联系人（姓名/角色/邮箱/电话），属会员权益（notice_view）；
  *              采购方机构信息已在头部信息表与公开详情页展示，不在本 Tab 重复。
  *              联系人姓名为空时用邮箱/电话兜底（不再出现「👤 -」），同邮箱去重。
+ *              字段归一（字符串兜底 / 数字角色码不误显 / 去重）在 utils/contactView。
  */
 import { Mail, Phone, User } from "lucide-react";
 import { useLocale } from "@/core/i18n";
-import type { NoticeContact, NoticeItem } from "../../types";
-
-type RawContact = NoticeContact | string;
-
-/** 联系人字段归一：name 缺失时用邮箱/电话兜底为展示行 */
-function contactFields(item: RawContact) {
-  if (typeof item === "string") {
-    return { name: "", role: "", email: "", phone: "", raw: item.trim() };
-  }
-  return {
-    name: (item.name || item.organization || "").trim(),
-    role: (item.role || item.title || "").trim(),
-    email: (item.email || "").trim(),
-    phone: (item.phone || "").trim(),
-    raw: "",
-  };
-}
+import type { NoticeItem } from "../../types";
+import { toContactViews } from "../../utils/contactView";
 
 export interface BuyerContactsTabProps {
   notice: NoticeItem;
@@ -37,16 +23,7 @@ export interface BuyerContactsTabProps {
 export function BuyerContactsTab({ notice, coreAccessible }: BuyerContactsTabProps) {
   const { t } = useLocale();
 
-  const rawContacts = (notice.contacts as RawContact[] | undefined) || [];
-  const seen = new Set<string>();
-  const contacts = rawContacts
-    .map(contactFields)
-    .filter((c) => {
-      const key = (c.email || c.phone || c.name || c.raw).toLowerCase();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  const contacts = toContactViews(notice.contacts);
 
   // ── 未解锁：联系人属会员权益，展示升级引导 ──
   if (!coreAccessible) {
