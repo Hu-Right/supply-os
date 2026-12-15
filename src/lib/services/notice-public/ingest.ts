@@ -292,12 +292,23 @@ async function upsertNoticeRows(
   }
   const ready: Ready[] = [];
   let skippedNoPlatform = 0;
+  const skippedChannels = new Map<string, number>();
   for (const p of prepared) {
-    const platformId = resolvePlatformId(platformMap, channels?.get(p.oldId) ?? null);
-    if (!(platformId > 0)) { skippedNoPlatform += 1; continue; }
+    const channel = channels?.get(p.oldId) ?? null;
+    const platformId = resolvePlatformId(platformMap, channel);
+    if (!(platformId > 0)) {
+      skippedNoPlatform += 1;
+      const label = channel || "(无通道)";
+      skippedChannels.set(label, (skippedChannels.get(label) ?? 0) + 1);
+      continue;
+    }
     const values = noticeValues(p, platformId);
     const sourceId = String(values.source_notice_id ?? "");
-    if (!sourceId) { skippedNoPlatform += 1; continue; }
+    if (!sourceId) {
+      skippedNoPlatform += 1;
+      skippedChannels.set("(无编号)", (skippedChannels.get("(无编号)") ?? 0) + 1);
+      continue;
+    }
     ready.push({ oldId: p.oldId, values, byCol: p.byCol, key: `${platformId}|${sourceId}` });
   }
 
@@ -415,8 +426,15 @@ async function upsertNoticeRows(
   }
 
   if (skippedNoPlatform > 0) {
+    const detail = [...skippedChannels.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([ch, n]) => `${ch}=${n}`)
+      .join(", ");
     console.warn(
-      `[notice-ingest] ${skippedNoPlatform} 条解析不到平台，已跳过（待补 notice_channel_platform 通道登记）`,
+      `[notice-ingest] ${skippedNoPlatform} 条解析不到平台，已跳过` +
+      (detail ? `（${detail}）` : "") +
+      `；待补 platform_code / notice_channel_platform`,
     );
   }
 

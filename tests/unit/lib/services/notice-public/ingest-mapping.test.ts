@@ -84,6 +84,19 @@ describe("notice 列清单", () => {
     expect(NOTICE_INSERT_COLS).toContain("source_updated_at");
     expect(NOTICE_UPDATE_COLS).toContain("source_updated_at");
   });
+
+  /**
+   * 商机=精选是云端运营标记：
+   *   - 后台抽取确认会置 1、后台公告管理的商机/精选开关可手工 0/1、
+   *     删除生效批次会置回 0；
+   *   - notice-ingest 的 is_opportunity 来自旧商机关系 converted_opp_id，
+   *     若放在 UPDATE 列表里，内网源行一更新就会把云端已确认/已标记的商机重算回 0/1。
+   * 新行仍按旧商机关系种值（INSERT 保留该列），已有行由云端拥有、重抓不覆盖。
+   */
+  it("商机/精选标记 is_opportunity 只在新增时按旧关系种值，重抓不得覆盖", () => {
+    expect(NOTICE_INSERT_COLS).toContain("is_opportunity");
+    expect(NOTICE_UPDATE_COLS).not.toContain("is_opportunity");
+  });
 });
 
 /**

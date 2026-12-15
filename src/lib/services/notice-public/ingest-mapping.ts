@@ -124,6 +124,15 @@ export const NOTICE_INSERT_COLS = [
   "first_fetched_at", "last_fetched_at", "source_updated_at",
 ] as const;
 
+/**
+ * 重抓时覆盖的「源侧 + 归一」列。
+ *
+ * 注意：`is_opportunity`（商机=精选）不在此列。它只有两路来源：
+ *   1. 新公告入库时按旧商机关系 converted_opp_id 种值（见 NOTICE_INSERT_COLS）；
+ *   2. 入库后由云端写入——结构化抽取确认置 1、后台公告管理商机/精选开关或删除生效批次改 0/1。
+ * 内网源行每次更新都会触发本文件的 UPSERT，若把 is_opportunity 放进 UPDATE 列表，
+ * 云端已确认的商机就会被源侧旧关系重新算成 0/1，人为商机标记也会被冲掉。
+ */
 export const NOTICE_UPDATE_COLS = [
   "source_notice_id", "source_url", "title_orig", "content_orig",
   "published_at", "deadline_at", "deadline_state", "deadline_type",
@@ -131,7 +140,7 @@ export const NOTICE_UPDATE_COLS = [
   "buyer_id", "buyer_name_raw", "buyer_name_zh", "procurement_type",
   "procurement_category", "notice_kind",
   "amount_value", "amount_currency", "contacts", "industry_code",
-  "registration_level", "is_opportunity", "lifecycle", "visibility",
+  "registration_level", "lifecycle", "visibility",
   "last_fetched_at", "source_updated_at",
 ] as const;
 
