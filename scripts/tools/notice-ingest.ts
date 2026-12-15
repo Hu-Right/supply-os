@@ -87,6 +87,37 @@ async function loadSourceChannels(noticeIds: number[]): Promise<Map<number, stri
         map.set(Number(r.id), String(r.source_channel ?? ""));
       }
     }
+    // 兜底：历史同步中源库同 notice_id 有多行、云端唯一键撞行后保留了另一个 id
+    // （本次 MONAQASAT 就有 203 条）。这些云端 id 在源库按 id 查不到，改按 notice_id 回查通道。
+    const missing = noticeIds.filter((id) => !map.has(id));
+    if (missing.length > 0) {
+      const [bidRows] = await pool.query(
+        `SELECT id, notice_id FROM bid_notices WHERE id IN (${missing.map(() => "?").join(",")})`,
+        missing,
+      );
+      const cloudByNoticeId = new Map<string, number[]>();
+      for (const r of bidRows as Array<{ id: number; notice_id: string | null }>) {
+        const nid = String(r.notice_id ?? "");
+        if (!nid) continue;
+        const list = cloudByNoticeId.get(nid) ?? [];
+        list.push(Number(r.id));
+        cloudByNoticeId.set(nid, list);
+      }
+      const nids = [...cloudByNoticeId.keys()];
+      for (let i = 0; i < nids.length; i += 1000) {
+        const chunk = nids.slice(i, i + 1000);
+        const [rows] = await conn.query(
+          `SELECT notice_id, MAX(source_channel) sc FROM \`${table}\`
+            WHERE notice_id IN (${chunk.map(() => "?").join(",")}) GROUP BY notice_id`,
+          chunk,
+        );
+        for (const r of rows as Array<{ notice_id: string; sc: string | null }>) {
+          for (const cloudId of cloudByNoticeId.get(String(r.notice_id)) ?? []) {
+            map.set(cloudId, String(r.sc ?? ""));
+          }
+        }
+      }
+    }
   } finally {
     await conn.end().catch(() => {});
   }
