@@ -22,6 +22,7 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
   const [mainResult, docs, items, requirements, timePoints] = await Promise.all([
     pool.query(
       `SELECT n.id AS id,
+              n.merged_into_notice_id AS mergedIntoNoticeId,
               n.source_notice_id AS sourceNoticeId,
               n.buyer_reference AS buyerReference,
               n.source_url AS sourceUrl,
@@ -98,10 +99,35 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
   const rows = mainResult[0] as RowDataPacket[];
   const row = rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
+
+  // 跨平台去重:从行访问解析到主行(响应体为主行数据,mergedFromNoticeId 记录原始请求 id)。
+  // 只跟一层——主行不可能再是从行(回填/对账保证指向主行)。
+  if (row.mergedIntoNoticeId != null) {
+    const primary = await getNoticeDetailDto(pool, Number(row.mergedIntoNoticeId));
+    if (primary) return { ...primary, mergedFromNoticeId: Number(row.mergedIntoNoticeId) };
+    // 主行不存在(异常态):退回从行自身数据继续组装
+  }
+
   const docsRows = docs[0] as NoticeDocDto[];
   const itemsRows = items[0] as NoticeItemDto[];
   const requirementsRows = requirements[0] as NoticeRequirementDto[];
   const timePointRows = timePoints[0] as NoticeTimePointDto[];
+
+  // 多平台版本区块:主行反查各平台从行(来源信息零丢失)
+  const [alsoRows] = await pool.query(
+    `SELECT m.id, m.source_url AS sourceUrl,
+            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName
+       FROM notice m
+       LEFT JOIN platform pl ON pl.id = m.platform_id
+      WHERE m.merged_into_notice_id = ?
+      ORDER BY m.id`,
+    [Number(row.id)],
+  );
+  const alsoOn = (alsoRows as Array<Record<string, unknown>>).map((r) => ({
+    noticeId: Number(r.id),
+    platformName: r.platformName == null ? null : String(r.platformName),
+    sourceUrl: r.sourceUrl == null ? null : String(r.sourceUrl),
+  }));
 
   return {
     id: Number(row.id),
@@ -148,5 +174,6 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
     requirements: requirementsRows,
     timePoints: timePointRows,
     coreLocked: false,
+    alsoOn,
   };
 }

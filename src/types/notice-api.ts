@@ -11,6 +11,8 @@ export interface NoticeCardDto {
   buyerReference: string | null;
   titleOrig: string;
   titleZh: string | null;
+  /** 跨平台去重主从指针:从行指向主行 id(主行为 null);搜索组装层据此折叠 */
+  mergedIntoNoticeId?: number | null;
   procurementType: number;
   countryCode: string | null;
   buyerNameRaw: string | null;
@@ -129,4 +131,8 @@ export interface NoticeDetailDto {
   coreLocked: boolean;
   qualificationAccess?: boolean;
   fileAccess?: boolean;
+  /** 跨平台去重:本行的其他平台版本(仅主行携带;从行访问时已解析为主行) */
+  alsoOn?: Array<{ noticeId: number; platformName: string | null; sourceUrl: string | null }>;
+  /** 从行访问时的原始请求 id(响应体为主行数据) */
+  mergedFromNoticeId?: number | null;
 }

@@ -17,6 +17,7 @@ import { countAnyUnion, extractAnyQueryTerms, searchAnyHitIds } from "./any-matc
 import { parseAdvancedQuery } from "@/shared/utils/advanced-syntax";
 import { normalizeNoticeType, type NoticeTypeStdCode } from "@/shared/constants/notice-type";
 import { parseNoticeIdQuery } from "./notice-id-query";
+import { foldIds } from "./dedup";
 
 const OLD_TO_NEW: Record<string, number> = {
   ITB: 1,
@@ -44,6 +45,7 @@ const CARD_SELECT = `
   n.buyer_reference AS buyerReference,
   n.title_orig AS titleOrig,
   n.title_zh AS titleZh,
+  n.merged_into_notice_id AS mergedIntoNoticeId,
   n.procurement_type AS procurementType,
   n.country_code AS countryCode,
   n.buyer_name_raw AS buyerNameRaw,
@@ -94,6 +96,7 @@ function mapCardRow(row: RowDataPacket): NoticeCardDto {
     buyerReference: r.buyerReference == null ? null : String(r.buyerReference),
     titleOrig: String(r.titleOrig || ""),
     titleZh: r.titleZh == null ? null : String(r.titleZh),
+    mergedIntoNoticeId: r.mergedIntoNoticeId == null ? null : Number(r.mergedIntoNoticeId),
     procurementType: Number(r.procurementType) || 0,
     countryCode: r.countryCode == null ? null : String(r.countryCode),
     buyerNameRaw: r.buyerNameRaw == null ? null : String(r.buyerNameRaw),
@@ -112,6 +115,27 @@ function mapCardRow(row: RowDataPacket): NoticeCardDto {
     attachments: parseAttachments(r.attachments),
     contacts: r.contacts ?? null,
   };
+}
+
+/**
+ * 跨平台去重折叠:把命中 id 里的「从行」(merged_into_notice_id 非空)替换为其主行,
+ * 同页去重并保持原有排序位置。检索召回不受影响(从行文档保持可搜),只有展示被折叠。
+ * 主行若不在本页命中里,也会被拉进来(回表 IN 列表包含主行 id)。
+ */
+async function foldMergedNoticeIds(pool: Pool, ids: number[]): Promise<number[]> {
+  if (ids.length === 0) return ids;
+  const ph = ids.map(() => "?").join(",");
+  const [rows] = (await pool.query(
+    `SELECT id, merged_into_notice_id AS m FROM notice WHERE id IN (${ph})`,
+    ids,
+  )) as [RowDataPacket[], unknown];
+  return foldIds(
+    (rows as Array<{ id: number; m: number | null }>).map((r) => ({
+      id: Number(r.id),
+      m: r.m == null ? null : Number(r.m),
+    })),
+    ids,
+  );
 }
 
 /**
@@ -284,14 +308,18 @@ async function searchUnifiedKeywords(
       return { items: [], total, page: p.page, pageSize: p.pageSize, fallback: "none" };
     }
 
-    const ph = ids.map(() => "?").join(",");
+    // 跨平台去重折叠(2026-12-18):从行(merged_into_notice_id 非空)的检索召回保留,
+    // 展示时替换为其主行并同页去重——英文词命中的 TED 从行 → 展示 BOAMP/TenderNed 主行。
+    const idsForCards = await foldMergedNoticeIds(pool, ids);
+
+    const ph = idsForCards.map(() => "?").join(",");
     const [rows] = (await pool.query(
       `SELECT ${CARD_SELECT}
          FROM notice n
          LEFT JOIN platform pl ON pl.id = n.platform_id
         WHERE n.id IN (${ph})
         ORDER BY FIELD(n.id, ${ph})`,
-      [...ids, ...ids]
+      [...idsForCards, ...idsForCards]
     )) as [RowDataPacket[], unknown];
 
     const items = rows.map(mapCardRow);
@@ -324,9 +352,11 @@ function buildSqlWhere(p: UnifiedSearchParams, now: number): SqlWhereParts | nul
   // （buildSyncDocFromNotice 由 deadline_at 现算），主表没有这一列；兜底 SQL 只能
   // 直接用 deadline_at 判「无截止」（0/NULL = 永不过期）。
   // visibility = 1 与 Meili 索引准入（NOTICE_SYNC_ADMISSION）同口径：定向公告不进公开搜索。
+  // 跨平台去重：MySQL 兜底路径直接排除从行（Meili 主路径的从行在组装层折叠，召回保留）。
   const clauses: string[] = [
     "n.lifecycle = 1",
     "n.visibility = 1",
+    "n.merged_into_notice_id IS NULL",
     "(n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= ?)",
   ];
   const params: unknown[] = [now];
