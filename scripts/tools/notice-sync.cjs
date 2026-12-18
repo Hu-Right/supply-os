@@ -45,12 +45,14 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const mysql = require("mysql2/promise");
 const ns = require("./notice-sync-sql.cjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const ENV_FILE = path.join(ROOT, ".env");
 const DEFAULT_STATE_FILE = path.join(__dirname, ".notice-sync-watermark.json");
+const DEDUP_LAST_LOG = path.join(__dirname, "notice-dedup.last.log");
 
 function loadEnvFile(file) {
   let text = "";
@@ -442,6 +444,37 @@ function printConfig() {
   console.log("child tables =", ns.CHILD_TABLES.map((c) => `${c.table}(${c.columns.length})`).join(", "));
 }
 
+/** 跨平台去重每日对账(notice-dedup-reconcile.ts --apply):新组收敛 + 主行失效重选。
+ *  挂在搬运完成后跑——新公告当轮收敛。失败只告警不影响搬运;幂等,下轮自动重试。 */
+function runDedupReconcile() {
+  const tsxCli = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+  const dedupCli = path.join(ROOT, "scripts", "tools", "notice-dedup-reconcile.ts");
+  let res;
+  try {
+    res = spawnSync(process.execPath, [tsxCli, dedupCli, "--apply"], {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 10 * 60 * 1000,
+      env: process.env,
+      encoding: "utf8",
+    });
+  } catch (err) {
+    log(`  [dedup] 对账拉起失败(不影响搬运;下轮重试): ${String(err && err.message ? err.message : err).slice(0, 200)}`);
+    return;
+  }
+  const output = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
+  try {
+    fs.writeFileSync(DEDUP_LAST_LOG, output ? `${output}\n` : "");
+  } catch { /* 落盘失败不阻断 */ }
+  const lines = output.split(/\r?\n/).filter((l) => l.trim());
+  if (res.error || res.status !== 0) {
+    log(`  [dedup] 对账失败(不影响搬运;下轮重试): ${lines.slice(-1).join(" ").slice(0, 200) || `exit ${res.status}`}`);
+    return;
+  }
+  if (lines.length) log(`  [dedup] ${lines.slice(-2).join(" | ")}`);
+}
+
 async function main() {
   if (PRINT_CONFIG) {
     printConfig();
@@ -587,6 +620,9 @@ async function main() {
           `跳过 ${totals.skipped} · 子表 ${totals.childRows} 行 · ${totals.batches} 批 · 耗时 ${fmtElapsed(Date.now() - startedAt)}`,
       );
       log(`水位 lastFetchedAt=${state.lastFetchedAt} lastLocalId=${state.lastLocalId}`);
+      // 跨平台去重对账:新公告落库后收敛新增重复组 + 主行失效重选。
+      // 失败只告警不影响搬运结果;幂等,下轮同步自动重试;输出落 notice-dedup.last.log。
+      runDedupReconcile();
     }
   } finally {
     await source.end().catch(() => {});
