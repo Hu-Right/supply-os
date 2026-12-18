@@ -94,7 +94,10 @@ try {
   );
   let gaps = 0;
   const gapSample: string[] = [];
+  // 源站表单占位符混进 country 字段的噪声写法（不是国家别名，不应补进 country_aliases）
+  const NOISE_WRITINGS = new Set(["Select Country"]);
   for (const r of writings) {
+    if (NOISE_WRITINGS.has(String(r.raw))) continue;
     const resolved = resolveCountries(String(r.raw), snap);
     const regionOnly = resolved.refs.some((ref) => ref.kind === "region");
     if (resolved.unresolved && !regionOnly) {

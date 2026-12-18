@@ -50,6 +50,7 @@ const ACTIVE = "(n.deadline_sec = 0 OR n.deadline_sec >= UNIX_TIMESTAMP(NOW()))"
 const ALIAS_SEED: Array<{ canonical: string; code: string; alias: string; zh: string; en: string }> = [
   { canonical: "Algeria", code: "DZ", alias: "Algérie", zh: "阿尔及利亚", en: "Algeria" },
   { canonical: "Anguilla", code: "AI", alias: "Anguilla", zh: "安圭拉", en: "Anguilla" },
+  { canonical: "Curaçao", code: "CW", alias: "Curaçao", zh: "库拉索", en: "Curaçao" },
   { canonical: "Nauru", code: "NR", alias: "Naoero", zh: "瑙鲁", en: "Nauru" },
   { canonical: "Saint Barthélemy", code: "BL", alias: "Saint Barthélemy", zh: "圣巴泰勒米", en: "Saint Barthélemy" },
 ];
@@ -86,23 +87,34 @@ let fixedRows = 0;
 for (const g of groups) {
   const raw = String(g.raw);
   const expected = countryCodesOf(resolveCountries(raw, snap));
-  if (expected.length === 0) continue;
   const stored = String(g.codes ?? "")
     .replace(/[[\]"'\s]/g, "")
     .split(",")
     .filter(Boolean);
-  const same = expected.length === stored.length && expected.every((c) => stored.includes(c));
-  if (same) continue;
+  // 期望为空的漂移也要修：区域聚合别名（EU 27 / Asia / Latin America …）解析不出国家，
+  // 存量里却躺着历史手工展开的国家列表——按 SSOT 口径应清空，而非保留这批手工值
+  // （否则 CS2 永远红：门禁现算期望就是空集）。
+  const same =
+    expected.length === stored.length && expected.every((c) => stored.includes(c));
+  if (expected.length === 0 ? stored.length === 0 : same) continue;
   driftGroups += 1;
   console.log(`  ~ [${raw}] 现码=${JSON.stringify(stored)} 期望=${JSON.stringify(expected)} × ${Number(g.cnt)} 条`);
   if (APPLY) {
-    const [res] = await pool.query(
-      `UPDATE notice p
-         JOIN bid_notices n ON p.source_notice_id = n.notice_id
-          SET p.country_code = ?, p.country_codes = CAST(? AS JSON)
-        WHERE n.country = ? AND ${ACTIVE.replace(/n\./g, "n.")}`,
-      [expected[0], JSON.stringify(expected), raw],
-    );
+    const [res] = expected.length
+      ? await pool.query(
+          `UPDATE notice p
+             JOIN bid_notices n ON p.source_notice_id = n.notice_id
+              SET p.country_code = ?, p.country_codes = CAST(? AS JSON)
+            WHERE n.country = ? AND ${ACTIVE.replace(/n\./g, "n.")}`,
+          [expected[0], JSON.stringify(expected), raw],
+        )
+      : await pool.query(
+          `UPDATE notice p
+             JOIN bid_notices n ON p.source_notice_id = n.notice_id
+              SET p.country_code = NULL, p.country_codes = NULL
+            WHERE n.country = ? AND ${ACTIVE.replace(/n\./g, "n.")}`,
+          [raw],
+        );
     fixedRows += Number((res as { affectedRows?: number }).affectedRows ?? 0);
   }
 }
