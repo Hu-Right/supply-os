@@ -2,7 +2,7 @@
 --
 -- 生成方式：node --env-file=.env scripts/tools/dump-schema-baseline.mjs
 -- 生成口径：仅 BASE TABLE，按表名升序，排除影子/备份表，剔除 AUTO_INCREMENT 计数。
---           源库共 174 张，导出 160 张，排除 14 张。
+--           源库共 183 张，导出 170 张，排除 13 张。
 -- 目标内核：MySQL 8.0 / utf8mb4（服务端默认 collation utf8mb4_0900_ai_ci，
 --   innodb_ft_min_token_size=3、ngram_token_size=2 均为 8.0 出厂值，无需额外启动参数）。
 -- 注意：本文件只建结构、不含数据；业务数据的事实源是数据库本身，不入仓、不在代码里造。
@@ -408,6 +408,24 @@ CREATE TABLE `chat_sessions` (
   KEY `idx_status_agent` (`status`,`agent_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ── collector_node ──
+CREATE TABLE `collector_node` (
+  `node_id` varchar(80) NOT NULL COMMENT '采集节点 ID（DC_RUNNER_ID，缺省 hostname）',
+  `owner` varchar(64) DEFAULT NULL COMMENT '节点负责人（DC_RUNNER_OWNER）',
+  `hostname` varchar(128) NOT NULL COMMENT '机器/容器 hostname',
+  `version` varchar(40) DEFAULT NULL COMMENT '采集器版本',
+  `state` varchar(16) NOT NULL DEFAULT 'idle' COMMENT 'running=采集运行中 / idle=在线空闲 / offline=已正常停机',
+  `current_run_id` varchar(80) DEFAULT NULL COMMENT '运行中的 run_id',
+  `started_at` bigint NOT NULL COMMENT '进程启动时间（epoch 秒）',
+  `last_heartbeat_at` bigint NOT NULL COMMENT '最近一次心跳时间（epoch 秒）',
+  `last_run_at` bigint DEFAULT NULL COMMENT '最近一次采集运行结束时间（epoch 秒）',
+  `created_at` bigint NOT NULL COMMENT '首次登记时间（epoch 秒）',
+  `updated_at` bigint NOT NULL COMMENT '最近更新时间（epoch 秒）',
+  PRIMARY KEY (`node_id`),
+  KEY `idx_collector_node_heartbeat` (`last_heartbeat_at`),
+  KEY `idx_collector_node_owner` (`owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='采集节点心跳：来源管理据此显示哪台机器在线、最近是否在采集';
+
 -- ── commodity_backbone ──
 CREATE TABLE `commodity_backbone` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -423,6 +441,8 @@ CREATE TABLE `commodity_backbone` (
   UNIQUE KEY `uk_code` (`code`),
   KEY `idx_parent` (`parent_code`),
   KEY `idx_level` (`level`),
+  KEY `idx_commodity_status_level` (`status`,`level`),
+  KEY `idx_commodity_status_codelen` (`status`,(length(`code`)),`code`),
   FULLTEXT KEY `ft_backbone_names` (`name_zh`,`name_en`) /*!50100 WITH PARSER `ngram` */ 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='五级品目树。';
 
@@ -575,6 +595,31 @@ CREATE TABLE `employees` (
   UNIQUE KEY `invitation_code` (`invitation_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='有KPI要求的员工';
 
+-- ── ext_code_catalog ──
+CREATE TABLE `ext_code_catalog` (
+  `code_system` varchar(16) NOT NULL COMMENT 'cpv / unspsc / okpd2 / catmat / ncm / naics',
+  `code` varchar(32) NOT NULL COMMENT '外部码，逐字保真',
+  `parent_code` varchar(32) DEFAULT NULL COMMENT '父码（用于前缀回退与层级展示）',
+  `level` tinyint NOT NULL COMMENT '外部体系内层级',
+  `name_orig` varchar(500) DEFAULT NULL COMMENT '原文名称',
+  `name_zh` varchar(500) DEFAULT NULL COMMENT '中文名称（未翻译为空）',
+  `vocab_version` varchar(16) NOT NULL COMMENT '词表版本，如 unspsc-2024',
+  PRIMARY KEY (`code_system`,`code`),
+  KEY `idx_parent` (`code_system`,`parent_code`),
+  KEY `idx_ext_code_system_level` (`code_system`,`level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='外部分类码词表（只描述外部世界，不含 UGT 判断）';
+
+-- ── ext_code_system ──
+CREATE TABLE `ext_code_system` (
+  `code_system` varchar(16) NOT NULL,
+  `name_zh` varchar(100) NOT NULL,
+  `vocab_version` varchar(32) DEFAULT NULL,
+  `status` enum('mapped','blank','unavailable','not_code') NOT NULL,
+  `note` varchar(500) DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`code_system`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='外部分类码体系登记：状态与口径';
+
 -- ── feasibility_reports ──
 CREATE TABLE `feasibility_reports` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -641,7 +686,8 @@ CREATE TABLE `industry_nodes` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_code` (`code`),
   KEY `idx_level` (`level`),
-  KEY `idx_parent` (`parent_code`)
+  KEY `idx_parent` (`parent_code`),
+  KEY `idx_industry_status_level` (`status`,`level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='行业树';
 
 -- ── invitation ──
@@ -925,6 +971,7 @@ CREATE TABLE `notice` (
   `opportunity_id` bigint unsigned DEFAULT NULL COMMENT '公告→商机关系（一公告一商机；替代旧 converted_opp_id）',
   `active_extract_id` bigint unsigned DEFAULT NULL COMMENT '当前生效的抽取批次（notice_extract.id）；门户读摘要/标的/资格都靠它定位版本',
   `is_opportunity` tinyint NOT NULL DEFAULT '0' COMMENT '是否商机：旧商机结果或结构化抽取确认后置 1',
+  `merged_into_notice_id` bigint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_platform_source` (`platform_id`,`source_notice_id`),
   KEY `idx_lifecycle_deadline` (`lifecycle`,`deadline_at`),
@@ -941,7 +988,92 @@ CREATE TABLE `notice` (
   KEY `idx_notice_opportunity` (`is_opportunity`,`deadline_at`),
   KEY `idx_first_fetched` (`first_fetched_at`),
   KEY `idx_source_notice` (`source_notice_id`),
-  KEY `idx_lifecycle_country_deadline` (`lifecycle`,`country_code`,`deadline_at`)
+  KEY `idx_lifecycle_country_deadline` (`lifecycle`,`country_code`,`deadline_at`),
+  KEY `idx_notice_entry_source` (`entry_source`,`id`),
+  KEY `idx_notice_taxonomy_open` (`id`,`deadline_at`,`entry_source`,`rfq_status`),
+  KEY `ix_merged_into` (`merged_into_notice_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告主表：只存“现在是什么”；历史与多值进子表';
+
+-- ── notice__old_retired ──
+CREATE TABLE `notice__old_retired` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '我们自己的身份标识（无业务含义、不复用、不回收）',
+  `source_notice_id` varchar(100) NOT NULL COMMENT '源站公告编号；无编号时为 "~"+URL 规范化哈希（恒非空）',
+  `buyer_reference` varchar(255) DEFAULT NULL COMMENT '采购方内部编号/参考号；可重复，仅人读对账，不做键',
+  `source_url` varchar(1024) NOT NULL COMMENT '详情页完整 URL',
+  `title_orig` varchar(500) NOT NULL COMMENT '源站标题，逐字保真（不翻译/不改写/不截断）',
+  `content_orig` longtext COMMENT '源站正文，逐字保真；页面正文，不含附件',
+  `title_zh` varchar(1000) DEFAULT NULL COMMENT '中文标题；缺失时展示层回退 title_orig',
+  `content_zh` longtext COMMENT 'AI 抽取产生的分节中文说明（不是翻译）',
+  `title_en` varchar(1000) DEFAULT NULL COMMENT '英文标题；英文源站可复用 title_orig',
+  `content_en` longtext COMMENT 'AI 抽取产生的分节英文说明',
+  `published_at` bigint DEFAULT NULL COMMENT '发布时间戳（UTC epoch 秒）',
+  `published_precision` tinyint NOT NULL DEFAULT '0' COMMENT '发布精度：0=未知 1=仅日期 2=到时刻（防止把“当日”显示成 00:00）',
+  `timezone` varchar(64) DEFAULT NULL COMMENT '默认时区（IANA，如 Africa/Johannesburg）',
+  `timezone_source` tinyint NOT NULL DEFAULT '0' COMMENT '时区来源：0=未知 1=官方标明 2=推断 3=按UTC',
+  `deadline_at` bigint DEFAULT NULL COMMENT '投标截止时间戳（UTC epoch 秒）',
+  `deadline_precision` tinyint NOT NULL DEFAULT '0' COMMENT '截止精度：0=未知 1=仅日期 2=到时刻',
+  `deadline_state` tinyint NOT NULL DEFAULT '0' COMMENT '截止可信度：0=未知 1=可信 2=占位日期 3=疑似笔误（与 precision 正交；v0.3 补）',
+  `deadline_type` tinyint NOT NULL DEFAULT '0' COMMENT '截止类型：0=未知 1=投标 2=开标 3=澄清 4=踏勘 5=报名截止 6=框架到期',
+  `deadline_timezone` varchar(64) DEFAULT NULL COMMENT '截止时区（仅与默认时区不同时填）',
+  `withdrawn_at` bigint DEFAULT NULL COMMENT '撤回时间戳；NULL=未撤回',
+  `first_fetched_at` bigint NOT NULL DEFAULT '0' COMMENT '首次入库时间戳（日增口径/上架时间）',
+  `last_fetched_at` bigint NOT NULL DEFAULT '0' COMMENT '最后抓取时间戳（新鲜度告警依据）',
+  `source_updated_at` bigint DEFAULT NULL COMMENT '源站声明的最后修改时间（决定是否重抓重抽）',
+  `notice_kind` tinyint NOT NULL DEFAULT '0' COMMENT '公告阶段：0=未知 1=招标预告 2=招标公告 3=资格预审 4=变更公告 5=结果公告 6=合同公告 7=取消公告',
+  `lifecycle` tinyint NOT NULL DEFAULT '0' COMMENT '生命周期：0=未知 1=active 2=withdrawn 3=awarded（不存“已过期”，由 deadline_at 现算）',
+  `status_at` bigint DEFAULT NULL COMMENT '状态变更时刻（撤回/定标）',
+  `platform_id` smallint unsigned NOT NULL COMMENT '来源平台字典外键（platform.id）；不存平台名字符串',
+  `country_code` char(2) DEFAULT NULL COMMENT '主国家 ISO 3166-1 alpha-2',
+  `country_source` tinyint NOT NULL DEFAULT '0' COMMENT '国家来源：0=未知 1=源站标明 2=推断 3=未知',
+  `country_codes` json DEFAULT NULL COMMENT '多国公告的 ISO2 数组（占比约 0.1%，不值得建子表）',
+  `buyer_id` bigint unsigned DEFAULT NULL COMMENT '采购方实体 id（buyer.id）；归不上就空，不硬猜',
+  `buyer_name_raw` varchar(500) DEFAULT NULL COMMENT '采购方原文名（归一出错时可退回的证据，不可删）',
+  `buyer_name_zh` varchar(500) DEFAULT NULL COMMENT '采购方中文名；缺失回退原文名',
+  `industry_code` varchar(32) DEFAULT NULL COMMENT '行业大类（L1）码；细分进 notice_item_code',
+  `industry_locked` tinyint NOT NULL DEFAULT '0' COMMENT '行业人工锁定：0=自动 1=人工锁定（重爬不得覆盖）',
+  `language` char(5) DEFAULT NULL COMMENT '原文语言（ISO 639-1，如 en/ko/pt）',
+  `registration_level` tinyint NOT NULL DEFAULT '0' COMMENT '注册层级：0=未知 1=basic 2=level1 3=level2 4=level3 5=medium 6=high 7=standard（v0.3 补）',
+  `beneficiary_countries` varchar(500) DEFAULT NULL COMMENT '受援/受益国原文列表（v0.3 补）',
+  `procurement_type` tinyint NOT NULL DEFAULT '0' COMMENT '采购方式：0=未知 1=公开招标 2=邀请招标 3=询价 4=建议书征询 5=信息征询 6=意向征询 7=资格预审/资格系统 8=竞争性谈判 9=单一来源/直接委托 10=框架协议 11=电子竞价 12=设计竞赛 13=其他',
+  `procurement_category` tinyint NOT NULL DEFAULT '0' COMMENT '标的类别：0=未知 1=货物 2=工程 3=服务 4=其他',
+  `procurement_type_raw` varchar(120) DEFAULT NULL COMMENT '源站采购类型原文（如 Invitation to Bid），归一失败时的证据',
+  `incoterm` varchar(255) DEFAULT NULL COMMENT '贸易术语原文；不默认 FOB/CIF',
+  `payment_terms` varchar(255) DEFAULT NULL COMMENT '付款方式原文/中文说明',
+  `delivery_days_required` int DEFAULT NULL COMMENT '合同生效→交付天数',
+  `contract_duration_days` int DEFAULT NULL COMMENT '合同工期/框架有效期天数',
+  `amount_value` decimal(20,2) DEFAULT NULL COMMENT '代表金额数值；0 视为无效',
+  `amount_currency` char(3) DEFAULT NULL COMMENT 'ISO 4217',
+  `amount_type` tinyint NOT NULL DEFAULT '0' COMMENT '金额类型：0=未知 1=预算/估算 2=合同/中标 3=上限 4=其他',
+  `amount_state` tinyint NOT NULL DEFAULT '0' COMMENT '金额状态：0=未知 1=有值 2=未披露 3=未找到 4=保密 5=解析失败',
+  `amount_source` tinyint NOT NULL DEFAULT '0' COMMENT '金额来源：0=未知 1=原文单值 2=原文总额 3=分标段合计',
+  `amount_raw` varchar(500) DEFAULT NULL COMMENT '原文金额表述（“公告未披露预算”本身也是信息）',
+  `contacts` json DEFAULT NULL COMMENT '联系人数组 [{role,email,phone,name,title,org,address,raw_text,source}]',
+  `entry_source` tinyint NOT NULL DEFAULT '1' COMMENT '来源：1=crawl 2=platform 3=api',
+  `visibility` tinyint NOT NULL DEFAULT '1' COMMENT '可见性：1=public 2=targeted',
+  `rfq_status` tinyint DEFAULT NULL COMMENT '平台 RFQ 状态：1=draft 2=published 3=closed；非平台行为 NULL',
+  `publisher_account_id` bigint unsigned DEFAULT NULL COMMENT '平台自发布者账号 id',
+  `opportunity_id` bigint unsigned DEFAULT NULL COMMENT '公告→商机关系（一公告一商机；替代旧 converted_opp_id）',
+  `active_extract_id` bigint unsigned DEFAULT NULL COMMENT '当前生效的抽取批次（notice_extract.id）；门户读摘要/标的/资格都靠它定位版本',
+  `is_opportunity` tinyint NOT NULL DEFAULT '0' COMMENT '是否商机：旧商机结果或结构化抽取确认后置 1',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_platform_source` (`platform_id`,`source_notice_id`),
+  KEY `idx_lifecycle_deadline` (`lifecycle`,`deadline_at`),
+  KEY `idx_country_deadline` (`country_code`,`deadline_at`),
+  KEY `idx_platform_published` (`platform_id`,`published_at`),
+  KEY `idx_kind_published` (`notice_kind`,`published_at`),
+  KEY `idx_buyer_deadline` (`buyer_id`,`deadline_at`),
+  KEY `idx_deadline` (`deadline_at`),
+  KEY `idx_industry` (`industry_code`),
+  KEY `idx_buyer_reference` (`buyer_reference`(64)),
+  KEY `idx_procurement` (`procurement_type`,`procurement_category`),
+  KEY `idx_published` (`published_at`),
+  KEY `idx_opportunity` (`opportunity_id`),
+  KEY `idx_notice_opportunity` (`is_opportunity`,`deadline_at`),
+  KEY `idx_first_fetched` (`first_fetched_at`),
+  KEY `idx_source_notice` (`source_notice_id`),
+  KEY `idx_lifecycle_country_deadline` (`lifecycle`,`country_code`,`deadline_at`),
+  KEY `idx_notice_entry_source` (`entry_source`,`id`),
+  KEY `idx_notice_taxonomy_open` (`id`,`deadline_at`,`entry_source`,`rfq_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告主表：只存“现在是什么”；历史与多值进子表';
 
 -- ── notice_access_grants ──
@@ -1049,21 +1181,6 @@ CREATE TABLE `notice_attribution_nodes` (
   KEY `idx_node` (`node_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告品目对照表';
 
--- ── notice_backbone_nodes ──
-CREATE TABLE `notice_backbone_nodes` (
-  `notice_id` bigint unsigned NOT NULL COMMENT '公告主键 id（=crm_bid_notices.id=crm_notice_search.id）',
-  `node` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '品目节点的码（UGT-B-…，含全部祖先；由 backbone-path 从公告品目标签换算；字符集/排序规则故意与 crm_commodity_backbone.code 一致，否则两边比较会转列吃索引）',
-  PRIMARY KEY (`notice_id`,`node`),
-  KEY `idx_node` (`node`,`notice_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告×品目骨架节点码倒排表';
-
--- ── notice_channel_platform ──
-CREATE TABLE `notice_channel_platform` (
-  `channel` varchar(64) NOT NULL COMMENT '采集通道码（源库 source_channel 原文），本表唯一业务键',
-  `platform_id` smallint unsigned NOT NULL COMMENT '归一后的平台 id（platform.id）',
-  PRIMARY KEY (`channel`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='采集通道 → 平台字典映射：通道归一化的唯一来源';
-
 -- ── notice_content_lock ──
 CREATE TABLE `notice_content_lock` (
   `notice_pk` int NOT NULL,
@@ -1145,6 +1262,21 @@ CREATE TABLE `notice_doc` (
   KEY `idx_text_status` (`text_status`),
   KEY `idx_notice` (`notice_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='附件与原件：文本可重算，原件不可重建';
+
+-- ── notice_external_code ──
+CREATE TABLE `notice_external_code` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `notice_id` bigint unsigned NOT NULL COMMENT '归属公告',
+  `code_system` varchar(16) NOT NULL COMMENT '外部体系：cpv / okpd2 / unspsc / catmat / g2b / tw_pcc',
+  `external_code` varchar(32) NOT NULL COMMENT '源站原始码，逐字保真（不做归一）',
+  `ugt_code` varchar(16) DEFAULT NULL COMMENT '映射到的 UGT 码；未映射为空',
+  `confidence` decimal(3,2) DEFAULT NULL COMMENT '映射置信度（未映射为空）',
+  `mapping_version` varchar(16) DEFAULT NULL COMMENT '命中的映射表版本',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_notice_ext` (`notice_id`,`code_system`,`external_code`),
+  KEY `idx_ext` (`code_system`,`external_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='源站外部分类码：与 notice_item_code（只存 UGT 码）分离';
 
 -- ── notice_extract ──
 CREATE TABLE `notice_extract` (
@@ -1244,7 +1376,8 @@ CREATE TABLE `notice_item_code` (
   `confidence` decimal(3,2) DEFAULT NULL COMMENT '置信度（模型抽取需阈值过滤）',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_notice_code` (`notice_id`,`code`),
-  KEY `idx_code` (`code`)
+  KEY `idx_code` (`code`),
+  KEY `idx_nic_source_notice` (`source`,`notice_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公告级品目码：一码一行；标的的主码是它的子集';
 
 -- ── notice_items ──
@@ -1413,6 +1546,24 @@ CREATE TABLE `notice_title_lock` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`notice_pk`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ── notice_winner ──
+CREATE TABLE `notice_winner` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `notice_id` bigint unsigned NOT NULL COMMENT '归属公告',
+  `position` int unsigned NOT NULL DEFAULT '1' COMMENT '第几家中标方，从 1 起',
+  `winner_name` varchar(255) NOT NULL COMMENT '中标方名称（原文）',
+  `entity_id` varchar(64) DEFAULT NULL COMMENT '注册号/税号（源站给了才填）',
+  `entity_scheme` varchar(32) DEFAULT NULL COMMENT '注册号体系（OCDS scheme / PL-NIP 等）',
+  `country_code` char(2) DEFAULT NULL COMMENT '中标方国别 ISO 3166',
+  `amount_value` decimal(20,2) DEFAULT NULL COMMENT '该家中标额（合同额）；缺失留空不猜',
+  `amount_currency` char(3) DEFAULT NULL COMMENT '该家中标额币种 ISO 4217',
+  `source_field` varchar(64) DEFAULT NULL COMMENT '证据来源字段（awards[].suppliers / contractors 等）',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_notice_winner` (`notice_id`,`position`),
+  KEY `idx_notice_winner_name` (`winner_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='授标结果的中标方：notice 是唯一真相，本表是 kind=5/6 公告的 1:N 投影';
 
 -- ── notifications ──
 CREATE TABLE `notifications` (
@@ -1874,6 +2025,14 @@ CREATE TABLE `platform` (
   `note` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '备注',
   `created_at` bigint NOT NULL DEFAULT '0' COMMENT '创建时间（epoch 秒）',
   `updated_at` bigint NOT NULL DEFAULT '0' COMMENT '更新时间（epoch 秒）',
+  `country_scope` varchar(16) DEFAULT NULL COMMENT '覆盖范围：SINGLE单国 / MULTI多国 / GLOBAL全球；国家码为空时用它表达',
+  `site_type` varchar(16) DEFAULT NULL COMMENT '站点类型：OFFICIAL官方平台 / AGGREGATOR聚合站 / INTL_ORG国际组织 / LOCAL_GOV地方机构 / OTHER其他',
+  `access_tags` json DEFAULT NULL COMMENT '访问约束标签数组：login / session_cookie / token_bootstrap / captcha / cloudflare / geo_block / browser_render / tls_block',
+  `egress_region` varchar(24) DEFAULT NULL COMMENT '所需采集出口：DIRECT直连 / PROXY需走代理 / 国家或地区码如 IN；空=未登记',
+  `disabled_reason` varchar(500) DEFAULT NULL COMMENT '停用原因（enabled=0 时填写）',
+  `description` varchar(500) DEFAULT NULL COMMENT '一句话站点说明',
+  `known_limitations` text COMMENT '源站已知限制/数据事实（不是采集错误，如“预告无截止时间”）',
+  `last_verified_at` bigint DEFAULT NULL COMMENT '最近一次实际验证时间（epoch 秒）',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_code` (`code`),
   UNIQUE KEY `uq_short_name` (`short_name`),
@@ -1896,17 +2055,33 @@ CREATE TABLE `platform_notice_guard` (
 CREATE TABLE `platform_run` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
   `platform_id` smallint unsigned NOT NULL COMMENT '哪个来源（platform.id）',
+  `run_type` varchar(16) NOT NULL DEFAULT 'daily' COMMENT 'daily=每日采集 / refetch=回源补抓',
+  `runner_id` varchar(80) DEFAULT NULL COMMENT '执行采集的节点 ID（DC_RUNNER_ID，缺省 hostname）',
+  `runner_owner` varchar(64) DEFAULT NULL COMMENT '执行节点登记的负责人（DC_RUNNER_OWNER）',
+  `runner_host` varchar(128) DEFAULT NULL COMMENT '执行节点主机名（DC_RUNNER_HOST 或 hostname）',
   `started_at` bigint NOT NULL COMMENT '开始时刻（UTC）',
   `finished_at` bigint DEFAULT NULL COMMENT '结束时刻（UTC）',
   `fetched` int NOT NULL DEFAULT '0' COMMENT '尝试抓取条数',
+  `discovered` int NOT NULL DEFAULT '0' COMMENT '本次发现的公告数（refs）',
+  `collected` int NOT NULL DEFAULT '0' COMMENT '本次抓取成功且通过前置校验的公告数（不含 rejected）',
+  `rejected` int NOT NULL DEFAULT '0' COMMENT '前置校验拦截、未入库的公告数',
+  `skipped` int NOT NULL DEFAULT '0' COMMENT '未进入抓取的跳过总数（与下方各类为汇总关系）',
+  `skipped_seen` int NOT NULL DEFAULT '0' COMMENT '因最近已采/JSONL 已有输出而跳过',
+  `skipped_circuit` int NOT NULL DEFAULT '0' COMMENT '因限流/连接熔断跳过',
+  `skipped_expired` int NOT NULL DEFAULT '0' COMMENT '因公告已过期按策略跳过',
+  `skipped_final` int NOT NULL DEFAULT '0' COMMENT '终态公告无法关联原公告而跳过',
+  `skipped_title_missing` int NOT NULL DEFAULT '0' COMMENT '重试后仍无标题而跳过/拦截',
+  `skipped_duplicate` int NOT NULL DEFAULT '0' COMMENT '同一轮发现重复 source_key 而跳过',
   `inserted` int NOT NULL DEFAULT '0' COMMENT '新入库条数',
   `updated` int NOT NULL DEFAULT '0' COMMENT '更新条数',
   `failed` int NOT NULL DEFAULT '0' COMMENT '失败条数',
   `empty_body` int NOT NULL DEFAULT '0' COMMENT '正文为空条数（质量关键指标：HTTP 成功≠内容健康）',
   `error_sample` json DEFAULT NULL COMMENT '前 10 条失败的 URL 与原因',
   `error` varchar(500) DEFAULT NULL COMMENT '整体失败摘要（站点改版/证书过期等）',
+  `error_kind` varchar(32) DEFAULT NULL COMMENT '粗粒度错误分类：captcha/cloudflare/rate_limit/tls/timeout/network/http_403/parse/other',
   PRIMARY KEY (`id`),
-  KEY `idx_platform_started` (`platform_id`,`started_at`)
+  KEY `idx_platform_started` (`platform_id`,`started_at`),
+  KEY `idx_platform_run_runner_started` (`runner_id`,`started_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='采集运行记录：派生值（最近成功时间/连续失败）从本表现算';
 
 -- ── procurement_attachments ──
@@ -2605,6 +2780,7 @@ CREATE TABLE `supplier` (
   KEY `idx_supplier_info_review` (`info_review_status`),
   KEY `idx_supplier_credit_norm` (`credit_code_type`,`credit_code_norm`),
   KEY `idx_supplier_region` (`region_code`),
+  KEY `idx_supplier_industry_code` (`industry_code`),
   FULLTEXT KEY `ft_supplier_products` (`products`) /*!50100 WITH PARSER `ngram` */ 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='供应商管理';
 
@@ -3028,6 +3204,94 @@ CREATE TABLE `training_schedules` (
   KEY `idx_training_schedules_course` (`course_id`,`start_date`),
   CONSTRAINT `fk_training_schedules_course` FOREIGN KEY (`course_id`) REFERENCES `training_courses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='研修班课程规划';
+
+-- ── ugt_change_log ──
+CREATE TABLE `ugt_change_log` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `version_id` int unsigned NOT NULL,
+  `code` varchar(16) NOT NULL,
+  `change_type` varchar(16) NOT NULL COMMENT 'rename/add/disable/merge/mapping/reclassify',
+  `before_value` varchar(500) DEFAULT NULL,
+  `after_value` varchar(500) DEFAULT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_change` (`version_id`,`code`,`change_type`),
+  KEY `idx_code` (`code`),
+  CONSTRAINT `fk_change_version` FOREIGN KEY (`version_id`) REFERENCES `ugt_tree_version` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='UGT 树变更日志（可追溯）';
+
+-- ── ugt_external_map ──
+CREATE TABLE `ugt_external_map` (
+  `version_id` int unsigned NOT NULL,
+  `code_system` varchar(16) NOT NULL,
+  `ext_code` varchar(32) NOT NULL,
+  `ugt_code` varchar(16) NOT NULL COMMENT '目标 UGT 节点（L1/L2/L3）',
+  `method` enum('seed','llm','manual','matched','derived') NOT NULL DEFAULT 'seed',
+  `confidence` decimal(3,2) DEFAULT NULL,
+  `note` varchar(300) DEFAULT NULL,
+  PRIMARY KEY (`version_id`,`code_system`,`ext_code`,`ugt_code`),
+  KEY `idx_lookup` (`code_system`,`ext_code`,`version_id`),
+  KEY `idx_ugt` (`ugt_code`),
+  CONSTRAINT `fk_map_version` FOREIGN KEY (`version_id`) REFERENCES `ugt_map_version` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='外部码 → UGT 映射';
+
+-- ── ugt_map_report ──
+CREATE TABLE `ugt_map_report` (
+  `code_system` varchar(16) NOT NULL,
+  `ext_code` varchar(32) NOT NULL,
+  `ext_level` tinyint NOT NULL,
+  `ext_name` varchar(500) DEFAULT NULL,
+  `ugt_code` varchar(16) DEFAULT NULL,
+  `ugt_name` varchar(300) DEFAULT NULL,
+  `ugt_level` tinyint DEFAULT NULL,
+  `match_method` varchar(24) NOT NULL,
+  `confidence` decimal(3,2) DEFAULT NULL,
+  `rationale` varchar(500) DEFAULT NULL,
+  `alternatives` varchar(300) DEFAULT NULL,
+  `flags` varchar(32) DEFAULT NULL,
+  `version_label` varchar(64) NOT NULL,
+  `built_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`code_system`,`ext_code`),
+  KEY `idx_ugt_map_system_flags` (`code_system`,`ugt_code`,`flags`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='映射总表：每个词表码一行，含空映射与标记';
+
+-- ── ugt_map_version ──
+CREATE TABLE `ugt_map_version` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `code_system` varchar(16) NOT NULL DEFAULT '',
+  `label` varchar(64) NOT NULL COMMENT '如 unspsc-2024-seed-v1',
+  `status` enum('draft','active','retired') NOT NULL DEFAULT 'draft',
+  `note` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `activated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_label` (`label`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='映射版本：draft 评审中，active 唯一生效，retired 已下线';
+
+-- ── ugt_node_definition ──
+CREATE TABLE `ugt_node_definition` (
+  `code` varchar(16) NOT NULL COMMENT 'UGT 节点码',
+  `definition_zh` varchar(1000) NOT NULL DEFAULT '' COMMENT '中文定义',
+  `definition_en` varchar(1000) NOT NULL DEFAULT '' COMMENT '英文定义',
+  `includes_zh` varchar(1000) NOT NULL DEFAULT '' COMMENT '包含（可归入本节点的内容）',
+  `excludes_zh` varchar(1000) NOT NULL DEFAULT '' COMMENT '不包含（明确排除、指引到别处）',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`code`),
+  KEY `idx_updated` (`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='UGT 节点定义与边界说明（标准文本的一部分）';
+
+-- ── ugt_tree_version ──
+CREATE TABLE `ugt_tree_version` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `label` varchar(64) NOT NULL COMMENT '版本号，如 ugt-2026.12.14',
+  `status` enum('draft','active','retired') NOT NULL DEFAULT 'draft',
+  `note` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `activated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tree_label` (`label`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='UGT 树版本（发布治理）';
 
 -- ── ungm_1v1_appointments ──
 CREATE TABLE `ungm_1v1_appointments` (
