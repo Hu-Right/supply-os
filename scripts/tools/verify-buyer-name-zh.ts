@@ -3,7 +3,8 @@
  *
  * 检查面（2026-11-26 起收窄到 active，理由见下）：
  *   ① buyer.name_zh —— 权威中文名（**仅 active 实体**）；
- *   ② notice_public.buyer_name_cn —— 服务表展示快照（**仅 active 实体的投影**）；
+ *   ② notice.buyer_name_zh —— 已归一公告（buyer_id 挂实体）的展示中文名
+ *     （notice_public 服务表 2026-12-03 退役，巡检腿改读新主表）；
  *   ③ scripts/tools/buyer-name-zh-seed.tsv 台账（仓库内可版本化资产）。
  *
  * 为什么排除 inactive：`status='inactive'` 是实体合并/下线后的历史行，
@@ -64,13 +65,13 @@ try {
 
   const [svc] = await pool.query(
     `SELECT COUNT(*) total,
-            SUM(p.buyer_name_cn REGEXP '[A-Za-z]') mixed
-       FROM notice_public p
-       JOIN buyer b ON b.buyer_id = p.buyer_id
-      WHERE b.status = 'active' AND p.buyer_name_cn IS NOT NULL AND p.buyer_name_cn <> ''`,
+            SUM(n.buyer_name_zh REGEXP '[A-Za-z]') mixed
+       FROM notice n
+       JOIN buyer b ON b.buyer_id = n.buyer_id
+      WHERE b.status = 'active' AND n.buyer_name_zh IS NOT NULL AND n.buyer_name_zh <> ''`,
   );
   const s = (svc as Array<{ total: number; mixed: number | null }>)[0];
-  console.log(`notice_public.buyer_name_cn（active 实体）：${s.total} 条，含外文字母 ${s.mixed ?? 0} 条`);
+  console.log(`notice.buyer_name_zh（active 实体的已归一公告）：${s.total} 条，含外文字母 ${s.mixed ?? 0} 条`);
   if (Number(s.mixed ?? 0) > 0) failed = true;
 
   const ledger = "scripts/tools/buyer-name-zh-seed.tsv";
@@ -89,4 +90,4 @@ if (failed) {
   console.error("✗ 中文名纯度巡检未通过：中文名必须纯中文（不允许任何外文字母）");
   process.exit(1);
 }
-console.log("✓ 中文名纯度巡检通过（active 买家 / 其服务表快照 / 台账均无外文字母）");
+console.log("✓ 中文名纯度巡检通过（active 买家 / 已归一公告的展示中文名 / 台账均无外文字母）");

@@ -154,7 +154,7 @@ try {
   }
 
   if (gaps > 0) fails.push(`CS1 表缺口 ${gaps} 条（样例：${gapSample.join(" ; ")}）⇒ 需补 country_aliases`);
-  if (drift > 0) fails.push(`CS2 country_codes 与表现算不一致 ${drift} 行（样例：${driftSample.join(" ; ")}）⇒ 复跑 scripts/tools/wide-country-update.ts`);
+  if (drift > 0) fails.push(`CS2 country_codes 与表现算不一致 ${drift} 行（样例：${driftSample.join(" ; ")}）⇒ 复跑 scripts/tools/country-ssot-fix.ts`);
 
   if (bypass.length) fails.push(`CS3 展示旁路：src 从静态字典 lib/data 引入展示函数\n    ${bypass.join("\n    ")}\n    ⇒ 展示须走 /api/catalog/country-name-map（表）或 country/resolve`);
 

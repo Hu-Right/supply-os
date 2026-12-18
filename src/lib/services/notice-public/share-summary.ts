@@ -11,8 +11,8 @@
  *              - 超长句子跳过、改取下一句完整句（不硬截断到半句）；
  *              - 抽不出可用文字时返回 null，由调用方回退标题（不硬造句子）。
  *
- *             生成时机：notice_public 构建（build.ts）时写入 share_summary /
- *             share_summary_en；历史行为空时读侧可用同一函数实时回退。
+ *             生成时机：notice_public 已退役，share_summary 列历史行为空，
+ *             读侧用本函数实时回退（标题 + 抽取摘要拼装）。
  */
 
 export interface ShareSummaryInput {

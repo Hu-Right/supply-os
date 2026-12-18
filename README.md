@@ -2,7 +2,7 @@
 
 全球采购情报与供应商协作平台（标讯检索 · AI 撮合 · 会员付费 · 培训服务）。
 
-> 架构与分层约定见 [ARCHITECTURE.md](./ARCHITECTURE.md)；架构决策记录见 [docs/adr/](./docs/adr/)。
+> 架构决策记录见 [docs/adr/](./docs/adr/)（依赖方向红线、分层与写权约定随 ADR 记录）。
 
 ## 技术栈
 
@@ -45,6 +45,6 @@ npm run build            # 生产构建（standalone）
 
 ## 协作约定
 
-- 依赖方向红线、错误反馈约定、安全约定见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+- 依赖方向红线、错误反馈约定、安全约定随 ADR 记录（见 [docs/adr/](./docs/adr/)）。
 - 测试：改钱路（支付/解锁/退款）必须带测试；新文件记得纳入 `vitest.config.ts` 的 coverage 白名单。
 - 提交前本地执行 `npm run pre-push`（编码/类型/lint/测试/构建）。

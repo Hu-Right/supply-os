@@ -1,21 +1,17 @@
 /**
- * Meilisearch 全量重建 + 新属性 backbone_node 端到端验真
+ * Meilisearch 全量重建 + 品目码端到端验真（2026-12-18 对拍基准切新主表）
  *
  * 做什么：跑一次应用内同一个 fullSync（蓝绿临时索引 + 原子 swap），然后核对
- *   1) 索引设置里 backbone_node 在、commodity_prefix 不再出现；
- *   2) Meili 按节点码筛出来的条数，与 MySQL 的 FIND_IN_SET(?, backbone_path) 逐档相等。
- * 为什么要跑：另一会话把族级落点改了口径，而 Meili 侧的 backbone_node 是**新属性**——
- *   对存量文档不会自动回填。不重建就只能永远降级 MySQL（738ms 实测），这条链没被验证过。
+ *   1) 索引设置里 item_codes 在、旧属性（backbone_node/commodity_prefix 等）不再出现；
+ *   2) Meili 文档数与 notice 主表「索引准入口径」行数相当（NOTICE_SYNC_ADMISSION）；
+ *   3) Meili 按 item_codes 等值筛出的条数，与 MySQL notice_item_code 全路径码逐档相等。
+ * 历史：原基准是 notice_public 行数 / FIND_IN_SET(?, backbone_path)——两个对象均退役
+ *   （notice_public 2026-12-03、backbone_node 属性被 item_codes 取代），2026-12-10 起对拍失真。
  * 边界：只写本机 Meili（127.0.0.1:7700），不动任何库表；读侧走 .env 的 DB_*。
  *
- * 为什么从 scripts/ops/ 搬进来（2026-10-13）：品目树改码 UGT-B-… → UGT-… 时，
- *   `commodity-prefix-rename-data.ts` 只平移了库内三列，Meili 索引留在旧码 ⇒ 线上按分类筛
- *   「新码谓词 vs 旧码文档」永不命中，列表整体空掉且不报错。而增量同步按
- *   `updated_at >= NOW()-10min LIMIT 2000 ORDER BY id ASC` 取变更（sync.ts），35.9 万行的批量
- *   平移根本排不完、且每轮都从最小 id 重推 ⇒ **不会自愈，必须手动全量重灌**。
- *   这个脚本正是「重灌 + 判定是否真的对齐」的唯一工具：留在被 gitignore 的 ops/ 里，
- *   线上机器就没有它，事故时无从下手。按 .gitignore 的生命周期分层，它是**持久手动工具**
- *   （每次值域平移都要跑），归 tools 而非 ops。
+ * 为什么是持久手动工具（2026-10-13 起）：品目码值域平移/索引语义变更时，增量同步
+ *   排不完批量变更 ⇒ **不会自愈，必须手动全量重灌**。这个脚本是「重灌 + 判定是否真的
+ *   对齐」的唯一工具；线上机器没有它，事故时无从下手。
  * 完成判定：退出码非 0 = 未对齐，值域平移不算完成（不要只看它打印了什么）。
  *
  * 用法：npx tsx scripts/tools/meili-fullsync-verify.ts [--skip-sync]（--skip-sync 只核对现状）
@@ -33,6 +29,7 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
 const { initMeilisearch, ensureIndex, getIndexName, fullSync } = await import(
   "../../src/lib/services/meilisearch/index"
 );
+const { NOTICE_SYNC_ADMISSION } = await import("../../src/lib/services/meilisearch/sync-doc");
 
 const o: string[] = [];
 const stamp = new Date().toISOString();
@@ -66,29 +63,35 @@ let bad = 0;
 const settings = await client.index(name).getSettings();
 const filt = (settings.filterableAttributes ?? []) as string[];
 o.push(`\n==== 1. filterableAttributes 形制 ====`);
-o.push(`  backbone_node 在位：${filt.includes("backbone_node") ? "✅" : "✗ 缺失"}`);
-o.push(`  precise_backbone_node 已退场：${filt.includes("precise_backbone_node") ? "✗ 还在" : "✅"}`);
-o.push(`  commodity_prefix 已退场：${filt.includes("commodity_prefix") ? "✗ 还在" : "✅"}`);
+o.push(`  item_codes 在位：${filt.includes("item_codes") ? "✅" : "✗ 缺失"}`);
+for (const legacy of ["backbone_node", "precise_backbone_node", "commodity_prefix"]) {
+  o.push(`  ${legacy} 已退场：${filt.includes(legacy) ? "✗ 还在" : "✅"}`);
+  if (filt.includes(legacy)) bad += 1;
+}
 o.push(`  全清单：${filt.join(", ")}`);
-if (!filt.includes("backbone_node") || filt.includes("precise_backbone_node")) bad++;
+if (!filt.includes("item_codes")) bad++;
 
 const stats = await client.index(name).getStats();
-const wide = await q<{ n: number }>(`SELECT COUNT(*) n FROM notice_public`);
+const admitted = await q<{ n: number }>(
+  `SELECT COUNT(*) n FROM notice n WHERE ${NOTICE_SYNC_ADMISSION}`,
+);
 o.push(`\n==== 2. 覆盖率 ====`);
-o.push(`  Meili ${stats.numberOfDocuments} 文档 / 服务表 ${wide[0]!.n} 行`);
+o.push(`  Meili ${stats.numberOfDocuments} 文档 / notice 准入 ${admitted[0]!.n} 行`);
 
-// 3. 逐档对拍：Meili 等值筛 vs MySQL FIND_IN_SET（同一谓词两种方言）
+// 3. 逐档对拍：Meili item_codes 等值筛 vs MySQL notice_item_code 全路径码
 //    码样必须两侧都有量：拿一个树上不存在（或零公告）的码去对拍，0==0 恒等，断言没有牙。
 //    下面 5 个覆盖 L1/L2/L3 与两个不同大类，改树后若哪个 MySQL 侧为 0，就换成当时有量的码。
 const CODES = ["UGT-01", "UGT-0101", "UGT-010101", "UGT-100701", "UGT-240203"];
-o.push(`\n==== 3. 节点码筛数对拍（Meili filter vs MySQL FIND_IN_SET）====`);
+o.push(`\n==== 3. 品目码筛数对拍（Meili filter vs MySQL notice_item_code）====`);
 for (const code of CODES) {
-  const hit = await client.index(name).search("", { filter: [`backbone_node = "${code}"`], limit: 1 });
+  const hit = await client.index(name).search("", { filter: [`item_codes = "${code}"`], limit: 1 });
   // SDK 的分页联合类型不直接暴露 totalHits（同一绕法见 search-orchestrator/meili-query.ts）
   const counts = hit as unknown as { totalHits?: number | null; estimatedTotalHits?: number | null };
   const meiliN = Number(counts.totalHits ?? counts.estimatedTotalHits ?? -1);
   const my = await q<{ n: number }>(
-    `SELECT COUNT(*) n FROM notice_public WHERE FIND_IN_SET(?, backbone_path)`,
+    `SELECT COUNT(DISTINCT c.notice_id) n FROM notice_item_code c
+       JOIN notice n2 ON n2.id = c.notice_id
+      WHERE c.code = ? AND ${NOTICE_SYNC_ADMISSION.replaceAll("n.", "n2.")}`,
     [code],
   );
   const mysqlN = Number(my[0]!.n);

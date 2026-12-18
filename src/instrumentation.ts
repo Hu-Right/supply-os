@@ -217,15 +217,9 @@ export async function register() {
   }
 
   if (jobsEnabled && String(process.env.SYNC_WORKER_IN_APP ?? "on").toLowerCase() !== "off") {
-    // startPublicSync 现为兼容空实现：宽表（notice_search）已于 2026-11-28 退役，
-    // 平台对账器 2026-12-03 一并退役（notice_public 里 platform 行为 0）。
-    // 保留调用只为不移除既有 stop 句柄结构，本身不再产生任何轮询。
-    const { startPublicSync } = await import("./lib/services/search-sync/index");
-    stops.push(startPublicSync(syncPool, { reconcileIntervalMs: 10 * 60 * 1000 }));
-
-    // 爬虫库 → 主表增量同步：应用内 crawler-sync 已于 2026-11-13 摘除（用户拍板：
-    // 同步唯一入口 = scripts/tools/daily-sync.cjs，消除双写入者）。
-
+    // 平台公告对账器已随旧 notice_public 平台写入口退役（2026-12-03，同步删 startPublicSync
+    // 空壳；宽表 notice_search 2026-11-28 退役）。爬虫库 → 主表增量同步：应用内 crawler-sync
+    // 已于 2026-11-13 摘除（用户拍板：同步唯一入口 = scripts/tools/daily-sync.cjs，消除双写入者）。
     // 精选状态刷新已随旧 bid_notices 主表退役；新 notice.is_opportunity 由抽取确认写入。
 
     // sitemap 快照：默认每 4 小时重建（单轮是 18 万行的窗口查询，digest 未变直接跳过），

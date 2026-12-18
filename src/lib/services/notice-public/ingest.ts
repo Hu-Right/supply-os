@@ -1,5 +1,5 @@
 /**
- * 服务表 ingest —— 「派生表 → 主存储」后的增量写入者
+ * notice 主表 ingest —— 增量写入者（旧服务表 notice_public 已于 2026-12-03 退役）
  *
  * @module lib/services/notice-public/ingest
  * @description 2026-12-03 起**只写新主表** `notice` + 子表，

@@ -1,6 +1,11 @@
 # ADR-0017：供应商「认领通过 / 审核通过」双字段收敛——退役 `supplier.claim_status`
 
 - 状态：已接受，实施中（2026-11-11）
+
+> **勘误（2026-12-18）**：实施已完成并进一步收敛——`supplier.claim_status` 列已退役
+> 且代码不再读写，认领状态一律由 `supplier_claims.status + users.supplier_id` 派生；
+> 认领通过时只改认证状态（`supplier.verify_status`），supplier 资料字段一律不动。
+> 下文凡按「双字段收敛」表述处按此读。
 - 关联：`supplier`（供应商目录主表）、`supplier_claims`（认领流水）、`users.supplier_id`（绑定事实）
 - 涉及仓库：`supply-os`（门户）、`intelligence-daily`（后台审核）
 - 相关文档：[supplier-供应商目录主表](../数据库设计/supplier-供应商目录主表.md)

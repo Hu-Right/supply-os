@@ -146,7 +146,7 @@ export function toEpoch(v: unknown): number | null {
  * 输入水位（`bid_notices.update_time` 等）只接受合法 epoch 秒。
  *
  * 主表存在 `YYYYMMDDHHMMSS` 形态的脏值（实测 83 行 = `20261030012753`）：`toEpoch` 会把
- * 11/14 位数字当 epoch 秒原样返回，直接进 `Math.max` 就会写进 `notice_public.updated_at`，
+ * 11/14 位数字当 epoch 秒原样返回，直接进 `Math.max` 就会写进 `notice.updated_at`，
  * 再被 sitemap 的 `lastmod` 与页面 JSON-LD 的 `dateModified` 格式化成「2612 年」。
  * 脏值一律当 0，最终由 `|| now` 兜底。
  */

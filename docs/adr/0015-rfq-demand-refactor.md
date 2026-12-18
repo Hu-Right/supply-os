@@ -1,6 +1,10 @@
 # 15. RFQ 自助发布迁出公告主表：聚合根 + 内容版本 + 审核工单 + 搜索投影
 
 日期: 2026-11-13
+
+> **勘误（2026-12-18）**：本文所述审核队列视图 `v_rfq_review_queue` 已随旧 rfq_demand 域
+> 归档退役（迁移 013 DROP VIEW）；现行后台评审队列走 `v_procurement_review_queue`，
+> 审核链由 procurement-review 模块接管。下文 `v_rfq_review_queue` 字样按此读。
 状态: 已接受（流程闭环完成：创建 → 提交 → 审核 → 发布 → 报价（密封）→ 答疑 → 评审 → 定标 → 结案 → 通知；报价数据仍在 legacy 表，P2 迁表后删除桥接）
 
 ## 结论
