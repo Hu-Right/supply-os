@@ -1312,23 +1312,88 @@ function runNoticeIngest() {
   }
 }
 
+// ── notice staging → 云端 notice（2026-12-17 本地优先通道）─────────────────
+// 采集器只写内网/本地 staging（同云库 notice + 子表结构），由 notice-sync.cjs 批量搬进云库。
+// 开启后**不再跑 notice-ingest**（否则两个写者会同时改云端 notice）。
+//   NOTICE_LOCAL_SYNC=on  主同步之后改跑 notice-sync（旧 bid_notices 同步保留）
+//   NOTICE_LOCAL_ONLY=on  整个 daily-sync 只跑 notice-sync（不再跑 bid_notices/notice-ingest）
+// 这两个开关走 readEnv：.env / 进程环境都生效。
+const isOn = (value) => ['1', 'true', 'on', 'yes'].includes(String(value).trim().toLowerCase());
+const NOTICE_LOCAL_SYNC = isOn(readEnv('NOTICE_LOCAL_SYNC', ['NOTICE_LOCAL_SYNC'], 'off'));
+const NOTICE_LOCAL_ONLY = isOn(readEnv('NOTICE_LOCAL_ONLY', ['NOTICE_LOCAL_ONLY'], 'off'));
+const LOCAL_NOTICE_MODE = NOTICE_LOCAL_SYNC || NOTICE_LOCAL_ONLY;
+/** notice-sync 子进程全量输出（同 notice-ingest.last.log 口径） */
+const NOTICE_SYNC_LAST_LOG = path.join(__dirname, 'notice-sync.last.log');
+
+function runNoticeLocalSync() {
+  if (DRY_RUN) {
+    log('  [notice-sync] DRY：daily-sync --dry-run 不触发本地 notice 搬运');
+    return;
+  }
+  const repoRoot = resolvePath(__dirname, '../..');
+  const syncCli = resolvePath(__dirname, 'notice-sync.cjs');
+  for (let attempt = 0; ; attempt++) {
+    const startedAt = Date.now();
+    const res = spawnSync(process.execPath, [syncCli], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 30 * 60 * 1000,
+      env: process.env,
+      encoding: 'utf8',
+    });
+    const output = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
+    try {
+      fs.writeFileSync(NOTICE_SYNC_LAST_LOG, output ? `${output}\n` : '');
+    } catch { /* 落盘失败不阻断同步 */ }
+
+    const lines = output ? output.split(/\r?\n/).filter((l) => l.trim()) : [];
+    if (!res.error && res.status === 0) {
+      if (lines.length) log(`        ${lines.slice(-3).map(clipLine).join('\n        ')}`);
+      return;
+    }
+
+    const reason = res.error
+      ? `${res.error.code ?? 'spawn 失败'}: ${String(res.error.message).slice(0, 200)}`
+      : `退出码 ${res.status ?? res.signal ?? '未知'}，运行 ${fmtDuration(Date.now() - startedAt)}`;
+    const tail = lines.length
+      ? lines.slice(-25).map(clipLine).join('\n        ')
+      : '（子进程零输出）';
+    if (attempt === 0) {
+      log(`  [notice-sync] 第 1 次失败（${reason}），${NOTICE_INGEST_RETRY_DELAY_MS / 1000}s 后原地重放；输出尾部:\n        ${tail}`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, NOTICE_INGEST_RETRY_DELAY_MS);
+      continue;
+    }
+    log(`notice-sync 失败: ${reason}；输出尾部:\n        ${tail}\n        （全量输出: ${path.basename(NOTICE_SYNC_LAST_LOG)}）`);
+    return;
+  }
+}
+
+/** 一次调度周期：本地 notice 模式取代 notice-ingest，避免云端出现第二个 notice 写者。 */
+function runAfterPrimarySync() {
+  if (LOCAL_NOTICE_MODE) runNoticeLocalSync();
+  else runNoticeIngest();
+}
+
 async function main() {
   if (ONCE_MODE) {
-    await runSync();
-    runNoticeIngest();
+    if (!NOTICE_LOCAL_ONLY) await runSync();
+    runAfterPrimarySync();
     return;
   }
 
   log(`定时同步已启动（间隔 ${SYNC_INTERVAL / 1000}s）`);
+  if (NOTICE_LOCAL_ONLY) log('模式：仅 notice staging → 云端 notice（NOTICE_LOCAL_ONLY=on；不跑 bid_notices）');
+  else if (NOTICE_LOCAL_SYNC) log('模式：bid_notices 同步后改跑 notice staging 搬运（NOTICE_LOCAL_SYNC=on；不跑 notice-ingest）');
 
   // 启动时立即跑一次
-  await runSync().catch(err => log(`同步异常: ${err.message}`));
-  runNoticeIngest();
+  if (!NOTICE_LOCAL_ONLY) await runSync().catch(err => log(`同步异常: ${err.message}`));
+  runAfterPrimarySync();
 
   // 之后按间隔循环
   setInterval(async () => {
-    await runSync().catch(err => log(`同步异常: ${err.message}`));
-  runNoticeIngest();
+    if (!NOTICE_LOCAL_ONLY) await runSync().catch(err => log(`同步异常: ${err.message}`));
+    runAfterPrimarySync();
   }, SYNC_INTERVAL);
 }
 
@@ -1337,6 +1402,5 @@ main().catch(err => {
   if (err.stack) log(err.stack);
   process.exit(1);
 });
-
 
 
