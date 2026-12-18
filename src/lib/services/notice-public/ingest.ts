@@ -349,9 +349,16 @@ async function upsertNoticeRows(
   const noticeIds: number[] = [];
 
   // 已映射行：批量 INSERT ... ON DUPLICATE KEY UPDATE，把逐行 UPDATE 压成每 WRITE_BATCH 行一次
+  // 中文派生列（title_zh/content_zh/buyer_name_zh）：新值为空时保留既有值——爬虫通常不带
+  // 中文列，重抓不得把译文/译名（LLM 作业或原文派生）冲回 NULL；爬虫给出非空值时照常覆盖。
+  const PRESERVE_WHEN_EMPTY = new Set(["title_zh", "content_zh", "buyer_name_zh"]);
   const UPDATE_COLS = [
     "`platform_id` = IF(VALUES(`platform_id`) > 0, VALUES(`platform_id`), `platform_id`)",
-    ...NOTICE_UPDATE_COLS.map((c) => `\`${c}\` = VALUES(\`${c}\`)`),
+    ...NOTICE_UPDATE_COLS.map((c) =>
+      PRESERVE_WHEN_EMPTY.has(c)
+        ? `\`${c}\` = COALESCE(NULLIF(VALUES(\`${c}\`), ''), \`${c}\`)`
+        : `\`${c}\` = VALUES(\`${c}\`)`,
+    ),
   ];
   for (let i = 0; i < existingLive.length; i += WRITE_BATCH) {
     const chunk = existingLive.slice(i, i + WRITE_BATCH);
