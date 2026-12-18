@@ -51,6 +51,8 @@ const ALIAS_SEED: Array<{ canonical: string; code: string; alias: string; zh: st
   { canonical: "Algeria", code: "DZ", alias: "Algérie", zh: "阿尔及利亚", en: "Algeria" },
   { canonical: "Anguilla", code: "AI", alias: "Anguilla", zh: "安圭拉", en: "Anguilla" },
   { canonical: "Curaçao", code: "CW", alias: "Curaçao", zh: "库拉索", en: "Curaçao" },
+  // 世界银行写法（采集器 core.countries 的 to_iso2 测试钉住该变体）
+  { canonical: "South Korea", code: "KR", alias: "Korea, Rep.", zh: "韩国", en: "South Korea" },
   { canonical: "Nauru", code: "NR", alias: "Naoero", zh: "瑙鲁", en: "Nauru" },
   { canonical: "Saint Barthélemy", code: "BL", alias: "Saint Barthélemy", zh: "圣巴泰勒米", en: "Saint Barthélemy" },
 ];
