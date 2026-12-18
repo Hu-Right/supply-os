@@ -71,27 +71,29 @@ if (onlyCollector.length || onlyPortal.length) {
   );
 }
 
-// ── O2：下游保护列集合（15）──
+// ── O2：下游保护列——方向不变式 ──
+// 语义：两侧的「保护列」保护的是各自写入者不得覆盖的列。采集器的保护列（重抓/搬运）
+// 必须都被门户覆盖（搬运永不下放保护权）；门户允许有额外保护列（门户独有的下游列，
+// 如 merged_into_notice_id——采集器根本不产生该列，无需保护）。
 const pySource = fs.readFileSync(mysqlPyPath, "utf8");
 const collectorProtected = extractFrozenSet(pySource, "DOWNSTREAM_PROTECTED_COLUMNS");
 const portalProtected = new Set(portal.DOWNSTREAM_PROTECTED_COLUMNS);
 const protOnlyCollector = [...collectorProtected].filter((c) => !portalProtected.has(c));
-const protOnlyPortal = [...portalProtected].filter((c) => !collectorProtected.has(c));
-if (protOnlyCollector.length || protOnlyPortal.length) {
+if (protOnlyCollector.length) {
   problems.push(
-    `O2 下游保护列漂移：采集器多 [${protOnlyCollector.join(", ")}]，门户多 [${protOnlyPortal.join(", ")}]`,
+    `O2 下游保护列漂移：采集器保护了 [${protOnlyCollector.join(", ")}] 但门户搬运保护清单缺失——` +
+      `搬运会覆盖采集器承诺保留的列`,
   );
 }
 
-// ── O3：KEEP_ON_UPDATE 集合（18）──
+// ── O3：KEEP_ON_UPDATE——同方向不变式 ──
 const collectorKeepLiteral = extractFrozenSet(pySource, "KEEP_ON_UPDATE");
 const collectorKeep = new Set([...collectorKeepLiteral, ...collectorProtected]);
 const portalKeep = new Set(portal.KEEP_ON_UPDATE);
 const keepOnlyCollector = [...collectorKeep].filter((c) => !portalKeep.has(c));
-const keepOnlyPortal = [...portalKeep].filter((c) => !collectorKeep.has(c));
-if (keepOnlyCollector.length || keepOnlyPortal.length) {
+if (keepOnlyCollector.length) {
   problems.push(
-    `O3 KEEP_ON_UPDATE 漂移：采集器多 [${keepOnlyCollector.join(", ")}]，门户多 [${keepOnlyPortal.join(", ")}]`,
+    `O3 KEEP_ON_UPDATE 漂移：采集器保留 [${keepOnlyCollector.join(", ")}] 但门户 KEEP 清单缺失`,
   );
 }
 

@@ -126,6 +126,38 @@ describe("notice-sync SQL 构造", () => {
     expect(docSql).not.toContain("source");
   });
 
+  it("notice_winner 属于采集器子表：普通先删后插，notice_id 映射到云端 id", () => {
+    const winner = ns.CHILD_TABLES.find((c) => c.table === "notice_winner");
+    expect(winner).toBeTruthy();
+    expect(winner!.columns).toEqual([
+      "position",
+      "winner_name",
+      "entity_id",
+      "entity_scheme",
+      "country_code",
+      "amount_value",
+      "amount_currency",
+      "source_field",
+      "created_at",
+    ]);
+    expect(ns.CHILD_TABLES.map((c) => c.table)).toEqual(
+      expect.arrayContaining(["notice_winner"]),
+    );
+    expect(winner!.preserveDownstream).toBe(false);
+    expect(ns.buildChildInsertSql(winner!, 1)).toContain("INSERT INTO `notice_winner`");
+    expect(ns.buildChildDeleteSql(winner!, [501])).toBe(
+      "DELETE FROM `notice_winner` WHERE notice_id IN (?)",
+    );
+    const out = ns.remapChildRows(
+      winner!,
+      [{ notice_id: 10, position: 1, winner_name: "ACME", created_at: "2026-12-18 10:00:00" }],
+      new Map([[10, 501]]),
+    );
+    expect(out[0][0]).toBe(501);
+    expect(out[0][1]).toBe(1);
+    expect(out[0][2]).toBe("ACME");
+  });
+
   it("本地 notice_id 映射成云端 id 后才写子表；缺映射的行丢弃", () => {
     const config = noticeDoc();
     const localRows = [

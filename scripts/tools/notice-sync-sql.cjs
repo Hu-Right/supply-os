@@ -68,8 +68,11 @@ const NOTICE_COLUMNS = Object.freeze([
 ]);
 
 /**
- * 只属于云端下游的列：与 collector 的 DOWNSTREAM_PROTECTED_COLUMNS 同口径。
- * 其中有些不在上面的 49 列里（is_opportunity / opportunity_id），列在这里是为了明确口径。
+ * 只属于云端下游的列：collector 的 DOWNSTREAM_PROTECTED_COLUMNS 是其子集
+ * （方向不变式见 scripts/gates/check-notice-column-ownership.mjs O2/O3——
+ *  采集器保护集 ⊆ 门户保护集，门户允许有额外保护列）。
+ * 其中有些不在上面的 49 列里（is_opportunity / opportunity_id / merged_into_notice_id），
+ * 列在这里是为了明确口径。
  */
 const DOWNSTREAM_PROTECTED_COLUMNS = Object.freeze([
   "title_zh",
@@ -87,6 +90,8 @@ const DOWNSTREAM_PROTECTED_COLUMNS = Object.freeze([
   "active_extract_id",
   "is_opportunity",
   "opportunity_id",
+  // 跨平台去重主从指针（门户每日对账维护；staging 恒 NULL，搬运永不覆盖）
+  "merged_into_notice_id",
 ]);
 
 /**
@@ -153,6 +158,21 @@ const CHILD_TABLES = Object.freeze([
       "amount_value",
       "amount_currency",
       "amount_raw",
+    ]),
+    preserveDownstream: false,
+  }),
+  Object.freeze({
+    table: "notice_winner",
+    columns: Object.freeze([
+      "position",
+      "winner_name",
+      "entity_id",
+      "entity_scheme",
+      "country_code",
+      "amount_value",
+      "amount_currency",
+      "source_field",
+      "created_at",
     ]),
     preserveDownstream: false,
   }),
