@@ -16,7 +16,7 @@ import { Button, Card, Badge, CountryFlag } from "@/shared/ui";
 import type { NoticeItem } from "../types";
 import { noticeTypeKey } from "@/shared/utils/notice-type";
 import { getCountryDisplayName } from "@/shared/data/countryNames";
-import { formatNoticeAmount, formatNoticeDeadline, formatNoticeReference, pickNoticeTitle } from "../utils/noticeDisplay";
+import { formatNoticeAmount, formatNoticeDeadline, pickNoticeTitle } from "../utils/noticeDisplay";
 // 秒/毫秒归一化 + 日历剩余天数（2026-09-12 收敛）：相对日期标签与
 // 绝对截止时间分开计算，避免"明天 + 剩余 2 天"的矛盾组合
 import { toUnixMs, calendarDaysLeftCst } from "@/shared/utils/unixTs";
@@ -44,8 +44,8 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
   const docCount = item.attachments?.length ?? 0;
   // 剩余天数：注册制/框架结束日不是投标截止，不显示倒计时
   const daysLeft = item.deadlineType && item.deadlineType !== "bid" ? null : calendarDaysLeftCst(toUnixMs(item.deadlineTs));
-  // 参考编号：与详情页共用同一回退链
-  const tenderId = formatNoticeReference(item.reference, item.noticeId);
+  // 编号统一展示站内公告主键 notice.id（与详情页「参考编号」、按编号搜索同一口径）。
+  const noticeCode = String(item.noticePk);
 
   const deadlineText = formatNoticeDeadline(
     item.deadlineTs, item.deadlineType, item.deadlineTimezone, locale, t, item.timezoneSource,
@@ -73,7 +73,7 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
           )}
         </div>
 
-        {/* ── 主列：标题 + Tender ID ── */}
+        {/* ── 主列：标题 + 站内公告编号 ── */}
         <div className="flex-1 min-w-0">
           {/* 标题必须是真链接：全站 40 万公告详情页的唯一站内入口就在这张列表上，
               用 <Button onClick> 渲染时 HTML 里没有 <a href>，爬虫无法从列表发现详情页
@@ -92,7 +92,7 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
             </h4>
           </a>
           <p dir="ltr" className="text-3xs font-mono text-slate-400 mt-1 truncate">
-            {tenderId}
+            {noticeCode}
           </p>
           {/* 移动端紧凑 meta：桌面端由右侧各列展示 */}
           <div className="md:hidden flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-slate-500">
@@ -190,8 +190,6 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
     </Card>
   );
 });
-
-
 
 
 

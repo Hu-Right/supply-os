@@ -54,10 +54,15 @@ describe("meili 文档新 notice 口径", () => {
       expect(filt).not.toContain(legacy);
     }
     const searchable = s.searchableAttributes ?? [];
-    for (const f of ["title_orig", "title_zh", "content_orig", "source_notice_id", "buyer_name_raw"]) {
+    for (const f of ["title_orig", "title_zh", "content_orig", "buyer_name_raw"]) {
       expect(searchable).toContain(f);
     }
+    // 编号搜索只认站内主键 notice.id（主键点查，不进全文索引）；
+    // 源站编号/采购方参考号退出搜索域，旧编号不能再被搜到。
+    expect(searchable).not.toContain("source_notice_id");
+    expect(searchable).not.toContain("reference");
     expect(searchable).not.toContain("title_cn");
+    expect(filt).not.toContain("reference");
     const sortable = s.sortableAttributes ?? [];
     expect(sortable).toContain("deadline_at");
     expect(sortable).not.toContain("deadline_ts");

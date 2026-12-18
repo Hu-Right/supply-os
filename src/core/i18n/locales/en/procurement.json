@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "Business branch",
   "procurement_commodityLevelClass": "Subcategory",
   "procurement_commodityLevelCommodity": "Specific commodity",
-  "procurement_searchPlaceholder": "Enter tender reference or keyword",
+  "procurement_searchPlaceholder": "Enter notice ID (e.g. 12345) or keyword",
   "procurement_countryAll": "All countries",
   "procurement_commodityCategory": "Commodity category",
   "countryFilter_noResults": "No matching countries",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "Set Reminder",
   "procurement_advancedSearchTitle": "Advanced Search",
   "procurement_keyword": "Keyword",
-  "procurement_keywordPlaceholder": "Enter product, project, reference, or keyword",
+  "procurement_keywordPlaceholder": "Enter product, project, notice ID (e.g. 12345), or keyword",
   "procurement_keywordRows": "More keywords",
   "procurement_kwModeInclude": "Include",
   "procurement_kwModeExclude": "Exclude",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "View original",
   "detail_reqNotExtracted": "Structured qualification requirements have not been extracted for this notice yet; refer to the original tender document."
 }
-
-
-
-

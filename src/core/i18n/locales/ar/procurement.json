@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "فصيلة",
   "procurement_commodityLevelClass": "فئة فرعية",
   "procurement_commodityLevelCommodity": "سلعة محددة",
-  "procurement_searchPlaceholder": "أدخل رقم المناقصة أو كلمة مفتاحية",
+  "procurement_searchPlaceholder": "أدخل رقم الإعلان (مثال: 12345) أو كلمة مفتاحية",
   "procurement_countryAll": "جميع الدول",
   "procurement_commodityCategory": "فئة البضائع",
   "countryFilter_noResults": "لم يتم العثور على دول مطابقة",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "إنشاء تذكير",
   "procurement_advancedSearchTitle": "بحث متقدم",
   "procurement_keyword": "كلمة مفتاحية",
-  "procurement_keywordPlaceholder": "أدخل المنتج أو المشروع أو رقم المناقصة أو كلمة مفتاحية",
+  "procurement_keywordPlaceholder": "أدخل المنتج أو المشروع أو رقم الإعلان (مثال: 12345) أو كلمة مفتاحية",
   "procurement_keywordRows": "كلمات مفتاحية إضافية",
   "procurement_kwModeInclude": "تضمين",
   "procurement_kwModeExclude": "استبعاد",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "عرض النص الأصلي",
   "detail_reqNotExtracted": "لم يتم استخراج المتطلبات المؤهلة المنظمة لهذا الإعلان بعد؛ يُرجى الرجوع إلى وثيقة المناقصة الأصلية."
 }
-
-
-
-

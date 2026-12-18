@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "Ramificação",
   "procurement_commodityLevelClass": "Subcategoria",
   "procurement_commodityLevelCommodity": "Produto específico",
-  "procurement_searchPlaceholder": "Digite a referência da licitação ou palavra-chave",
+  "procurement_searchPlaceholder": "Digite o ID do anúncio (ex.: 12345) ou palavra-chave",
   "procurement_countryAll": "Todos os países",
   "procurement_commodityCategory": "Categoria de produtos",
   "countryFilter_noResults": "Nenhum país encontrado",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "Criar lembrete",
   "procurement_advancedSearchTitle": "Busca avançada",
   "procurement_keyword": "Palavra-chave",
-  "procurement_keywordPlaceholder": "Digite produto, projeto, número da licitação ou palavra-chave",
+  "procurement_keywordPlaceholder": "Digite produto, projeto, ID do anúncio (ex.: 12345) ou palavra-chave",
   "procurement_keywordRows": "Mais palavras-chave",
   "procurement_kwModeInclude": "Incluir",
   "procurement_kwModeExclude": "Excluir",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Os requisitos de qualificação estruturados ainda não foram extraídos para este anúncio; consulte o documento de concurso original."
 }
-
-
-
-

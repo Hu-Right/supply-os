@@ -31,7 +31,7 @@ export interface NoticeBasicInfoLabels {
 
 export interface NoticeBasicInfoCardProps {
   labels: NoticeBasicInfoLabels;
-  /** 参考编号（可含原文外链） */
+  /** 参考编号（可含原文外链）；当前展示站内公告主键 notice.id */
   reference: ReactNode;
   buyer: ReactNode;
   country: string | null;

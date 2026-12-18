@@ -290,7 +290,8 @@ export default async function NoticeSeoPage({ params }: PageProps) {
 
   // ── JSON-LD 与页面可见字段一一对应 ──
   // 原则：页面上展示什么，结构化数据就给什么；不凭空加页面没有的实体。
-  const referenceText = String(row.reference || row.notice_id || "").trim();
+  // 参考编号统一展示站内公告主键 notice.id（与列表/详情同一口径）。
+  const noticeNo = String(row.id);
   const buyerName = row.agency || row.agency_full || "";
   const noticeTypeLabel = noticeTypeCodeLabel(row.notice_type) || "";
   const deadlineIso = deadlineEpoch ? formatNoticeUTCDate(deadlineEpoch) : null;
@@ -318,7 +319,7 @@ export default async function NoticeSeoPage({ params }: PageProps) {
       ...(row.published_date ? { datePublished: row.published_date } : {}),
       ...(dateModified ? { dateModified } : {}),
       // 基本信息表里的字段：编号 / 机构 / 国家 / 类型 / 截止 / 行业
-      ...(referenceText ? { identifier: referenceText } : {}),
+      ...(noticeNo ? { identifier: noticeNo } : {}),
       ...(buyerName ? { mentions: { "@type": "Organization", name: buyerName } } : {}),
       ...(country
         ? {
@@ -399,7 +400,7 @@ export default async function NoticeSeoPage({ params }: PageProps) {
           budget: "预算/金额",
           sourcePlatform: "来源平台",
         }}
-        reference={row.reference || row.notice_id}
+        reference={noticeNo}
         buyer={row.agency || row.agency_full || "未公开"}
         country={country}
         noticeType={noticeTypeCodeLabel(row.notice_type) || row.notice_type || "-"}

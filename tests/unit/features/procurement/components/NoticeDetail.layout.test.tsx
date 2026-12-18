@@ -7,7 +7,7 @@
  *              同时锁住：来源平台属 VIP，锁定态即使拿到 platform 也不得展示。
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { NoticeDetailItem } from "@/features/procurement/types";
 
 vi.mock("@/core/i18n", () => ({
@@ -165,5 +165,29 @@ describe("详情页解锁态", () => {
     // 锁定态专属的概况区不应出现（正文区由采购说明承担；锚点导航里也有同名 key）
     expect(screen.queryByText("detail_overview")).toBeNull();
     expect(screen.getAllByText("procurement_description").length).toBeGreaterThan(0);
+  });
+});
+
+describe("详情页编号展示（统一站内主键 notice.id）", () => {
+  it("参考编号行展示站内 noticePk（42），点击仍外链到源站原网址", () => {
+    const { container } = renderDetail({
+      coreLocked: true,
+      sourceUrl: "https://source.example/notice/42",
+    });
+    const mainRow = screen.getByText("detail_reference").closest("tr");
+    expect(mainRow?.textContent).toContain("42");
+    expect(mainRow?.textContent).not.toContain("R-1");
+    // 参考编号只展示站内主键，原采购方参考号/源站编号不再出现在该行
+    expect(mainRow?.textContent).not.toContain("N-42");
+
+    const link = within(mainRow as HTMLElement).getByRole("link");
+    expect(link).toHaveTextContent(/^42$/);
+    expect(link).toHaveAttribute("href", "https://source.example/notice/42");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    // 不再额外渲染「原始编号」行
+    expect(screen.queryByText("detail_originalReference")).toBeNull();
+    expect(container.textContent).not.toContain("N-42");
   });
 });

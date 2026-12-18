@@ -17,9 +17,10 @@ export function buildNoticeIndexSettings(): Settings {
     "title_orig", "title_zh", "content_orig",
   ];
   return {
+    // 编号搜索只认站内主键 notice.id（主键点查，不进 Meili 全文检索）。
+    // source_notice_id（源站编号）/ reference（采购方参考号）不再作为可搜索/可筛选字段：
+    // 旧编号/参考号输入不再能搜到公告，编号搜索只认 notice.id。
     searchableAttributes: [
-      "source_notice_id",
-      "reference",
       ...contentFields,
       "buyer_name_raw",
       "buyer_name_zh",
@@ -40,7 +41,6 @@ export function buildNoticeIndexSettings(): Settings {
       // 生命周期与精选：查询侧固定过滤 lifecycle = 1
       "lifecycle",
       "is_opportunity",
-      "reference",
       // 预算区间筛选
       "amount_value",
       "amount_currency",
@@ -89,4 +89,3 @@ export function buildNoticeIndexSettings(): Settings {
     },
   };
 }
-

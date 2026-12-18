@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "业务门类",
   "procurement_commodityLevelClass": "细分类目",
   "procurement_commodityLevelCommodity": "具体品目",
-  "procurement_searchPlaceholder": "输入招标编号或关键词",
+  "procurement_searchPlaceholder": "输入公告编号（如 12345）或关键词",
   "procurement_countryAll": "全部国家",
   "procurement_commodityCategory": "品目分类",
   "countryFilter_noResults": "未找到匹配国家",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "设置提醒",
   "procurement_advancedSearchTitle": "高级搜索",
   "procurement_keyword": "关键词",
-  "procurement_keywordPlaceholder": "输入产品、项目、编号等关键词",
+  "procurement_keywordPlaceholder": "输入产品、项目、公告编号（如 12345）等关键词",
   "procurement_keywordRows": "更多关键词",
   "procurement_kwModeInclude": "包含",
   "procurement_kwModeExclude": "排除",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "查看原文",
   "detail_reqNotExtracted": "本公告尚未抽取结构化资格要求，完整要求请以原始招标文件为准。"
 }
-
-
-
-

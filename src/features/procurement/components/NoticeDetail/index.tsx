@@ -34,6 +34,7 @@ export function NoticeDetail(props: NoticeDetailProps) {
     detailSettled = false, membershipReady = true,
   } = props;
   const { countdown, setCountdown, shareOpen, setShareOpen, descExpanded, setDescExpanded, curatedTranslated, setCuratedTranslated, t, locale, showOriginal, toggleOriginal, userId, router, noticeId, gates, accessIncluded, coreAccessible, locked, qualificationAccessible, fileAccessible, similarAccessible, canSeeChinese, aiSummaryEnabled, aiMatchEnabled, accessPending, mayGetFullText, awaitingFullText, planTier, aiMatchLevelKey, aiSummary, aiMatch, bidDeadline, needsCuratedTranslation, displayTitle, curatedText, curatedAvailable, effectiveShowOriginal, displayDescription, descRaw, descIsLong, descShown, overview, overviewNeedsIntro, typeKey, visibleAgency, publishDate, deadlineText, deadlineLocal, deadlineDisplay, budgetText, typeLabel, industryLabel, hasBudget, countryLabel, platformText, refText, scrollToSection, upgradeMembership, } = useNoticeDetailScope(props);
+  // 参考编号展示站内公告主键 notice.id；点击仍跳转到源站原网址（与旧行为一致）。
   const refNode = notice.sourceUrl ? (
     <a
       href={notice.sourceUrl}
@@ -364,5 +365,3 @@ export function NoticeDetail(props: NoticeDetailProps) {
     </div>
   );
 }
-
-

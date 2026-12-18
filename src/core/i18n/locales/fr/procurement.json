@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "Branche",
   "procurement_commodityLevelClass": "Sous-catégorie",
   "procurement_commodityLevelCommodity": "Produit précis",
-  "procurement_searchPlaceholder": "Saisir la référence d'appel d'offres ou un mot-clé",
+  "procurement_searchPlaceholder": "Saisir l'ID de l'avis (ex. 12345) ou un mot-clé",
   "procurement_countryAll": "Tous les pays",
   "procurement_commodityCategory": "Catégorie de produits",
   "countryFilter_noResults": "Aucun pays correspondant",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "Créer un rappel",
   "procurement_advancedSearchTitle": "Recherche avancée",
   "procurement_keyword": "Mot-clé",
-  "procurement_keywordPlaceholder": "Entrez produit, projet, numéro d'appel d'offres ou mot-clé",
+  "procurement_keywordPlaceholder": "Entrez produit, projet, ID de l'avis (ex. 12345) ou mot-clé",
   "procurement_keywordRows": "Plus de mots-clés",
   "procurement_kwModeInclude": "Inclure",
   "procurement_kwModeExclude": "Exclure",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "Voir l'original",
   "detail_reqNotExtracted": "Les exigences de qualification structurées n'ont pas encore été extraites pour cet avis ; reportez-vous au dossier d'appel d'offres original."
 }
-
-
-
-

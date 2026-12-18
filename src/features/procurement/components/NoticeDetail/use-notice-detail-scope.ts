@@ -31,7 +31,7 @@ import { useAiAnalysis } from "../../hooks/useAiAnalysis";
 import { noticeTypeKey } from "@/shared/utils/notice-type";
 import { getCountryDisplayName } from "@/shared/data/countryNames";
 import { formatNoticeTs } from "@/shared/utils/notice-datetime/format";
-import { formatNoticeAmount, formatNoticeDeadline, formatNoticeDeadlineLocal, formatNoticeReference } from "../../utils/noticeDisplay";
+import { formatNoticeAmount, formatNoticeDeadline, formatNoticeDeadlineLocal } from "../../utils/noticeDisplay";
 import { industryDisplayName } from "@/shared/utils/industry-section";
 import { buildNoticeTeaser } from "@/shared/utils/text-preview";
 import { DESC_COLLAPSE_THRESHOLD, getDisplayCountdown, type NoticeDetailProps } from "./model";
@@ -213,7 +213,8 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
   const platformText = notice.platform
     ? (locale !== "zh" ? notice.platform.canonical : (notice.platform.zh || notice.platform.canonical))
     : "";
-  const refText = formatNoticeReference(notice.reference, notice.noticeId) || String(noticeId);
+  // 详情页「参考编号」统一展示站内公告主键 notice.id（与列表卡片、按编号搜索同一口径）。
+  const refText = String(noticeId);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -283,4 +284,3 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
 }
 
 export type NoticeDetailScope = ReturnType<typeof useNoticeDetailScope>;
-

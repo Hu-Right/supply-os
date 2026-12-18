@@ -16,6 +16,7 @@ import { getClient, initMeilisearch, tryRecover, getIndexName } from "../meilise
 import { countAnyUnion, extractAnyQueryTerms, searchAnyHitIds } from "./any-match";
 import { parseAdvancedQuery } from "@/shared/utils/advanced-syntax";
 import { normalizeNoticeType, type NoticeTypeStdCode } from "@/shared/constants/notice-type";
+import { parseNoticeIdQuery } from "./notice-id-query";
 
 const OLD_TO_NEW: Record<string, number> = {
   ITB: 1,
@@ -182,7 +183,43 @@ export async function getNoticeCardsByIds(pool: Pool, ids: number[]): Promise<No
   return rows.map(mapCardRow);
 }
 
+/**
+ * 站内公告编号精确点查的结果信封（总数恒为 1；第 2 页起不重复给条目）。
+ * 可见性 / 行业墙 / 国家 / 类型 / 截止等筛选口径由 findNoticeCardByExactId 的 SQL 承担。
+ */
+function exactIdResult(hit: NoticeCardDto, p: UnifiedSearchParams): UnifiedSearchResult {
+  return {
+    items: (p.page === 1 ? [hit] : []) as unknown as Record<string, unknown>[],
+    total: 1,
+    page: p.page,
+    pageSize: p.pageSize,
+    fallback: "none",
+  };
+}
+
 export async function searchUnifiedV2(
+  pool: Pool,
+  p: UnifiedSearchParams
+): Promise<UnifiedSearchResult> {
+  // 编号搜索只认站内主键 notice.id：纯数字（可带 #）一律走精确点查，
+  // 命中与否都不再落到 source_notice_id / buyer_reference / 标题的数字匹配。
+  // 点查仍服从当前筛选/可见性/行业墙（与关键词搜索同一份 SQL WHERE）。
+  const exactId = parseNoticeIdQuery(p.q);
+  if (exactId !== null) {
+    try {
+      const hit = await findNoticeCardByExactId(pool, p, exactId);
+      if (hit) return exactIdResult(hit, p);
+      return { items: [], total: 0, page: p.page, pageSize: p.pageSize, fallback: "none" };
+    } catch (err) {
+      console.warn("[unified-search] 站内编号点查失败:", (err as Error).message);
+      return { items: [], total: 0, page: p.page, pageSize: p.pageSize, fallback: "none" };
+    }
+  }
+
+  return searchUnifiedKeywords(pool, p);
+}
+
+async function searchUnifiedKeywords(
   pool: Pool,
   p: UnifiedSearchParams
 ): Promise<UnifiedSearchResult> {
@@ -271,115 +308,153 @@ export async function searchUnifiedV2(
   }
 }
 
-/** Meili 设置异常/重建期间的 MySQL 兜底（只覆盖列表主查询） */
-async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<UnifiedSearchResult> {
-  const now = Math.floor(Date.now() / 1000);
+interface SqlWhereParts {
+  clauses: string[];
+  params: unknown[];
+}
+
+/**
+ * 组装 MySQL 侧「公开可见 + 全部筛选条件」的 WHERE 片段。
+ *
+ * 统一搜索的 MySQL 兜底与站内编号精确点查共用这一份，避免两条 SQL 的可见性/筛选口径漂移。
+ * 返回 null 表示条件本身不可能命中（非法国家码 / 未知采购类型 / 空行业墙）。
+ */
+function buildSqlWhere(p: UnifiedSearchParams, now: number): SqlWhereParts | null {
   // [2026-12-03 切 notice 主表] `has_deadline` 只是 Meili 文档里的派生字段
   // （buildSyncDocFromNotice 由 deadline_at 现算），主表没有这一列；兜底 SQL 只能
   // 直接用 deadline_at 判「无截止」（0/NULL = 永不过期）。
-  const where: string[] = [
+  // visibility = 1 与 Meili 索引准入（NOTICE_SYNC_ADMISSION）同口径：定向公告不进公开搜索。
+  const clauses: string[] = [
     "n.lifecycle = 1",
+    "n.visibility = 1",
     "(n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= ?)",
   ];
   const params: unknown[] = [now];
 
   if (p.country) {
     const code = resolveCountryCode(p.country);
-    if (!code)
-      return {
-        items: [],
-        total: 0,
-        page: p.page,
-        pageSize: p.pageSize,
-        fallback: "mysql_degraded",
-      };
-    where.push("n.country_code = ?");
+    if (!code) return null;
+    clauses.push("n.country_code = ?");
     params.push(code);
   }
   if (p.noticeType) {
     const std = normalizeNoticeType(p.noticeType) as NoticeTypeStdCode;
     const type = OLD_TO_NEW[std];
-    if (!type)
-      return {
-        items: [],
-        total: 0,
-        page: p.page,
-        pageSize: p.pageSize,
-        fallback: "mysql_degraded",
-      };
-    where.push("n.procurement_type = ?");
+    if (!type) return null;
+    clauses.push("n.procurement_type = ?");
     params.push(type);
   }
-  if (p.featuredOnly) where.push("n.is_opportunity = 1");
+  if (p.featuredOnly) clauses.push("n.is_opportunity = 1");
   if (Number.isFinite(p.budgetMin)) {
-    where.push("n.amount_value >= ?");
+    clauses.push("n.amount_value >= ?");
     params.push(p.budgetMin);
   }
   if (Number.isFinite(p.budgetMax)) {
-    where.push("n.amount_value <= ?");
+    clauses.push("n.amount_value <= ?");
     params.push(p.budgetMax);
   }
   const from = dateToEpoch(p.deadlineFrom);
   const to = dateToEpoch(p.deadlineTo, true);
   if (from != null) {
-    where.push("n.deadline_at >= ?");
+    clauses.push("n.deadline_at >= ?");
     params.push(from);
   }
   if (to != null) {
-    where.push("n.deadline_at <= ?");
+    clauses.push("n.deadline_at <= ?");
     params.push(to);
   }
   if (p.deadlineWithinDays) {
-    where.push("n.deadline_at >= ? AND n.deadline_at <= ?");
+    clauses.push("n.deadline_at >= ? AND n.deadline_at <= ?");
     params.push(now, now + p.deadlineWithinDays * 86400);
   }
   if (p.commodityPath) {
-    where.push("EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code = ?)");
+    clauses.push("EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code = ?)");
     params.push(p.commodityPath);
   }
   if (p.wall) {
-    if (p.wall.nodes.length === 0) {
-      return {
-        items: [],
-        total: 0,
-        page: p.page,
-        pageSize: p.pageSize,
-        fallback: "mysql_degraded",
-      };
-    }
-    where.push(
+    if (p.wall.nodes.length === 0) return null;
+    clauses.push(
       `EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code IN (${p.wall.nodes.map(() => "?").join(",")}))`
     );
     params.push(...p.wall.nodes);
   }
-  if (p.q) {
-    const parsed = parseAdvancedQuery(p.q);
-    const terms = [...parsed.includes, ...parsed.phrases];
-    const likeCond = "(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.source_notice_id LIKE ? OR n.buyer_reference LIKE ?)";
-    if (terms.length > 1) {
-      // 与 Meili 路径同口径：all=每个词都 LIKE（AND），any=任一命中（OR）。
-      // 兜底 SQL 只覆盖 title/source/buyer，不含正文（与旧兜底一致）。
-      const clauses = terms.map((term) => {
-        const like = `%${term}%`;
-        params.push(like, like, like, like);
-        return likeCond;
-      });
-      where.push(`(${clauses.join(p.matchMode === "any" ? " OR " : " AND ")})`);
-    } else if (terms.length === 1) {
-      const like = `%${terms[0]}%`;
-      where.push(likeCond);
-      params.push(like, like, like, like);
-    } else {
-      const like = `%${p.q}%`;
-      where.push(likeCond);
-      params.push(like, like, like, like);
-    }
-    for (const exclude of parsed.excludes) {
-      const like = `%${exclude}%`;
-      where.push(`NOT ${likeCond}`);
-      params.push(like, like, like, like);
-    }
+  return { clauses, params };
+}
+
+/**
+ * 关键词条件：只匹配标题（与旧兜底一致，不含正文）；q 为空时不追加。
+ * 编号字段（source_notice_id / buyer_reference）已退出搜索域——编号搜索只认 notice.id。
+ */
+function appendSqlKeywordWhere(parts: SqlWhereParts, p: UnifiedSearchParams): void {
+  if (!p.q) return;
+  const { clauses, params } = parts;
+  const parsed = parseAdvancedQuery(p.q);
+  const terms = [...parsed.includes, ...parsed.phrases];
+  const likeCond = "(n.title_orig LIKE ? OR n.title_zh LIKE ?)";
+  if (terms.length > 1) {
+    // 与 Meili 路径同口径：all=每个词都 LIKE（AND），any=任一命中（OR）。
+    // 兜底 SQL 只覆盖标题，不含正文（与旧兜底一致）。
+    const likeClauses = terms.map((term) => {
+      const like = `%${term}%`;
+      params.push(like, like);
+      return likeCond;
+    });
+    clauses.push(`(${likeClauses.join(p.matchMode === "any" ? " OR " : " AND ")})`);
+  } else if (terms.length === 1) {
+    const like = `%${terms[0]}%`;
+    clauses.push(likeCond);
+    params.push(like, like);
+  } else {
+    const like = `%${p.q}%`;
+    clauses.push(likeCond);
+    params.push(like, like);
   }
+  for (const exclude of parsed.excludes) {
+    const like = `%${exclude}%`;
+    clauses.push(`NOT ${likeCond}`);
+    params.push(like, like);
+  }
+}
+
+/**
+ * 按站内公告编号（notice.id）精确点查一条卡片。
+ * 复用 buildSqlWhere：方向墙 / 筛选条件 / 公开可见性一个不少；不满足条件返回 null。
+ */
+async function findNoticeCardByExactId(
+  pool: Pool,
+  p: UnifiedSearchParams,
+  id: number,
+): Promise<NoticeCardDto | null> {
+  const parts = buildSqlWhere(p, Math.floor(Date.now() / 1000));
+  if (!parts) return null;
+  parts.clauses.push("n.id = ?");
+  parts.params.push(id);
+  const [rows] = (await pool.query(
+    `SELECT ${CARD_SELECT}
+       FROM notice n
+       LEFT JOIN platform pl ON pl.id = n.platform_id
+      WHERE ${parts.clauses.join(" AND ")}
+      LIMIT 1`,
+    parts.params
+  )) as [RowDataPacket[], unknown];
+  return rows[0] ? mapCardRow(rows[0]) : null;
+}
+
+/** Meili 设置异常/重建期间的 MySQL 兜底（只覆盖列表主查询） */
+async function searchUnifiedSql(pool: Pool, p: UnifiedSearchParams): Promise<UnifiedSearchResult> {
+  const now = Math.floor(Date.now() / 1000);
+  const parts = buildSqlWhere(p, now);
+  if (!parts) {
+    return {
+      items: [],
+      total: 0,
+      page: p.page,
+      pageSize: p.pageSize,
+      fallback: "mysql_degraded",
+    };
+  }
+  appendSqlKeywordWhere(parts, p);
+  const { clauses: where, params } = parts;
 
   const whereSql = where.join(" AND ");
   const [countRows] = (await pool.query(

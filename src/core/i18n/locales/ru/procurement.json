@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "Отраслевая ветвь",
   "procurement_commodityLevelClass": "Подкатегория",
   "procurement_commodityLevelCommodity": "Конкретный товар",
-  "procurement_searchPlaceholder": "Введите номер тендера или ключевое слово",
+  "procurement_searchPlaceholder": "Введите номер объявления (напр. 12345) или ключевое слово",
   "procurement_countryAll": "Все страны",
   "procurement_commodityCategory": "Категория товаров",
   "countryFilter_noResults": "Страны не найдены",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "Создать напоминание",
   "procurement_advancedSearchTitle": "Расширенный поиск",
   "procurement_keyword": "Ключевое слово",
-  "procurement_keywordPlaceholder": "Введите продукт, проект, номер тендера или ключевое слово",
+  "procurement_keywordPlaceholder": "Введите продукт, проект, номер объявления (напр. 12345) или ключевое слово",
   "procurement_keywordRows": "Дополнительные ключевые слова",
   "procurement_kwModeInclude": "Включить",
   "procurement_kwModeExclude": "Исключить",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "Показать оригинал",
   "detail_reqNotExtracted": "Структурированные квалификационные требования для этого извещения ещё не извлечены; см. оригинальную тендерную документацию."
 }
-
-
-
-

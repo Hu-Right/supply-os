@@ -6,7 +6,7 @@
   "procurement_commodityLevelFamily": "Rama",
   "procurement_commodityLevelClass": "Subcategoría",
   "procurement_commodityLevelCommodity": "Producto específico",
-  "procurement_searchPlaceholder": "Ingrese la referencia de licitación o palabra clave",
+  "procurement_searchPlaceholder": "Ingrese el ID del anuncio (p. ej. 12345) o una palabra clave",
   "procurement_countryAll": "Todos los países",
   "procurement_commodityCategory": "Categoría de productos",
   "countryFilter_noResults": "No se encontraron países",
@@ -133,7 +133,7 @@
   "procurement_setReminder": "Crear recordatorio",
   "procurement_advancedSearchTitle": "Búsqueda avanzada",
   "procurement_keyword": "Palabra clave",
-  "procurement_keywordPlaceholder": "Ingrese producto, proyecto, número de licitación o palabra clave",
+  "procurement_keywordPlaceholder": "Ingrese producto, proyecto, ID del anuncio (p. ej. 12345) o palabra clave",
   "procurement_keywordRows": "Más palabras clave",
   "procurement_kwModeInclude": "Incluir",
   "procurement_kwModeExclude": "Excluir",
@@ -1299,7 +1299,3 @@
   "detail_reqViewOriginal": "Ver original",
   "detail_reqNotExtracted": "Aún no se han extraído los requisitos de calificación estructurados de este anuncio; consulte el pliego original."
 }
-
-
-
-
