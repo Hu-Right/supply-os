@@ -204,6 +204,10 @@ export default defineConfig({
         "src/shared/utils/advanced-syntax.ts",
         // 锁定态公告概况的截断规则（句末标点 > 空格 > 硬切）
         "src/shared/utils/text-preview.ts",
+        // 采购说明免费试读截断（30% / 最多 200 字）
+        "src/shared/utils/description-preview.ts",
+        // 详情接口的采购说明付费边界（锁定态/个人档只下发试读片段）
+        "src/lib/services/notice-v2/description-preview.ts",
         // 公告日期唯一识别器（2026-11-13 三套解析器收敛；classify/display/build 三 profile 的公共底座）
         "src/shared/utils/notice-datetime/source-date.ts",
         "src/shared/ui/Button.tsx",

@@ -17,7 +17,12 @@ import { platformInfoWithFallback } from "@/lib/services/platform/resolve";
 import { pickDeadlineZoneToken } from "@/shared/utils/notice-datetime/timezone";
 import { canAccessNotice } from "@/lib/services/industry-scope";
 import { resolveNoticeAccess } from "@/lib/services/notice-access";
-import { QUALIFICATION_ACCESS_BENEFIT, ORIGINAL_FILE_ACCESS_BENEFIT } from "@/lib/services/benefit-matrix";
+import {
+  QUALIFICATION_ACCESS_BENEFIT,
+  ORIGINAL_FILE_ACCESS_BENEFIT,
+  NOTICE_DESCRIPTION_PREVIEW_BENEFIT,
+} from "@/lib/services/benefit-matrix";
+import { resolveNoticeDescriptionFields } from "@/lib/services/notice-v2/description-preview";
 import { EC_OUT_OF_CATEGORY, EC_INVALID_PARAMS, EC_CONTENT_LOCKED, EC_NOT_FOUND } from "@/shared/constants/api";
 import type { NoticeDetailDto } from "@/types/notice-api";
 
@@ -30,12 +35,13 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
     if (!noticeId) routeError(400, EC_INVALID_PARAMS, "无效的公告 ID");
 
     const ctx = getContext();
-    const [allowedByIndustry, access, detail, platformSnap, translationReadable] = await Promise.all([
+    const [allowedByIndustry, access, detail, platformSnap, translationReadable, descriptionPreviewLevel] = await Promise.all([
       canAccessNotice(ctx.dbPool, ctx.benefitSystemRepo, auth.userId, noticeId),
       resolveNoticeAccess({ userId: auth.userId, benefitRepo: ctx.benefitSystemRepo }),
       getNoticeDetailDto(ctx.dbPool, noticeId),
       loadPlatformAliasSnapshot(ctx.dbPool),
       canReadNoticeTranslation(ctx.benefitSystemRepo, auth.userId),
+      ctx.benefitSystemRepo.levelForUser(auth.userId, NOTICE_DESCRIPTION_PREVIEW_BENEFIT),
     ]);
 
     if (!allowedByIndustry) {
@@ -48,16 +54,27 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
         ctx.benefitSystemRepo.isEntitled(auth.userId, QUALIFICATION_ACCESS_BENEFIT),
         ctx.benefitSystemRepo.isEntitled(auth.userId, ORIGINAL_FILE_ACCESS_BENEFIT),
       ]);
-      if (!qualificationEntitled && !filesEntitled) {
+      // 有采购说明试读权益的登录用户也要能进详情页看到试读片段，
+      // 不能因为既无资格条件也无原始文件权益就被 403 拦在门外。
+      if (!qualificationEntitled && !filesEntitled && descriptionPreviewLevel < 1) {
         routeError(403, EC_CONTENT_LOCKED, "公告已锁定，请先开通会员", { coreLocked: true });
       }
+      const descriptionFields = resolveNoticeDescriptionFields({
+        contentOrig: detail.contentOrig,
+        contentZh: detail.contentZh,
+        summaryZh: detail.summaryZh,
+        locked: true,
+        translationReadable,
+        previewLevel: descriptionPreviewLevel,
+      });
       const payload: NoticeDetailDto = {
         ...detail,
         coreLocked: true,
         qualificationAccess: qualificationEntitled,
         fileAccess: filesEntitled,
-        contentOrig: null,
-        contentZh: null,
+        contentOrig: descriptionFields.contentOrig,
+        contentZh: descriptionFields.contentZh,
+        descriptionPreview: descriptionFields.descriptionPreview,
         summaryZh: null,
         summaryEn: null,
         contacts: null,
@@ -70,11 +87,22 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
     }
 
     const platform = platformInfoWithFallback(detail.sourceUrl, platformSnap, detail.platformName);
+    const descriptionFields = resolveNoticeDescriptionFields({
+      contentOrig: detail.contentOrig,
+      contentZh: detail.contentZh,
+      summaryZh: detail.summaryZh,
+      locked: false,
+      translationReadable,
+      previewLevel: descriptionPreviewLevel,
+    });
     const dto: NoticeDetailDto = {
       ...detail,
       coreLocked: false,
       platform,
       deadlineTimezone: pickDeadlineZoneToken(detail.deadlineTimezone) || null,
+      contentOrig: descriptionFields.contentOrig,
+      contentZh: descriptionFields.contentZh,
+      descriptionPreview: descriptionFields.descriptionPreview,
     };
     if (!translationReadable) {
       dto.titleZh = null;

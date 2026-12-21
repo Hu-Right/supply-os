@@ -33,7 +33,7 @@ export function NoticeDetail(props: NoticeDetailProps) {
     isLoggedIn, onBack, onAccess, onOpenNotice, favorited, onToggleFavorite,
     detailSettled = false, membershipReady = true,
   } = props;
-  const { countdown, setCountdown, shareOpen, setShareOpen, descExpanded, setDescExpanded, curatedTranslated, setCuratedTranslated, t, locale, showOriginal, toggleOriginal, userId, router, noticeId, gates, accessIncluded, coreAccessible, locked, qualificationAccessible, fileAccessible, similarAccessible, canSeeChinese, aiSummaryEnabled, aiMatchEnabled, accessPending, mayGetFullText, awaitingFullText, planTier, aiMatchLevelKey, aiSummary, aiMatch, bidDeadline, needsCuratedTranslation, displayTitle, curatedText, curatedAvailable, effectiveShowOriginal, displayDescription, descRaw, descIsLong, descShown, overview, overviewNeedsIntro, typeKey, visibleAgency, publishDate, deadlineText, deadlineLocal, deadlineDisplay, budgetText, typeLabel, industryLabel, hasBudget, countryLabel, platformText, refText, scrollToSection, upgradeMembership, } = useNoticeDetailScope(props);
+  const { countdown, setCountdown, shareOpen, setShareOpen, descExpanded, setDescExpanded, curatedTranslated, setCuratedTranslated, t, locale, showOriginal, toggleOriginal, userId, router, noticeId, gates, accessIncluded, coreAccessible, locked, qualificationAccessible, fileAccessible, similarAccessible, canSeeChinese, aiSummaryEnabled, aiMatchEnabled, accessPending, mayGetFullText, awaitingFullText, planTier, aiMatchLevelKey, aiSummary, aiMatch, bidDeadline, needsCuratedTranslation, displayTitle, curatedText, curatedAvailable, effectiveShowOriginal, displayDescription, displayIsPreview, hasDescriptionPreview, descRaw, descIsLong, descShown, overview, overviewNeedsIntro, typeKey, visibleAgency, publishDate, deadlineText, deadlineLocal, deadlineDisplay, budgetText, typeLabel, industryLabel, hasBudget, countryLabel, platformText, refText, scrollToSection, upgradeMembership, } = useNoticeDetailScope(props);
   // 参考编号展示站内公告主键 notice.id；点击仍跳转到源站原网址（与旧行为一致）。
   const refNode = notice.sourceUrl ? (
     <a
@@ -163,9 +163,9 @@ export function NoticeDetail(props: NoticeDetailProps) {
         paymentTerms={coreAccessible ? notice.paymentTerms || null : null}
       />
 
-      {/* 锁定态公告概况：唯一放行的正文片段（300 字 teaser），句末截断 + 渐隐 + CTA。
-          正文/联系人/文件/AI 一律不渲染，避免「一排锁定空壳」占屏。 */}
-      {locked ? (
+      {/* 锁定态公告概况：没有采购说明试读片段时的兜底（300 字 teaser）。
+          有试读片段时由下方「采购说明」区承担，避免同一段正文重复展示。 */}
+      {locked && !hasDescriptionPreview ? (
         <section className="border border-slate-200 bg-white">
           <SectionHeader title={t("detail_overview")} />
           <div className="relative px-4 py-3 sm:px-5">
@@ -251,19 +251,38 @@ export function NoticeDetail(props: NoticeDetailProps) {
             </section>
           )}
 
-          {/* 采购说明（长文折叠 + 译文切换）：锁定态改由上方「公告概况」承担 */}
-          {!locked && !awaitingFullText && (
+          {/* 采购说明（长文折叠 + 译文切换）：锁定态有试读片段时展示截断版，
+              其余付费区块仍不渲染 */}
+          {(!locked || hasDescriptionPreview) && !awaitingFullText && (
             <section id="section-desc" className="border border-slate-200 bg-white">
               <SectionHeader title={t("procurement_description")} />
               <div className="px-4 py-3 sm:px-5">
+                {displayIsPreview ? (
+                  <div className="mb-2 flex flex-wrap items-center gap-2 text-3xs font-bold text-amber-700">
+                    <span className="rounded bg-amber-100 px-2 py-0.5">{t("descriptionPreviewBadge")}</span>
+                    <span className="font-normal text-amber-600">{t("descriptionPreviewHint")}</span>
+                  </div>
+                ) : null}
                 <NoticeDescriptionSection
                   curatedAvailable={curatedAvailable}
                   showOriginal={showOriginal}
                   toggleOriginal={toggleOriginal}
                   displayDescription={descShown}
-                  descriptionTruncated={descIsLong && !descExpanded ? true : !!notice.descriptionTruncated}
+                  descriptionTruncated={
+                    displayIsPreview || (descIsLong && !descExpanded) || !!notice.descriptionTruncated
+                  }
                 />
-                {descIsLong && (
+                {displayIsPreview ? (
+                  <button
+                    type="button"
+                    onClick={upgradeMembership}
+                    className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600"
+                  >
+                    <Crown className="h-3.5 w-3.5" />
+                    {t("descriptionPreviewUpgrade")}
+                  </button>
+                ) : null}
+                {descIsLong && !displayIsPreview && (
                   <button
                     type="button"
                     onClick={() => setDescExpanded((v) => !v)}

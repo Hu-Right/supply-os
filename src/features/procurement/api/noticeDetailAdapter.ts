@@ -66,6 +66,7 @@ export function toNoticeDetailView(d: NoticeDetailDto): NoticeItem {
     titleCn: d.titleZh,
     description: d.contentOrig,
     descriptionCn: d.contentZh ?? d.summaryZh,
+    descriptionPreview: d.descriptionPreview ?? null,
     contentLevel: null,
     industry: d.industryCode,
     publishedTs: d.publishedAt,

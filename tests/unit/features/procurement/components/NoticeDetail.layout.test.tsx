@@ -150,6 +150,29 @@ describe("详情页锁定态", () => {
     expect(screen.getByText("detail_deadline")).toBeInTheDocument();
     expect(screen.getByText(/detail_countdownDays/)).toBeInTheDocument();
   });
+
+  it("免费试读：锁定态展示采购说明试读（平台整理/官方原文），不渲染公告概况", () => {
+    renderDetail({
+      coreLocked: true,
+      description: null,
+      originalDescription: undefined,
+      descriptionCn: null,
+      descriptionPreview: {
+        original: { text: "原始说明试读片段", truncated: true },
+        curated: { text: "平台整理试读片段", truncated: true },
+      },
+    });
+    expect(screen.queryByText("detail_overview")).toBeNull();
+    expect(screen.getByText("procurement_description")).toBeInTheDocument();
+    expect(screen.getByText("平台整理试读片段")).toBeInTheDocument();
+    expect(screen.getByText("descriptionPreviewBadge")).toBeInTheDocument();
+    expect(screen.getByText("descriptionPreviewHint")).toBeInTheDocument();
+    expect(screen.getByText("descriptionPreviewUpgrade")).toBeInTheDocument();
+    // 其余付费区块仍然不渲染
+    expect(screen.queryByTestId("contacts")).toBeNull();
+    expect(screen.queryByTestId("files")).toBeNull();
+    expect(screen.queryByTestId("ai-summary")).toBeNull();
+  });
 });
 
 describe("详情页解锁态", () => {

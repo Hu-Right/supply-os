@@ -78,4 +78,18 @@ describe("noticeDetailAdapter — 联系人归一", () => {
     expect(toNoticeDetailView(dtoWith(null)).contacts).toEqual([]);
     expect(toNoticeDetailView(dtoWith('{"role":1}')).contacts).toEqual([]);
   });
+
+  it("descriptionPreview 原样透传给详情视图（免费试读片段）", () => {
+    const preview = {
+      original: { text: "原始说明前200字", truncated: true },
+      curated: { text: "平台整理前200字", truncated: true },
+    };
+    const view = toNoticeDetailView({
+      ...dtoWith([]),
+      coreLocked: true,
+      contentOrig: null,
+      descriptionPreview: preview,
+    } as unknown as NoticeDetailDto);
+    expect(view.descriptionPreview).toEqual(preview);
+  });
 });

@@ -54,6 +54,18 @@ export interface NoticeDocDto {
   textStatus: number;
 }
 
+/** 采购说明的免费试读片段（服务端已截断，不含完整正文） */
+export interface NoticeDescriptionPreviewText {
+  text: string;
+  truncated: boolean;
+}
+
+/** 采购说明两视图（平台整理 / 官方原文）的试读片段 */
+export interface NoticeDescriptionPreview {
+  original?: NoticeDescriptionPreviewText | null;
+  curated?: NoticeDescriptionPreviewText | null;
+}
+
 export interface NoticeItemDto {
   seq: number;
   nameZh: string;
@@ -131,6 +143,11 @@ export interface NoticeDetailDto {
   coreLocked: boolean;
   qualificationAccess?: boolean;
   fileAccess?: boolean;
+  /**
+   * 免费用户可读的采购说明试读片段（30% / 最多 200 字）。
+   * 仅当用户未获得完整内容时下发；完整正文仍走 contentOrig / contentZh。
+   */
+  descriptionPreview?: NoticeDescriptionPreview | null;
   /** 跨平台去重:本行的其他平台版本(仅主行携带;从行访问时已解析为主行) */
   alsoOn?: Array<{ noticeId: number; platformName: string | null; sourceUrl: string | null }>;
   /** 从行访问时的原始请求 id(响应体为主行数据) */

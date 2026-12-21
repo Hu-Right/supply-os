@@ -5,6 +5,7 @@
  * 行→视图的改名集中在 lib/services/notice-public/view.ts 一处（命名红线②）。
  * 因此本文件里的名字就是响应 JSON 的键名，与 SQL 里的列名可以不同名。
  */
+import type { NoticeDescriptionPreview } from "./notice-api";
 
 export interface NoticeListItem {
   noticePk: number;
@@ -53,6 +54,8 @@ export interface NoticeListItem {
   matchTier?: string;
   recoReasons?: string[];
   descriptionTruncated?: number | boolean;
+  /** 采购说明免费试读片段（未解锁完整说明时由服务端下发） */
+  descriptionPreview?: NoticeDescriptionPreview | null;
   reportAvailable?: boolean;
   reportUrl?: string;
 }
@@ -148,7 +151,6 @@ export interface NoticeResponse {
   needsIndustrySelection?: boolean;
   matchRelaxed?: boolean;
 }
-
 
 
 

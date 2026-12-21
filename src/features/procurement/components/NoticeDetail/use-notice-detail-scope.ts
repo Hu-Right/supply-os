@@ -58,8 +58,8 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
   const accessIncluded = gates?.notice_view === "free" || gates?.notice_view === "included";
   const coreAccessible = notice.coreLocked === false || accessIncluded;
   /**
-   * 锁定态版式（2026-11-26 用户口径）：只展示标题 + 基本信息 + 公告概况 + 锁定提示，
-   * 正文/联系人/投标材料/AI 拆解一律不渲染——此前它们是「一排锁定空壳」，占屏且无信息。
+   * 锁定态版式：标题 + 基本信息 + 采购说明试读（有 notice_description_preview 时）
+   * 或公告概况兜底 + 锁定提示；联系人/投标材料/AI 拆解等付费区块不渲染。
    * 例外见各区块：独立权益（资格条件/原始文件/相似机会）已开通的账号仍渲染对应区块。
    */
   const locked = !coreAccessible;
@@ -163,23 +163,35 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
     translated: translatedTitle,
   });
   // 平台整理 / 官方原文两视图：中文环境取 description_cn，其余语言一律取 description_en。
+  // 2026-12-21 起免费登录用户可读采购说明试读片段（服务端 30% / 最多 200 字），
+  // 完整内容仍由 notice_view / notice_translation 控制。
+  const descriptionPreview = notice.descriptionPreview ?? null;
+  const originalFull = notice.originalDescription || notice.description || "";
+  const originalPreview = descriptionPreview?.original ?? null;
+  const originalText = originalFull || originalPreview?.text || "";
+  const originalIsPreview = !originalFull && !!originalPreview?.text;
+
+  const curatedFull = locale === "zh"
+    ? (notice.descriptionCn || "")
+    : (notice.descriptionEn || curatedTranslated || "");
+  const curatedPreview = locale === "zh" ? (descriptionPreview?.curated ?? null) : null;
+  const curatedText = curatedFull || curatedPreview?.text || "";
+  const curatedIsPreview = !curatedFull && !!curatedPreview?.text;
+
   // 整理内容为空时强制落原文，避免空白页。
-  const curatedText = locale === "zh" ? notice.descriptionCn : (notice.descriptionEn || curatedTranslated);
-  const curatedAvailable = !!curatedText && (locale !== "zh" || canSeeChinese);
+  const curatedAvailable = !!curatedText && (locale !== "zh" || canSeeChinese || curatedIsPreview);
   const effectiveShowOriginal = !curatedAvailable || showOriginal;
-  const displayDescription = !curatedAvailable
-    ? (notice.originalDescription || notice.description)
-    : effectiveShowOriginal
-      ? (notice.originalDescription || notice.description)
-      : (curatedText || notice.description);
+  const displayDescription = effectiveShowOriginal ? originalText : curatedText;
+  const displayIsPreview = effectiveShowOriginal ? originalIsPreview : curatedIsPreview;
+  const hasDescriptionPreview = originalIsPreview || curatedIsPreview;
   // 长正文折叠：只在有正文且超阈值时出现「展开全文」
   const descRaw = displayDescription || "";
   const descIsLong = descRaw.length > DESC_COLLAPSE_THRESHOLD;
   const descShown = descIsLong && !descExpanded ? descRaw.slice(0, DESC_COLLAPSE_THRESHOLD) : descRaw;
 
-  // 锁定态概况：上游 SQL 已按 300 字截断，这里只把截断点收敛到句末（避免半句+硬切），
-  // 再配渐隐与 CTA。300 字本就公开（列表载荷/SEO 公开页同一段），不构成泄付费内容。
-  const overview = locked
+  // 锁定态概况：有采购说明试读时由「采购说明」区承担，不再重复公告概况；
+  // 无试读片段时保持原兜底（上游 SQL 已按 300 字截断）。
+  const overview = locked && !hasDescriptionPreview
     ? buildNoticeTeaser(descRaw, {
         limit: 300,
         // 列表载荷的 description 就是 SQL LEFT(300) 的结果，长度顶到 300 即视为已截断
@@ -260,6 +272,8 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
     curatedAvailable,
     effectiveShowOriginal,
     displayDescription,
+    displayIsPreview,
+    hasDescriptionPreview,
     descRaw,
     descIsLong,
     descShown,

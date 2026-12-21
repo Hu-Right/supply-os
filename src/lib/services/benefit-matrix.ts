@@ -54,6 +54,14 @@ export const NOTICE_TRANSLATION_BENEFIT = "notice_translation";
 /** 公告查看权益码：已包含的付费档可免单条解锁记录直接看全文 */
 export const NOTICE_VIEW_BENEFIT = "notice_view";
 
+/**
+ * 采购说明免费试读权益（enum：0=无 / 1=试读 / 2=完整）。
+ * 2026-12-21 上线：免费登录用户在详情页只能看到采购说明的一部分
+ * （短文本 30%、长文本最多 200 字）；完整正文仍由 notice_view / notice_translation 控制，
+ * 试读片段由服务端截断后下发，前端拿不到完整内容。
+ */
+export const NOTICE_DESCRIPTION_PREVIEW_BENEFIT = "notice_description_preview";
+
 /** 资格条件查看权益码（shared 常量 re-export，保持服务端/前端同一字符串） */
 export { QUALIFICATION_ACCESS_BENEFIT } from "@/shared/constants/membership";
 
