@@ -31,6 +31,14 @@ for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
 const APPLY = process.argv.includes("--apply");
 const CHUNK = 500;
 
+// 人工过目宽松命中后确认的错配（raw, country）——命中了语义无关的实体，宁可留空等重翻。
+// 2026-12-21 审：Iller Bankasi（土耳其省份银行）误挂 #115787 捷克股份公司；
+//               BG 国家社保局（НАЦИОНАЛЕН ОСИГУРИТЕЛЕН ИНСТИТУТ）误挂 #115622 马其顿研究院。
+const EXCLUDE = new Set([
+  `|Iller Bankasi A.S.`,
+  `BG|НАЦИОНАЛЕН ОСИГУРИТЕЛЕН ИНСТИТУТ`,
+]);
+
 const pool: Pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT_JOBS ?? process.env.DB_PORT ?? 3306),
@@ -64,6 +72,10 @@ const missRaw = new Set<string>();
 for (const r of rows) {
   const raw = String(r.buyer_name_raw);
   const cc = String(r.country_code ?? "").trim().toUpperCase();
+  if (EXCLUDE.has(`${cc}|${raw}`)) {
+    missRaw.add(`${cc}|${raw}`);
+    continue;
+  }
   const res = resolveBuyerEntityDetailed(index, raw, cc);
   if (!res) {
     missRaw.add(`${cc}|${raw}`);
