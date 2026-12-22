@@ -75,6 +75,7 @@ describe("listCommodityTreeOptions — 分派入口", () => {
     const options = await listCommodityTreeOptions(pool, "");
     expect(calls[0].sql).toContain("level = 1");
     expect(calls[0].sql).toContain("status = 1");
+    expect(calls[0].sql).toContain("ORDER BY sort, code");
     expect(options[0].key).toBe("UGT-01");
     expect(options[0].nameZh).toBe("建筑施工与运维服务");
     assertNoLegacyTree(calls);
@@ -84,6 +85,7 @@ describe("listCommodityTreeOptions — 分派入口", () => {
     const b = fakePool([L3_ROW]);
     await listCommodityTreeOptions(b.pool, "UGT-01");
     expect(b.calls[0].sql).toContain("parent_code = ?");
+    expect(b.calls[0].sql).toContain("ORDER BY sort, code");
     expect(b.calls[0].params).toEqual(["UGT-01"]);
 
     // 注意：纯空白 trim 后为空 ⇒ 走 L1 大类层（路由层会先拦非法形参，这里测服务层宽容度）
@@ -101,6 +103,7 @@ describe("listChildrenOfNode（中类 → 小类 → 子类 → 品目）", () =
     const options = await listChildrenOfNode(pool, "UGT-0101");
     expect(options[0].key).toBe("UGT-010101");
     expect(calls[0].sql).toContain("parent_code = ?");
+    expect(calls[0].sql).toContain("ORDER BY sort, code");
     expect(calls[0].sql).not.toContain("LEFT(");
     assertNoLegacyTree(calls);
   });

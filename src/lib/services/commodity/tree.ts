@@ -17,6 +17,7 @@
  *                 BB1 把「父码 = 自身码去掉末两位」钉成不变量，纯切片、零查库）。
  *              3. 父节点定位走 `code`（`uk_code` 等值），子级走 `parent_code`（`idx_parent`），
  *                 都是索引等值；不写 `LEFT(code, n) = ?` —— 函数包裹会让索引失效。
+ *                 同父内排序统一 `ORDER BY sort, code`（与 intelligence-daily 分类树 / 开放 API 同口径）。
  *              4. 名称缺失不编造：双语名原样透传空串，展示侧统一走
  *                 shared/utils/tree-option-label（zh 优先中文，其余语言优先英文，
  *                 缺主语言回退另一语言，再缺回退节点码）。
@@ -51,11 +52,11 @@ function toOption(row: RowDataPacket): CommodityTreeOption {
   };
 }
 
-/** 取某个父节点码的全部子级：走 idx_parent 等值，按码序（=建树时的公告量序）返回 */
+/** 取某个父节点码的全部子级：走 idx_parent 等值，按 sort, code 返回（同父内公告量降序固化，与后台分类树/开放 API 一致） */
 async function childrenOf(pool: Pool, parentCode: string): Promise<CommodityTreeOption[]> {
   const [rows] = await pool.query(
     `SELECT code, name_zh, name_en FROM commodity_backbone
-      WHERE parent_code = ? AND status = 1 ORDER BY code`,
+      WHERE parent_code = ? AND status = 1 ORDER BY sort, code`,
     [parentCode],
   );
   return (rows as RowDataPacket[]).map(toOption);
@@ -76,7 +77,7 @@ export async function listCommodityTreeOptions(pool: Pool, parent: string): Prom
   if (!p) {
     const [rows] = await pool.query(
       `SELECT code, name_zh, name_en FROM commodity_backbone
-        WHERE level = 1 AND status = 1 ORDER BY code`,
+        WHERE level = 1 AND status = 1 ORDER BY sort, code`,
     );
     return (rows as RowDataPacket[]).map(toOption);
   }
