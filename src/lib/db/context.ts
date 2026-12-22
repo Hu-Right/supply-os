@@ -47,6 +47,7 @@ import { InvitationRepo } from "../repos/invitation.repo";
 import { EcoPartnerRepo } from "../repos/eco-partner.repo";
 import { ChatRepo } from "../repos/chat.repo";
 import { TrainingRepo, SystemRepo } from "../repos/training.repo";
+import { NoticePackService } from "../services/notice-pack/service";
 
 /** 公告域上下文 */
 export type NoticeContext = {
@@ -69,6 +70,7 @@ export type PaymentContext = {
   servicePaymentService: ServicePaymentService;
   serviceOrdersRepo: ServiceOrdersRepo;
   paymentHistoryRepo: PaymentHistoryRepo;
+  noticePackService: NoticePackService;
 };
 
 /** 用户域上下文 */
@@ -146,7 +148,7 @@ export type AppContext = {
  *  旧单例的静态列集合会漏列。
  *  2026-11-20 +1（企业行业自报）：SupplierDirectoryRepo.PORTAL_COLUMNS 增加 industry_code，
  *  旧单例的列白名单不会返回该键（设置页行业无法回填）。 */
-const CTX_VERSION = 23; // 2026-11-27 次数体系下线：NoticeContext 移除 accessGrantRepo
+const CTX_VERSION = 24; // 2026-12-21 新增单篇公告资料包服务
 
 const globalForCtx = globalThis as unknown as {
   _appCtx?: AppContext & { __ctxVersion?: number };
@@ -202,10 +204,11 @@ export function getContext(): AppContext {
   });
   const servicePaymentService = new ServicePaymentService(serviceOrdersRepo, dbPool);
   const trainingPaymentService = new TrainingPaymentService(trainingRepo); // ARCH-PN 新增
+  const noticePackService = new NoticePackService(dbPool, paymentMode);
   const orchestrator = new PaymentOrchestrator(paymentService, paymentsRepo, trainingRepo, servicePaymentService, serviceOrdersRepo, paymentHistoryRepo, {
     catalog: benefitSystemRepo,
     write: benefitWriteRepo,
-  });
+  }, noticePackService);
 
   // ARCH-PN（2026-09-11）：策略注册收归 Orchestrator 统一管理。
   // orchestrator.registerStrategy() 内部自动向各子服务注入策略解析闭包，
@@ -250,13 +253,16 @@ export function getContext(): AppContext {
     hasStrategy: (p) => orchestrator.hasStrategy(p),
     paymentMode,
   });
+  noticePackService.setStrategyResolver({
+    getStrategy: (p) => orchestrator.getStrategy(p),
+  });
 
   const ctx: AppContext & { __ctxVersion: number } = {
     dbPool,
     notice: { dbPool, detailRepo, translationRepo, interactionRepo, feedbackRepo, favoriteRepo },
     payment: {
       dbPool, paymentService, trainingPaymentService, servicePaymentService, orchestrator, paymentMode,
-      paymentsRepo, serviceOrdersRepo, paymentHistoryRepo,
+      paymentsRepo, serviceOrdersRepo, paymentHistoryRepo, noticePackService,
     },
     user: { dbPool, usersRepo, authRepo, keywordGroupsRepo, invitationRepo },
     supplier: { dbPool, directoryRepo, claimRepo, industryRepo, beltRepo },
@@ -279,4 +285,3 @@ export function getContext(): AppContext {
   globalForCtx._appCtx = ctx;
   return ctx;
 }
-

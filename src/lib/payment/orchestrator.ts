@@ -25,6 +25,7 @@ import type { TrainingRepo } from "../repos/training.repo";
 import type { PaymentHistoryRepo, UnifiedOrderHistoryRow } from "../repos/payment-history.repo";
 import type { BenefitFulfillDeps } from "./benefit-grant";
 import { TrainingPaymentService } from "./TrainingPaymentService";
+import type { NoticePackService } from "../services/notice-pack/service";
 
 /**
  * 聚合后的统一订单行——这就是 GET /api/payment/orders 的 list 元素（对外响应体），
@@ -34,7 +35,7 @@ import { TrainingPaymentService } from "./TrainingPaymentService";
 export interface NormalizedOrder {
   orderNo: string; // 订单编号
   userId: number; // 内部用户 ID
-  businessType: "membership" | "learning" | "training" | "service"; // ARCH-PN：业务类型
+  businessType: "membership" | "learning" | "training" | "service" | "notice_pack"; // ARCH-PN：业务类型
   provider: string; // 支付渠道
   planCode: string; // 套餐代码
   productName: string; // 商品名称（orders.product_name，历史单可能是英文码）
@@ -55,10 +56,12 @@ export const ORDER_PREFIX = {
   LEARNING: "LE",
   TRAINING: "TR",
   SERVICE: "SV",
+  NOTICE_PACK: "NP",
 } as const;
 
 // 根据订单号判断支付订单的类型
-export function getOrderBusiness(orderNo: string): "membership" | "learning" | "training" | "service" | "unknown" {
+export function getOrderBusiness(orderNo: string): "membership" | "learning" | "training" | "service" | "notice_pack" | "unknown" {
+  if (orderNo.startsWith(ORDER_PREFIX.NOTICE_PACK)) return "notice_pack";
   if (orderNo.startsWith(ORDER_PREFIX.SERVICE)) return "service";
   if (orderNo.startsWith(ORDER_PREFIX.LEARNING)) return "learning";
   if (orderNo.startsWith(ORDER_PREFIX.TRAINING)) return "training";
@@ -67,12 +70,13 @@ export function getOrderBusiness(orderNo: string): "membership" | "learning" | "
 }
 
 /** product_kind → 对外业务类型（订单历史里的 businessType） */
-const BUSINESS_OF_KIND: Record<string, "membership" | "learning" | "training" | "service"> = {
+const BUSINESS_OF_KIND: Record<string, "membership" | "learning" | "training" | "service" | "notice_pack"> = {
   plan: "membership",
   material: "learning",
   bundle: "learning",
   service: "service",
   course: "training",
+  notice_pack: "notice_pack",
 };
 
 /**
@@ -84,6 +88,7 @@ const BUSINESS_OF_KIND: Record<string, "membership" | "learning" | "training" | 
 function legacyProductCode(kind: string, code: string): string {
   if (kind === "material" || kind === "bundle") return `${kind}_${code}`;
   if (kind === "course") return `training_course_${code}`;
+  if (kind === "notice_pack") return `notice_pack_${code}`;
   return code;
 }
 
@@ -102,6 +107,8 @@ export class PaymentOrchestrator {
     private paymentHistoryRepo: PaymentHistoryRepo,
     /** 权益体系双轨：会员履约/逆向的新表组依赖（与 PaymentService 同一实例，由 AppContext 注入） */
     private benefitDeps: BenefitFulfillDeps,
+    /** 单篇公告资料包（¥500 人工交付） */
+    private noticePackService?: NoticePackService,
   ) {
     this.trainingPaymentService = new TrainingPaymentService(this.trainingRepo);
   }
@@ -213,6 +220,15 @@ export class PaymentOrchestrator {
         return { success: true, order_no: verifyResult.order_no };
       }
 
+      case "notice_pack": {
+        if (!this.noticePackService) {
+          return { success: false, order_no: verifyResult.order_no, message: "ORDER_NOT_FOUND" };
+        }
+        return this.noticePackService.fulfillPaidNotification(
+          verifyResult.order_no, verifyResult.provider_trade_no, callbackAmount,
+        );
+      }
+
       case "membership":
       default: {
         // ARCH-PN（2026-09-11）：会员订单不再重复走 PaymentService.handleNotify（验签已在上方完成），
@@ -255,6 +271,10 @@ export class PaymentOrchestrator {
       }
       case "service":
         return this.servicePaymentService.queryOrder(orderNo);
+      case "notice_pack": {
+        const result = await this.noticePackService?.queryPaymentOrder(orderNo);
+        return result ?? { orderNo, status: "closed" };
+      }
       case "membership":
       default:
         return this.paymentService.queryOrder(orderNo, providerTradeNo);
@@ -284,6 +304,12 @@ export class PaymentOrchestrator {
         if (!result.found) {
           return { success: false, order_no: orderNo, message: "ORDER_NOT_FOUND" };
         }
+        return { success: true, order_no: orderNo, message: result.reversed ? "REFUND_REVERSED" : "REFUND_NO_ACTION" };
+      }
+      case "notice_pack": {
+        if (!this.noticePackService) return { success: false, order_no: orderNo, message: "ORDER_NOT_FOUND" };
+        const result = await this.noticePackService.refundOrder(orderNo);
+        if (!result.found) return { success: false, order_no: orderNo, message: "ORDER_NOT_FOUND" };
         return { success: true, order_no: orderNo, message: result.reversed ? "REFUND_REVERSED" : "REFUND_NO_ACTION" };
       }
       case "membership":
@@ -319,6 +345,10 @@ export class PaymentOrchestrator {
         const result = await this.servicePaymentService.fulfillMockOrder(orderNo);
         return { found: result.found, business };
       }
+      case "notice_pack": {
+        const result = await this.noticePackService?.fulfillMockOrder(orderNo);
+        return { found: Boolean(result?.found), business };
+      }
       case "membership":
       default: {
         const found = await this.paymentService.fulfillMockMembershipOrder(orderNo, rawNotify);
@@ -345,6 +375,8 @@ export class PaymentOrchestrator {
         const order = await this.serviceOrdersRepo.findByOrderNo(orderNo);
         return order ? { user_id: order.user_id, status: order.status } : null;
       }
+      case "notice_pack":
+        return this.noticePackService ? this.noticePackService.findOrderForAuth(orderNo) : null;
       case "membership":
       default: {
         const order = await this.paymentsRepo.findByOrderNo(orderNo);
@@ -398,4 +430,3 @@ export class PaymentOrchestrator {
   }
 
 }
-

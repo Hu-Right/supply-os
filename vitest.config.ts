@@ -208,6 +208,8 @@ export default defineConfig({
         "src/shared/utils/description-preview.ts",
         // 详情接口的采购说明付费边界（锁定态/个人档只下发试读片段）
         "src/lib/services/notice-v2/description-preview.ts",
+        // 单篇公告资料包：500 元、四个交付文档与状态口径
+        "src/shared/constants/notice-pack.ts",
         // 公告日期唯一识别器（2026-11-13 三套解析器收敛；classify/display/build 三 profile 的公共底座）
         "src/shared/utils/notice-datetime/source-date.ts",
         "src/shared/ui/Button.tsx",

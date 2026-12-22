@@ -34,6 +34,7 @@ export function recordTitle(row: RecordRow, t: (key: string) => string): string 
       case PRODUCT_KIND.BUNDLE: return t("myRecordsLearningBundle");
       case PRODUCT_KIND.COURSE: return t("myRecordsTraining");
       case PRODUCT_KIND.SERVICE: return t("myRecordsServiceOrder");
+      case PRODUCT_KIND.NOTICE_PACK: return t("myRecordsNoticePack");
       default: return t("myRecordsMembershipOrder");
     }
   }

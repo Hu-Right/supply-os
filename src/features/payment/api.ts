@@ -61,7 +61,7 @@ export type OrderNoticeBrief = {
 export type OrderRecord = {
   orderNo: string;
   userId: number;
-  businessType?: "membership" | "learning" | "training" | "service";
+  businessType?: "membership" | "learning" | "training" | "service" | "notice_pack";
   provider: "alipay" | "wechat" | "mock";
   planCode: string;
   /** 商品名称（orders.product_name；历史订单可能是英文码） */
@@ -213,4 +213,3 @@ export async function fetchFavoriteRecords(params: {
     }),
   };
 }
-

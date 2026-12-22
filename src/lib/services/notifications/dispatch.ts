@@ -166,9 +166,9 @@ export async function dispatchNotification(
 export async function notifyPaymentSucceeded(pool: Pool, orderNo: string): Promise<void> {
   try {
     const [rows] = await pool.query<Array<RowDataPacket & {
-      user_id: number; order_no: string; product_name: string | null; amount: string | number;
+      user_id: number; order_no: string; product_name: string | null; amount: string | number; product_kind: string;
     }>>(
-      "SELECT user_id, order_no, product_name, amount FROM orders WHERE order_no = ? LIMIT 1",
+      "SELECT user_id, order_no, product_name, amount, product_kind FROM orders WHERE order_no = ? LIMIT 1",
       [orderNo],
     );
     const order = rows[0];
@@ -179,6 +179,31 @@ export async function notifyPaymentSucceeded(pool: Pool, orderNo: string): Promi
       data: { orderNo: order.order_no, productName: order.product_name ?? "", amount: order.amount },
       dedupeKey: `payment:${order.order_no}`,
     });
+    if (order.product_kind === "notice_pack") {
+      // 单篇资料包是人工交付：付款成功后立刻提醒运营邮箱去分配客服。
+      const opsEmail = String(process.env.NOTICE_PACK_OPS_EMAILS || "")
+        .split(",").map((s) => s.trim()).filter(Boolean)[0];
+      if (opsEmail && isEmailConfigured()) {
+        try {
+          await sendNotificationEmail(opsEmail, {
+            subject: "新单篇资料包订单待分配客服",
+            heading: "新单篇资料包订单待分配客服",
+            lines: [
+              `订单号：${order.order_no}`,
+              `商品：${order.product_name ?? "单篇公告资料包"}`,
+              `金额：¥${Number(order.amount).toFixed(2)}`,
+              "请打开运营页，为订单分配客服并按公告实际情况制作交付 4 份资料。",
+            ],
+            link: {
+              href: absoluteUrl(`/ops/notice-packs?order=${encodeURIComponent(order.order_no)}`),
+              text: "打开资料包运营页",
+            },
+          });
+        } catch (err) {
+          console.warn("[notifications] 资料包运营提醒邮件失败:", (err as Error).message);
+        }
+      }
+    }
   } catch (err) {
     console.warn("[notifications] 支付成功通知失败:", (err as Error).message);
   }

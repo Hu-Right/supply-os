@@ -388,7 +388,7 @@ export function BillingCenterView({ scope }: { scope: BillingCenterScope }) {
                 ["金额", fmt(Number(detailOrder.amount || 0))],
                 ["状态", statusLabel(detailOrder.status)],
                 ["支付时间", dateOnly(detailOrder.paidAt ?? detailOrder.createdAt)],
-                ["业务类型", detailOrder.businessType === "membership" ? "会员订阅" : detailOrder.businessType === "training" ? "培训课程" : detailOrder.businessType === "service" ? "专业服务" : "学习资料"],
+                ["业务类型", detailOrder.businessType === "membership" ? "会员订阅" : detailOrder.businessType === "training" ? "培训课程" : detailOrder.businessType === "service" ? "专业服务" : detailOrder.businessType === "notice_pack" ? "单篇资料包" : "学习资料"],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span className="text-secondary-400">{k}</span>
@@ -397,6 +397,11 @@ export function BillingCenterView({ scope }: { scope: BillingCenterScope }) {
               ))}
             </div>
             <div className="flex gap-2">
+              {detailOrder.businessType === "notice_pack" && (
+                <Link href="/notice-packs" className="flex-1 rounded-lg border border-teal-600 px-3 py-2 text-center text-sm font-bold text-teal-700 hover:bg-teal-50">
+                  查看资料包
+                </Link>
+              )}
               {detailOrder.status === "paid" && !invoicedOrderNos.has(detailOrder.orderNo) && (
                 <Button variant="primary" className="flex-1" onClick={() => { setDetailOrder(null); openInvoice(); }}>申请开票</Button>
               )}

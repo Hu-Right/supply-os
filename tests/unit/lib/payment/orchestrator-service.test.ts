@@ -13,6 +13,10 @@ describe("getOrderBusiness — 服务订单前缀", () => {
     expect(getOrderBusiness("SO20260923ABC")).toBe("membership");
     expect(getOrderBusiness("TR20260923ABC")).toBe("training");
   });
+  it("NP 前缀 → 单篇公告资料包", () => {
+    expect(ORDER_PREFIX.NOTICE_PACK).toBe("NP");
+    expect(getOrderBusiness("NP20261221ABCDEF")).toBe("notice_pack");
+  });
 });
 
 /**
