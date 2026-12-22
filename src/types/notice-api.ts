@@ -144,7 +144,7 @@ export interface NoticeDetailDto {
   qualificationAccess?: boolean;
   fileAccess?: boolean;
   /**
-   * 免费用户可读的采购说明试读片段（30% / 最多 200 字）。
+   * 免费用户可读的采购说明试读片段（50% / 最多 500 字）。
    * 仅当用户未获得完整内容时下发；完整正文仍走 contentOrig / contentZh。
    */
   descriptionPreview?: NoticeDescriptionPreview | null;

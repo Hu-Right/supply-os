@@ -3,7 +3,7 @@
  *
  * @module lib/db/migrations/113-notice-description-preview-benefit
  * @description 2026-12-21：详情页采购说明对免费登录用户开放试读
- *              （平台整理 / 官方原文都只显示一部分：短内容 30%，长内容最多 200 字）。
+ *              （平台整理 / 官方原文都只显示一部分；当前比例为 50%、最多 500 字）。
  *              新增 notice_description_preview 权益：
  *                0=无 / 1=试读 / 2=完整
  *              免费、个人 = 试读；企业基础、企业尊享、内部全权 = 完整。

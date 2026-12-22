@@ -3,14 +3,14 @@
  *
  * @module shared/utils/description-preview
  * @description 2026-12-21 用户口径：免费用户的采购说明只展示一部分，
- *              短文本按 30% 展示、长文本最多展示 200 字。
+ *              短文本按 50% 展示、长文本最多展示 500 字。
  *              这里是纯函数，服务端与展示层共用同一套口径。
  */
 
-/** 免费试读比例：短文本（30% 未触及上限时）显示 30% */
-export const DESCRIPTION_PREVIEW_RATIO = 0.3;
-/** 免费试读字数上限：长文本最多显示 200 字 */
-export const DESCRIPTION_PREVIEW_MAX_CHARS = 200;
+/** 免费试读比例：短文本（50% 未触及上限时）显示 50% */
+export const DESCRIPTION_PREVIEW_RATIO = 0.5;
+/** 免费试读字数上限：长文本最多显示 500 字 */
+export const DESCRIPTION_PREVIEW_MAX_CHARS = 500;
 
 export interface DescriptionPreviewSegment {
   /** 截断后的展示文本（不含末尾省略号，前端自行渲染"..."） */
@@ -25,7 +25,7 @@ const SOFT_BOUNDARY = new Set(["，", ",", "、", "：", ":", " "]);
 
 /**
  * 按字符（而非 UTF-16 code unit）截断，避免 emoji / 代理对截半。
- * 展示长度 = min(总字数 × 30%, 200)；截断点优先落在标点，其次空白，最后硬切。
+ * 展示长度 = min(总字数 × 50%, 500)；截断点优先落在标点，其次空白，最后硬切。
  */
 export function buildDescriptionPreview(
   raw: string | null | undefined,

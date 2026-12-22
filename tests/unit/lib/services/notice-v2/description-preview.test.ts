@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { resolveNoticeDescriptionFields } from "@/lib/services/notice-v2/description-preview";
 
-const ORIGINAL = "原文说明".repeat(200); // 800 字
-const CURATED = "平台整理".repeat(200); // 800 字
+const ORIGINAL = "原文说明".repeat(400); // 1600 字
+const CURATED = "平台整理".repeat(400); // 1600 字
 
 const base = {
   contentOrig: ORIGINAL,
@@ -18,9 +18,9 @@ describe("resolveNoticeDescriptionFields — 详情接口的付费边界", () =>
     const fields = resolveNoticeDescriptionFields(base);
     expect(fields.contentOrig).toBeNull();
     expect(fields.contentZh).toBeNull();
-    expect(fields.descriptionPreview?.original?.text).toHaveLength(200);
+    expect(fields.descriptionPreview?.original?.text).toHaveLength(500);
     expect(fields.descriptionPreview?.original?.truncated).toBe(true);
-    expect(fields.descriptionPreview?.curated?.text).toHaveLength(200);
+    expect(fields.descriptionPreview?.curated?.text).toHaveLength(500);
     expect(fields.descriptionPreview?.curated?.truncated).toBe(true);
     // 完整正文不得从 preview 泄漏
     expect(fields.descriptionPreview?.original?.text).not.toBe(ORIGINAL);
@@ -39,7 +39,7 @@ describe("resolveNoticeDescriptionFields — 详情接口的付费边界", () =>
     expect(fields.contentOrig).toBe(ORIGINAL);
     expect(fields.contentZh).toBeNull();
     expect(fields.descriptionPreview?.original).toBeNull();
-    expect(fields.descriptionPreview?.curated?.text).toHaveLength(200);
+    expect(fields.descriptionPreview?.curated?.text).toHaveLength(500);
     expect(fields.descriptionPreview?.curated?.truncated).toBe(true);
   });
 

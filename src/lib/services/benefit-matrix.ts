@@ -57,7 +57,7 @@ export const NOTICE_VIEW_BENEFIT = "notice_view";
 /**
  * 采购说明免费试读权益（enum：0=无 / 1=试读 / 2=完整）。
  * 2026-12-21 上线：免费登录用户在详情页只能看到采购说明的一部分
- * （短文本 30%、长文本最多 200 字）；完整正文仍由 notice_view / notice_translation 控制，
+ * （短文本 50%、长文本最多 500 字）；完整正文仍由 notice_view / notice_translation 控制，
  * 试读片段由服务端截断后下发，前端拿不到完整内容。
  */
 export const NOTICE_DESCRIPTION_PREVIEW_BENEFIT = "notice_description_preview";

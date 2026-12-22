@@ -13,7 +13,7 @@ import type { NoticeDetailItem } from "@/features/procurement/types";
 vi.mock("@/core/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key, locale: "zh" }),
 }));
-vi.mock("@/core/auth", () => ({ useUserId: () => 1 }));
+vi.mock("@/core/auth", () => ({ useUserId: () => 1, useOptionalAuth: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/procurement/hooks/useNoticeTranslation", () => ({
   useNoticeTranslation: () => ({
@@ -167,7 +167,9 @@ describe("详情页锁定态", () => {
     expect(screen.getByText("平台整理试读片段")).toBeInTheDocument();
     expect(screen.getByText("descriptionPreviewBadge")).toBeInTheDocument();
     expect(screen.getByText("descriptionPreviewHint")).toBeInTheDocument();
-    expect(screen.getByText("descriptionPreviewUpgrade")).toBeInTheDocument();
+    expect(screen.getByText("descriptionPreviewUpgradeText")).toBeInTheDocument();
+    // 全页只保留中间横幅那一个升级按钮：标题右侧按钮已删，试读下方改为纯文字
+    expect(screen.getAllByRole("button", { name: "procurement_previewUpgradeNow" })).toHaveLength(1);
     // 其余付费区块仍然不渲染
     expect(screen.queryByTestId("contacts")).toBeNull();
     expect(screen.queryByTestId("files")).toBeNull();

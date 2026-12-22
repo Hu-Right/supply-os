@@ -163,7 +163,7 @@ export function useNoticeDetailScope(props: NoticeDetailProps) {
     translated: translatedTitle,
   });
   // 平台整理 / 官方原文两视图：中文环境取 description_cn，其余语言一律取 description_en。
-  // 2026-12-21 起免费登录用户可读采购说明试读片段（服务端 30% / 最多 200 字），
+  // 2026-12-21 起免费登录用户可读采购说明试读片段（服务端 50% / 最多 500 字），
   // 完整内容仍由 notice_view / notice_translation 控制。
   const descriptionPreview = notice.descriptionPreview ?? null;
   const originalFull = notice.originalDescription || notice.description || "";

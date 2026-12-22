@@ -10,10 +10,9 @@
  *              - 长正文按长度折叠（>800 字显示前 800 字 + 展开全文）；
  *              - 锁态/会员态沿用现有 coreAccessible + gates 判定，子组件各自处理锁定面板。
  */
-import { ArrowLeft, Bookmark, Crown, Lock, Share2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Lock, Share2 } from "lucide-react";
 import { NoticeDescriptionSection } from "../NoticeDescriptionSection";
 import { NoticeBasicInfoCard } from "../NoticeBasicInfoCard";
-import { NoticeDetailSidebar } from "../NoticeDetailSidebar";
 import { AiSummarySection } from "../AiSummarySection";
 import { ShareModal } from "./ShareModal";
 import { SectionHeader } from "./SectionHeader";
@@ -24,12 +23,13 @@ import { BuyerContactsTab } from "./BuyerContactsTab";
 import { FilesTab } from "./FilesTab";
 import { SimilarTab } from "./SimilarTab";
 import { AiEvaluationPanel } from "../AiEvaluationPanel";
+import { NoticePackExperience } from "@/features/notice-pack/NoticePackExperience";
 
 import { useNoticeDetailScope } from "./use-notice-detail-scope";
 
 export function NoticeDetail(props: NoticeDetailProps) {
   const {
-    notice, actionMessage, membership, canUsePaidQuota, isVip, totalRemaining,
+    notice, actionMessage, membership, isVip,
     isLoggedIn, onBack, onAccess, onOpenNotice, favorited, onToggleFavorite,
     detailSettled = false, membershipReady = true,
   } = props;
@@ -92,16 +92,6 @@ export function NoticeDetail(props: NoticeDetailProps) {
                 <Share2 className="h-3.5 w-3.5" />
                 {t("detail_share")}
               </button>
-              {!canUsePaidQuota && (
-                <button
-                  type="button"
-                  onClick={upgradeMembership}
-                  className="inline-flex h-8 items-center gap-1.5 rounded bg-amber-500 px-3 text-xs font-bold text-white transition-colors hover:bg-amber-600"
-                >
-                  <Crown className="h-3.5 w-3.5" />
-                  {t("procurement_previewUpgradeNow")}
-                </button>
-              )}
             </div>
           </div>
 
@@ -162,6 +152,18 @@ export function NoticeDetail(props: NoticeDetailProps) {
         }
         paymentTerms={coreAccessible ? notice.paymentTerms || null : null}
       />
+
+      {/* 单篇公告资料包（¥500 · 人工客服交付）：已购买显示进度，未购买在停留后出轻提示。
+          只有登录后仍被锁定的用户才进入这个入口，付费全量用户不展示。 */}
+      {isLoggedIn && locked ? (
+        <NoticePackExperience
+          key={`notice-pack-${notice.noticePk}`}
+          noticeId={notice.noticePk}
+          noticeTitle={notice.titleCn || notice.title}
+          isLoggedIn={isLoggedIn}
+          locked={locked}
+        />
+      ) : null}
 
       {/* 锁定态公告概况：没有采购说明试读片段时的兜底（300 字 teaser）。
           有试读片段时由下方「采购说明」区承担，避免同一段正文重复展示。 */}
@@ -273,14 +275,9 @@ export function NoticeDetail(props: NoticeDetailProps) {
                   }
                 />
                 {displayIsPreview ? (
-                  <button
-                    type="button"
-                    onClick={upgradeMembership}
-                    className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600"
-                  >
-                    <Crown className="h-3.5 w-3.5" />
-                    {t("descriptionPreviewUpgrade")}
-                  </button>
+                  <p className="mt-3 text-xs leading-5 text-amber-700">
+                    {t("descriptionPreviewUpgradeText")}
+                  </p>
                 ) : null}
                 {descIsLong && !displayIsPreview && (
                   <button
@@ -361,16 +358,6 @@ export function NoticeDetail(props: NoticeDetailProps) {
           )}
         </main>
 
-
-      {/* 移动端底栏操作（保持现有组件） */}
-      <NoticeDetailSidebar
-        notice={notice}
-        membership={membership}
-        canUsePaidQuota={canUsePaidQuota}
-        isVip={isVip}
-        totalRemaining={totalRemaining}
-        isLoggedIn={isLoggedIn}
-      />
 
       {/* 分享面板：链接直达规范公开详情页 /procurement/notice/{id}。
           摘要口径与公开页一致：平台整理优先，缺失才回退源站原文。 */}
