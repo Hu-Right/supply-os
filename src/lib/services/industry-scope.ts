@@ -92,7 +92,7 @@ export async function resolveIndustryScope(
 
 /** 公告类目命中情况：有无类目数据、是否命中绑定的大类 */
 export interface NoticeCategoryCheck {
-  /** 该公告在 notice_item_code 里是否有任何节点（无节点 = 无类目数据） */
+  /** 该公告在 notice_ugt_label 里是否有 L1 节点（无节点 = 无类目数据） */
   hasCategoryData: boolean;
   /** 公告的祖先链是否含目标大类的 L1 节点 */
   inCategory: boolean;
@@ -101,8 +101,8 @@ export interface NoticeCategoryCheck {
 /**
  * 公告与大类的命中检查（一次点查同时给出「有无类目数据」与「是否命中」）。
  *
- * 公告侧节点码读 `notice_item_code`（一公告多码，GROUP_CONCAT 后解析只走
- * `fromBackbonePathColumn`）。`notice_item_code.notice_id` 与主表内部 id 同域
+ * 公告侧节点码读 `notice_ugt_label`（L1 多标签，一公告多码，GROUP_CONCAT 后解析只走
+ * `fromBackbonePathColumn`）。2026-12-22 随品目墙 L1 切新口径。`notice_ugt_label.notice_id` 与主表内部 id 同域
  * （BB7 逐行核对），点查即终点。
  *
  * 用的是 `backbone_path`（全量派生）而不是 `precise_backbone_path`（人工审核候选码派生）：
@@ -118,7 +118,7 @@ export async function checkNoticeCategory(
 ): Promise<NoticeCategoryCheck> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT GROUP_CONCAT(code ORDER BY code) AS p
-       FROM notice_item_code WHERE notice_id = ?`,
+       FROM notice_ugt_label WHERE notice_id = ? AND level = 1 AND is_primary = 1`,
     [noticeDbId]
   );
   const nodes = fromBackbonePathColumn(rows[0]?.p);
@@ -158,7 +158,7 @@ export async function opportunityInCategory(
   if (!l1Code) return false;
   const [rows] = await pool.query<RowDataPacket[]>(
     // 商机 id 已是 notice.id；直接读公告级品目码，不再经旧商机表。
-    `SELECT (SELECT GROUP_CONCAT(code ORDER BY code) FROM notice_item_code c WHERE c.notice_id = ?) AS p`,
+    `SELECT (SELECT GROUP_CONCAT(code ORDER BY code) FROM notice_ugt_label c WHERE c.notice_id = ? AND c.level = 1 AND c.is_primary = 1) AS p`,
     [opportunityId]
   );
   const nodes = fromBackbonePathColumn(rows[0]?.p);

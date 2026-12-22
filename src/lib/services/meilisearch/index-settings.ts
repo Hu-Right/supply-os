@@ -13,23 +13,21 @@ export function buildNoticeIndexSettings(): Settings {
   // deadline_at、item_codes 数组），不再有服务表的字符串类型码与 backbone_path。
   // 查询侧 `notice-v2/unified-search` 的 filter 用到的每个字段都必须在 filterableAttributes 里，
   // 否则 Meili 直接返回 invalid filter（不会降级）。
-  const contentFields = [
-    "title_orig", "title_zh", "content_orig",
-  ];
   return {
     // 编号搜索只认站内主键 notice.id（主键点查，不进 Meili 全文检索）。
     // source_notice_id（源站编号）/ reference（采购方参考号）不再作为可搜索/可筛选字段：
     // 旧编号/参考号输入不再能搜到公告，编号搜索只认 notice.id。
+    // 搜索范围：三语标题 + 买家标准原文名/中文名。正文与结构化拆解内容不参与全文检索。
     searchableAttributes: [
-      ...contentFields,
+      "title_orig",
+      "title_zh",
+      "title_en",
       "buyer_name_raw",
       "buyer_name_zh",
     ],
     filterableAttributes: [
       "country_code",
       "country_codes",
-      "buyer_name_raw",
-      "buyer_name_zh",
       // 采购方式 / 公告阶段：数字枚举，查询侧直接 filter procurement_type = 3 之类
       "procurement_type",
       "notice_kind",

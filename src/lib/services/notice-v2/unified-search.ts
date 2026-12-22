@@ -398,13 +398,20 @@ function buildSqlWhere(p: UnifiedSearchParams, now: number): SqlWhereParts | nul
     params.push(now, now + p.deadlineWithinDays * 86400);
   }
   if (p.commodityPath) {
-    clauses.push("EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code = ?)");
+    // 2026-12-22 L1 切新口径：L1 码（UGT-xx）走 notice_ugt_label 的 L1 多标签（与品目墙计数同源）；
+    // 更深码（L2–L5）仍走 notice_item_code 旧深层数据（待后续重标）。
+    if (/^UGT-\d{2}$/.test(p.commodityPath)) {
+      clauses.push("EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.level = 1 AND c.is_primary = 1 AND c.code = ?)");
+    } else {
+      clauses.push("EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code = ?)");
+    }
     params.push(p.commodityPath);
   }
   if (p.wall) {
     if (p.wall.nodes.length === 0) return null;
+    // 行业墙节点是 L1 码 → 同步切到 notice_ugt_label 的 L1 口径
     clauses.push(
-      `EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code IN (${p.wall.nodes.map(() => "?").join(",")}))`
+      `EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.level = 1 AND c.is_primary = 1 AND c.code IN (${p.wall.nodes.map(() => "?").join(",")}))`
     );
     params.push(...p.wall.nodes);
   }
@@ -412,7 +419,8 @@ function buildSqlWhere(p: UnifiedSearchParams, now: number): SqlWhereParts | nul
 }
 
 /**
- * 关键词条件：只匹配标题（与旧兜底一致，不含正文）；q 为空时不追加。
+ * 关键词条件：与 Meili 搜索字段同口径——三语标题 + 买家标准原文名/中文名；
+ * 不搜正文和结构化拆解内容。q 为空时不追加。
  * 编号字段（source_notice_id / buyer_reference）已退出搜索域——编号搜索只认 notice.id。
  */
 function appendSqlKeywordWhere(parts: SqlWhereParts, p: UnifiedSearchParams): void {
@@ -420,29 +428,29 @@ function appendSqlKeywordWhere(parts: SqlWhereParts, p: UnifiedSearchParams): vo
   const { clauses, params } = parts;
   const parsed = parseAdvancedQuery(p.q);
   const terms = [...parsed.includes, ...parsed.phrases];
-  const likeCond = "(n.title_orig LIKE ? OR n.title_zh LIKE ?)";
+  const likeCond = "(n.title_orig LIKE ? OR n.title_zh LIKE ? OR n.title_en LIKE ? OR n.buyer_name_raw LIKE ? OR n.buyer_name_zh LIKE ?)";
   if (terms.length > 1) {
     // 与 Meili 路径同口径：all=每个词都 LIKE（AND），any=任一命中（OR）。
-    // 兜底 SQL 只覆盖标题，不含正文（与旧兜底一致）。
+    // 兜底 SQL 与 Meili 的搜索字段保持同口径。
     const likeClauses = terms.map((term) => {
       const like = `%${term}%`;
-      params.push(like, like);
+      params.push(like, like, like, like, like);
       return likeCond;
     });
     clauses.push(`(${likeClauses.join(p.matchMode === "any" ? " OR " : " AND ")})`);
   } else if (terms.length === 1) {
     const like = `%${terms[0]}%`;
     clauses.push(likeCond);
-    params.push(like, like);
+    params.push(like, like, like, like, like);
   } else {
     const like = `%${p.q}%`;
     clauses.push(likeCond);
-    params.push(like, like);
+    params.push(like, like, like, like, like);
   }
   for (const exclude of parsed.excludes) {
     const like = `%${exclude}%`;
     clauses.push(`NOT ${likeCond}`);
-    params.push(like, like);
+    params.push(like, like, like, like, like);
   }
 }
 

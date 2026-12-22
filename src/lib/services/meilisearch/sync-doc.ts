@@ -6,7 +6,6 @@
  *              纯映射，不含同步编排与索引切换。
  */
 import type { RowDataPacket } from "mysql2/promise";
-import { WIDE_LIMITS, truncate } from "../../utils/notice-field-limits";
 import { PIPELINE_EXPIRY_GRACE_SECONDS } from "../../utils/notice-expired";
 /**
  * 索引准入片段（2026-12-03 切新主表 notice）：只灌「查询侧能命中」的文档。
@@ -41,7 +40,7 @@ export const NOTICE_SYNC_ADMISSION =
  * 文档字段 = 新主表语义，不再有服务表的字符串类型码：
  *   · `procurement_type` / `notice_kind` 数字枚举直接进索引（查询侧 filter 用数字）；
  *   · `deadline_at` 沿用「0 = 无截止」的索引内部约定，`has_deadline` 只服务排序；
- *   · `item_codes` 是公告级品目码数组（notice_item_code），替代旧 backbone_path 拆数组；
+ *   · `item_codes` = L1 新口径（notice_ugt_label, level=1，多标签）+ 旧 notice_item_code 的 L2–L5 深层码；
  *   · `id` = notice.id（Meili primaryKey 契约，与站点所有链接同一 id 语义）。
  */
 export function buildSyncDocFromNotice(r: RowDataPacket) {
@@ -68,9 +67,8 @@ export function buildSyncDocFromNotice(r: RowDataPacket) {
     source_notice_id: String(r.source_notice_id || ""),
     reference: String(r.reference || ""),
     title_orig: String(r.title_orig || ""),
-    content_orig: truncate(r.content_orig, WIDE_LIMITS.description),
     title_zh: String(r.title_zh || ""),
-    content_zh: truncate(r.content_zh ?? "", WIDE_LIMITS.description),
+    title_en: String(r.title_en || ""),
     country_code: String(r.country_code || ""),
     country_codes: countryCodes,
     buyer_name_raw: String(r.buyer_name_raw || ""),
@@ -106,8 +104,7 @@ export const NOTICE_SYNC_SQL = `
          n.buyer_reference AS reference,
          n.title_orig AS title_orig,
          n.title_zh AS title_zh,
-         n.content_orig AS content_orig,
-         n.content_zh AS content_zh,
+         n.title_en AS title_en,
          n.country_code AS country_code,
          n.country_codes AS country_codes,
          n.buyer_name_raw AS buyer_name_raw,
@@ -127,6 +124,9 @@ export const NOTICE_SYNC_SQL = `
          n.platform_id AS platform_id,
          n.last_fetched_at AS last_fetched_at,
          EXISTS (SELECT 1 FROM notice_doc d WHERE d.notice_id = n.id) AS has_attachments,
-         (SELECT JSON_ARRAYAGG(c.code) FROM notice_item_code c WHERE c.notice_id = n.id) AS item_codes
+         JSON_MERGE_PRESERVE(
+           COALESCE((SELECT JSON_ARRAYAGG(c.code) FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.level = 1 AND c.is_primary = 1), JSON_ARRAY()),
+           COALESCE((SELECT JSON_ARRAYAGG(c.code) FROM notice_item_code c WHERE c.notice_id = n.id AND c.level >= 2), JSON_ARRAY())
+         ) AS item_codes
     FROM notice n
 `;

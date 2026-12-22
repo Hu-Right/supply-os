@@ -38,10 +38,10 @@ beforeEach(() => {
 });
 
 describe("热门品目按骨架 L1 聚合", () => {
-  it("SQL 读 notice_item_code 与骨架 L1 行，不读旧字典/precise_levelN/group_code", () => {
+  it("SQL 读 notice_ugt_label（L1）与骨架 L1 行，不读旧字典/precise_levelN/group_code", () => {
     expect(HOT_TOP_GROUPS_SQL).toContain("commodity_backbone");
     expect(HOT_TOP_GROUPS_SQL).toMatch(/b\.level = 1/);
-    expect(HOT_TOP_GROUPS_SQL).toContain("notice_item_code");
+    expect(HOT_TOP_GROUPS_SQL).toContain("notice_ugt_label");
     expect(HOT_TOP_GROUPS_SQL).toContain("c.code = b.code");
     expect(HOT_TOP_GROUPS_SQL).toContain("name_zh");
     expect(HOT_TOP_GROUPS_SQL).not.toContain("backbone_path");
@@ -51,7 +51,7 @@ describe("热门品目按骨架 L1 聚合", () => {
   });
 
   it("计数是包含关系，不是链顶（一码一行，按 code 等值 join）", () => {
-    expect(HOT_TOP_GROUPS_SQL).toContain("JOIN notice_item_code c ON c.code = b.code");
+    expect(HOT_TOP_GROUPS_SQL).toContain("JOIN notice_ugt_label c ON c.code = b.code AND c.level = 1 AND c.is_primary = 1");
     expect(HOT_TOP_GROUPS_SQL).not.toMatch(/SUBSTRING_INDEX/);
     expect(HOT_TOP_GROUPS_SQL).not.toContain("notice_public");
   });

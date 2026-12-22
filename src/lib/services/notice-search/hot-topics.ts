@@ -82,7 +82,7 @@ export function hotTopGroupsSql(limit: number): string {
   return `
   SELECT b.code AS code, b.name_zh, COUNT(*) AS cnt
   FROM commodity_backbone b
-  JOIN notice_item_code c ON c.code = b.code
+  JOIN notice_ugt_label c ON c.code = b.code AND c.level = 1 AND c.is_primary = 1
   JOIN notice n ON n.id = c.notice_id
   WHERE b.level = 1 AND b.status = 1
     AND n.lifecycle = 1
@@ -95,6 +95,7 @@ export function hotTopGroupsSql(limit: number): string {
 export const HOT_TOP_GROUPS_SQL = hotTopGroupsSql(HOT_TOPICS_LIMIT);
 
 /** 按有效公告数取品目大类 TOP N（包含口径，标称数 = 点进去的兑现数） */
+// 2026-12-22 L1 切新口径：notice_ugt_label（L1 多标签，一行=一公告×一 L1 码，包含口径不变）
 export async function listTopGroups(pool: Pool, limit = HOT_TOPICS_LIMIT): Promise<HotGroupItem[]> {
   const [rows] = await pool.query(hotTopGroupsSql(limit));
   return (rows as CountRow[]).map((r) => ({

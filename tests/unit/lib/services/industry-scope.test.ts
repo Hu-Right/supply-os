@@ -43,7 +43,7 @@ function makeCatalog(opts: { scoped?: boolean; bypass?: boolean; industryCode?: 
 let wideRows: RowDataPacket[] = [];
 const query = vi.fn(async (sql: string, _params?: unknown[]) => {
   const s = String(sql);
-  if (s.includes("notice_item_code")) return [wideRows];
+  if (s.includes("notice_ugt_label")) return [wideRows];
   return [[]];
 });
 const pool = { query } as unknown as Pool;
@@ -107,7 +107,7 @@ describe("resolveIndustryScope · 判定链", () => {
   });
 });
 
-describe("canAccessNotice · 大类命中检查（notice_item_code 口径）", () => {
+describe("canAccessNotice · 大类命中检查（notice_ugt_label L1 口径）", () => {
   it("未被墙一律放行，且不查宽表", async () => {
     expect(await canAccessNotice(pool, makeCatalog({ scoped: false }), 42, 9001)).toBe(true);
     expect(query).not.toHaveBeenCalled();
@@ -140,12 +140,12 @@ describe("canAccessNotice · 大类命中检查（notice_item_code 口径）", (
     warn.mockRestore();
   });
 
-  it("口径铁则：只点查 notice_item_code，不得再碰服务表/宽表与旧字典 level1_id", async () => {
+  it("口径铁则：只点查 notice_ugt_label（L1），不得再碰服务表/宽表与旧字典 level1_id", async () => {
     wideRows = wide("UGT-85");
     await canAccessNotice(pool, makeCatalog({ scoped: true }), 42, 9007);
     // 大类翻译查询已消失（L1 由码前缀推导），命中检查就是唯一一次查库
     const sql = String(query.mock.calls.at(-1)![0]);
-    expect(sql).toContain("notice_item_code");
+    expect(sql).toContain("notice_ugt_label");
     expect(sql).toContain("WHERE notice_id = ?");
     
     expect(sql).not.toMatch(/crm_bid_notice_\w*_codes\b/);

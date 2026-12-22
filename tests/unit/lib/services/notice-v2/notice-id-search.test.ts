@@ -179,7 +179,7 @@ describe("searchUnifiedV2 站内编号精确检索", () => {
     expect(result.total).toBe(1);
   });
 
-  it("关键词 SQL 兜底只匹配标题，不再匹配 source_notice_id / buyer_reference", async () => {
+  it("关键词 SQL 兜底只匹配三语标题与买家名，不匹配正文、source_notice_id / buyer_reference", async () => {
     // Meili 不可用 → 走 MySQL 兜底：COUNT 0 条 + 列表空
     const { pool, captured } = makePool([[{ total: 0 }], []]);
     const result = await searchUnifiedV2(pool, makeParams({ q: "tender" }));
@@ -188,9 +188,15 @@ describe("searchUnifiedV2 站内编号精确检索", () => {
     expect(captured).toHaveLength(2);
     const countSql = captured[0].sql;
     expect(countSql).toMatch(/n\.title_orig LIKE \?/);
+    expect(countSql).toMatch(/n\.title_zh LIKE \?/);
+    expect(countSql).toMatch(/n\.title_en LIKE \?/);
+    expect(countSql).toMatch(/n\.buyer_name_raw LIKE \?/);
+    expect(countSql).toMatch(/n\.buyer_name_zh LIKE \?/);
+    expect(countSql).not.toMatch(/content_orig\s+LIKE/i);
+    expect(countSql).not.toMatch(/content_zh\s+LIKE/i);
     expect(countSql).not.toMatch(/source_notice_id\s+LIKE/i);
     expect(countSql).not.toMatch(/buyer_reference\s+LIKE/i);
-    // title_orig + title_zh 两列各一个 LIKE 参数（原来是四列四个）
-    expect(captured[0].params.filter((v) => v === "%tender%")).toHaveLength(2);
+    // title_orig / title_zh / title_en / buyer_name_raw / buyer_name_zh 各一个 LIKE 参数
+    expect(captured[0].params.filter((v) => v === "%tender%")).toHaveLength(5);
   });
 });
