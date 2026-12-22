@@ -80,6 +80,7 @@
     "migrate:licenses": "node --env-file=.env scripts/tools/migrate-licenses-to-runtime.mjs",
     "db:migrate": "npx tsx --env-file=.env scripts/tools/apply-migrations.ts",
     "db:seed-ledger": "npx tsx --env-file=.env scripts/tools/seed-schema-ledger.ts",
+    "search:baseline": "npx tsx --conditions=react-server --env-file=.env scripts/tools/search-baseline.ts docs/search/eval-queries.json docs/search/baseline-latest.json",
     "pre-push": "npm run check:encoding && npm run check-i18n && npm run check-i18n-ui:self-test && npm run typecheck && npm run lint && npm run test && npm run test:integration && npm run test:css-compat && npm run build",
     "check:api-e2e-coverage": "node scripts/gates/check-api-e2e-coverage.mjs",
     "check:error-codes": "node scripts/gates/check-error-codes.mjs"
@@ -181,4 +182,3 @@
     "protobufjs@7.6.6": true
   }
 }
-
