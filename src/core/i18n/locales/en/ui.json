@@ -79,7 +79,7 @@
   "chartUiMapLegendLow": "Low",
   "chartUiMapLoadError": "Failed to load the map",
   "chartUiMapLoadFailed": "Failed to load the map: {error}",
-  "chartUiMapTooltipCount": "{n} opportunities",
+  "chartUiMapTooltipCount": "{n} procurement notices",
   "chartUiScrollToLoad": "Scroll down to load the map",
   "crmHubFeatureAdvisorDesc": "One-to-one online collaboration with an advisor, expert advice, and hands-on support that lower bid risk",
   "crmHubFeatureAdvisorTitle": "Advisor collaboration",
@@ -139,7 +139,7 @@
   "homeWorldMapLegendDesc": "Dot density = active notices (1 dot ≈ {unit} notices)",
   "homeWorldMapNoData": "No dots = no active notices",
   "homeWorldMapNote": "Dots are spread within each country to show density, not exact notice locations",
-  "homeWorldMapAria": "Global opportunity map: {countries} countries / regions, {total} active notices",
+  "homeWorldMapAria": "Global active procurement notices map: {countries} countries / regions, {total} active notices",
   "errBeltTitle": "Failed to load industry clusters",
   "errBeltDesc": "An error occurred while loading industry cluster data. Please try again later."
 }

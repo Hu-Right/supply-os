@@ -79,7 +79,7 @@
   "chartUiMapLegendLow": "Faible",
   "chartUiMapLoadError": "Échec du chargement de la carte",
   "chartUiMapLoadFailed": "Échec du chargement de la carte : {error}",
-  "chartUiMapTooltipCount": "{n} opportunités",
+  "chartUiMapTooltipCount": "{n} avis de marché",
   "chartUiScrollToLoad": "Faites défiler pour charger la carte",
   "crmHubFeatureAdvisorDesc": "Collaboration en ligne individuelle avec un conseiller, conseils d'experts et accompagnement pour réduire les risques liés à l'appel d'offres",
   "crmHubFeatureAdvisorTitle": "Collaboration avec un conseiller",
@@ -139,7 +139,7 @@
   "homeWorldMapLegendDesc": "Densité de points = annonces actives (1 point ≈ {unit} annonces)",
   "homeWorldMapNoData": "Aucun point = aucune annonce active",
   "homeWorldMapNote": "Les points sont répartis dans chaque pays pour la densité, pas la position exacte des annonces",
-  "homeWorldMapAria": "Carte mondiale des opportunités : {countries} pays / régions, {total} annonces actives",
+  "homeWorldMapAria": "Carte mondiale des avis de marché actifs : {countries} pays / régions, {total} annonces actives",
   "errBeltTitle": "Échec du chargement des clusters industriels",
   "errBeltDesc": "Une erreur est survenue lors du chargement des données des clusters industriels. Veuillez réessayer plus tard."
 }

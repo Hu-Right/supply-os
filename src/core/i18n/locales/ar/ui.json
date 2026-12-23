@@ -79,7 +79,7 @@
   "chartUiMapLegendLow": "منخفض",
   "chartUiMapLoadError": "تعذّر تحميل الخريطة",
   "chartUiMapLoadFailed": "تعذّر تحميل الخريطة: {error}",
-  "chartUiMapTooltipCount": "{n} فرصة",
+  "chartUiMapTooltipCount": "{n} إعلاناً",
   "chartUiScrollToLoad": "مرّر للأسفل لتحميل الخريطة",
   "crmHubFeatureAdvisorDesc": "تعاون فردي عبر الإنترنت مع مستشار، مع نصائح الخبراء ودعم مرافق لتقليل مخاطر المناقصة",
   "crmHubFeatureAdvisorTitle": "التعاون مع المستشار",
@@ -139,7 +139,7 @@
   "homeWorldMapLegendDesc": "كثافة النقاط = الإعلانات النشطة (نقطة واحدة ≈ {unit} إعلاناً)",
   "homeWorldMapNoData": "لا نقاط = لا توجد إعلانات نشطة",
   "homeWorldMapNote": "توزع النقاط داخل كل دولة لإظهار الكثافة، وليست الموقع الدقيق للإعلانات",
-  "homeWorldMapAria": "خريطة الفرص العالمية: {countries} دولة / منطقة، {total} إعلاناً نشطاً",
+  "homeWorldMapAria": "خريطة الإعلانات النشطة: {countries} دولة / منطقة، {total} إعلاناً نشطاً",
   "errBeltTitle": "فشل تحميل المجموعات الصناعية",
   "errBeltDesc": "حدث خطأ أثناء تحميل بيانات المجموعات الصناعية. حاول مرة أخرى لاحقًا."
 }

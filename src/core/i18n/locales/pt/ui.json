@@ -79,7 +79,7 @@
   "chartUiMapLegendLow": "Baixo",
   "chartUiMapLoadError": "Falha ao carregar o mapa",
   "chartUiMapLoadFailed": "Falha ao carregar o mapa: {error}",
-  "chartUiMapTooltipCount": "{n} oportunidades",
+  "chartUiMapTooltipCount": "{n} anúncios de contratação",
   "chartUiScrollToLoad": "Role para baixo para carregar o mapa",
   "crmHubFeatureAdvisorDesc": "Colaboração online individual com um consultor, orientação especializada e acompanhamento para reduzir o risco da licitação",
   "crmHubFeatureAdvisorTitle": "Colaboração com consultores",
@@ -139,7 +139,7 @@
   "homeWorldMapLegendDesc": "Densidade de pontos = anúncios ativos (1 ponto ≈ {unit} anúncios)",
   "homeWorldMapNoData": "Sem pontos = sem anúncios ativos",
   "homeWorldMapNote": "Os pontos são distribuídos dentro de cada país para mostrar densidade, não a localização exata",
-  "homeWorldMapAria": "Mapa global de oportunidades: {countries} países / regiões, {total} anúncios ativos",
+  "homeWorldMapAria": "Mapa global de anúncios de contratação ativos: {countries} países / regiões, {total} anúncios ativos",
   "errBeltTitle": "Falha ao carregar os clusters industriais",
   "errBeltDesc": "Ocorreu um erro ao carregar os dados dos clusters industriais. Tente novamente mais tarde."
 }
