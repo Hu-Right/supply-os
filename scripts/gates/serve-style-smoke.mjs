@@ -12,7 +12,6 @@ await access(resolve(appDir, "index.html"));
 const version = (await readFile(".next/BUILD_ID", "utf8")).trim();
 const fixtures = {
   "/api/system/icp": { bah: "" },
-  "/api/system/links": [],
   "/api/system/version": { version },
   "/api/catalog/country-name-map": {
     countries: { China: "中国" },

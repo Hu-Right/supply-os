@@ -129,44 +129,6 @@ describe("GET /api/system/icp", () => {
   });
 });
 
-// ── 测试用例：/api/system/links ───────────────────────────────────────────────
-
-describe("GET /api/system/links", () => {
-  it("DB 查询异常 → 降级返回空数组", async () => {
-    poolQuery.mockRejectedValue(new Error("db down"));
-    const { GET } = await import("@/app/api/system/links/route");
-    const res = await GET(new NextRequest("http://localhost/api/test"));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([]);
-  });
-
-  it("查询成功 → 字段规范化（Number/String 强转）", async () => {
-    poolQuery.mockResolvedValue([
-      [
-        { id: 1, name: "微信", url: "https://weixin.qq.com", icon: "wechat" },
-        { id: "2", name: null, url: undefined, icon: 7 },
-      ],
-    ]);
-    const { GET } = await import("@/app/api/system/links/route");
-    const res = await GET(new NextRequest("http://localhost/api/test"));
-    const body = await res.json();
-    expect(body).toEqual([
-      { id: 1, name: "微信", url: "https://weixin.qq.com", icon: "wechat" },
-      { id: 2, name: "", url: "", icon: "7" },
-    ]);
-    expect(res.headers.get("Cache-Control")).toContain("max-age=1800");
-  });
-
-  it("TTL 内再次请求 → 命中缓存", async () => {
-    poolQuery.mockRejectedValue(new Error("db down"));
-    const { GET } = await import("@/app/api/system/links/route");
-    const res = await GET(new NextRequest("http://localhost/api/test"));
-    const body = await res.json();
-    expect(body).toHaveLength(2);
-    expect(res.headers.get("Cache-Control")).toContain("max-age=1800");
-  });
-});
-
 // ── 测试用例：/api/membership/plans ──────────────────────────────────────────
 // 新契约：路由原样透传服务端组装的 ComparisonTable { plans, rows }（免费档不进官网六卡）。
 

@@ -12,14 +12,7 @@ import Link from "next/link";
 import { useLocale } from "@/core/i18n";
 import { apiCached } from "@/core/http/api-client";
 import { Brand } from "./Brand";
-
-/** crm.link 表返回的链接数据结构 */
-interface FooterLink {
-  id: number;
-  name: string;
-  url: string;
-  icon: string;
-}
+import { FOOTER_SOCIAL_LINKS } from "./footer-social-links";
 
 export interface AppFooterProps {
   activeTab: string;
@@ -80,15 +73,11 @@ const LEGAL_LINKS = [
 export function AppFooter({ activeTab: _a, onSwitchTab: _s, onOpenConsult: _c }: AppFooterProps) {
   const { t } = useLocale();
   const [icp, setIcp] = useState(ICP_FALLBACK);
-  const [links, setLinks] = useState<FooterLink[]>([]);
 
   useEffect(() => {
     apiCached<{ bah: string }>("/api/system/icp", 60 * 60 * 1000)
       .then((data) => { if (data.bah) setIcp(data.bah); })
       .catch((e) => console.warn("[AppFooter] ICP 加载失败:", e));
-    apiCached<FooterLink[]>("/api/system/links", 30 * 60 * 1000)
-      .then((data) => { if (Array.isArray(data)) setLinks(data); })
-      .catch((e) => console.warn("[AppFooter] 页脚链接加载失败:", e));
   }, []);
 
   return (
@@ -101,9 +90,9 @@ export function AppFooter({ activeTab: _a, onSwitchTab: _s, onOpenConsult: _c }:
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-500">
               {t("footerTagline") || "中国供应链出海 · 全球公共采购商机与投标服务"}
             </p>
-            {links.length > 0 && (
+            {FOOTER_SOCIAL_LINKS.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                {links.map((link) => (
+                {FOOTER_SOCIAL_LINKS.map((link) => (
                   <a
                     key={link.id}
                     href={link.url}
