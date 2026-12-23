@@ -1,14 +1,8 @@
 /**
- * 公告详情侧三个「整块透出」出口的契约取证（命名红线② B/C 收敛）。
+ * 公告详情侧「整块透出」出口的契约取证（命名红线② B/C 收敛）。
  *
- * 为什么专门测这三个：它们都是 `json(变量)`，门禁静态面看不见键，唯一可查的事实源
- * 就是服务返回类型。而上一版把两个包装层的返回类型抹平了——
- * `fetchNoticeTranslation: Promise<unknown>`、`submitNoticeFeedback: Promise<Record<string, unknown>>`
- * （后者还带一次 `as unknown as` 双断言）——「看不见」就变成了「没人能查」。
- * 本测试同时钉两件事：① 返回类型必须是具名契约（tsc --noEmit 覆盖 tests/，退回 unknown 就编不过）；
- * ② 运行期真实键集合全 camelCase。
- *
- * 全程假 repo，不连库、不打外部翻译 API、不写任何数据。
+ * 原 feedback 出口已随 user_reco_feedback / user_interest_codes / notice_interests 三表退役删除；
+ * 这里保留收藏 toggle 的 wire 契约：返回类型必须是具名 `{ favorited: boolean }`，运行期键全 camelCase。
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -34,25 +28,7 @@ vi.mock("@/lib/repos/notices/notice-favorite.repo", () => ({
   },
 }));
 
-vi.mock("@/lib/services/commodity/interest", () => ({
-  loadNoticeNodeCodes: async () => new Map<number, string[]>(),
-  persistInterestNodeCodes: async () => undefined,
-  decayInterestNodeCodes: async () => undefined,
-}));
-
-vi.mock("@/lib/repos/notices/notice-feedback.repo", () => ({
-  NoticeFeedbackRepo: class {
-    async insertRecoFeedback() {
-      return 2; // INSERT IGNORE 口径：实际插入行数
-    }
-  },
-}));
-
-import {
-  submitNoticeFeedback,
-  toggleNoticeFavorite,
-} from "@/lib/services/notice-service";
-import type { FeedbackResult } from "@/lib/services/notice-actions";
+import { toggleNoticeFavorite } from "@/lib/services/notice-service";
 
 /** 深扫键名：返回所有 snake_case 键（本域没有 JSON 列，嵌套也一并查） */
 function snakeKeys(value: unknown, path = "$", acc: string[] = []): string[] {
@@ -71,22 +47,6 @@ describe("notices/[id]/favorite 的 wire 契约", () => {
   it("收藏 toggle 只出一个布尔键 favorited", async () => {
     const result: { favorited: boolean } = await toggleNoticeFavorite({ userId: 7, noticeId: 1 });
     expect(result).toEqual({ favorited: true });
-    expect(snakeKeys(result)).toEqual([]);
-  });
-});
-
-describe("notices/feedback 的 wire 契约", () => {
-  it("返回类型是 FeedbackResult（不再被 as unknown 抹成宽表），键为 received/inserted/deduped", async () => {
-    // 同上：Record<string, unknown> 不可赋给 FeedbackResult，退回旧写法就编不过
-    const result: FeedbackResult = await submitNoticeFeedback({
-      userId: 7,
-      sessionId: "s-1",
-      items: [
-        { noticeId: 1, action: "impression", variant: null, dwellMs: null },
-        { noticeId: 2, action: "impression", variant: null, dwellMs: null },
-      ],
-    });
-    expect(result).toEqual({ received: 2, inserted: 2, deduped: 0 });
     expect(snakeKeys(result)).toEqual([]);
   });
 });

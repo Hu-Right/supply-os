@@ -102,7 +102,6 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/notices/:id/content", auth: "member", status: 200, bodyType: "object", src: "/api/notices/:id/content" },
   { method: "GET", path: "/api/notices/:id/detail", auth: "member", status: 200, bodyType: "object", src: "/api/notices/:id/detail" },
   { method: "POST", path: "/api/notices/:id/favorite", auth: "none", status: 401, bodyType: "object", src: "/api/notices/:id/favorite" },
-  { method: "POST", path: "/api/notices/:id/interest", auth: "none", status: 401, bodyType: "object", src: "/api/notices/:id/interest" },
   { method: "GET", path: "/api/notices/:id/preview", auth: "member", status: 200, bodyType: "object", src: "/api/notices/:id/preview" },
   { method: "GET", path: "/api/notices/:id/report", auth: "member", status: 200, bodyType: "binary", src: "/api/notices/:id/report" },
   { method: "GET", path: "/api/notices/:id/report/preview", auth: "member", status: 200, bodyType: "object", src: "/api/notices/:id/report/preview" },
@@ -113,7 +112,6 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/markets", auth: "member", status: 200, bodyType: "array", src: "/api/markets" },
   { method: "GET", path: "/api/notices/favorites", auth: "member", status: 200, bodyType: "object", src: "/api/notices/favorites" },
   { method: "GET", path: "/api/notices/favorites/ids", auth: "member", status: 200, bodyType: "object", src: "/api/notices/favorites/ids" },
-  { method: "POST", path: "/api/notices/feedback", auth: "none", status: 401, bodyType: "object", src: "/api/notices/feedback" },
   { method: "GET", path: "/api/notices/home-columns", auth: "member", status: 400, bodyType: "object", src: "/api/notices/home-columns" },
   { method: "GET", path: "/api/notices/hot-searches", auth: "member", status: 200, bodyType: "object", src: "/api/notices/hot-searches" },
   { method: "GET", path: "/api/notices/hot-topics", auth: "member", status: 200, bodyType: "object", src: "/api/notices/hot-topics" },
@@ -193,7 +191,6 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/suppliers/similar", auth: "member", status: 400, bodyType: "object", src: "/api/suppliers/similar" },
   { method: "GET", path: "/api/suppliers/stats", auth: "member", status: 200, bodyType: "object", src: "/api/suppliers/stats" },
   { method: "GET", path: "/api/system/icp", auth: "none", status: 200, bodyType: "object", src: "/api/system/icp" },
-  { method: "GET", path: "/api/system/links", auth: "none", status: 200, bodyType: "array", src: "/api/system/links" },
   { method: "GET", path: "/api/system/version", auth: "none", status: 200, bodyType: "object", src: "/api/system/version" },
   { method: "GET", path: "/api/training", auth: "member", status: 410, bodyType: "object", src: "/api/training" },
   { method: "POST", path: "/api/training", auth: "none", status: 410, bodyType: "object", src: "/api/training" },
@@ -488,6 +485,4 @@ test.describe("核心业务断言（访问控制 / 数据契约）", () => {
     expectErrorEnvelope(await res.json(), "翻译缺 lang");
   });
 });
-
-
 

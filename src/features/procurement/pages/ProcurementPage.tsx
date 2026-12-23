@@ -19,7 +19,6 @@ import { useNoticeSearch } from "../hooks/useNoticeSearch";
 import type { SearchResultsInitial } from "../hooks/search/useSearchResults";
 import { useListingStats } from "../hooks/useListingStats";
 import { useCommodityCascade } from "../hooks/useCommodityCascade";
-import { useNoticeFeedback } from "../hooks/useNoticeFeedback";
 import { useNoticeActions } from "../hooks/useNoticeActions";
 import { SearchFilterSection } from "../components/procurement-page/SearchFilterSection";
 import { ResultsHeader } from "../components/procurement-page/ResultsHeader";
@@ -86,22 +85,12 @@ export default function ProcurementPage({
   }, [search.result.loading, search.result.items]);
   useRenderTimer("ProcurementPage", [search.result.loading, search.result.items.length]);
 
-  // ── 推荐反馈采集（曝光/点击/dwell/scroll_end/quick_exit/revisit）──
-  const feedback = useNoticeFeedback({
-    userId,
-    hasSearch: search.query.hasSearch,
-    activeSort: search.query.activeSort,
-    selectedNotice: null, variantRef,
-  });
-
   // ── 详情与支付动作 ──
   const actions = useNoticeActions({
     userId, isVip, authReady,
     items: search.result.items,
     setSelectedNotice: noopSetSelectedNotice,
     onOpenNotice: openNoticeByIdRoute,
-    trackClick: feedback.trackClick,
-    trackDetailOpen: feedback.trackDetailOpen,
   });
 
   // P0 配套：卡片收藏回调稳定引用——之前内联 (id) => void ... 每次父渲染
@@ -174,8 +163,6 @@ export default function ProcurementPage({
           page={page}
           setPage={setPage}
           openNotice={openNoticeRoute}
-          feedbackEnabled={feedback.feedbackEnabled}
-          observeCard={feedback.observeCard}
           favoriteIds={actions.favoriteIds}
           onToggleFavorite={handleToggleFavorite}
         />
@@ -184,4 +171,3 @@ export default function ProcurementPage({
     </>
   );
 }
-

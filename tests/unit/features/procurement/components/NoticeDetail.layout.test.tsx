@@ -116,7 +116,6 @@ const renderDetail = (over: Partial<NoticeDetailItem>, settled = true) =>
       totalRemaining={0}
       isLoggedIn
       onBack={vi.fn()}
-      onExpressInterest={vi.fn()}
       onAccess={vi.fn()}
       onOpenNotice={vi.fn()}
       favorited={false}

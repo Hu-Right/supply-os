@@ -24,8 +24,6 @@ import { toUnixMs, calendarDaysLeftCst } from "@/shared/utils/unixTs";
 interface NoticeCardProps {
   item: NoticeItem;
   onClick: (item: NoticeItem) => void;
-  /** T-B9：曝光采集挂点——父级用 IntersectionObserver 观察行根节点 */
-  observe?: (el: HTMLElement | null, noticeId: number) => void;
   /** 是否已收藏（配合 onToggleFavorite 渲染实心态） */
   favorited?: boolean;
   /** 收藏/取消收藏；未提供时隐藏收藏按钮（如首页等无收藏上下文的场景） */
@@ -33,7 +31,7 @@ interface NoticeCardProps {
 }
 
 // P0 性能优化：React.memo 避免父组件 state 变化时列表行全部重渲染
-export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, favorited, onToggleFavorite }: NoticeCardProps) {
+export const NoticeCard = memo(function NoticeCard({ item, onClick, favorited, onToggleFavorite }: NoticeCardProps) {
   const { t, locale } = useLocale();
   // 标题回退链收敛 pickNoticeTitle（2026-10-31 数据归一化）：zh 链在服务表中文列后增补译文层
   const displayTitle = pickNoticeTitle(item, locale);
@@ -55,7 +53,6 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
 
   return (
     <Card
-      ref={(el) => observe?.(el, item.noticePk)}
       interactive
       className="p-3 sm:p-4"
       data-testid="notice-card"
@@ -190,7 +187,6 @@ export const NoticeCard = memo(function NoticeCard({ item, onClick, observe, fav
     </Card>
   );
 });
-
 
 
 

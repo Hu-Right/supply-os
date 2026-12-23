@@ -22,8 +22,6 @@ export function ResultsList({
   page,
   setPage,
   openNotice,
-  feedbackEnabled,
-  observeCard,
   favoriteIds,
   onToggleFavorite,
 }: {
@@ -31,8 +29,6 @@ export function ResultsList({
   page: number;
   setPage: (p: number) => void;
   openNotice: (n: NoticeItem) => void;
-  feedbackEnabled: boolean;
-  observeCard: (el: HTMLElement | null, noticeId: number) => void;
   favoriteIds: Set<number>;
   onToggleFavorite: (id: number) => void;
 }) {
@@ -48,8 +44,6 @@ export function ResultsList({
     total: result.total,
     setPage,
     openNotice,
-    feedbackEnabled,
-    observeCard,
     favoriteIds,
     onToggleFavorite,
   };

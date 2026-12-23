@@ -195,8 +195,6 @@ export default function PageClient() {
     authReady,
     items: [],
     setSelectedNotice: setNotice,
-    trackClick: () => {},
-    trackDetailOpen: () => {},
     onDetailError: handleDetailError,
   });
 
@@ -282,7 +280,6 @@ export default function PageClient() {
       totalRemaining={actions.totalRemaining}
       isLoggedIn
       onBack={goBack}
-      onExpressInterest={actions.handleExpressInterest}
       onOpenNotice={(n) => router.push(`/procurement/notice/${n.noticePk}/detail?from=${encodeURIComponent(safeFrom)}`)}
       favorited={actions.isFavorite(notice.noticePk)}
       onToggleFavorite={() => void actions.toggleFavorite(notice.noticePk)}

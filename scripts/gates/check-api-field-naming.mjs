@@ -119,10 +119,6 @@ const DEFAULT_OPAQUE_ALLOWLIST = new Set([
   // 并用 tests/unit/lib/services/notice-detail-contracts.test.ts 钉住键集合（假 repo，不连库）。
   "src/app/api/notices/[id]/favorite/route.ts#result",
   "src/app/api/notices/[id]/translation/route.ts#result",
-  "src/app/api/notices/feedback/route.ts#result",
-  // system/links 的缓存命中分支：数组本体由同文件的 footerLinkViewOf 产出，
-  // 首次与命中两个出口的形状由 tests/unit/app/api/system-view.test.ts 钉住（假 repo，不连库）。
-  "src/app/api/system/links/route.ts#linksCache.items",
   // notice-search 两个聚合端点（国家分布 / 热门标签）：服务出口是显式字面量映射
   // （SQL 别名 cnt / name_zh 在 countries.ts 与 hot-topics.ts 内就换成了 count / nameZh），
   // 但路由侧只能 json(变量)——键集合现由 tests/unit/lib/services/notice-search-aggregates-view.test.ts

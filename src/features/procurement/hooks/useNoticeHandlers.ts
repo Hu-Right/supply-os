@@ -3,16 +3,16 @@
  * Notice Action Handlers Hook
  *
  * @module features/procurement/hooks/useNoticeHandlers
- * @description 打开详情/付费墙拦截、意向/订阅等动作处理器；状态来自会员配额
+ * @description 打开详情/付费墙拦截等动作处理器；状态来自会员配额
  *              与详情加载 hook。
  *              2026-11-27 解锁处理器（handleGrantAccess）随次数体系下线删除：
  *              会员访问由服务端套餐判定直接放行，不再有解锁动作。
+ *              2026-12-23 意向/订阅与推荐反馈写入随对应旧表一并退役。
  */
 import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { useLocale } from "@/core/i18n";
 import type { NoticeItem } from "../types";
-import { viewNotice, expressInterest } from "../api";
+import { viewNotice } from "../api";
 import type { UseNoticeMembershipReturn } from "./useNoticeMembership";
 import type { UseNoticeAccessReturn } from "./useNoticeAccess";
 
@@ -23,10 +23,6 @@ export interface UseNoticeHandlersOptions {
   isVip: boolean;
   /** 选中详情设置器（Page 持有 selectedNotice） */
   setSelectedNotice: Dispatch<SetStateAction<NoticeItem | null>>;
-  /** T-B9 点击埋点（useNoticeFeedback） */
-  trackClick: (noticeId: number) => void;
-  /** T-C7 详情打开埋点（useNoticeFeedback） */
-  trackDetailOpen: (noticeId: number) => void;
   /** 会员配额状态（useNoticeMembership） */
   membership: UseNoticeMembershipReturn;
   /** 详情加载（useNoticeAccess） */
@@ -38,20 +34,16 @@ export interface UseNoticeHandlersOptions {
 
 export interface UseNoticeHandlersReturn {
   openNotice: (notice: NoticeItem) => Promise<void>;
-  handleExpressInterest: (notice: NoticeItem, interestType: "interested" | "subscribed") => Promise<void>;
 }
 
 export function useNoticeHandlers({
   userId,
   setSelectedNotice,
-  trackClick,
-  trackDetailOpen,
   membership,
   access,
   onRequireLogin,
   setActionMessage,
 }: UseNoticeHandlersOptions): UseNoticeHandlersReturn {
-  const { t } = useLocale();
   const { refreshMembership } = membership;
   const { isAccessible, loadNoticeDetail, loadNoticePreview } = access;
 
@@ -61,16 +53,9 @@ export function useNoticeHandlers({
       return;
     }
 
-    // T-B9 点击埋点：仅推荐模式上报（正反馈联动兴趣码权重，D.7）
-    trackClick(notice.noticePk);
-
     const alreadyGranted = isAccessible(notice.noticePk);
     // 免费试用已移除（2026-08-30）：未解锁用户打开详情由服务端 403 core_locked
     // 付费墙接管（本地 localStorage 计数门槛已删除），此处不再前置拦截
-
-    // T-C7：详情真实打开（过付费墙拦截后）才计隐式信号——会话内回看 +0.5；记录进入时刻供退出结算
-    trackDetailOpen(notice.noticePk);
-
     // 三请求并行：浏览计数与配额刷新不再阻塞详情数据到达
     void viewNotice(notice.noticePk);
     setSelectedNotice(notice);
@@ -90,28 +75,10 @@ export function useNoticeHandlers({
     // 属纯重复请求——隧道抖动时它还要占一次 5-6 次库的往返。
   }, [
     userId,
-    onRequireLogin, trackClick, trackDetailOpen,
+    onRequireLogin,
     isAccessible, setSelectedNotice, setActionMessage,
     refreshMembership, loadNoticeDetail, loadNoticePreview,
   ]);
 
-  const handleExpressInterest = async (notice: NoticeItem, interestType: "interested" | "subscribed") => {
-    if (!userId) {
-      onRequireLogin();
-      return;
-    }
-
-    try {
-      await expressInterest(notice.noticePk, interestType);
-    } catch {
-      setActionMessage(t("procurement_actionFailed"));
-      return;
-    }
-
-    setActionMessage(interestType === "subscribed" ? t("procurement_subscribedSuccess") : t("procurement_actionSuccess"));
-    await refreshMembership();
-  };
-
-  return { openNotice, handleExpressInterest };
+  return { openNotice };
 }
-

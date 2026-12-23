@@ -27,12 +27,6 @@ export const viewNotice = (noticeId: number) =>
     body: {},
   }).catch((e) => console.warn("[Notices] 浏览记录上报失败:", e));
 
-export const expressInterest = (noticeId: number, interestType: "interested" | "subscribed") =>
-  api(`/api/notices/${noticeId}/interest`, {
-    method: "POST",
-    body: { interest_type: interestType },
-  });
-
 /** 详情/预览的机构名与平台名按界面语言下发（统一中文 2026-10-28）：
  *  locale 走查询参而非请求头，因为 apiCached 以 URL 为键——不进 URL 就会
  *  在切换语言后继续复用上一语言的 10 分钟缓存。 */

@@ -6,8 +6,8 @@
  * @description 按职责拆分的公告子 Repo 统一导出：
  *              - notice-detail: bid_notices（详情/预览/翻译源）
  *              - notice-translation: notice_translations
- *              - notice-interaction: user_notice_views + notice_interests
- *              - notice-feedback: user_reco_feedback + user_search_log
+ *              - notice-interaction: user_notice_views
+ *              - notice-feedback: user_search_log
  *              - notice-favorite: notice_favorites
  *              （notice-access-grant: 2026-11-27 随次数体系下线删除）
  */
@@ -17,4 +17,3 @@ export { NoticeTranslationRepo } from "./notice-translation.repo";
 export { NoticeInteractionRepo } from "./notice-interaction.repo";
 export { NoticeFeedbackRepo } from "./notice-feedback.repo";
 export { NoticeFavoriteRepo } from "./notice-favorite.repo";
-export type { RecoFeedbackItem } from "./notice-feedback.repo";

@@ -3,17 +3,9 @@
  * Notice Feedback Repository
  *
  * @module server/repos/notices/notice-feedback.repo
- * @description 操作 user_reco_feedback + user_search_log 表。
+ * @description 操作 user_search_log 表。
  */
-import type { Pool, RowDataPacket } from "mysql2/promise";
-
-/** 推荐反馈批量插入项 */
-export interface RecoFeedbackItem {
-  noticeId: number;
-  action: string;
-  variant: string | null;
-  dwellMs: number | null;
-}
+import type { Pool } from "mysql2/promise";
 
 /** 一次检索日志（匿名/登录统一结构；首页真实热门搜索的聚合来源） */
 export interface SearchLogEntry {
@@ -36,19 +28,6 @@ export interface SearchLogEntry {
 
 export class NoticeFeedbackRepo {
   constructor(private pool: Pool) {}
-
-  /** 推荐反馈批量插入（INSERT IGNORE，返回实际插入行数） */
-  async insertRecoFeedback(userId: number, sessionId: string, items: RecoFeedbackItem[]): Promise<number> {
-    const [insertResult] = await this.pool.query(
-      `INSERT IGNORE INTO user_reco_feedback
-         (user_id, notice_id, action, variant, session_id, dwell_ms)
-       VALUES ${items.map(() => "(?, ?, ?, ?, ?, ?)").join(", ")}`,
-      items.flatMap((item) => [
-        userId, item.noticeId, item.action, item.variant, sessionId, item.dwellMs,
-      ]),
-    );
-    return Number((insertResult as RowDataPacket)?.affectedRows || 0);
-  }
 
   /** 记录检索日志（fire-and-forget，失败静默）。匿名检索也记录，但只落访客哈希与归一化词 */
   async logSearch(entry: SearchLogEntry): Promise<void> {

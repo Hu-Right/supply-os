@@ -4,7 +4,7 @@
  *
  * @module server/repos/notices/notice-favorite.repo
  * @description 操作 notice_favorites 表：收藏为用户私有书签，
- *              与 notice_interests（意向/订阅，销售线索）动作语义分离。
+ *              与旧 notice_interests（意向/订阅，销售线索；2026-12-23 已退役）动作语义分离。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 

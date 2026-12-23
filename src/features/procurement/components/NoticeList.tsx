@@ -23,8 +23,6 @@ export interface NoticeListProps {
   total: number;
   setPage: (page: number) => void;
   openNotice: (notice: NoticeItem) => void;
-  feedbackEnabled: boolean;
-  observeCard: (el: HTMLElement | null, noticeId: number) => void;
   /** 已收藏公告 id 集合（卡片书签状态回显） */
   favoriteIds?: Set<number>;
   /** 收藏/取消收藏；未提供时卡片隐藏收藏按钮 */
@@ -41,8 +39,6 @@ export const NoticeList = memo(function NoticeList({
   total,
   setPage,
   openNotice,
-  feedbackEnabled,
-  observeCard,
   favoriteIds,
   onToggleFavorite,
 }: NoticeListProps) {
@@ -57,7 +53,6 @@ export const NoticeList = memo(function NoticeList({
             item={item}
             onClick={openNotice}
             // [dismiss/收藏功能临时禁用 2026-07-30] 反馈按钮 props 已移除
-            observe={feedbackEnabled ? observeCard : undefined}
             favorited={favoriteIds?.has(item.noticePk)}
             onToggleFavorite={onToggleFavorite}
           />
@@ -81,4 +76,3 @@ export const NoticeList = memo(function NoticeList({
     </>
   );
 });
-

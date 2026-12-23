@@ -27,8 +27,6 @@ export interface UseNoticeActionsOptions {
   authReady?: boolean;
   items: NoticeItem[]; // 当前列表数据（openNoticeById 复用列表内已有项）
   setSelectedNotice: Dispatch<SetStateAction<NoticeItem | null>>; // Page 持有的选中详情设置器
-  trackClick: (noticeId: number) => void; // T-B9 点击埋点（useNoticeFeedback）
-  trackDetailOpen: (noticeId: number) => void; // T-C7 详情打开埋点（useNoticeFeedback）
   /** 支付回跳对账完成后打开公告：列表页传路由跳转，详情页默认写选中态 */
   onOpenNotice?: (noticeId: number) => void | Promise<void>;
   /** 详情加载失败（含原始 ApiError）：独立详情路由用它区分 401/403/404，列表页不传 */
@@ -44,7 +42,7 @@ export interface UseNoticeActionsReturn
 }
 
 export function useNoticeActions(options: UseNoticeActionsOptions): UseNoticeActionsReturn {
-  const { userId, isVip, authReady, items, setSelectedNotice, trackClick, trackDetailOpen, onOpenNotice, onDetailError } = options;
+  const { userId, isVip, authReady, items, setSelectedNotice, onOpenNotice, onDetailError } = options;
   const [actionMessage, setActionMessage] = useState("");
 
   // P2-2：useCallback 稳定引用，作为 openNotice memo 依赖链的一环
@@ -58,8 +56,6 @@ export function useNoticeActions(options: UseNoticeActionsOptions): UseNoticeAct
     userId,
     isVip,
     setSelectedNotice,
-    trackClick,
-    trackDetailOpen,
     membership,
     access,
     onRequireLogin,

@@ -26,8 +26,6 @@ export interface EnhancedNoticeListProps {
   total: number;
   setPage: (page: number) => void;
   openNotice: (notice: NoticeItem) => void;
-  feedbackEnabled: boolean;
-  observeCard: (el: HTMLElement | null, noticeId: number) => void;
   /** 已收藏公告 id 集合（卡片书签状态回显） */
   favoriteIds?: Set<number>;
   /** 收藏/取消收藏；未提供时卡片隐藏收藏按钮 */
@@ -44,8 +42,6 @@ export const EnhancedNoticeList = memo(function EnhancedNoticeList({
   total,
   setPage,
   openNotice,
-  feedbackEnabled,
-  observeCard,
   favoriteIds,
   onToggleFavorite,
 }: EnhancedNoticeListProps) {
@@ -59,8 +55,6 @@ export const EnhancedNoticeList = memo(function EnhancedNoticeList({
       total={total}
       setPage={setPage}
       openNotice={openNotice}
-      feedbackEnabled={feedbackEnabled}
-      observeCard={observeCard}
       favoriteIds={favoriteIds}
       onToggleFavorite={onToggleFavorite}
     />

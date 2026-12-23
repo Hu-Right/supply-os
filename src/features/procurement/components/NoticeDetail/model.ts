@@ -40,7 +40,6 @@ export interface NoticeDetailProps {
   totalRemaining: number;
   isLoggedIn: boolean;
   onBack: () => void;
-  onExpressInterest: (notice: NoticeItem, type: "interested" | "subscribed") => void;
   /** 兼容保留：解锁动作已随次数体系下线（2026-11-27），子组件仍声明该回调时以空实现兜底 */
   onAccess?: (notice: NoticeItem) => void;
   /** 打开另一条公告（相似机会点击跳转） */
