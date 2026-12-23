@@ -11,7 +11,7 @@
  *              第一段 MySQL → 服务表 notice_public 由 sync-scheduler.ts 承担）
  */
 import type { Pool } from "mysql2/promise";
-import { fullSync, incrementalSync, getLastSyncedId, getDocCount, hasHasDeadlineField, hasNoticeSchemaField } from "../meilisearch";
+import { fullSync, incrementalSync, syncNoticeIds, getLastSyncedId, getDocCount, hasHasDeadlineField, hasNoticeSchemaField } from "../meilisearch";
 import { getIndexAdmittedCount } from "../meilisearch/sync";
 import { isHealthy, tryRecover } from "../meilisearch/client";
 import { tryRunPendingRebuild, requestIndexRebuild } from "../search-common/rebuild-trigger";
@@ -121,6 +121,23 @@ export function startSearchSync(pool: Pool, options: SyncOptions = {}): () => vo
         }
       } catch {
         // 查询失败静默忽略，下轮再试
+      }
+    }
+    // 商机确认没有独立的持久化同步队列：除 10 分钟 last_fetched_at 窗口外，
+    // 每 120 轮（5 秒间隔约 10 分钟）核对一次当前生效商机。即使同步进程在
+    // 用户确认的那一刻短暂停机，恢复后也能自动补齐漏掉的 is_opportunity 文档。
+    if (initialized && syncCount % 120 === 0 && isHealthy()) {
+      try {
+        const [oppRows] = await pool.query(
+          `SELECT n.id FROM notice n
+            WHERE n.is_opportunity = 1 AND n.lifecycle = 1 AND n.visibility = 1
+              AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())`
+        );
+        const opportunityIds = (oppRows as Array<{ id: number }>).map((r) => Number(r.id));
+        const result = await syncNoticeIds(pool, opportunityIds);
+        console.log(`[meilisearch] 已确认商机对账: 目标=${opportunityIds.length} 写入=${result.synced} 删除=${result.deleted}`);
+      } catch (err) {
+        console.warn("[meilisearch] 已确认商机对账失败（下轮继续）:", (err as Error).message);
       }
     }
     // 重建触发器：仅当 Meilisearch 健康且有待处理重建时执行

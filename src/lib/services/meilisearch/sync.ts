@@ -249,6 +249,22 @@ export async function incrementalSync(
     } catch {
       // last_fetched_at 查询失败（瞬时）不阻断新增同步
     }
+    // 商机确认会把 is_opportunity 置 1；除 last_fetched_at 水位外，再按确认时间
+    // 捞最近 10 分钟生效的批次。避免采集器随后回写 last_fetched_at 把
+    // 「刚确认待索引」窗口挤掉，导致门户“只看精选”永久少几条。
+    try {
+      const [confirmedRows] = await pool.query(
+        NOTICE_SYNC_SQL +
+          " WHERE n.active_extract_id IN (" +
+          "SELECT id FROM notice_extract WHERE status = 2 AND confirmed_at >= UNIX_TIMESTAMP() - 600" +
+          ") AND " + NOTICE_SYNC_ADMISSION +
+          " ORDER BY n.id ASC LIMIT 2000",
+        []
+      );
+      updatedRaw = [...updatedRaw, ...(confirmedRows as RowDataPacket[])];
+    } catch {
+      // 确认批次查询失败不阻断常规增量
+    }
 
     // 合并去重（文档主键是 notice.id；早前误用不存在的列会让 Map 只有一个 undefined 键，
     // 进而 Math.max(watermark, undefined) 得到 NaN，下一轮 `id > NaN` 直接报 SQL 错）
@@ -451,4 +467,3 @@ export async function getIndexAdmittedCount(pool: Pool): Promise<number> {
     return 0;
   }
 }
-
