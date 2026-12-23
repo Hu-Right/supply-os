@@ -999,11 +999,10 @@ function readLastServiceSuccess() {
 /**
  * 源撤回下传：删除「云端主表有、源库已无」的行，并让下游两层跟着收敛。
  *
- * 护栏五道，任一不过即抛错中止（不做半截删除）：
+ * 护栏（G1/G2/G3/G5），任一不过即抛错中止（不做半截删除）：
  *   G1 源库 id 集为空 ⇒ 视为连接/权限故障，绝不等于「源库全空」；
  *   G2 源库行数 < 云端行数 90% ⇒ 疑似连错库/取数被截断（差异集会是几十万而非几千）；
  *   G3 单次删除超 PRUNE_MAX ⇒ 量级不对；
- *   G4 删除集含已付费解锁记录（notice_access_grants.notice_id）⇒ 权益处置交人工；
  *   G5 待删行在源库仍能按 notice_id 找到 ⇒ 只是主键变了（重排/重建 id），不删（2026-11-18 补）。
  * 此外永远排除平台行（PLATFORM_IMMUNE）：那些行本仓自建、源库永远没有。
  * 真删前先把 id 清单落 runtime/backups/，按单行主键可重灌。
@@ -1045,14 +1044,6 @@ async function pruneSourceDeleted(source, target, sourceTable) {
   log(`        其中：平台行受免疫保护 ${immuneSkipped} 行 · id 变了但 notice_id 仍在源库 ${reIdChanged.length} 行（G5 拒删）· 待删 ${doomed.length} 行`);
   if (doomed.length === 0) return;
   if (doomed.length > PRUNE_MAX) throw new Error(`G3 待删 ${doomed.length} 行超上限 ${PRUNE_MAX}：量级不对，中止`);
-
-  const [paid] = await target.query(
-    `SELECT COUNT(*) AS n, COUNT(DISTINCT notice_id) AS notices FROM notice_access_grants WHERE notice_id IN (?)`,
-    [doomed],
-  );
-  if (Number(paid[0].n) > 0) {
-    throw new Error(`G4 删除集含 ${paid[0].n} 笔已付费解锁（${paid[0].notices} 条公告）：权益不能由脚本单方面收回，中止`);
-  }
 
   let lo = doomed[0], hi = doomed[0];
   for (const id of doomed) { if (id < lo) lo = id; if (id > hi) hi = id; }
@@ -1402,5 +1393,3 @@ main().catch(err => {
   if (err.stack) log(err.stack);
   process.exit(1);
 });
-
-

@@ -215,5 +215,4 @@ export async function removeProjection(db: Pool, noticePk: number | null): Promi
   await purgeNoticeSearch(db, [noticeId || noticePk]).catch((err: unknown) => {
     console.warn("[procurement] 搜索侧下架失败（继续）:", (err as Error).message);
   });
-  await db.query("DELETE FROM rfq_guard WHERE rfq_id = ?", [noticePk]);
 }

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { removeProjection } from "@/lib/services/procurement/projection";
 
 describe("removeProjection — 撤回/到期清投影", () => {
-  it("软下架 notice、清 rfq_guard，并触发搜索侧下架（不再写旧表）", async () => {
+  it("软下架 notice，并触发搜索侧下架（不再写旧表）", async () => {
     const calls: Array<{ sql: string; params?: unknown[] }> = [];
     const db = {
       query: async (sql: string, params?: unknown[]) => {
@@ -17,7 +17,7 @@ describe("removeProjection — 撤回/到期清投影", () => {
     expect(sqls.some((s) => s.includes("DELETE FROM bid_notices"))).toBe(false);
     expect(sqls.some((s) => s.includes("DELETE FROM notice_public"))).toBe(false);
     expect(sqls.some((s) => s.includes("UPDATE notice SET lifecycle = 0"))).toBe(true);
-    expect(sqls.some((s) => s.includes("DELETE FROM rfq_guard"))).toBe(true);
+    expect(sqls.some((s) => s.includes("DELETE FROM rfq_guard"))).toBe(false);
   });
 
   it("noticePk 为空时不执行任何清理", async () => {
@@ -27,4 +27,3 @@ describe("removeProjection — 撤回/到期清投影", () => {
     expect(n).toBe(0);
   });
 });
-
