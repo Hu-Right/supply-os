@@ -25,6 +25,10 @@ describe("getNoticeStats", () => {
     expect(result.deadlineIn30d).toBe(20);
     expect(result.withOriginalDocs).toBe(80);
     expect(result.countryCount).toBe(9);
+    // bridged 的品目存在性只读 notice_ugt_label（旧 notice_item_code 已删除）
+    const sqls = (mockPool.query as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(sqls.some((sql) => sql.includes("EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id)"))).toBe(true);
+    expect(sqls.join("\n")).not.toContain("notice_item_code");
     clearStatsCache();
   });
 

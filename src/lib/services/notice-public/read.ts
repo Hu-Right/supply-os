@@ -76,7 +76,7 @@ export async function findPublicDetail(pool: Pool, noticeId: number): Promise<Ro
                'award', (SELECT at FROM notice_time_point WHERE notice_id = n.id AND kind = 5 ORDER BY at LIMIT 1),
                'deliveryRaw', (SELECT label FROM notice_time_point WHERE notice_id = n.id AND kind = 8 LIMIT 1)
              )) AS timeline,
-            (SELECT GROUP_CONCAT(c.code ORDER BY c.code) FROM notice_item_code c WHERE c.notice_id = n.id) AS backbone_path
+            (SELECT GROUP_CONCAT(c.code ORDER BY c.code) FROM notice_ugt_label c WHERE c.notice_id = n.id) AS backbone_path
        FROM notice n
        LEFT JOIN platform pl ON pl.id = n.platform_id
       WHERE n.id = ? LIMIT 1`,

@@ -2,8 +2,8 @@
  * 品目骨架路径装载（落点表 → 含全部祖先的节点码串）
  *
  * @module lib/services/commodity/backbone-loader
- * @description 品目路径只从 `notice_item_code` 读取（落点 + 祖先已由打标/抽取写入），
- *              不再读 `notice_attribution_nodes` 或 `notice_backbone_nodes`。
+ * @description 品目路径从 `notice_ugt_label` 读取标签码（L1 主/次标签与已入库深码），
+ *              祖先链由下方骨架索引 `pathOf` 展开；不再读 `notice_attribution_nodes` 或 `notice_backbone_nodes`。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { loadBackboneIndex, toBackbonePathColumn } from "./backbone-path";
@@ -31,7 +31,7 @@ export async function loadBackboneMap(
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT n.source_notice_id AS notice_id, ic.code
        FROM notice n
-       JOIN notice_item_code ic ON ic.notice_id = n.id
+       JOIN notice_ugt_label ic ON ic.notice_id = n.id
       WHERE n.source_notice_id IN (${noticeIds.map(() => "?").join(",")})`,
     noticeIds,
   );

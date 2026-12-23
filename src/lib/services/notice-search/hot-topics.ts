@@ -12,8 +12,9 @@
  *              「同容器不同大类可见内容完全一样」）。名与实差 3.2 倍粒度，用户点进去筛出
  *              的东西和标签说的不是一回事。
  *              按 32 个骨架 L1 行 × 公告节点码的**包含**关系聚合。
- *              2026-12-03 切新主表：聚合源从宽表 `backbone_path` 改为 `notice_item_code`
- *              子表（一码一行，level 1..5）；`JOIN c.code = b.code` 即包含关系，
+ *              2026-12-03 切新主表：聚合源从宽表 `backbone_path` 改为公告品目码子表；
+ *              2026-12-22 再切 `notice_ugt_label`（L1 多标签，一行=一公告×一 L1 码，
+ *              只取 level=1 AND is_primary=1）；`JOIN c.code = b.code` 即包含关系，
  *              与旧口径同集（active 39,247）。不再读 notice_public。
  *              2026-10-15 G 码退役：大类身份 = L1 树码本身，`code` 直接取骨架 L1 行码，
  *              展示名随 SQL 带出 `name_zh`（树是名称唯一事实源，不再有 locale 键第二口径）。

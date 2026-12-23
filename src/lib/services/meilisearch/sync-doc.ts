@@ -40,7 +40,7 @@ export const NOTICE_SYNC_ADMISSION =
  * 文档字段 = 新主表语义，不再有服务表的字符串类型码：
  *   · `procurement_type` / `notice_kind` 数字枚举直接进索引（查询侧 filter 用数字）；
  *   · `deadline_at` 沿用「0 = 无截止」的索引内部约定，`has_deadline` 只服务排序；
- *   · `item_codes` = L1 新口径（notice_ugt_label, level=1，多标签）+ 旧 notice_item_code 的 L2–L5 深层码；
+ *   · `item_codes` = L1 主标签（notice_ugt_label，level=1 AND is_primary=1）+ 同一张表中的深码（level>=2，为将来 L2–L5 预留）；
  *   · `id` = notice.id（Meili primaryKey 契约，与站点所有链接同一 id 语义）。
  */
 export function buildSyncDocFromNotice(r: RowDataPacket) {
@@ -95,7 +95,7 @@ export function buildSyncDocFromNotice(r: RowDataPacket) {
  * 新主表同步 SQL（单表 + 两个按主键点查的子查询）。
  *
  * `item_codes` / `has_attachments` 用相关子查询而非 JOIN：两者都走
- * `notice_item_code.uk_notice_code(notice_id, code)` / `notice_doc.idx_notice` 前缀，
+ * `notice_ugt_label.PRIMARY(notice_id, code)` / `notice_doc.idx_notice` 前缀，
  * 787K 行全量重建时是索引点查；JOIN + GROUP BY 反而会物化大中间结果。
  */
 export const NOTICE_SYNC_SQL = `
@@ -124,9 +124,6 @@ export const NOTICE_SYNC_SQL = `
          n.platform_id AS platform_id,
          n.last_fetched_at AS last_fetched_at,
          EXISTS (SELECT 1 FROM notice_doc d WHERE d.notice_id = n.id) AS has_attachments,
-         JSON_MERGE_PRESERVE(
-           COALESCE((SELECT JSON_ARRAYAGG(c.code) FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.level = 1 AND c.is_primary = 1), JSON_ARRAY()),
-           COALESCE((SELECT JSON_ARRAYAGG(c.code) FROM notice_item_code c WHERE c.notice_id = n.id AND c.level >= 2), JSON_ARRAY())
-         ) AS item_codes
+         COALESCE((SELECT JSON_ARRAYAGG(c.code) FROM notice_ugt_label c WHERE c.notice_id = n.id AND ((c.level = 1 AND c.is_primary = 1) OR c.level >= 2)), JSON_ARRAY()) AS item_codes
     FROM notice n
 `;

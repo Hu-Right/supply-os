@@ -4,7 +4,7 @@
  *
  * @module lib/services/commodity/attribution
  * @description 退役旧品类码之后的分工：`notice_attribution_nodes.node_code` 存**最深落点**
- *              （AI 打标产出，或存量由 `backbone_path` 反推的 legacy 落点），`notice_item_code`
+ *              （AI 打标产出，或存量由 `backbone_path` 反推的 legacy 落点），`notice_ugt_label`
  *              仍是派生列，由本模块 `pathOfLandingNodes()` 补全祖先产出，`buildWideRow`
  *              依旧是唯一写入方 —— 事实源换input，ADR-0007「派生列由构建方算」的前提不废。
  *

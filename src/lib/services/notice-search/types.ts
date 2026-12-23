@@ -34,7 +34,7 @@ export interface NoticeStatsResult {
   total: number;
   /** 有效机会总量：读新主表 notice（lifecycle=1 且未过期） */
   active: number;
-  /** 有效机会中已挂品目码（notice_item_code）的数量，与 active 同一主表口径 */
+  /** 有效机会中已挂品目标签（notice_ugt_label）的数量，与 active 同一主表口径 */
   bridged: number;
   /** 有效机会中精选数：读新主表 notice.is_opportunity（旧商机结果 + 抽取确认的并集，
    *  与首页热门商机 featured=1 的检索口径同源） */

@@ -9,7 +9,7 @@
  *                2. **翻译作业**：`title_cn`（标题中英互译，只写这一列）
  *                3. **商机抽取**：`description_cn` / `timeline` / `delivery_days_required` /
  *                   `contract_duration_days` / `incoterm` / `payment_terms` 及
- *                   `notice_items.specs`、`notice_requirement_items`
+ *                   `notice_requirement` 等新表
  *
  *              本模块复用 `build.ts` 的归一实现（`buildPublicRow`），但**只落 ingest 拥有的列**，
  *              upsert 时也只更新这些列，绝不覆盖翻译/抽取结果。同一列只有一个写入者。
@@ -249,14 +249,18 @@ async function insertNoticeChildrenBatch(
     for (const code of new Set(path.split(",").map((s) => s.trim()).filter(Boolean))) {
       // 只落合法 UGT 节点码（ADR-0006/0010 退役后品目面唯一码域）。
       // 旧码制残留（UNSPSC 8 位 / CPV `45310000-3` / eCl@ss `27.11.10.110_00001`）
-      // 一旦写进挂载表就是域外码，会直接污染 Meili 的 backbone_node 数组与行业墙筛选；
+      // 一旦写进挂载表就是域外码，会直接污染 Meili 的 item_codes 数组与行业墙筛选；
       // 数据侧历史存量由迁移 110 收口，这里挡住新增。
       if (!isCommodityNodeKey(code)) continue;
-      codes.push([id, code, codeLevel(code), 0, null]);
+      // 新表 notice_ugt_label 目前只认 L1 标签（level=1）；旧 backbone_path 里的
+      // L2–L5 深码不回填，将来由深码打标管道写入。旧路径导入的 L1 统一记 legacy 主标签。
+      if (codeLevel(code) !== 1) continue;
+      codes.push([id, code, 1, null, "legacy", 1]);
     }
   }
-  // 子表也要幂等：uk_notice_seq / uk_notice_code 撞上时（重放、或同批两条源行映到同一条
-  // notice）不能把整批写死；附件按最新一次抓取覆盖，品目码保留首次归属。
+  // 子表也要幂等：uk_notice_seq / notice_ugt_label 的 (notice_id, code) 主键撞上时
+  // （重放、或同批两条源行映到同一条 notice）不能把整批写死；附件按最新一次抓取覆盖，
+  // 品目标签保留首次归属。
   for (let i = 0; i < docs.length; i += WRITE_BATCH) {
     const chunk = docs.slice(i, i + WRITE_BATCH);
     await pool.query(
@@ -269,8 +273,8 @@ async function insertNoticeChildrenBatch(
   for (let i = 0; i < codes.length; i += WRITE_BATCH) {
     const chunk = codes.slice(i, i + WRITE_BATCH);
     await pool.query(
-      `INSERT IGNORE INTO notice_item_code (notice_id, code, level, source, confidence)
-       VALUES ${rowPlaceholders(chunk.length, 5)}`,
+      `INSERT IGNORE INTO notice_ugt_label (notice_id, code, level, confidence, method, is_primary)
+       VALUES ${rowPlaceholders(chunk.length, 6)}`,
       chunk.flat(),
     );
   }

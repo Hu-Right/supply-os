@@ -2,6 +2,8 @@
  * 迁移 110 · 公告品目码旧码制收口（可证码换算为大类 + 其余进吸收队列）
  *
  * @module lib/db/migrations/110-notice-item-code-legacy-quarantine
+ * @deprecated 【历史存档】本迁移操作的 `notice_item_code` 表已下线，公告品目标签统一落
+ *             `notice_ugt_label`；迁移已在旧表删除前执行完毕，本文件仅保留历史记录，不再作为新库依据。
  * @description `notice_item_code` 里还挂着 5,250 行「码不在品目树上」的旧码，全部来自
  *              `source=1`（源站分类）——桥表退役（R4'）只切了读取路径，这批直灌存量
  *              从未经过换算器。它们被全站读：`industry-scope`、`ai-match/match-nodes`、

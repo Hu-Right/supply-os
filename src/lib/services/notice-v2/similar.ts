@@ -1,5 +1,5 @@
 /**
- * 相似公告（新主表 notice + notice_item_code）
+ * 相似公告（新主表 notice + notice_ugt_label）
  *
  * @module lib/services/notice-v2/similar
  *
@@ -19,9 +19,9 @@
  *                  一条只共享粗码的公告会排在同享多个细码的公告之前。
  *
  *              最终排序：**最深共同码层级 DESC → 共同码数量 DESC → 发布时间 DESC**。
- *              品目码存全路径（祖先码齐全），所以「最深共同层级」等价于
- *              「精确同码 → 同父 → 同大类」的逐级回退。只比共同码数量会被
- *              横跨多个大类的宽口径公告抢占前排，故层级优先。
+ *              notice_ugt_label 每行一个标签码并自带 `level`（1 = L1 标签，2–5 = 深码），
+ *              共同码的 `MAX(level)` 即最深共同层级，等价于「精确同码 → 同父 → 同大类」的逐级回退。
+ *              只比共同码数量会被横跨多个大类的宽口径公告抢占前排，故层级优先。
  *
  *              无品目码 → 直接返回空数组（由调用方决定隐藏入口还是显示空态）。
  */
@@ -81,9 +81,9 @@ export async function getSimilarNoticesV2(
 ): Promise<NoticeCardDto[]> {
   const safeLimit = Math.min(Math.max(Math.floor(limit) || 6, 1), 12);
 
-  // ① 取源公告的品目码（去重；单条公告最多见过 108 个码）
+  // ① 取源公告的品目标签码（notice_ugt_label 全量标签：L1 主/次标签与已入库深码；去重）
   const [codeRows] = (await pool.query(
-    `SELECT DISTINCT c.code AS code FROM notice_item_code c WHERE c.notice_id = ?`,
+    `SELECT DISTINCT c.code AS code FROM notice_ugt_label c WHERE c.notice_id = ?`,
     [id]
   )) as [RowDataPacket[], unknown];
   const codes = codeRows.map((r) => String((r as { code?: unknown }).code ?? "")).filter(Boolean);
@@ -91,11 +91,10 @@ export async function getSimilarNoticesV2(
 
   // ② 候选集按「最深的共同品目码层级」优先，再比共同码数量。
   //
-  //    品目码存的是**全路径**（实测 156/156 条公告祖先码齐全）：挂了 UGT-01010101 的
-  //    公告同时也会挂 UGT-010101 / UGT-0101 / UGT-01。所以「共同码数量」天然带层级，
-  //    但只比数量会失真：一条横跨 15 个大类的公告（真实样本见过 108 个码）会让
-  //    「共享 3 个大类」压过「共享 2 级的同一细分品类」。改为先比最深共同层级，
-  //    等价于「精确同码 → 同父 → 同大类」逐级回退。
+  //    notice_ugt_label 一行 = 一公告 × 一码，`level` 即码的层级（1 = L1，2–5 = 深码），
+  //    共同码的 MAX(level) 就是最深共同层级。只比数量会失真：一条横跨 15 个大类的公告
+  //    （真实样本见过 108 个码）会让「共享 3 个大类」压过「共享 2 级的同一细分品类」。
+  //    所以先比最深共同层级，等价于「精确同码 → 同父 → 同大类」逐级回退。
   const placeholders = codes.map(() => "?").join(",");
   const [rows] = (await pool.query(
     `SELECT ${CARD_SELECT}
@@ -104,12 +103,8 @@ export async function getSimilarNoticesV2(
        JOIN (
          SELECT c2.notice_id AS nid,
                 COUNT(DISTINCT c2.code) AS shared,
-                MAX(CASE
-                      WHEN c2.code LIKE '%-%'
-                      THEN CHAR_LENGTH(SUBSTRING_INDEX(c2.code, '-', -1)) / 2
-                      ELSE 1
-                    END) AS maxdepth
-           FROM notice_item_code c2
+                MAX(c2.level) AS maxdepth
+           FROM notice_ugt_label c2
           WHERE c2.code IN (${placeholders})
           GROUP BY c2.notice_id
        ) m ON m.nid = n.id

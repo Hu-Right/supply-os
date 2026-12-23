@@ -113,7 +113,7 @@ const NOTICE_UPDATE_COLUMNS = Object.freeze(
 
 /**
  * 采集器负责的子表与其列（不含自增 id / notice_id，notice_id 在搬运时按云端 id 回填）。
- * `notice_item_code` 有下游 source=3/4 的行：只删除采集器拥有的 source=1 / 带置信度的 source=2，
+ * `notice_ugt_label` 有下游 model/llm/rejudge 行：只删除采集器拥有的 method=ext_map/source，
  * 并用 INSERT IGNORE 写入，云端下游同码行保留。
  */
 const CHILD_TABLES = Object.freeze([
@@ -194,23 +194,19 @@ const CHILD_TABLES = Object.freeze([
     columns: Object.freeze([
       "code_system",
       "external_code",
-      "ugt_code",
-      "confidence",
-      "mapping_version",
       "created_at",
     ]),
     preserveDownstream: false,
   }),
   Object.freeze({
-    table: "notice_item_code",
-    columns: Object.freeze(["code", "level", "source", "confidence"]),
+    table: "notice_ugt_label",
+    columns: Object.freeze(["code", "level", "confidence", "method", "is_primary"]),
     preserveDownstream: true,
   }),
 ]);
 
-/** notice_item_code 中「采集器拥有」的行：与 collector replace_children 的删除条件同口径。 */
-const COLLECTOR_ITEM_CODE_WHERE =
-  "(source = 1 OR (source = 2 AND confidence IS NOT NULL))";
+/** notice_ugt_label 中「采集器拥有」的行：与 collector replace_children 的删除条件同口径。 */
+const COLLECTOR_LABEL_WHERE = "method IN ('ext_map', 'source')";
 
 /** 瞬时错误（锁等待 / 死锁 / 隧道抖动）可以回滚后重试；其余直接抛。 */
 const TRANSIENT_ERROR_CODES = new Set([
@@ -273,7 +269,7 @@ function buildNoticeUpsertSql(rowCount) {
   );
 }
 
-/** 子表的批量插入（调用前已按 notice_id 删除旧行）。notice_item_code 使用 INSERT IGNORE。 */
+/** 子表的批量插入（调用前已按 notice_id 删除旧行）。notice_ugt_label 使用 INSERT IGNORE。 */
 function buildChildInsertSql(config, rowCount) {
   const allColumns = ["notice_id", ...config.columns];
   const cols = allColumns.map(quoteIdentifier).join(", ");
@@ -289,7 +285,7 @@ function buildChildDeleteSql(config, cloudNoticeIds) {
   const table = quoteIdentifier(config.table);
   const ids = cloudNoticeIds.map(() => "?").join(", ");
   if (config.preserveDownstream) {
-    return `DELETE FROM ${table} WHERE notice_id IN (${ids}) AND ${COLLECTOR_ITEM_CODE_WHERE}`;
+    return `DELETE FROM ${table} WHERE notice_id IN (${ids}) AND ${COLLECTOR_LABEL_WHERE}`;
   }
   return `DELETE FROM ${table} WHERE notice_id IN (${ids})`;
 }
@@ -341,7 +337,7 @@ module.exports = {
   KEEP_ON_UPDATE,
   NOTICE_UPDATE_COLUMNS,
   CHILD_TABLES,
-  COLLECTOR_ITEM_CODE_WHERE,
+  COLLECTOR_LABEL_WHERE,
   TRANSIENT_ERROR_CODES,
   isTransientError,
   quoteIdentifier,

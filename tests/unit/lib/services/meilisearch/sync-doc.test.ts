@@ -5,12 +5,12 @@
  * 1. 文档字段用新主表名（title_orig/title_zh/title_en/procurement_type/
  *    deadline_at/buyer_name_raw/item_codes），不再出现服务表旧名；
  * 2. `deadline_at` 文档内用 0 表示无截止，`has_deadline` 只服务排序；
- * 3. `item_codes` 来自 notice_item_code，支持数组/JSON 串；
+ * 3. `item_codes` 来自 notice_ugt_label（L1 主标签 + 深码），支持数组/JSON 串；
  * 4. 索引 settings 的 filterable/searchable/sortable 与文档字段对齐。
  */
 import { describe, it, expect } from "vitest";
 import type { RowDataPacket } from "mysql2/promise";
-import { buildSyncDocFromNotice } from "@/lib/services/meilisearch/sync";
+import { buildSyncDocFromNotice, NOTICE_SYNC_SQL } from "@/lib/services/meilisearch/sync";
 import { buildNoticeIndexSettings } from "@/lib/services/meilisearch/client";
 
 const doc = (over: Record<string, unknown>) =>
@@ -42,6 +42,14 @@ describe("meili 文档新 notice 口径", () => {
     expect(doc({ item_codes: ["UGT-07", "UGT-0702"] }).item_codes).toEqual(["UGT-07", "UGT-0702"]);
     expect(doc({ item_codes: '["UGT-07","UGT-0702"]' }).item_codes).toEqual(["UGT-07", "UGT-0702"]);
     expect(doc({ item_codes: null }).item_codes).toEqual([]);
+  });
+
+  it("NOTICE_SYNC_SQL 只从 notice_ugt_label 取 item_codes：L1 主标签 + 深码（level>=2）", () => {
+    expect(NOTICE_SYNC_SQL).toContain("FROM notice_ugt_label c");
+    expect(NOTICE_SYNC_SQL).not.toContain("notice_item_code");
+    expect(NOTICE_SYNC_SQL).not.toContain("JSON_MERGE_PRESERVE");
+    expect(NOTICE_SYNC_SQL).toMatch(/c\.level = 1 AND c\.is_primary = 1/);
+    expect(NOTICE_SYNC_SQL).toContain("OR c.level >= 2");
   });
 
   it("索引 settings 与文档字段对齐", () => {

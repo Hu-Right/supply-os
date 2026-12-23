@@ -9,7 +9,7 @@
  * 钉住三件事：
  * 1. SQL 不再出现旧字典与 precise_levelN，也不再读 group_code（2026-10-15 G 码退役，
  *    大类身份 = L1 树码本身，展示名 = 树名 name_zh）；
- * 2. 2026-12-03 切新主表：计数改读 notice_item_code 子表（一码一行），
+ * 2. 2026-12-03 切新主表：计数改读公告品目码子表（2026-12-22 起为 notice_ugt_label，一码一行），
  *    `JOIN c.code = b.code` 即包含关系，不读 notice_public.backbone_path；
  * 3. 响应形状只剩前端真消费的字段：{code(L1 树码), nameZh(树名), count}。
  */

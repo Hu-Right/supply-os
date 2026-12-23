@@ -13,7 +13,7 @@
  *
  *              2026-12-03「切新主表 notice」：首页/采购列表统计从旧服务表 notice_public
  *              切到新主表 notice。active 走 (lifecycle, deadline_at) 索引；featured 读新列
- *              is_opportunity（旧商机结果 + 抽取确认的并集）；bridged 读 notice_item_code；
+ *              is_opportunity（旧商机结果 + 抽取确认的并集）；bridged 读 notice_ugt_label（任一标签码即视为已挂品目）；
  *              withOriginalDocs 读 notice_doc；今日新增改用 notice.first_fetched_at
  *              （已从 bid_notices.create_time 一次性回填）。
  */
@@ -63,7 +63,7 @@ export function getNoticeStats(pool: Pool): Promise<NoticeStatsResult> {
         pool.query(
           `SELECT COUNT(*) AS total FROM notice n
             WHERE ${NOTICE_ACTIVE}
-              AND EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id)`,
+              AND EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id)`,
         ),
         // 4) 精选/商机集合：新主表 is_opportunity（旧商机结果 + 抽取确认的并集）
         pool.query(

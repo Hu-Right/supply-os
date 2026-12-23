@@ -64,7 +64,7 @@ export interface NoticeListItem {
 export interface NoticeDetailFields {
   platform?: { canonical: string; code: string | null; zh: string } | null;
   /**
-   * 结构化资格要求（服务端取 `notice_requirement_items` 最新版本）。
+ * 结构化资格要求（服务端取 `notice_requirement` 当前生效抽取批次）。
    * 空数组/缺省 = 该公告尚未抽取（不是"公告无要求"）。
    */
   requirements?: NoticeRequirementItem[];
@@ -89,7 +89,7 @@ export interface NoticeDetailFields {
   timeline?: Record<string, unknown> | null;
 }
 
-/** 公告资格要求项（对应 notice_requirement_items 一行） */
+/** 公告资格要求项（对应 notice_requirement 一行） */
 export interface NoticeRequirementItem {
   /** 同一版本内稳定序号（跨版本复用） */
   seq: number;
@@ -151,7 +151,6 @@ export interface NoticeResponse {
   needsIndustrySelection?: boolean;
   matchRelaxed?: boolean;
 }
-
 
 
 

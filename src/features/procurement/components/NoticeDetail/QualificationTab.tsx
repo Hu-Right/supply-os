@@ -4,7 +4,7 @@
  *
  * @module features/procurement/components/NoticeDetail/QualificationTab
  * @description 三段结构：强制项 / 评分项 / 加分项。
- *              数据来自 `notice.requirements`（服务端读 notice_requirement_items 最新版本），
+ *              数据来自 `notice.requirements`（服务端读 notice_requirement 当前生效提取批次），
  *              按 importance 分组后逐条展开；每组恒显示（空组标「暂无」，结构不塌）。
  *              不再展示源站的三段原文块——原文作为每条要求的 rawText 折叠在条目内。
  *              未解锁时展示解锁提示。
@@ -70,7 +70,7 @@ function getLevelConfig(level?: string) {
   };
 }
 
-/** 要求类型 → i18n 键（与 notice_requirement_items.requirement_type 同值域） */
+/** 要求类型 → i18n 键（notice_requirement.type 映射后的同一字符串值域） */
 const REQUIREMENT_TYPE_KEYS: Record<string, string> = {
   certification: "detail_reqType_certification",
   experience: "detail_reqType_experience",

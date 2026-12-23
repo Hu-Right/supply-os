@@ -2,7 +2,7 @@
  * AI 匹配粗筛数据加载器（骨架节点码口径）
  * @module lib/services/ai-match/match-nodes
  * @description 两条只读查询为 pre-filter 准备层级匹配数据，两侧都归一到骨架节点码 `UGT-*`：
- *              公告侧 = `notice_item_code` 按 notice_id 点查（一公告多码，GROUP_CONCAT 成串后
+ *              公告侧 = `notice_ugt_label` 按 notice_id 点查（一公告多码，GROUP_CONCAT 成串后
  *              交骨架索引换算；宽表 notice_search 已于 2026-11-28 退役，不再读它）；
  *              供应商侧 = `supplier_backbone_interests.code`（R4' 上线日迁移后已是 UGT-* 节点码）
  *              交骨架索引换算成节点码集合。
@@ -14,7 +14,7 @@
  *              两套键并存就是分叉温床（与检索侧同一理由）。
  *
  *              为什么公告侧直接按 notice_id 点查：桥表按 `notice_id`（平台外部编号）存储，
- *              按它 JOIN 要中转一次主键，而那个编号实测有撞号；`notice_item_code.notice_id`
+ *              按它 JOIN 要中转一次主键，而那个编号实测有撞号；`notice_ugt_label.notice_id`
  *              是主表自增 id，点查即可。换算口径不在这里重写：码→节点码只走
  *              `commodity/backbone-cache` 的同一份索引（内部调 `backbone-path.ts`，含祖先、
  *              含未命中清单）。索引首次载入实测 15.5s / 常驻 70MB 左右，之后进程内缓存 60 分钟；
@@ -68,9 +68,9 @@ export async function loadMatchNodeData(
   const validIds = supplierIds.filter((id) => Number.isFinite(id) && id > 0);
   if (validIds.length === 0) return emptyData();
   try {
-    // 公告侧：新主表品目码（notice_item_code，一码一行）→ GROUP_CONCAT 成祖先链样式
+    // 公告侧：公告品目标签（notice_ugt_label，一码一行，含 L1 主/次标签与已入库深码）→ GROUP_CONCAT 成祖先链样式
     const [noticeRows] = await pool.query(
-      `SELECT GROUP_CONCAT(code ORDER BY code) AS p FROM notice_item_code WHERE notice_id = ?`,
+      `SELECT GROUP_CONCAT(code ORDER BY code) AS p FROM notice_ugt_label WHERE notice_id = ?`,
       [noticeId]
     );
     const noticeNodes = new Set(fromBackbonePathColumn((noticeRows as RowDataPacket[])[0]?.p));

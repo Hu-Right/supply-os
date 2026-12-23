@@ -398,12 +398,13 @@ function buildSqlWhere(p: UnifiedSearchParams, now: number): SqlWhereParts | nul
     params.push(now, now + p.deadlineWithinDays * 86400);
   }
   if (p.commodityPath) {
-    // 2026-12-22 L1 切新口径：L1 码（UGT-xx）走 notice_ugt_label 的 L1 多标签（与品目墙计数同源）；
-    // 更深码（L2–L5）仍走 notice_item_code 旧深层数据（待后续重标）。
+    // 品目码统一读 notice_ugt_label：
+    // L1 码（UGT-xx）只取主标签（level=1 AND is_primary=1，与品目墙计数同源）；
+    // 深码（L2–L5）按 code 精确命中且不加 level 过滤，将来深码入表即可直接生效。
     if (/^UGT-\d{2}$/.test(p.commodityPath)) {
       clauses.push("EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.level = 1 AND c.is_primary = 1 AND c.code = ?)");
     } else {
-      clauses.push("EXISTS (SELECT 1 FROM notice_item_code c WHERE c.notice_id = n.id AND c.code = ?)");
+      clauses.push("EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id AND c.code = ?)");
     }
     params.push(p.commodityPath);
   }

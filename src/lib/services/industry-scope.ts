@@ -16,7 +16,7 @@
  *              行为保持全量；迁移 SQL 执行后 free 列=1 ⇒ 未订阅用户同样收窄。
  *              未绑行业的"暂不限 + 引导"与演示档旁路原样保留。
  *
- *              公告侧节点码来自 `notice_item_code`（按 notice_id 点查；宽表 notice_search 已于 2026-11-28 退役）；
+ *              公告侧节点码来自 `notice_ugt_label`（L1 主标签，按 notice_id 点查；宽表 notice_search 已于 2026-11-28 退役）；
  *              口径从旧字典 level=1 行 id 改成骨架节点码。
  *
  *              2026-10-15 G 码退役：大类身份 = L1 树码本身（UGT-01…UGT-32），由偏好的
@@ -142,7 +142,7 @@ export async function noticeInCategory(
  * 商机是否属于指定品目大类。
  *
  * 小表剥离（2026-10-14）：不再读商机桥表（旧商机桥表，旧品类码本身大量失真）。
- * 商机经关联公告（source_notice_id → 主表 → notice_item_code）取 UGT 节点，
+ * 商机经关联公告（source_notice_id → 主表 → notice_ugt_label）取 UGT 节点，
  * 与公告侧**同一份归属口径**。
  *
  * 与公告侧**有意相同**的一处沿用：无类目数据返回 false（拒绝解锁），不像公告详情

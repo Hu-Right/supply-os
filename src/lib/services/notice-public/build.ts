@@ -203,7 +203,7 @@ function dedupeDocuments(rows: Array<Record<string, unknown>>): Array<Record<str
   });
 }
 
-// ── 输入行装载：主表 + 标题/正文/截止旁表 + 附件旁表 + 商机侧 ────────────────
+// ── 输入行装载：旧 bid_notices 源行 + 品目骨架（旧 title/deadline/attachment 旁表已退役）──
 export interface PublicInputBatch {
   rows: RowDataPacket[];
   attachmentMap: Map<number, Array<Record<string, unknown>>>;
@@ -219,35 +219,14 @@ export async function fetchPublicInputRows(pool: Pool, chunk: number[]): Promise
             n.entry_source, n.industry, n.beneficiary_countries, n.is_featured, n.converted_opp_id,
             n.rfq_status, n.visibility, n.budget_confidential,
             CASE WHEN n.converted_opp_id IS NOT NULL THEN 1 ELSE 0 END AS is_opportunity,
-            n.update_time,
-            t.title_clean, t.title_quality, t.updated_at AS title_updated_at,
-            d.deadline_state, d.deadline_type, d.deadline_timezone, d.timezone_source, d.effective_ts, d.confidence
+            n.update_time
        FROM bid_notices n
-       LEFT JOIN notice_title t ON t.notice_pk=n.id
-       LEFT JOIN notice_deadline d ON d.notice_pk=n.id
       WHERE n.id IN (${chunk.map(() => "?").join(",")})`,
     chunk,
   );
-  const [sideRows] = await pool.query(
-    `SELECT notice_pk, source_url, file_name, content_type, status
-       FROM notice_attachment_text
-      WHERE notice_pk IN (${chunk.map(() => "?").join(",")})
-        AND status IN ('listed','parsed','unsupported')`,
-    chunk,
-  );
   const attachmentMap = new Map<number, Array<Record<string, unknown>>>();
-  for (const a of sideRows as RowDataPacket[]) {
-    const id = Number(a.notice_pk);
-    if (!attachmentMap.has(id)) attachmentMap.set(id, []);
-    attachmentMap.get(id)!.push({
-      url: a.source_url,
-      name: a.file_name,
-      type: a.content_type,
-      status: a.status,
-    });
-  }
 
-  // 品目骨架路径：从 notice_item_code 装载，不再经旧商机/归属表。
+  // 品目骨架路径：从 notice_ugt_label 装载，不再经旧商机/归属表。
   const backboneMap = await loadBackboneMap(
     pool,
     (rows as RowDataPacket[])
@@ -283,7 +262,8 @@ export function buildPublicRow(
   const rawTitle = String(r.title ?? "").trim();
   const norm = normalizeTitle(rawTitle, desc);
   // 标题以公告主表为准；商机标题不再参与。
-  const title = String(r.title_clean || norm.clean || rawTitle).trim();
+  // 旧 notice_title 旁表已退役：标题规范化直接用 JS 归一结果（与旧 title_clean 的回退链一致）。
+  const title = String(norm.clean || rawTitle).trim();
 
   // 买家/国家/机构类型：唯一口径 notice-normalize/notice-core（原始名 → 不做别名 canonical 化）
   const core = normalizeBuyerCountry(
@@ -357,18 +337,17 @@ export function buildPublicRow(
       attachmentUrls.add(url.toLowerCase());
     }
   }
-  const dstate = String(r.deadline_state ?? (Number(r.deadline_sec) > 0 ? "known" : "unknown"));
-  // 只有 known 的截止时间对外有效：placeholder（哨兵/占位日期，如 2125-12-31、2050 年）、
-  // typo_suspect（年份笔误）、unknown 一律落 NULL。注意不能用 `effective_ts ?? deadline_sec`
-  // 兜底——分类器判定不可信时 effective_ts 就是 NULL，回退会把占位日期又写回去。
-  const deadlineTs = dstate === "known" ? toEpoch(r.effective_ts ?? r.deadline_sec) : null;
+  // 旧 notice_deadline 语义表已退役：旧 ingest 这里退回源行 deadline_sec 的 known/unknown 粗判。
+  // 当前主链（采集器 + notice 主表）已直接使用 notice.deadline_state/deadline_at。
+  const dstate = String(Number(r.deadline_sec) > 0 ? "known" : "unknown");
+  const deadlineTs = dstate === "known" ? toEpoch(r.deadline_sec) : null;
   const publishedTs = toEpoch(r.published_date);
   const registration = normRegistration(r.registration_level);
   // 中/英四列（title_cn / description_cn）归应用直写（翻译作业 + 商机抽取），
   // 构建器不再从 notice_translations 读取：新行在此落 NULL，已存在行由 ODKU 跳过。
   const titleCn: string | null = null;
   const contentZh: string | null = null;
-  // 资格条件唯一口径：notice_requirement_items（旧三列已从服务表删除）
+  // 资格条件已迁到 notice_requirement（按 notice.active_extract_id 取当前批次）。
 
   // 品目骨架路径：空串按 BB7 视为无归属，落 NULL（不写空串）
   const backbonePath = String(maps.backboneMap?.get(noticeId)?.backbone ?? "").trim() || null;
@@ -384,11 +363,8 @@ export function buildPublicRow(
     amount.amount, amount.currency,
     JSON.stringify(contacts.entries), JSON.stringify(attachments),
     registration,
-    // 行水位 = 主表 + 标题旁表输入的 max；商机侧已退役。
-    Math.max(
-      toWatermark(r.update_time),
-      toWatermark(r.title_updated_at),
-    ) || Math.floor(Date.now() / 1000),
+    // 行水位 = 主表 update_time（旧标题旁表已退役）。
+    toWatermark(r.update_time) || Math.floor(Date.now() / 1000),
     Number(r.is_opportunity ?? 0) >= 1 ? 1 : 0,
     backbonePath,
   ];

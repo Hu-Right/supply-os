@@ -29,13 +29,13 @@ export interface UnifiedSearchParams {
   featuredOnly: boolean;
   sort: "deadline" | "latest" | "deadline_farthest";
   /** 品目骨架树筛选键（URL commodity=UGT-01 / -0101 / -010101 / -01010101 / -0101010101）。
-   *  谓词落在 notice_item_code 的等值节点项 / Meili backbone_node 数组属性：
-   *  backbone_path 存的是该公告归属的骨架节点码（含全部祖先，由
+   *  谓词落在 notice_ugt_label 的标签码 / Meili item_codes 数组属性：
+   *  L1 码只认 level=1 AND is_primary=1 的主标签，深码按 code 等值命中（由
    *  lib/services/commodity/backbone-path 换算后灌入），所以「选到哪一层就命中哪一层」。
    *  传 L1 码（UGT-xx）即命中整个大类（2026-10-15 G 码退役，大类 chip 并入此参数）。 */
   commodityPath?: string;
   /** 行业墙强制大类（industry-scope 服务注入，客户端不可传；与 commodityPath 叠加 AND）。
-   *  nodes = 用户订阅大类的骨架 L1 节点码（当前恰一个，保集合形状），谓词落 backbone_path / Meili backbone_node。
+   *  nodes = 用户订阅大类的骨架 L1 节点码（当前恰一个，保集合形状），谓词落 notice_ugt_label / Meili item_codes。
    *  2026-10-11 换口径：旧字段 forcedLevel1Id 比的是旧字典 level=1 行 id，而那一层实测就是 A..J
    *  十个字母容器（temp/probe78）—— 同容器不同大类的两个用户可见集合完全相同，墙等于没分行业。
    *  nodes 为空数组 ≠ 不墙：那是推导不出大类的分叉态，filter-builder 据此返回空结果。 */

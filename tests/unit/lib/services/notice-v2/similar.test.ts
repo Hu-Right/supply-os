@@ -44,6 +44,14 @@ describe("getSimilarNoticesV2", () => {
     await getSimilarNoticesV2(pool, 123, 6);
 
     expect(captured).toHaveLength(2);
+    // 源公告与候选都只读 notice_ugt_label（旧 notice_item_code 已删除）
+    expect(captured[0].sql).toContain("FROM notice_ugt_label c");
+    expect(captured[1].sql).toContain("FROM notice_ugt_label c2");
+    expect(captured[1].sql).not.toContain("notice_item_code");
+    // 最深共同层级直接取标签自带 level，不再按码串长度现算
+    expect(captured[1].sql).toContain("MAX(c2.level) AS maxdepth");
+    expect(captured[1].sql).not.toContain("CHAR_LENGTH");
+
     const { sql, params } = captured[1];
 
     // 两个码 → 两个占位符，后面依次是「排除自身 id」和 limit

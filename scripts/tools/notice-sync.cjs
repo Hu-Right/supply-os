@@ -12,8 +12,8 @@
  *     KEY UPDATE 只动 33 个采集器拥有的列；翻译 / 抽取 / 买家 / 行业 / 商机 / first_fetched_at
  *     等云端下游列全部保留。
  *   · 子表：只为本次真正新增/更新的 notice 重建（notice_id 用云端的自增 id，不用本地的）。
- *     notice_item_code 只删采集器拥有行（source=1 / 带置信度 source=2），INSERT IGNORE，
- *     云端模型/人工的 source=3/4 行保留；其余采集器子表按 collector 的「先删后插」语义全量替换。
+ *     notice_ugt_label 只删采集器拥有行（method=ext_map/source），INSERT IGNORE，
+ *     云端模型/人工（method=model/llm/rejudge…）行保留；其余采集器子表按 collector 的「先删后插」语义全量替换。
  *   · 每批一个小事务；瞬时锁等待/死锁/隧道断连回滚后指数退避重试。逐批落水位，可断点续搬。
  *   · 云端 last_fetched_at 不比本地旧的行跳过：回看窗口里已同步的行不会反复写；云端更新
  *     （例如仍在跑的旧 writer）也不会被本地旧版本倒灌。
@@ -348,7 +348,7 @@ async function syncBatchInTransaction(conn, sourceConn, localRows) {
   const cloudIdSql = cloudIds.map(() => "?").join(", ");
   const localIdSql = localIds.map(() => "?").join(", ");
 
-  // 子表：照 collector 的 replace_children 语义重建。notice_item_code 保留云端下游行。
+// 子表：照 collector 的 replace_children 语义重建。notice_ugt_label 保留云端下游行。
   for (const cfg of ns.CHILD_TABLES) {
     const table = ns.quoteIdentifier(cfg.table);
     const cols = cfg.columns.map(ns.quoteIdentifier).join(", ");

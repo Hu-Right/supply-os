@@ -44,7 +44,7 @@ export function buildNoticeIndexSettings(): Settings {
       "amount_currency",
       // 「含原始文件」筛选依据（notice_doc 存在性）
       "has_attachments",
-      // 品目码数组（notice_item_code）：品目树下拉与行业墙可见性判定
+      // 品目码数组（notice_ugt_label：L1 主标签 + 已入库深码）：品目树下拉与行业墙可见性判定
       "item_codes",
       "platform_id",
     ],

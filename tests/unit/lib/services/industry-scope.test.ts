@@ -39,7 +39,7 @@ function makeCatalog(opts: { scoped?: boolean; bypass?: boolean; industryCode?: 
   } as unknown as BenefitSystemRepo;
 }
 
-/** notice_item_code 码值：逐用例改写 */
+/** notice_ugt_label 码值：逐用例改写 */
 let wideRows: RowDataPacket[] = [];
 const query = vi.fn(async (sql: string, _params?: unknown[]) => {
   const s = String(sql);

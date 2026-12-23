@@ -4,7 +4,7 @@
  * 做什么：跑一次应用内同一个 fullSync（蓝绿临时索引 + 原子 swap），然后核对
  *   1) 索引设置里 item_codes 在、旧属性（backbone_node/commodity_prefix 等）不再出现；
  *   2) Meili 文档数与 notice 主表「索引准入口径」行数相当（NOTICE_SYNC_ADMISSION）；
- *   3) Meili 按 item_codes 等值筛出的条数，与 MySQL notice_item_code 全路径码逐档相等。
+ *   3) Meili 按 item_codes 等值筛出的条数，与 MySQL notice_ugt_label（L1 主标签 + 深码）逐档相等。
  * 历史：原基准是 notice_public 行数 / FIND_IN_SET(?, backbone_path)——两个对象均退役
  *   （notice_public 2026-12-03、backbone_node 属性被 item_codes 取代），2026-12-10 起对拍失真。
  * 边界：只写本机 Meili（127.0.0.1:7700），不动任何库表；读侧走 .env 的 DB_*。
@@ -78,20 +78,21 @@ const admitted = await q<{ n: number }>(
 o.push(`\n==== 2. 覆盖率 ====`);
 o.push(`  Meili ${stats.numberOfDocuments} 文档 / notice 准入 ${admitted[0]!.n} 行`);
 
-// 3. 逐档对拍：Meili item_codes 等值筛 vs MySQL notice_item_code 全路径码
+// 3. 逐档对拍：Meili item_codes 等值筛 vs MySQL notice_ugt_label（L1 主标签 + 深码）
 //    码样必须两侧都有量：拿一个树上不存在（或零公告）的码去对拍，0==0 恒等，断言没有牙。
 //    下面 5 个覆盖 L1/L2/L3 与两个不同大类，改树后若哪个 MySQL 侧为 0，就换成当时有量的码。
 const CODES = ["UGT-01", "UGT-0101", "UGT-010101", "UGT-100701", "UGT-240203"];
-o.push(`\n==== 3. 品目码筛数对拍（Meili filter vs MySQL notice_item_code）====`);
+o.push(`\n==== 3. 品目码筛数对拍（Meili filter vs MySQL notice_ugt_label）====`);
 for (const code of CODES) {
   const hit = await client.index(name).search("", { filter: [`item_codes = "${code}"`], limit: 1 });
   // SDK 的分页联合类型不直接暴露 totalHits（同一绕法见 search-orchestrator/meili-query.ts）
   const counts = hit as unknown as { totalHits?: number | null; estimatedTotalHits?: number | null };
   const meiliN = Number(counts.totalHits ?? counts.estimatedTotalHits ?? -1);
   const my = await q<{ n: number }>(
-    `SELECT COUNT(DISTINCT c.notice_id) n FROM notice_item_code c
+    `SELECT COUNT(DISTINCT c.notice_id) n FROM notice_ugt_label c
        JOIN notice n2 ON n2.id = c.notice_id
-      WHERE c.code = ? AND ${NOTICE_SYNC_ADMISSION.replaceAll("n.", "n2.")}`,
+      WHERE c.code = ? AND (c.level >= 2 OR (c.level = 1 AND c.is_primary = 1))
+        AND ${NOTICE_SYNC_ADMISSION.replaceAll("n.", "n2.")}`,
     [code],
   );
   const mysqlN = Number(my[0]!.n);
@@ -114,5 +115,3 @@ console.log(o.join("\n"));
 console.log(bad === 0 ? "\n✅ 端到端验真通过" : `\n✗ ${bad} 项不一致`);
 await pool.end();
 process.exit(bad === 0 ? 0 : 1);
-
-

@@ -45,11 +45,12 @@ beforeEach(() => {
 });
 
 describe("公告侧", () => {
-  it("点查宽表主键取 backbone_path，不回桥表也不读五级 id 列", async () => {
+  it("点查 notice_ugt_label 取品目标签码，不回桥表也不读五级 id 列", async () => {
     pathOf.mockReturnValue({ codes: CHAIN_5, deepest: [], misses: [], tiers: {} });
     const pool = makePool([[{ p: CHAIN_5.join(",") }], [{ supplier_id: 7, code: "42101503" }]]);
     const data = await loadMatchNodeData(pool, 1, [7]);
-    expect(sqls[0]).toContain("notice_item_code");
+    expect(sqls[0]).toContain("FROM notice_ugt_label WHERE notice_id = ?");
+    expect(sqls[0]).not.toContain("notice_item_code");
     expect(sqls[0]).toMatch(/notice_id = \?/);
     expect(sqls[0]).not.toMatch(/crm_bid_notice_\w*_codes\b|bid_notices|level[1-5]_id/);
     expect([...data.noticeNodes]).toEqual(CHAIN_5);

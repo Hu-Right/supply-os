@@ -19,7 +19,7 @@ export interface NoticeContext {
   deadline: unknown;
   estimated_value: unknown;
   description: string | null;
-  /** 结构化资格/技术要求（notice_requirement_items 最新版本），供 AI prompt 使用 */
+  /** 结构化资格/技术要求（notice_requirement 当前生效抽取批次），供 AI prompt 使用 */
   requirements_text: string;
 }
 
@@ -35,7 +35,7 @@ export async function fetchNoticeContext(pool: Pool, noticeId: number): Promise<
   const base = (rows as RowDataPacket[])[0];
   if (!base) return null;
 
-  // 资格条件唯一口径：notice_requirement_items 最新版本（旧三列已退役）。
+  // 资格条件唯一口径：notice_requirement 当前生效抽取批次。
   const requirements = await loadNoticeRequirements(pool, noticeId);
   return {
     ...(base as Record<string, unknown>),
