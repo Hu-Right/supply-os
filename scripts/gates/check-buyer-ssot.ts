@@ -14,8 +14,7 @@
  *       - 读 buyer / buyer_alias：只允许 `src/lib/services/buyer/entity-index.ts`（唯一读入口）
  *         与 `src/lib/services/buyer/candidates.ts`（候选登记时判别名是否已存在）；
  *       - 写 buyer_candidate：只允许 `src/lib/services/buyer/candidates.ts`（候选队列唯一写入方）；
- *   B3) 单一匹配入口：`notice-public/build.ts` 必须 import `resolveBuyerEntity` 且归一输入带
- *       `agencyFull: r.agency_full`（采购主体优先全称）；`notice-core.ts` 不得再出现
+ *   B3) 旧服务表构建器已退役；`notice-core.ts` 不得再出现
  *       `normalizeAliasKey` / `agencyAliases` 参数（旧 canonical 化路径不得回流）。
  *   B4) 归一键唯一：只有 `buyer/normalize.ts` 可定义 normalizeBuyerKey（其他文件只许 import）。
  *   B5) 中文名纯度：仓库内译名台账（buyer-name-zh-seed.tsv）的 name_zh 必须是纯中文
@@ -79,14 +78,9 @@ for (const f of files) {
   }
 }
 
-// ── B3 单一匹配入口 + 归一输入优先 agency_full + 旧 canonical 化不得回流 ──────
-const BUILD = "src/lib/services/notice-public/build.ts";
-const buildText = readFileSync(BUILD, "utf8");
-if (!/\bresolveBuyerEntity\b/.test(buildText)) {
-  fails.push(`B3 ${BUILD} 未走 resolveBuyerEntity（买家实体匹配必须收敛到 buyer/entity-index）`);
-}
-if (!/agencyFull:\s*r\.agency_full\b/.test(buildText)) {
-  fails.push(`B3 ${BUILD} 归一输入未带 agency_full（采购主体必须优先全称）`);
+// ── B3 旧服务表构建器已退役；旧 canonical 化不得回流 ─────────────────────────
+if (existsSync("src/lib/services/notice-public/build.ts")) {
+  fails.push("B3 旧服务表构建器已退役，不得恢复: src/lib/services/notice-public/build.ts");
 }
 const CORE = "src/lib/services/notice-normalize/notice-core.ts";
 const coreText = readFileSync(CORE, "utf8");
@@ -135,5 +129,5 @@ if (fails.length) {
 }
 console.log(
   "✓ 机构口径收敛门禁通过（B1 agency_aliases 已退役 / B2 buyer 三表 SQL 收口 / " +
-  "B3 服务表构建走 resolveBuyerEntity 且优先 agency_full、旧 canonical 化无回流 / B4 归一键唯一）",
+  "B3 旧服务表构建器已退役、旧 canonical 化无回流 / B4 归一键唯一）",
 );

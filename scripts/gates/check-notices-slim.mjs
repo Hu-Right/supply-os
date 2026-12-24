@@ -33,10 +33,7 @@ const BASELINE = process.env.NOTICES_SLIM_BASELINE || path.join(process.cwd(), "
  * NS1 第一条报错就是本目录下的 fixture）——那类报错会让人以为门禁生效了，其实是自测在拦自己。 */
 const SELF = [
   "scripts/tools/notices-slim-plan.mjs",
-  "scripts/tools/notices-slim-scan.mjs",
   "scripts/tools/lib/notices-ref-scan.mjs",
-  "scripts/tools/notices-shadow-phase1.mjs",
-  "scripts/tools/notices-shadow-phase2-cutover.mjs",
   "scripts/gates/check-notices-slim.mjs",
   "tests/gates/check-notices-slim.test.mjs",
 ];

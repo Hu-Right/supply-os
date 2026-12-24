@@ -63,22 +63,11 @@ const BASELINE_DROPPED = [
 const BASELINE_QUALIFIED_GONE = BASELINE_DROPPED.replace("  `is_qualified` tinyint(1) DEFAULT '0',\n", "");
 
 /** 判据①的真实命中形制：同一条字面量里既有 bid_notices（子查询）又有 o.is_qualified（商机列）。
- * 这是 AI 链路逐行看过的误报形态，两条豁免登记的就是它。 */
+ * 这是 AI 链路逐行看过的误报形态，当前豁免登记的就是它。 */
 const OPP_SIDE_SQL = [
   "export const q = `SELECT o.eligibility FROM bid_opportunities o",
   "  WHERE o.source_notice_id = (SELECT notice_id FROM bid_notices WHERE id = ? LIMIT 1)",
   "  AND (o.is_qualified = 1 OR o.status = 1)`;",
-].join("\n");
-
-/** v2 服务表构建器里 is_opportunity 的 CASE 表达式：同一条字面量既有
- * `FROM bid_notices n` 又有 `bid_opportunities o` 子查询里的 `o.is_qualified`。
- * 与 OPP_SIDE_SQL 同一误报形制，取的是商机侧列，本表那份零读取。 */
-const V2_OPP_SIDE_SQL = [
-  "export const rows = await q(`SELECT n.id,",
-  "  CASE WHEN EXISTS (SELECT 1 FROM bid_opportunities o",
-  "    WHERE (o.id = n.converted_opp_id OR o.source_notice_id = n.notice_id)",
-  "      AND (o.is_qualified = 1 OR o.status = 1 OR o.audit_status = 1)) THEN 1 ELSE 0 END AS is_opportunity",
-  "  FROM bid_notices n WHERE n.id IN (?)`);",
 ].join("\n");
 
 test("已登记豁免的文件：门禁绿，且成功行必把豁免条数说出来（豁免不得隐身）", () => {
@@ -89,19 +78,6 @@ test("已登记豁免的文件：门禁绿，且成功行必把豁免条数说�
   const r = run({ NOTICES_SLIM_SCAN_ROOT: root, NOTICES_SLIM_BASELINE: join(root, "db/schema/baseline.sql") });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /人工豁免 1 处（is_qualified）/, "豁免生效了却没报告，等于静默放宽判据");
-});
-
-test("已登记的服务表构建器（notice-public/build）：商机侧误报走豁免，门禁绿且报告豁免条数", () => {
-  // 复现服务表构建器里 is_opportunity CASE 表达式的误报形制：同一条字面量提及
-  // bid_notices 与 o.is_qualified（商机侧），已逐行核过非本表读写点。
-  // 2026-10-27 管道翻转：构建器迁入 src/lib/services/notice-public/build.ts，豁免随唯一写入者迁址。
-  const root = fixture({
-    "db/schema/baseline.sql": BASELINE_QUALIFIED_GONE,
-    "src/lib/services/notice-public/build.ts": V2_OPP_SIDE_SQL,
-  });
-  const r = run({ NOTICES_SLIM_SCAN_ROOT: root, NOTICES_SLIM_BASELINE: join(root, "db/schema/baseline.sql") });
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /人工豁免 1 处（is_qualified）/, "构建器豁免生效了却没报告，等于静默放宽判据");
 });
 
 test("豁免不得连带放行：同样形态出现在未登记的文件里必须照旧拦", () => {

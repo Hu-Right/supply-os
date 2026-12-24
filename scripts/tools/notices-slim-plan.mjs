@@ -4,8 +4,8 @@
  * 与已删除的兄弟表 bid_opportunities 那一轮同构：
  * 阶段一（建影子表改结构）与阶段二（补增量原子切换）都从本模块派生列集，
  * 不允许在脚本里各写一份清单。作业脚本：
- *   scripts/tools/notices-shadow-phase1.mjs        建 <表>__new + 改结构 + 分批回填 + 分片对账
- *   scripts/tools/notices-shadow-phase2-cutover.mjs 补增量 + 对账 + 原子 RENAME（可反切）
+ *   旧 bid_notices 影子表迁移脚本（notices-shadow-phase1/2、notices-slim-scan）已随旧表退役删除；
+ *   本 plan 目前仍被 check-notices-slim 门禁与索引计划测试引用。
  * 取证脚本（判据可复跑）：
  *   scripts/tools/notices-slim-scan.mjs             静态引用全域扫描（snake+camel 双查）
  *   temp/probe231-notices-slim-evidence.mjs         现网逐列充实度/字节归因/索引实态
@@ -321,12 +321,6 @@ export const NOTICE_REF_WAIVERS = [
     col: "is_qualified",
     reason:
       "同上 enrichFromOpportunity 路径：列只可能来自商机行（SELECT o.* FROM bid_opportunities o），本表仅作为子查询参与匹配。",
-  },
-  {
-    file: "src/lib/services/notice-public/build.ts",
-    col: "is_qualified",
-    reason:
-      "服务表构建器 is_opportunity 的 CASE 表达式：外层主表是 bid_notices n（SELECT 清单里无 is_qualified），is_qualified 只出现在 EXISTS 子查询的 bid_opportunities o 上（AND (o.is_qualified = 1 ...)）。与上面两份同形制的商机侧误报，本表那份零读取；已逐行核过 build.ts 全文 is_qualified 仅此 1 处且带 o. 限定。（2026-10-27 管道翻转：构建器从 gitignore 的 ops 一次性 CLI 壳迁入 src，豁免随唯一写入者迁址，现 CI 全量生效。）",
   },
 ];
 
