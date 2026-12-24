@@ -13,14 +13,13 @@
  * 重新生成（仅在**有意**变更口径后）：
  *   npx tsx scripts/tools/capture-notice-date-golden.mts
  *
- * 记录格式：`[源串, toEpoch, parseNoticeDate|null, classify]`
+ * 记录格式：`[源串, 旧toEpoch(已退役，仅留档), parseNoticeDate|null, classify]`
  *   parseNoticeDate: [ts, hasTime] | null
  *   classify:        [state, effectiveTs, timezone, timezoneSource]
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { toEpoch } from "@/lib/services/notice-public/build";
 import { classifyDeadline } from "@/lib/services/notice-deadline/classify";
 import { parseNoticeDate } from "@/shared/utils/notice-datetime/parse";
 
@@ -44,15 +43,10 @@ describe("notice 日期解析 · 金样回归", () => {
     expect(rows.length).toBe(2950);
   });
 
-  it("三个消费方逐条与收敛前基线一致（zero-diff）", () => {
+  it("当前两个消费方逐条与收敛前基线一致（zero-diff）", () => {
     const diffs: string[] = [];
 
-    for (const [src, epoch, parsed, cls] of rows) {
-      const nowEpoch = toEpoch(src);
-      if (nowEpoch !== epoch) {
-        diffs.push(`toEpoch ${JSON.stringify(src)}: ${epoch} → ${nowEpoch}`);
-      }
-
+    for (const [src, , parsed, cls] of rows) {
       const p = parseNoticeDate(src);
       const nowParsed = p ? [p.ts, p.hasTime] : null;
       if (JSON.stringify(nowParsed) !== JSON.stringify(parsed)) {

@@ -76,18 +76,11 @@ describe("parseSourceDateParts · 策略开关", () => {
       .toMatchObject({ h: 12, mi: 0 });
   });
 
-  it("isoHour=2：build 对 1 位小时只取日期，display 取到真实时刻", () => {
-    expect(parseSourceDateParts("2026-08-20 2:00:00 PM", SOURCE_DATE_PROFILES.build))
+  it("isoHour=2：classify 对 1 位小时只取日期，display 取到真实时刻", () => {
+    expect(parseSourceDateParts("2026-08-20 2:00:00 PM", SOURCE_DATE_PROFILES.classify))
       .toMatchObject({ h: null, via: "iso" });
     expect(parseSourceDateParts("2026-08-20 2:00:00 PM", SOURCE_DATE_PROFILES.display))
       .toMatchObject({ h: 14, mi: 0, via: "iso" });
-  });
-
-  it("dmonTime=drop：build 丢 D-Mon 时分，classify 保留", () => {
-    expect(parseSourceDateParts("31-Dec-2026 23:59", SOURCE_DATE_PROFILES.build))
-      .toMatchObject({ h: null, mi: 0, s: 0 });
-    expect(parseSourceDateParts("31-Dec-2026 23:59", SOURCE_DATE_PROFILES.classify))
-      .toMatchObject({ h: 23, mi: 59 });
   });
 
   it("leftover：display 拒绝残尾，classify 取前缀", () => {
@@ -96,39 +89,25 @@ describe("parseSourceDateParts · 策略开关", () => {
       .toMatchObject({ y: 2026, mo: 10, d: 19 });
   });
 
-  it("斜杠日期：build 认（一方 >12 消歧），display/classify 不认", () => {
-    expect(parseSourceDateParts("20/07/2026", SOURCE_DATE_PROFILES.build))
-      .toMatchObject({ y: 2026, mo: 7, d: 20, via: "slash" });
+  it("斜杠日期/数字串不再识别（旧 build profile 已退役）", () => {
     expect(parseSourceDateParts("20/07/2026", SOURCE_DATE_PROFILES.display)).toBeNull();
     expect(parseSourceDateParts("20/07/2026", SOURCE_DATE_PROFILES.classify)).toBeNull();
-  });
-
-  it("歧义斜杠（两边 ≤12）交 Date.parse 兜底；无 fallback 则 null", () => {
-    const p = parseSourceDateParts("07/08/2026", SOURCE_DATE_PROFILES.build)!;
-    expect(p.via).toBe("fallback");
-    expect(parseSourceDateParts("07/08/2026", SOURCE_DATE_PROFILES.classify)).toBeNull();
-  });
-
-  it("数字串：build 直取（>1e11 视为毫秒），其余 profile 不认", () => {
-    expect(parseSourceDateParts("1798675200", SOURCE_DATE_PROFILES.build))
-      .toMatchObject({ via: "numeric" });
-    expect(sourceDateWallSeconds(parseSourceDateParts("1798675200", SOURCE_DATE_PROFILES.build)!))
-      .toBe(1798675200);
     expect(parseSourceDateParts("1798675200", SOURCE_DATE_PROFILES.display)).toBeNull();
+    expect(parseSourceDateParts("1798675200", SOURCE_DATE_PROFILES.classify)).toBeNull();
   });
 });
 
 describe("parseSourceDateParts · 不臆造", () => {
   it("空/null/undefined → null", () => {
     expect(parseSourceDateParts("", SOURCE_DATE_PROFILES.display)).toBeNull();
-    expect(parseSourceDateParts("   ", SOURCE_DATE_PROFILES.build)).toBeNull();
-    expect(parseSourceDateParts(null, SOURCE_DATE_PROFILES.build)).toBeNull();
-    expect(parseSourceDateParts(undefined, SOURCE_DATE_PROFILES.build)).toBeNull();
+    expect(parseSourceDateParts("   ", SOURCE_DATE_PROFILES.display)).toBeNull();
+    expect(parseSourceDateParts(null, SOURCE_DATE_PROFILES.display)).toBeNull();
+    expect(parseSourceDateParts(undefined, SOURCE_DATE_PROFILES.display)).toBeNull();
   });
 
   it("越界月/日 → null（不靠 Date.UTC 归一化）", () => {
-    expect(parseSourceDateParts("2026-13-01", SOURCE_DATE_PROFILES.build)).toBeNull();
-    expect(parseSourceDateParts("2026-01-32", SOURCE_DATE_PROFILES.build)).toBeNull();
+    expect(parseSourceDateParts("2026-13-01", SOURCE_DATE_PROFILES.display)).toBeNull();
+    expect(parseSourceDateParts("2026-01-32", SOURCE_DATE_PROFILES.display)).toBeNull();
     expect(parseSourceDateParts("31-Xyz-2026", SOURCE_DATE_PROFILES.classify)).toBeNull();
   });
 
@@ -137,18 +116,8 @@ describe("parseSourceDateParts · 不臆造", () => {
     expect(parseSourceDateParts("31-Dec-2026 23:60", SOURCE_DATE_PROFILES.classify)).toBeNull();
   });
 
-  it("点分日期不在识别范围：能解析的只是 Date.parse 兜底（且按 MM/DD 解读，属已知隐患）", () => {
-    // 源意多为欧洲 DD.MM.YYYY；V8 的 Date.parse 按美式 MM/DD 解读 → 3 月 8 日（应为 8 月 3 日）。
-    // 阶段 1+2 保留旧行为（金样 zero-diff），阶段 3 需单独决策是否识别点分格式。
-    const p = parseSourceDateParts("03.08.2026 10:00:00", SOURCE_DATE_PROFILES.build)!;
-    expect(p.via).toBe("fallback");
-    expect(parseSourceDateParts("31.07.2026 8:00:00", SOURCE_DATE_PROFILES.build)).toBeNull();
-  });
-
-  it("兜底结果不随宿主时区漂移：墙上时间按 UTC 编码", () => {
-    // 2026-11-13 CI（UTC）与本地（+08）差整 8 小时，金样回归当场炸出。
-    // 同一串必须给出同一个秒数，否则 published_ts 会随部署机器改值。
-    const p = parseSourceDateParts("03.08.2026 10:00:00", SOURCE_DATE_PROFILES.build)!;
-    expect(sourceDateWallSeconds(p)).toBe(Math.floor(Date.UTC(2026, 2, 8, 10, 0, 0) / 1000));
+  it("点分日期不再识别（旧 Date.parse 兜底随 build profile 退役）", () => {
+    expect(parseSourceDateParts("03.08.2026 10:00:00", SOURCE_DATE_PROFILES.display)).toBeNull();
+    expect(parseSourceDateParts("03.08.2026 10:00:00", SOURCE_DATE_PROFILES.classify)).toBeNull();
   });
 });

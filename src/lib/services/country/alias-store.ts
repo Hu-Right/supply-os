@@ -7,8 +7,7 @@
  *              一份归一键 normalizeCountryKey（去重音 + trim + 大写，与唯一索引
  *              uk_normalized_alias 在 utf8mb4_0900_ai_ci 下的判等口径对齐）、
  *              一份降级策略（限频 warn + JSON 容错）。
- *              消费方：notice-search/countries（下拉聚合 + 别名展开）、
- *                      notice-public/build 与 search-sync/wide-row-builder（country_name 归一/投影）。
+ *              消费方：notice-search/countries（下拉聚合 + 别名展开）等仍在使用国家归一的读/写侧。
  *              依赖图：仅依赖 mysql2 类型，与 agency/alias-store 平级、互不引用。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";

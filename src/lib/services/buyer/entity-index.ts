@@ -4,7 +4,7 @@
  * @module lib/services/buyer/entity-index
  * @description 2026-10-31「机构口径收敛」后的唯一实体匹配口径：以 `buyer`（实体）+
  *              `buyer_alias`（别名）为准，用 {@link normalizeBuyerKey} 归一后建进程内索引，
- *              供服务表构建器 `notice-public/build.ts` 一次性装载、逐行解析。
+ *              供旧服务表构建器（已退役）及仍在使用实体匹配的读侧一次性装载、逐行解析。
  *
  *              设计取舍（宁缺毋假）：
  *              - **国家优先**：实体以 (canonical_name, country_code) 为粒度；先按
