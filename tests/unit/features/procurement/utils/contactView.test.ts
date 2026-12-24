@@ -29,11 +29,11 @@ describe("contactView — 联系人 JSON 归一", () => {
     expect(view).toEqual({ name: "", role: "", email: "123", phone: "", raw: "" });
   });
 
-  it("org / organization / raw_text 兜底", () => {
+  it("org / raw_text 兜底（旧 organization 字段已迁移清理）", () => {
     expect(toContactView({ org: "  Nepal Electricity Authority " }).name).toBe(
       "Nepal Electricity Authority"
     );
-    expect(toContactView({ organization: "Acme" }).name).toBe("Acme");
+    expect(toContactView({ organization: "Acme" }).name).toBe("");
     expect(toContactView({ raw_text: "raw contact" }).raw).toBe("raw contact");
   });
 

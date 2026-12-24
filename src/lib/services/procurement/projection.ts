@@ -92,8 +92,8 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
   const budgetPublic = Number(row.budget_public) === 1 && row.budget_amount != null;
   const description = src.description;
   const deadline = row.quote_deadline_at ? Number(row.quote_deadline_at) : null;
-  // `first_fetched_at` = 首次入库时刻，不取发布时间：与 notice-public/ingest-mapping.ts、
-  // 采集器（data_collection/pipeline/projection.py）保持同一口径，供 /api/notices/stats
+  // `first_fetched_at` = 首次入库时刻，不取发布时间：与采集器
+  // （data_collection/pipeline/projection.py）保持同一口径，供 /api/notices/stats
   // 的 todayNew 直接 COUNT。发布时间仍走 `published_at`。
   const nowSec = Math.floor(Date.now() / 1000);
   return {
@@ -120,6 +120,9 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     lifecycle: 1,
     visibility: 1,
     entry_source: 2,
+    // 平台采购需求只有审核通过并进入发布链路才会调用本投影；此时平台公告状态=已发布(2)。
+    // 后台有效公告口径要求 entry_source=2 的行必须是 rfq_status=2，漏写会被误判为未发布。
+    rfq_status: 2,
     first_fetched_at: nowSec,
     last_fetched_at: nowSec,
   };
@@ -131,6 +134,7 @@ const NOTICE_COLS = [
   "deadline_state", "deadline_type", "country_code", "buyer_id",
   "buyer_name_raw", "buyer_name_zh", "procurement_type", "platform_id",
   "amount_value", "amount_currency", "lifecycle", "visibility", "entry_source",
+  "rfq_status",
   "first_fetched_at", "last_fetched_at",
 ] as const;
 

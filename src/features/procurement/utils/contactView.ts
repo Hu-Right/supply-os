@@ -44,7 +44,7 @@ export function toContactView(item: unknown): ContactView {
   if (!item || typeof item !== "object" || Array.isArray(item)) return { ...EMPTY_CONTACT };
   const c = item as Record<string, unknown>;
   return {
-    name: asText(c.name) || asText(c.organization) || asText(c.org),
+    name: asText(c.name) || asText(c.org),
     role: asLabel(c.role) || asLabel(c.title),
     email: asText(c.email),
     phone: asText(c.phone) || asText(c.telephone) || asText(c.mobile),
