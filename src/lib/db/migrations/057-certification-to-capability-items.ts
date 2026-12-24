@@ -11,8 +11,8 @@
  *                  enterprise_capability_items 聚合。
  *
  *              幂等：同企业同证书 code 已存在能力项时跳过（可用重复执行）。
- *              supplier.certification 列暂时保留（历史留档，代码零读写），是否删列另行评估：
- *              102k 行的 supplier 表删列要走影子表重建，不在本次范围。
+ *              supplier.certification 列当时暂留历史留档；2026-12-24 已由迁移 115
+ *              在备份旧值后物理删除。
  */
 import type { Pool, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import type { Migration } from "./runner";

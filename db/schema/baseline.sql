@@ -2753,7 +2753,6 @@ CREATE TABLE `supplier` (
   `address` varchar(500) DEFAULT '' COMMENT '地址',
   `website` varchar(255) DEFAULT NULL COMMENT '官网',
   `industry_code` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '主行业码 UGT-I-*（V3 直标）',
-  `certification` varchar(500) DEFAULT NULL,
   `products` varchar(500) DEFAULT '' COMMENT '主营产品',
   `addtime` int NOT NULL DEFAULT '0' COMMENT '添加时间戳',
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最近更新时间（任意行更新自动刷新）',

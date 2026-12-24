@@ -124,6 +124,7 @@ import { migration as noticeWinnerMigration } from "./migrations/111-notice-winn
 import { migration as noticeDedupMergedColumnMigration } from "./migrations/112-notice-dedup-merged-column";
 import { migration as noticeDescriptionPreviewBenefitMigration } from "./migrations/113-notice-description-preview-benefit";
 import { migration as noticePackOrdersMigration } from "./migrations/114-notice-pack-orders";
+import { migration as dropSupplierLegacyCertificationMigration } from "./migrations/115-drop-supplier-legacy-certification";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -234,6 +235,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   noticeDedupMergedColumnMigration,
   noticeDescriptionPreviewBenefitMigration,
   noticePackOrdersMigration,
+  dropSupplierLegacyCertificationMigration,
 ];
 
 /**
@@ -244,4 +246,3 @@ export async function ensureProcurementSchema(dbPool: Pool): Promise<number> {
   const applied = await runMigrations(dbPool, ALL_MIGRATIONS);
   return applied;
 }
-

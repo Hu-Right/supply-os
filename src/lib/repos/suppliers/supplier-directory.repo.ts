@@ -54,7 +54,7 @@ export class SupplierDirectoryRepo {
     const [rows] = await this.pool.query(
       `SELECT id, company, country, country_code,
               region_code,
-              contact, phone, email, products, industry_code, certification,
+              contact, phone, email, products, industry_code,
               data_quality_score
        FROM supplier
        WHERE company <> '测试'
@@ -288,7 +288,7 @@ export class SupplierDirectoryRepo {
     const total = (countResult[0] as RowDataPacket[])[0]?.total ?? 0;
     const rows = pageResult[0] as RowDataPacket[];
 
-    // 证书文本由能力档案批量装配（旧列 supplier.certification 已停写，不参与读取）
+    // 证书文本由能力档案批量装配（旧列 supplier.certification 已由迁移 115 删除）
     await attachCertificationText(this.pool, rows as SupplierDirectoryRow[]);
     return { items: rows as SupplierDirectoryRow[], total };
   }
@@ -380,7 +380,7 @@ export class SupplierDirectoryRepo {
     if (!normalizedCode) return null;
     const [rows] = await this.pool.query(
       `SELECT id, company, country, country_code, region_code,
-              contact, phone, email, products, certification, verify_status, info_review_status
+              contact, phone, email, products, verify_status, info_review_status
        FROM supplier WHERE credit_code_type = ? AND credit_code_norm = ? LIMIT 1`,
       [type, normalizedCode],
     );
@@ -396,19 +396,19 @@ export class SupplierDirectoryRepo {
    * 按公司名查找数据最完整的记录（防重兜底）
    *
    * 当 supplier 表存在同一公司的多条记录时（外部同步可能产生空字段重复记录），
-   * 优先返回关键字段（products/industry/phone/certification）填充最多的那条。
+   * 优先返回关键字段（products/industry/phone/certification_tags）填充最多的那条。
    */
   async findByCompanyBest(companyName: string): Promise<SupplierDirectoryRow | null> {
     const [rows] = await this.pool.query(
       `SELECT id, company, country, country_code, region_code,
-              contact, phone, email, products, certification, verify_status, info_review_status
+              contact, phone, email, products, verify_status, info_review_status
        FROM supplier
        WHERE company = ?
        ORDER BY (
          CASE WHEN products IS NOT NULL AND products <> '' THEN 1 ELSE 0 END +
          CASE WHEN industry_code IS NOT NULL AND industry_code <> '' THEN 1 ELSE 0 END +
          CASE WHEN phone IS NOT NULL AND phone <> '' THEN 1 ELSE 0 END +
-         CASE WHEN certification IS NOT NULL AND certification <> '' THEN 1 ELSE 0 END
+         CASE WHEN certification_tags IS NOT NULL AND JSON_LENGTH(certification_tags) > 0 THEN 1 ELSE 0 END
        ) DESC, id DESC
        LIMIT 1`,
       [companyName],
@@ -671,4 +671,3 @@ export class SupplierDirectoryRepo {
     return updateLicenseUrlFor(this.pool, supplierId, licenseUrl);
   }
 }
-

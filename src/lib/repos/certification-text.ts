@@ -4,7 +4,7 @@
  * @module lib/repos/certification-text
  * @description 「认证资质」的唯一事实源 = `supplier.certification_tags`（150 条认证字典的 code 数组）
  *              + `supplier.certification_meta`（validUntil / noExpiry）。
- *              历史列 `supplier.certification`（varchar(500) 逗号文本）已停写。
+ *              历史列 `supplier.certification` 已停写，并由迁移 115 在备份后物理删除。
  *              本片段把 tags 聚合成与旧列同名的 `certification` 别名，让门户卡片、AI 画像等
  *              上层读侧不必改字段名，也不会再出现「两套证书口径」。
  */
