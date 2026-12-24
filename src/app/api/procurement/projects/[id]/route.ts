@@ -87,13 +87,13 @@ export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {
 });
 
 /**
- * DELETE = 删除草稿 / 从我的列表移除已关闭项目（仅 owner）。
+ * DELETE = 用户侧从我的列表移除（仅 owner，一律软隐藏 removed_ts）。
  *
- * 分级口径（2026-12-07）：
- *  · draft  → 物理删除（明细/附件含字节/版本快照/事件一并清空）；
- *  · closed → 软隐藏（removed_ts），核验与对账留痕保留；
- *  · 其余状态 409：已冻结版本/已对外发布的单子只能「撤回」，不能删除。
- * 响应 outcome=deleted|hidden，供前端区分文案与提示。
+ * 口径：
+ *  · draft / closed → 软隐藏（removed_ts），业务行、附件、核验与对账留痕全部保留；
+ *  · 其余状态 409：已冻结版本/已对外发布的单子只能「撤回」，不能删除；
+ *  · 后台管理员硬删走 /api/v1/procurement-review/:id（补全级联 + 审计）。
+ * 响应 outcome=hidden。
  */
 export const DELETE = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const auth = await requireUserKeyOrThrow(req);
@@ -114,11 +114,11 @@ export const DELETE = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           routeError(403, EC_FORBIDDEN, "无权操作此项目");
           break;
         default:
-          routeError(409, EC_RFQ_STATE_INVALID, "仅草稿可删除、已关闭项目可移除");
+          routeError(409, EC_RFQ_STATE_INVALID, "仅草稿或已关闭项目可从列表移除");
       }
     }
     /** 删除/移除结果视图 */
-    const projectRemovedViewOf = (outcome: "deleted" | "hidden") => ({ outcome });
+    const projectRemovedViewOf = (outcome: "hidden") => ({ outcome });
     return NextResponse.json(projectRemovedViewOf(result.outcome));
   } catch (err) {
     if (err instanceof RouteError) throw err;

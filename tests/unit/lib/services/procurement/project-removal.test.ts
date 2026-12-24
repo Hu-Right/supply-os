@@ -38,65 +38,35 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe("removeProject — 草稿物理删除", () => {
-  it("draft：清子表（含字节）后删主表，事务提交", async () => {
+describe("removeProject — 用户侧删除一律软隐藏", () => {
+  it("draft：只写 removed_ts，不删子表/附件/主行", async () => {
     const { pool, conn, calls } = fakeDb(row());
 
     const r = await removeProject(pool, { projectId: 7, userId: 42, at: NOW });
 
-    expect(r).toEqual({ ok: true, outcome: "deleted" });
+    expect(r).toEqual({ ok: true, outcome: "hidden" });
     expect(conn.commit).toHaveBeenCalledOnce();
     expect(conn.rollback).not.toHaveBeenCalled();
 
-    // 字节文件先按项目清（附件 + 招标文件两通道）
-    const uploadDeletes = calls.filter((c) => c.sql.includes("DELETE u FROM upload_files u"));
-    expect(uploadDeletes).toHaveLength(2);
-
-    // 响应子表按 response_id 子查询清（草稿期理论上为空，防御性清理）
-    expect(calls.some((c) => c.sql.includes("DELETE f FROM procurement_response_files f"))).toBe(true);
-    expect(calls.some((c) => c.sql.includes("DELETE i FROM procurement_response_items i"))).toBe(true);
-
-    // 各从表 + 主表都按 project_id 删
-    for (const table of [
-      "procurement_evaluations",
-      "procurement_envelope_openings",
-      "procurement_awards",
-      "procurement_tenders",
-      "procurement_tender_configs",
-      "procurement_tender_documents",
-      "procurement_authorizations",
-      "procurement_reviews",
-      "procurement_revisions",
-      "procurement_events",
-      "method_decisions",
-      "procurement_attachments",
-      "procurement_items",
-      "procurement_lots",
-      "procurement_responses",
-    ]) {
-      expect(calls.some((c) => c.sql === `DELETE FROM ${table} WHERE project_id = ?`), table).toBe(true);
-    }
-    const projectDelete = calls.find((c) => c.sql === "DELETE FROM procurement_projects WHERE id = ?");
-    expect(projectDelete?.params).toEqual([7]);
+    const update = calls.find((c) => c.sql.includes("SET removed_ts = ?"));
+    expect(update?.params).toEqual([NOW, NOW, 7]);
+    expect(calls.some((c) => c.sql.startsWith("DELETE"))).toBe(false);
   });
 
-  it("draft：任一语句失败 → 整体回滚并抛出", async () => {
+  it("draft：更新 removed_ts 失败 → 整体回滚并抛出", async () => {
     const { pool, conn, calls } = fakeDb(row());
     const original = conn.query.getMockImplementation()!;
     conn.query.mockImplementation(async (sql: string, params?: unknown[]) => {
       calls.push({ sql, params });
-      if (sql.includes("DELETE FROM procurement_revisions")) throw new Error("db down");
+      if (sql.includes("SET removed_ts = ?")) throw new Error("db down");
       return original(sql, params);
     });
 
     await expect(removeProject(pool, { projectId: 7, userId: 42, at: NOW })).rejects.toThrow("db down");
     expect(conn.rollback).toHaveBeenCalledOnce();
     expect(conn.commit).not.toHaveBeenCalled();
-    expect(calls.some((c) => c.sql === "DELETE FROM procurement_projects WHERE id = ?")).toBe(false);
   });
-});
 
-describe("removeProject — 已关闭只从列表移除", () => {
   it("closed：写 removed_ts，不删任何业务行", async () => {
     const { pool, conn, calls } = fakeDb(row({ status: "closed" }));
 

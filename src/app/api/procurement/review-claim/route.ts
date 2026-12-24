@@ -53,6 +53,7 @@ export const POST = withRoute(async (req: NextRequest) => {
   const projectId = Number(body.projectId ?? 0);
   const version = Number(body.version ?? 0);
   const claimedBy = String(body.claimedBy ?? "").trim();
+  const callbackId = String(req.headers.get("x-review-request-id") || "").slice(0, 64);
   if (!Number.isFinite(projectId) || projectId <= 0) routeError(400, EC_INVALID_PARAMS, "缺少 projectId");
   if (!Number.isFinite(version) || version <= 0) routeError(400, EC_INVALID_PARAMS, "缺少 version");
   if (!claimedBy) routeError(400, EC_INVALID_PARAMS, "缺少 claimedBy");
@@ -67,6 +68,18 @@ export const POST = withRoute(async (req: NextRequest) => {
       at: nowSec,
     });
     if (!result.ok) {
+      // 领取本身无审批结论，重试时原 submitted 已变 under_review：同版本同状态回放成功，
+      // 避免“门户已领取成功、响应丢失后重试 409”的不一致。
+      if (result.reason === "illegal_transition" && callbackId) {
+        const [curRows] = await getPool().query(
+          `SELECT status, version_no FROM procurement_projects WHERE id = ? LIMIT 1`,
+          [projectId],
+        );
+        const cur = (curRows as Array<{ status: string; version_no: number }>)[0];
+        if (cur?.status === PROJECT_STATUS.UNDER_REVIEW && Number(cur.version_no) === version) {
+          return NextResponse.json({ status: PROJECT_STATUS.UNDER_REVIEW, version: Number(cur.version_no), duplicate: true });
+        }
+      }
       switch (result.reason) {
         case "not_found":
           routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
