@@ -15,6 +15,7 @@
  *     notice_ugt_label 只删采集器拥有行（method=ext_map/source），INSERT IGNORE，
  *     云端模型/人工（method=model/llm/rejudge…）行保留；其余采集器子表按 collector 的「先删后插」语义全量替换。
  *   · 每批一个小事务；瞬时锁等待/死锁/隧道断连回滚后指数退避重试。逐批落水位，可断点续搬。
+ *   · 进度可见：开工先估候选总量，之后默认每 500 条打一行进度（累计/总量 · 新/更/跳 · 速率 · 耗时）。
  *   · 云端 last_fetched_at 不比本地旧的行跳过：回看窗口里已同步的行不会反复写；云端更新
  *     （例如仍在跑的旧 writer）也不会被本地旧版本倒灌。
  *
@@ -29,6 +30,7 @@
  *   NOTICE_SYNC_RETRIES          默认 3（首次之外）
  *   NOTICE_SYNC_RETRY_BASE_MS    默认 1000（第 n 次重试等 base * 2^(n-1)）
  *   NOTICE_SYNC_STATE_FILE       可选，水位文件路径（默认 scripts/tools/.notice-sync-watermark.json）
+ *   NOTICE_SYNC_PROGRESS_EVERY   默认 500；每同步多少条打一行进度（--progress-every 可覆盖）
  *
  * 目标库沿用 daily-sync 的 DB_* / SYNC_TARGET_* 口径（默认 DB_PORT_JOBS ?? DB_PORT）。
  *
@@ -115,6 +117,13 @@ const RETRY_BASE_MS = floatArg(
 );
 const MAX_BATCH_BYTES = 4 * 1024 * 1024;
 const STATE_FILE = strEnv("NOTICE_SYNC_STATE_FILE", "") || DEFAULT_STATE_FILE;
+const PROGRESS_EVERY = floatArg(
+  "--progress-every",
+  positiveIntEnv("NOTICE_SYNC_PROGRESS_EVERY", 500),
+);
+if (!Number.isInteger(PROGRESS_EVERY) || PROGRESS_EVERY < 1) {
+  throw new Error("--progress-every 必须是正整数");
+}
 
 const SOURCE = {
   host: strEnv("SYNC_NOTICE_SOURCE_HOST", "127.0.0.1"),
@@ -149,6 +158,8 @@ const totals = {
   childRows: 0,
   batches: 0,
 };
+let candidateTotal = 0;
+let progressNext = PROGRESS_EVERY;
 
 function log(...args) {
   console.log("[notice-sync]", ...args);
@@ -429,6 +440,42 @@ function addTotals(stats) {
   totals.batches += 1;
 }
 
+const fmtNum = (n) => n.toLocaleString("en-US");
+
+/**
+ * 进度行（默认每 500 条一行）：累计/总量 · 新/更/跳 · 速率 · 耗时。
+ * 候选总量是开工时的近似值（采集器还在写入），跑超了就按实际数显示。
+ */
+function printProgressLine() {
+  const elapsedMs = Date.now() - startedAt;
+  const rate = elapsedMs > 0 ? Math.round((totals.scanned / elapsedMs) * 1000) : 0;
+  const totalText = totals.scanned > candidateTotal ? `≥${fmtNum(candidateTotal)}` : fmtNum(candidateTotal);
+  log(
+    `进度 ${fmtNum(totals.scanned)} / ${totalText} 条 · ` +
+      `新 ${fmtNum(totals.inserted)} · 更 ${fmtNum(totals.updated)} · 跳 ${fmtNum(totals.skipped)} · ` +
+      `~${fmtNum(rate)} 条/秒 · 已跑 ${fmtElapsed(elapsedMs)}`,
+  );
+}
+
+function maybePrintProgress() {
+  if (totals.scanned < progressNext) return;
+  while (progressNext <= totals.scanned) progressNext += PROGRESS_EVERY;
+  printProgressLine();
+}
+
+/** 候选总量估计：时间窗 + id 兜底两个 pass 的行数。 */
+async function countCandidates(source, runCutoff, state, maxIdAtStart) {
+  const [[timeRow]] = await source.query(
+    "SELECT COUNT(*) AS n FROM `notice` WHERE last_fetched_at >= ?",
+    [runCutoff],
+  );
+  const [[idRow]] = await source.query(
+    "SELECT COUNT(*) AS n FROM `notice` WHERE id > ? AND id <= ? AND last_fetched_at < ?",
+    [state.lastLocalId, maxIdAtStart, runCutoff],
+  );
+  return { timePass: Number(timeRow.n) || 0, idPass: Number(idRow.n) || 0 };
+}
+
 function fmtElapsed(ms) {
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(1)}s`;
@@ -440,6 +487,7 @@ function printConfig() {
   console.log("TARGET =", describe(TARGET));
   console.log("state  =", STATE_FILE);
   console.log("batch  =", BATCH_SIZE, "lookback =", LOOKBACK_SECONDS, "retries =", RETRIES);
+  console.log("progress-every =", PROGRESS_EVERY);
   console.log("collector columns =", ns.NOTICE_COLUMNS.length, "update columns =", ns.NOTICE_UPDATE_COLUMNS.length);
   console.log("child tables =", ns.CHILD_TABLES.map((c) => `${c.table}(${c.columns.length})`).join(", "));
 }
@@ -543,6 +591,11 @@ async function main() {
         ? `增量水位 lastFetchedAt=${state.lastFetchedAt} lastLocalId=${state.lastLocalId} · 回看 ${LOOKBACK_SECONDS}s → cutoff=${runCutoff}`
         : "未找到水位文件：本轮从本地全量候选开始（可用 --init-watermark 把当前存量先标记为已同步）。",
     );
+    const cand = await countCandidates(source, runCutoff, state, maxIdAtStart);
+    candidateTotal = cand.timePass + cand.idPass;
+    log(
+      `候选约 ${fmtNum(candidateTotal)} 条（时间窗 ${fmtNum(cand.timePass)} · id兜底 ${fmtNum(cand.idPass)}）· 每 ${fmtNum(PROGRESS_EVERY)} 条报一次进度`,
+    );
 
     let processed = 0;
     let timePassCompleted = false;
@@ -578,6 +631,7 @@ async function main() {
           `批 ${totals.batches}: 扫描 ${stats.scanned} · 新增 ${stats.inserted} · 更新 ${stats.updated} · 跳过 ${stats.skipped} · 子表 ${stats.childRows}`,
         );
       }
+      maybePrintProgress();
     }
 
     // id 兜底：只处理 last_fetched_at 落在回看窗外的「新 id」行。
@@ -600,6 +654,7 @@ async function main() {
         afterId = Number(rows[rows.length - 1].id);
         state.lastLocalId = Math.max(state.lastLocalId, afterId);
         if (!DRY) saveState(state);
+        maybePrintProgress();
         if (processed >= LIMIT && LIMIT > 0) {
           idPassCompleted = false;
           break;
