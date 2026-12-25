@@ -66,7 +66,7 @@ export async function noticePreviewViewOf(
             n.timezone_source AS timezoneSource,
             n.published_at AS publishedAt,
             n.is_opportunity AS isOpportunity,
-            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName
+            pl.name_cn AS platformName
        FROM notice n
        LEFT JOIN platform pl ON pl.id = n.platform_id
       WHERE n.id = ? LIMIT 1`,

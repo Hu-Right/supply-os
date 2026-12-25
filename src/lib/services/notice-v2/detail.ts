@@ -35,7 +35,7 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
               n.buyer_id AS buyerId,
               n.buyer_name_raw AS buyerNameRaw,
               n.buyer_name_zh AS buyerNameZh,
-              COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName,
+              pl.name_cn AS platformName,
               n.procurement_type AS procurementType,
               n.notice_kind AS noticeKind,
               n.lifecycle AS lifecycle,
@@ -116,7 +116,7 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
   // 多平台版本区块:主行反查各平台从行(来源信息零丢失)
   const [alsoRows] = await pool.query(
     `SELECT m.id, m.source_url AS sourceUrl,
-            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName
+            pl.name_cn AS platformName
        FROM notice m
        LEFT JOIN platform pl ON pl.id = m.platform_id
       WHERE m.merged_into_notice_id = ?

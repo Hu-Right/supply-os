@@ -60,7 +60,7 @@ const CARD_SELECT = `
   n.timezone_source AS timezoneSource,
   n.published_at AS publishedAt,
   n.is_opportunity AS isOpportunity,
-  COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platformName,
+  pl.name_cn AS platformName,
   (SELECT JSON_ARRAYAGG(JSON_OBJECT('name', d.name, 'url', d.source_url, 'type', d.mime))
      FROM notice_doc d WHERE d.notice_id = n.id) AS attachments,
   n.contacts AS contacts

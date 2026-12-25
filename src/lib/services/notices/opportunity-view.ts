@@ -94,7 +94,7 @@ export async function loadOpportunityViewById(
             (SELECT d.source_url FROM notice_doc d
               WHERE d.notice_id = n.id AND d.kind = 2
               ORDER BY d.seq LIMIT 1) AS training_link,
-            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS source_platform,
+            pl.name_cn AS source_platform,
             e.id AS extract_id,
             n.last_fetched_at AS update_time,
             n.is_opportunity AS is_qualified

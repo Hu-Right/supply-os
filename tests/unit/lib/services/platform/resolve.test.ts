@@ -10,7 +10,7 @@ function snap(defs: Array<{ canonical: string; code?: string; kind?: "platform" 
   const byKey = new Map<string, PlatformAliasEntry>();
   const byHost = new Map<string, PlatformAliasEntry>();
   for (const d of defs) {
-    const entry: PlatformAliasEntry = { canonical: d.canonical, code: d.code ?? null, kind: d.kind ?? "platform", zh: d.zh ?? "", host: d.host ?? "" };
+    const entry: PlatformAliasEntry = { canonical: d.canonical, code: null, kind: d.kind ?? "platform", zh: d.zh ?? "", host: d.host ?? "" };
     for (const a of d.aliases) byKey.set(normalizePlatformKey(a), entry);
     if (d.host) byHost.set(d.host.toLowerCase(), entry);
   }
@@ -48,17 +48,17 @@ describe("resolvePlatform", () => {
 });
 
 describe("platformCodeForName", () => {
-  it("取码：platform 命中给 slug，非 platform / 未命中给 null", () => {
-    expect(platformCodeForName("TED", S)).toBe("ted");
+  it("platform.code 已退役：命中也不再返回 slug code，非 platform / 未命中给 null", () => {
+    expect(platformCodeForName("TED", S)).toBeNull();
     expect(platformCodeForName("manual", S)).toBeNull(); // invalid
     expect(platformCodeForName("nope.gov", S)).toBeNull();
   });
 });
 
 describe("platformInfo（服务端回填体）", () => {
-  it("命中 platform 给 {canonical,code,zh}；other/invalid/未命中给 null", () => {
-    expect(platformInfo("ted.europa.eu", S)).toEqual({ canonical: "TED", code: "ted", zh: "欧盟招标公告网" });
-    expect(platformInfo("https://www.sam.gov/n/1", S)).toEqual({ canonical: "SAM.gov", code: "sam", zh: "美国联邦采购网" });
+  it("命中 platform 给 {canonical,code:null,zh}；other/invalid/未命中给 null", () => {
+    expect(platformInfo("ted.europa.eu", S)).toEqual({ canonical: "TED", code: null, zh: "欧盟招标公告网" });
+    expect(platformInfo("https://www.sam.gov/n/1", S)).toEqual({ canonical: "SAM.gov", code: null, zh: "美国联邦采购网" });
     expect(platformInfo("manual", S)).toBeNull();
     expect(platformInfo("nope.gov", S)).toBeNull();
   });
@@ -66,7 +66,7 @@ describe("platformInfo（服务端回填体）", () => {
 
 describe("platformInfoWithFallback（详情/预览：未命中回落服务表 platform_name）", () => {
   it("表命中 → 表值优先，服务表名不参与", () => {
-    expect(platformInfoWithFallback("sam.gov", S, "SAM.gov")).toEqual({ canonical: "SAM.gov", code: "sam", zh: "美国联邦采购网" });
+    expect(platformInfoWithFallback("sam.gov", S, "SAM.gov")).toEqual({ canonical: "SAM.gov", code: null, zh: "美国联邦采购网" });
   });
   it("未命中 → 服务表 platform_name 兜底（build 侧域名/canonical 产物），code/zh 置空", () => {
     expect(platformInfoWithFallback("information1.gov-procurement.go.jp", S, "information1.gov-procurement.go.jp"))

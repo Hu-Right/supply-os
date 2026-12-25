@@ -2,7 +2,7 @@
  * platform/alias-store 单测：唯一读表入口、缓存、降级、归一键折叠。
  *
  * 2026-12-03 起别名表（platform_aliases）已并回 `platform`（迁移 095），
- * 快照从 platform 行构建：canonical = short_name / name_zh / code，host 取 base_url 域，
+ * 快照从 platform 行构建：名称只认 name_cn，host 取 base_url 域，
  * aliases 列为换行分隔的补充写法。
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -56,36 +56,34 @@ describe("loadPlatformAliasSnapshot（platform 表）", () => {
 
   const PLATFORM_ROWS = [
     {
-      code: "ted", short_name: "TED", name_zh: "欧盟招标公告网", name_cn: null,
+      id: 237, name_cn: "欧盟招标公告网",
       base_url: "https://ted.europa.eu", aliases: "ted.europa.eu\nTED",
     },
     {
-      code: "dgmarket", short_name: "DG Market", name_zh: null, name_cn: "DG 市场",
+      id: 238, name_cn: "DG 市场",
       base_url: "https://mcc.dgmarket.com/abc", aliases: null,
     },
     {
-      code: "sam", short_name: "SAM", name_zh: "美国联邦采购", name_cn: null,
+      id: 239, name_cn: "美国联邦采购",
       base_url: null, aliases: "sam.gov\nbeta.sam.gov",
     },
     {
-      // 真库常见形态：name_zh 是英文短名，name_cn 才是中文全名
-      code: "petronect", short_name: "PETRONECT", name_zh: "Petronect",
-      name_cn: "巴西石油采购平台（Petronect）",
-      base_url: "https://www.petronect.com.br", aliases: null,
+      id: 240, name_cn: "巴西石油采购平台（Petronect）",
+      base_url: "https://www.petronect.com.br", aliases: "Petronect\npetronect",
     },
   ];
 
   it("按归一键 + host 维表建快照", async () => {
     const { pool } = makePool(PLATFORM_ROWS);
     const snap = await loadPlatformAliasSnapshot(pool);
-    expect(snap.byKey.get(normalizePlatformKey("ted.europa.eu"))?.canonical).toBe("TED");
+    expect(snap.byKey.get(normalizePlatformKey("ted.europa.eu"))?.canonical).toBe("欧盟招标公告网");
     expect(snap.byKey.get("ted")?.zh).toBe("欧盟招标公告网");
-    // 中文展示优先 name_cn，不能把英文短名 name_zh 当中文
+    // 中文展示名统一取 name_cn
     expect(snap.byKey.get("petronect")?.zh).toBe("巴西石油采购平台（Petronect）");
-    expect(snap.byHost.get("ted.europa.eu")?.canonical).toBe("TED");
-    expect(snap.byHost.get("mcc.dgmarket.com")?.canonical).toBe("DG Market");
+    expect(snap.byHost.get("ted.europa.eu")?.canonical).toBe("欧盟招标公告网");
+    expect(snap.byHost.get("mcc.dgmarket.com")?.canonical).toBe("DG 市场");
     // 无 base_url 时只建归一键（aliases 里的域名可命中）
-    expect(snap.byKey.get(normalizePlatformKey("beta.sam.gov"))?.canonical).toBe("SAM");
+    expect(snap.byKey.get(normalizePlatformKey("beta.sam.gov"))?.canonical).toBe("美国联邦采购");
     expect(snap.byHost.has("sam.gov")).toBe(false);
   });
 

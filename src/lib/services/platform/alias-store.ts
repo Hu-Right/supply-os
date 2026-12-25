@@ -84,28 +84,24 @@ export async function loadPlatformAliasSnapshot(pool: Pool): Promise<PlatformAli
   const formsByCanonical = new Map<string, string[]>();
   try {
     const [rows] = await pool.query(
-      "SELECT code, short_name, name_zh, name_cn, base_url, aliases FROM platform",
+      "SELECT id, name_cn, base_url, aliases FROM platform",
     );
     for (const row of rows as RowDataPacket[]) {
-      const code = String(row.code || "").trim();
-      const shortName = String(row.short_name || "").trim();
-      const nameZh = String(row.name_zh || "").trim();
+      const id = Number(row.id || 0);
       const nameCn = String(row.name_cn || "").trim();
-      const canonical = shortName || nameZh || code;
+      const canonical = nameCn || (id ? `p${id}` : "");
       if (!canonical) continue;
       const host = hostOf(row.base_url);
       const entry: PlatformAliasEntry = {
         canonical,
-        code: code || null,
+        code: null,
         kind: "platform",
-        // 中文展示必须优先 name_cn：platform.name_zh 在真库里多是英文短名/平台代号
-        // （Petronect / GEM / TAIWAN_PCC），name_cn 才是中文全名。
-        zh: nameCn || nameZh || canonical,
+        zh: nameCn || canonical,
         host,
       };
       const forms = new Set<string>();
       const aliasForms = String(row.aliases ?? "").split(/\r?\n/);
-      for (const raw of [code, shortName, nameZh, nameCn, row.base_url, host, ...aliasForms]) {
+      for (const raw of [nameCn, row.base_url, host, ...aliasForms]) {
         const key = normalizePlatformKey(raw);
         if (!key) continue;
         forms.add(key);
@@ -140,4 +136,3 @@ export function __resetPlatformAliasStoreForTest(): void {
   _lastQueryWarnAt = 0;
   _lastJsonWarnAt = 0;
 }
-

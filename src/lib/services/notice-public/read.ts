@@ -47,7 +47,7 @@ export async function findPublicDetail(pool: Pool, noticeId: number): Promise<Ro
               WHEN 9 THEN 'DIRECT_CONTRACTING' WHEN 10 THEN 'FRAMEWORK' WHEN 11 THEN 'AUCTION'
               WHEN 12 THEN 'DESIGN_CONTEST' WHEN 13 THEN 'OTHER' ELSE NULL
             END AS notice_type_code,
-            COALESCE(pl.name_cn, pl.name_zh, pl.code) AS platform_name,
+            pl.name_cn AS platform_name,
             n.buyer_id,
             n.buyer_name_raw AS buyer_name,
             n.buyer_name_zh AS buyer_name_cn,
