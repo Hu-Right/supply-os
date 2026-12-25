@@ -42,13 +42,16 @@ export interface GuideEntry {
   remark: string | null;
 }
 
-/** 与后台 `guide_<id>_<ts>.<ext>` 命名一致；只接受三种扩展名 */
-const GUIDE_FILENAME_RE = /^guide_\d+_\d+\.(pdf|doc|docx)$/;
+/** 与后台 `guide_<id>_<ts>.<ext>` 命名一致；压缩包原样下载，不自动解压 */
+const GUIDE_FILENAME_RE = /^guide_\d+_\d+\.(pdf|doc|docx|zip|rar|7z)$/;
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  zip: "application/zip",
+  rar: "application/vnd.rar",
+  "7z": "application/x-7z-compressed",
 };
 
 function roleOf(raw: unknown): number {

@@ -27,6 +27,9 @@ describe("指南文件名白名单", () => {
     expect(isGuideFilename("guide_12_1765000000000.pdf")).toBe(true);
     expect(isGuideFilename("guide_1_1.doc")).toBe(true);
     expect(isGuideFilename("guide_99_1765000000000.docx")).toBe(true);
+    expect(isGuideFilename("guide_99_1765000000000.zip")).toBe(true);
+    expect(isGuideFilename("guide_99_1765000000000.rar")).toBe(true);
+    expect(isGuideFilename("guide_99_1765000000000.7z")).toBe(true);
   });
 
   it("拒绝路径穿越、其他扩展名与伪造前缀", () => {
@@ -98,6 +101,24 @@ describe("指南文件读取", () => {
     expect(file!.contentType).toBe("application/pdf");
     expect(file!.downloadName).toBe("UNGM 注册与投标指南");
     expect(file!.buffer.length).toBeGreaterThan(0);
+  });
+
+  it("ZIP指南原样返回字节并使用application/zip", async () => {
+    const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x01, 0x02, 0x03]);
+    const pool = stubPool([
+      {
+        guide_file: "guide_7_1765000000000.zip",
+        guide_title: "UNGM 操作指南压缩包.zip",
+        name: "UNGM",
+        content: zipBytes,
+        content_type: "application/zip",
+      },
+    ]);
+    const file = await getGuideFile(7, pool);
+    expect(file).not.toBeNull();
+    expect(file!.contentType).toBe("application/zip");
+    expect(file!.downloadName).toBe("UNGM 操作指南压缩包.zip");
+    expect(file!.buffer.equals(zipBytes)).toBe(true);
   });
 
   it("没有记录时返回 null", async () => {
