@@ -8,15 +8,15 @@ import type { CountryAgentCard, CountryAgentSummary } from "@/lib/services/partn
 type Filter = "all" | "active" | "open" | "pending";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "全部国家" },
+  { key: "all", label: "全部" },
   { key: "active", label: "已入驻" },
-  { key: "open", label: "虚位以待" },
+  { key: "open", label: "招募中" },
   { key: "pending", label: "审核中" },
 ];
 
 const STATUS_BADGE: Record<CountryAgentCard["status"], { label: string; cls: string }> = {
   active: { label: "已入驻", cls: "bg-teal-50 text-teal-700 ring-teal-200" },
-  open: { label: "虚位以待", cls: "bg-amber-50 text-amber-700 ring-amber-200" },
+  open: { label: "招募中", cls: "bg-amber-50 text-amber-700 ring-amber-200" },
   pending: { label: "审核中", cls: "bg-blue-50 text-blue-700 ring-blue-200" },
   unavailable: { label: "暂未开放", cls: "bg-slate-100 text-slate-500 ring-slate-200" },
 };
@@ -40,7 +40,11 @@ export default function CountryAgentsDirectory({
       if (filter === "open" && c.status !== "open") return false;
       if (filter === "pending" && c.status !== "pending") return false;
       if (!needle) return true;
-      return c.name.toLowerCase().includes(needle) || c.code.toLowerCase().includes(needle) || (c.agentOrg || "").toLowerCase().includes(needle);
+      return (
+        c.name.toLowerCase().includes(needle) ||
+        c.code.toLowerCase().includes(needle) ||
+        (c.agentOrg || "").toLowerCase().includes(needle)
+      );
     });
   }, [countries, filter, q]);
 
@@ -52,153 +56,133 @@ export default function CountryAgentsDirectory({
   };
 
   return (
-    <div className="bg-[#F6F8FA] pb-16">
-      <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-4 pb-14 pt-12 text-white sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl">
-          <div className="text-xs font-semibold tracking-[0.18em] text-teal-300">全球国家代理 · 招募中</div>
-          <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">每个国家，都有一个负责招标信息的人。</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
-            云境全球国家代理计划：每个国家 / 地区设一个国家代理席位，由代理方负责该国家的招标信息发布与维护。
-            还没有代理的国家，就是等待认领的空位。
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#country-directory" className="rounded-full bg-teal-500 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-teal-400">
-              查看空位国家
-            </a>
-            <Link href="/procurement" className="rounded-full border border-white/25 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
-              浏览全球采购公告
-            </Link>
+    <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+      <header className="rounded-2xl border border-slate-200 bg-white px-5 py-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold text-teal-700">全球国家代理</div>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">国家代理名录</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              按国家 / 地区查看国家代理入驻情况。国家代理负责该国家 / 地区的招标信息发布。
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="inline-block h-2 w-2 rounded-full bg-teal-500" />
+            按国家 / 地区设置代理
           </div>
         </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-black text-slate-900">{summary.total}</span>
+          <span className="text-xs text-slate-500">国家 / 地区</span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-black text-teal-700">{summary.active}</span>
+          <span className="text-xs text-slate-500">已入驻代理</span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-black text-amber-600">{summary.open}</span>
+          <span className="text-xs text-slate-500">招募中</span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-black text-blue-700">{summary.pending}</span>
+          <span className="text-xs text-slate-500">审核中</span>
+        </div>
+      </div>
+
+      <section id="country-directory" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilter(f.key)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  filter === f.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {f.label} <span className="ml-0.5 opacity-60">{counts[f.key]}</span>
+              </button>
+            ))}
+          </div>
+          <label className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:w-64">
+            <span aria-hidden className="text-slate-400">⌕</span>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="搜索国家 / 地区"
+              className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+              aria-label="搜索国家或地区"
+            />
+          </label>
+        </div>
+
+        {list.length === 0 ? (
+          <div className="px-6 py-14 text-center text-sm text-slate-500">
+            没有找到匹配的国家或地区，换个关键词试试。
+          </div>
+        ) : (
+          <div className="grid gap-x-6 gap-y-0 px-2 sm:grid-cols-2 sm:px-3 lg:grid-cols-3">
+            {list.map((c) => {
+              const badge = STATUS_BADGE[c.status];
+              return (
+                <article key={c.code} className="flex flex-col border-b border-slate-100 px-2 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-9 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-bold text-slate-600">
+                        {c.code}
+                      </span>
+                      <h3 className="truncate text-[15px] font-bold text-slate-900">{c.name}</h3>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-1 items-center justify-between gap-3 text-xs">
+                    {c.status === "active" ? (
+                      <>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-slate-700">{c.agentOrg || c.agentName || "国家代理"}</div>
+                          <div className="mt-0.5 text-slate-400">已发布采购需求 {c.demandCount} 条</div>
+                        </div>
+                        <Link href={`/partners/countries/${c.code}`} className="shrink-0 font-semibold text-teal-700 hover:underline">
+                          查看 →
+                        </Link>
+                      </>
+                    ) : c.status === "open" ? (
+                      <>
+                        <span className="text-slate-500">暂无国家代理</span>
+                        <a href={`${portalBase}/apply?country=${c.code}`} className="shrink-0 font-semibold text-teal-700 hover:underline">
+                          申请国家代理 →
+                        </a>
+                      </>
+                    ) : c.status === "pending" ? (
+                      <span className="text-slate-500">代理申请审核中</span>
+                    ) : (
+                      <span className="text-slate-400">暂未开放申请</span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      <div className="mx-auto -mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-semibold text-slate-500">覆盖国家 / 地区</div>
-            <div className="mt-2 text-3xl font-black text-slate-900">{summary.total}</div>
-          </div>
-          <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 shadow-sm">
-            <div className="text-xs font-semibold text-teal-700">已入驻代理</div>
-            <div className="mt-2 text-3xl font-black text-teal-800">{summary.active}</div>
-          </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
-            <div className="text-xs font-semibold text-amber-700">虚位以待</div>
-            <div className="mt-2 text-3xl font-black text-amber-800">{summary.open}</div>
-          </div>
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm">
-            <div className="text-xs font-semibold text-blue-700">审核中</div>
-            <div className="mt-2 text-3xl font-black text-blue-800">{summary.pending}</div>
-          </div>
-        </div>
-
-        <div id="country-directory" className="mt-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-2">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setFilter(f.key)}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                    filter === f.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {f.label} <span className="ml-1 opacity-70">{counts[f.key]}</span>
-                </button>
-              ))}
-            </div>
-            <label className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 lg:w-72">
-              <span aria-hidden className="text-slate-400">⌕</span>
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="搜索国家 / 地区名或代码"
-                className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
-                aria-label="搜索国家或地区"
-              />
-            </label>
-          </div>
-
-          {list.length === 0 ? (
-            <div className="mt-10 rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center text-sm text-slate-500">
-              没有找到匹配的国家或地区，换个关键词试试。
-            </div>
-          ) : (
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((c) => {
-                const badge = STATUS_BADGE[c.status];
-                return (
-                  <article key={c.code} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-300 hover:shadow-md">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-xs font-black tracking-wider text-white">
-                          {c.code}
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="truncate text-[15px] font-bold text-slate-900">{c.name}</h3>
-                          <div className="mt-0.5 text-[11px] text-slate-400">{c.code}</div>
-                        </div>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ring-1 ring-inset ${badge.cls}`}>
-                        {badge.label}
-                      </span>
-                    </div>
-
-                    <div className="mt-4 flex-1 text-[13px] leading-6">
-                      {c.status === "active" ? (
-                        <>
-                          <div className="font-semibold text-slate-800">{c.agentOrg || c.agentName || "已入驻国家代理"}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            已发布采购需求 <span className="font-bold text-slate-700">{c.demandCount}</span> 条
-                            {c.since ? ` · 入驻于 ${c.since}` : ""}
-                          </div>
-                        </>
-                      ) : c.status === "open" ? (
-                        <>
-                          <p className="text-slate-600">这个国家的代理席位还空着。</p>
-                          <p className="mt-0.5 text-xs text-slate-400">负责该国的招标信息发布，先到先得。</p>
-                        </>
-                      ) : c.status === "pending" ? (
-                        <p className="text-slate-600">该国家的代理申请正在审核中，暂不接受新的申请。</p>
-                      ) : (
-                        <p className="text-slate-500">该国家代理席位暂未开放申请。</p>
-                      )}
-                    </div>
-
-                    {c.status === "open" ? (
-                      <a
-                        href={`${portalBase}/apply?country=${c.code}`}
-                        className="mt-4 inline-flex items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800"
-                      >
-                        申请成为该国代理 →
-                      </a>
-                    ) : c.status === "active" ? (
-                      <Link
-                        href={`/partners/countries/${c.code}`}
-                        className="mt-4 inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700"
-                      >
-                        查看国家板块 →
-                      </Link>
-                    ) : null}
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 text-xs leading-6 text-slate-500">
-          <h2 className="text-sm font-bold text-slate-900">国家代理做什么？</h2>
-          <p className="mt-2">
-            国家代理负责该国家 / 地区的招标信息发布，拥有该国家板块的「内容发布」权限。申请在合作伙伴门户提交，经云境平台审核通过后生效。
-          </p>
-          <p className="mt-1">
-            已经是合作伙伴？<Link href="/procurement" className="font-semibold text-teal-700 hover:underline">浏览全球采购公告</Link>
-            <span className="mx-2">·</span>
-            想先了解云境？<Link href="/about" className="font-semibold text-teal-700 hover:underline">关于我们</Link>
-          </p>
-        </div>
+      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-xs leading-6 text-slate-500">
+        <h2 className="text-sm font-bold text-slate-900">关于国家代理</h2>
+        <p className="mt-1">
+          国家代理负责该国家 / 地区的招标信息发布，拥有该国家板块的内容发布权限。申请在合作伙伴门户提交，经云境平台审核通过后生效。
+        </p>
+        <p className="mt-0.5">
+          需要查找采购公告？<Link href="/procurement" className="font-semibold text-teal-700 hover:underline">浏览全球商机</Link>
+          <span className="mx-2">·</span>
+          想成为供应商？<Link href="/supplier" className="font-semibold text-teal-700 hover:underline">进入供应商库</Link>
+        </p>
       </div>
     </div>
   );

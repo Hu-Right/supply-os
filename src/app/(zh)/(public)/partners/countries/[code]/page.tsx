@@ -45,11 +45,11 @@ export default async function CountryAgentPage({ params }: { params: Promise<{ c
             <div className="text-xs font-semibold tracking-[0.16em] text-teal-300">国家代理板块</div>
             <h1 className="mt-2 text-3xl font-black">{card.name}</h1>
             <p className="mt-2 text-sm text-slate-300">
-              {card.status === "active" ? "该国家已有国家代理，负责本国的招标信息发布。" : "该国家的国家代理席位正在招募。"}
+              {card.status === "active" ? "该国家已有国家代理，负责本国的招标信息发布。" : card.status === "pending" ? "该国家的国家代理申请正在审核中。" : card.status === "open" ? "该国正在招募国家代理。" : "该国国家代理暂未开放申请。"}
             </p>
           </div>
           <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
-            {card.status === "active" ? "已入驻" : card.status === "pending" ? "审核中" : card.status === "unavailable" ? "暂未开放" : "虚位以待"}
+            {card.status === "active" ? "已入驻" : card.status === "pending" ? "审核中" : card.status === "unavailable" ? "暂未开放" : "招募中"}
           </span>
         </div>
       </section>
@@ -87,8 +87,8 @@ export default async function CountryAgentPage({ params }: { params: Promise<{ c
         </>
       ) : card.status === "open" ? (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 px-6 py-8 text-center">
-          <h2 className="text-lg font-bold text-amber-900">这个国家的代理席位还空着</h2>
-          <p className="mt-2 text-sm text-amber-800">如果你有兴趣负责{card.name}的招标信息发布，欢迎申请成为国家代理。</p>
+          <h2 className="text-lg font-bold text-amber-900">该国暂无国家代理</h2>
+          <p className="mt-2 text-sm text-amber-800">国家代理负责{card.name}的招标信息发布。欢迎申请。</p>
           <a
             href={`${portalBase}/apply?country=${card.code}`}
             className="mt-5 inline-flex rounded-full bg-teal-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-teal-800"

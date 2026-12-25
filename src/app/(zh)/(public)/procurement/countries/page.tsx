@@ -105,8 +105,8 @@ export default async function CountriesHubPage() {
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-5 py-4 transition hover:border-teal-400 hover:bg-teal-100/60"
       >
         <span>
-          <span className="block text-sm font-bold text-teal-900">全球国家代理 · 招募中</span>
-          <span className="mt-0.5 block text-xs text-teal-700">每个国家 / 地区有一个国家代理席位，还没有代理的国家正等待认领。</span>
+          <span className="block text-sm font-bold text-teal-900">全球国家代理名录</span>
+          <span className="mt-0.5 block text-xs text-teal-700">按国家 / 地区查看国家代理入驻情况，招募中的国家可申请成为国家代理。</span>
         </span>
         <span className="text-sm font-semibold text-teal-800">查看国家代理 →</span>
       </Link>

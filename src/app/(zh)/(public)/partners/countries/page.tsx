@@ -12,8 +12,8 @@ import CountryAgentsDirectory from "./CountryAgentsDirectory";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "全球国家代理 · 招募中",
-  description: "云境全球国家代理计划：每个国家 / 地区设一个国家代理，负责该国的招标信息发布。查看已入驻代理与正在招募的空位国家。",
+  title: "全球国家代理",
+  description: "按国家 / 地区查看云境国家代理入驻情况。每个国家 / 地区设一名国家代理，负责该国的招标信息发布。",
 };
 
 export default async function CountryAgentsPage() {
