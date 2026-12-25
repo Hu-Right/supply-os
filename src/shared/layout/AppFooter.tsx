@@ -53,6 +53,7 @@ function FooterLinkItem({ href, children }: { href: string; children: React.Reac
 function productLinks(t: TFn) {
   return [
     { href: "/procurement", label: t("navGlobalOpportunities") || "全球商机" },
+    { href: "/partners/countries", label: "国家代理" },
     { href: "/rfq", label: t("navRFQ") || "采购需求" },
     { href: "/supplier", label: t("navSupplierLibrary") || "供应商库" },
     { href: "/award-intelligence", label: t("navAwardIntelligence") || "中标情报" },
