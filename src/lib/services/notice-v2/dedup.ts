@@ -14,7 +14,7 @@ export interface DedupGroup {
   bid: number;
   tk: string;
   cnt: number;
-  members: Array<{ id: number; code: string; pub: number }>;
+  members: Array<{ id: number; platform_id: number; pub: number }>;
 }
 
 /** 找出未合并的跨平台同组(仅 lifecycle=1、已归一公告) */
@@ -24,11 +24,10 @@ export async function findOpenGroups(pool: Pool, limit = Infinity): Promise<Dedu
         SELECT n.country_code AS cc, n.buyer_id AS bid, LOWER(TRIM(n.title_orig)) AS tk,
                COUNT(*) AS cnt,
                GROUP_CONCAT(
-                 CONCAT(n.id, ':', pl.code, ':', COALESCE(n.published_at, n.first_fetched_at, 0))
+                 CONCAT(n.id, ':', n.platform_id, ':', COALESCE(n.published_at, n.first_fetched_at, 0))
                  ORDER BY n.id ASC
                ) AS members
           FROM notice n
-          LEFT JOIN platform pl ON pl.id = n.platform_id
          WHERE n.lifecycle = 1 AND n.buyer_id IS NOT NULL
            AND n.country_code IS NOT NULL AND n.country_code <> ''
            AND n.title_orig <> ''
@@ -48,8 +47,8 @@ export async function findOpenGroups(pool: Pool, limit = Infinity): Promise<Dedu
       .split(",")
       .filter(Boolean)
       .map((s) => {
-        const [id, code, pub] = s.split(":");
-        return { id: Number(id), code, pub: Number(pub) };
+        const [id, pid, pub] = s.split(":");
+        return { id: Number(id), platform_id: Number(pid), pub: Number(pub) };
       }),
   }));
 }
@@ -58,7 +57,7 @@ export async function findOpenGroups(pool: Pool, limit = Infinity): Promise<Dedu
 export function electGroup(
   g: DedupGroup,
 ): { updates: Array<[number, number]>; primaryId: number } | null {
-  const members = g.members.map((m) => ({ ...m, rank: platformDedupRank(m.code) }));
+  const members = g.members.map((m) => ({ ...m, rank: platformDedupRank(m.platform_id) }));
   members.sort((x, y) => x.rank - y.rank || x.pub - y.pub || x.id - y.id);
   if (members.length < 2) return null;
   const primary = members[0];
@@ -99,13 +98,13 @@ export async function reElectRetiredPrimaries(pool: Pool): Promise<number> {
   for (const r of rows) {
     // 从行里选新的主行(活跃成员里等级最高/发布最早);然后原从行互相指向它
     const [cand] = (await pool.query(
-      `SELECT n.id, pl.code, COALESCE(n.published_at, n.first_fetched_at, 0) pub
-         FROM notice n LEFT JOIN platform pl ON pl.id = n.platform_id
+      `SELECT n.id, n.platform_id, COALESCE(n.published_at, n.first_fetched_at, 0) pub
+         FROM notice n
         WHERE n.merged_into_notice_id = ? AND n.lifecycle = 1
         ORDER BY n.id`,
       [r.pid],
-    )) as unknown as [Array<{ id: number; code: string; pub: number }>, unknown];
-    const members = cand.map((m) => ({ ...m, rank: platformDedupRank(m.code) }));
+    )) as unknown as [Array<{ id: number; platform_id: number; pub: number }>, unknown];
+    const members = cand.map((m) => ({ ...m, rank: platformDedupRank(m.platform_id) }));
     members.sort((x, y) => x.rank - y.rank || x.pub - y.pub || x.id - y.id);
     const newPrimary = members[0];
     if (!newPrimary) continue;

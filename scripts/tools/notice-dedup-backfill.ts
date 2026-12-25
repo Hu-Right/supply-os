@@ -42,7 +42,7 @@ interface GroupRow {
   cc: string;
   bid: number;
   tk: string;
-  members: string; // "id:platform_code:published" 逗号串
+  members: string; // "id:platform_id:published" 逗号串
   cnt: number;
 }
 
@@ -51,11 +51,10 @@ const [groups] = (await pool.query(
       SELECT n.country_code AS cc, n.buyer_id AS bid, LOWER(TRIM(n.title_orig)) AS tk,
              COUNT(*) AS cnt,
              GROUP_CONCAT(
-               CONCAT(n.id, ':', pl.code, ':', COALESCE(n.published_at, n.first_fetched_at, 0))
+               CONCAT(n.id, ':', n.platform_id, ':', COALESCE(n.published_at, n.first_fetched_at, 0))
                ORDER BY n.id ASC
              ) AS members
         FROM notice n
-        LEFT JOIN platform pl ON pl.id = n.platform_id
        WHERE n.lifecycle = 1 AND n.buyer_id IS NOT NULL
          AND n.country_code IS NOT NULL AND n.country_code <> ''
          AND n.title_orig <> ''
@@ -71,8 +70,8 @@ const updates: Array<[number, number]> = [];
 for (const g of groups) {
   if (updates.length >= LIMIT) break;
   const members = g.members.split(",").map((s) => {
-    const [id, code, pub] = s.split(":");
-    return { id: Number(id), rank: platformDedupRank(code), pub: Number(pub) };
+    const [id, pid, pub] = s.split(":");
+    return { id: Number(id), rank: platformDedupRank(Number(pid)), pub: Number(pub) };
   });
   // 选举:平台等级 → 发布最早 → id 最小
   members.sort((x, y) => x.rank - y.rank || x.pub - y.pub || x.id - y.id);
@@ -108,8 +107,8 @@ if (APPLY && updates.length) {
 const sampleIds = primaryIds.slice(0, 3);
 if (sampleIds.length) {
   const [samples] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT n.id, pl.code plat, LEFT(n.title_orig, 50) t, b.canonical_name buyer
-       FROM notice n LEFT JOIN platform pl ON pl.id = n.platform_id
+    `SELECT n.id, n.platform_id plat, LEFT(n.title_orig, 50) t, b.canonical_name buyer
+       FROM notice n
        LEFT JOIN buyer b ON b.buyer_id = n.buyer_id
       WHERE n.id IN (?)`,
     [sampleIds],
