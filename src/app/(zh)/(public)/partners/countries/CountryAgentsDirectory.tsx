@@ -335,8 +335,6 @@ export default function CountryAgentsDirectory({
           需要查找采购公告？<Link href="/procurement" className="font-semibold text-teal-700 hover:underline">浏览全球商机</Link>
           <span className="mx-2">·</span>
           想成为供应商？<Link href="/supplier" className="font-semibold text-teal-700 hover:underline">进入供应商库</Link>
-          <span className="mx-2">·</span>
-          行业标准？<Link href="/partners/isic" className="font-semibold text-teal-700 hover:underline">查看 ISIC Rev.5 分类树</Link>
         </p>
       </div>
     </div>
