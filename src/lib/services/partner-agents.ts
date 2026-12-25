@@ -13,7 +13,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db/pool";
 import { COUNTRY_CODES } from "@/shared/constants/countries";
-import { findIsicDivision } from "@/shared/data/isicDivisions";
+import { findIsicNode } from "@/shared/data/isicRev5";
 
 export type CountryAgentStatus = "open" | "pending" | "active" | "unavailable";
 
@@ -74,7 +74,7 @@ interface DirectoryRow extends RowDataPacket {
 }
 
 function toIndustryAgent(row: DirectoryRow): CountryIndustryAgent {
-  const div = findIsicDivision(row.industry_code);
+  const div = findIsicNode(row.industry_code);
   const status: CountryAgentStatus =
     row.board_status === "active" ? "active" : row.board_status === "pending_review" ? "pending" : "unavailable";
   return {
@@ -217,7 +217,7 @@ export async function getCountryAgentDetail(code: string): Promise<CountryAgentD
     [cc]
   );
   const demands = demandRows.map((d) => {
-    const div = findIsicDivision(d.industry_code);
+    const div = findIsicNode(d.industry_code);
     return {
       id: Number(d.id),
       title: d.title,
