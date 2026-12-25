@@ -197,11 +197,16 @@ export default function CountryAgentsDirectory({
               按国家 / 地区查看国家行业代理入驻情况。国家行业代理负责该国家 / 地区对应行业的招标信息发布。
             </p>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
-            <span><b className="mr-1 text-xl font-black text-teal-700">{summary.active}</b>已入驻</span>
-            <span><b className="mr-1 text-xl font-black text-amber-600">{summary.open}</b>招募中</span>
-            <span><b className="mr-1 text-xl font-black text-blue-700">{summary.pending}</b>审核中</span>
-            <span className="text-slate-400">共 {summary.total} 个国家 / 地区</span>
+          <div className="flex flex-col items-start gap-3 sm:items-end">
+            <Link href="/partners/apply" className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-teal-800">
+              申请国家行业代理 →
+            </Link>
+            <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+              <span><b className="mr-1 text-xl font-black text-teal-700">{summary.active}</b>已入驻</span>
+              <span><b className="mr-1 text-xl font-black text-amber-600">{summary.open}</b>招募中</span>
+              <span><b className="mr-1 text-xl font-black text-blue-700">{summary.pending}</b>审核中</span>
+              <span className="text-slate-400">共 {summary.total} 个国家 / 地区</span>
+            </div>
           </div>
         </div>
       </header>
