@@ -29,7 +29,6 @@ export default async function CountryAgentPage({ params }: { params: Promise<{ c
   const detail = await getCountryAgentDetail(code);
   if (!detail) notFound();
   const { card, demands } = detail;
-  const portalBase = (process.env.PARTNER_PORTAL_URL || process.env.NEXT_PUBLIC_PARTNER_PORTAL_URL || "http://localhost:3100").replace(/\/$/, "");
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
@@ -58,7 +57,7 @@ export default async function CountryAgentPage({ params }: { params: Promise<{ c
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-slate-900">国家行业代理</h2>
           <a
-            href={`${portalBase}/apply?country=${card.code}`}
+            href={`/partners/apply?country=${card.code}`}
             className="inline-flex rounded-full bg-teal-700 px-5 py-2 text-sm font-bold text-white hover:bg-teal-800"
           >
             申请该国行业代理 →

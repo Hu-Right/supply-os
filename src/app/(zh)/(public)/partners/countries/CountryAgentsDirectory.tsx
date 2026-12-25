@@ -115,11 +115,9 @@ function drawMap(
 export default function CountryAgentsDirectory({
   countries,
   summary,
-  portalBase,
 }: {
   countries: CountryAgentCard[];
   summary: CountryAgentSummary;
-  portalBase: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -320,9 +318,9 @@ export default function CountryAgentsDirectory({
                     查看国家板块 →
                   </Link>
                 ) : null}
-                <a href={`${portalBase}/apply?country=${selected.code}`} className="inline-flex rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+                <Link href={`/partners/apply?country=${selected.code}`} className="inline-flex rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800">
                   申请该国行业代理 →
-                </a>
+                </Link>
               </div>
             </>
           ) : (

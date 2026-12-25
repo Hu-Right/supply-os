@@ -18,6 +18,5 @@ export const metadata: Metadata = {
 
 export default async function CountryAgentsPage() {
   const { countries, summary } = await listCountryAgentDirectory();
-  const portalBase = (process.env.PARTNER_PORTAL_URL || process.env.NEXT_PUBLIC_PARTNER_PORTAL_URL || "http://localhost:3100").replace(/\/$/, "");
-  return <CountryAgentsDirectory countries={countries} summary={summary} portalBase={portalBase} />;
+  return <CountryAgentsDirectory countries={countries} summary={summary} />;
 }
