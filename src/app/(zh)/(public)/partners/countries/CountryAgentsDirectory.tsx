@@ -1,11 +1,13 @@
 "use client";
 
 // i18n-allow-file: 公开国家代理目录（中文主站页面）
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { CountryAgentCard, CountryAgentSummary } from "@/lib/services/partner-agents";
 
 type Filter = "all" | "active" | "open" | "pending";
+
+const PAGE_SIZE = 18;
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "全部" },
@@ -32,6 +34,7 @@ export default function CountryAgentsDirectory({
 }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [page, setPage] = useState(1);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -54,6 +57,13 @@ export default function CountryAgentsDirectory({
     open: summary.open,
     pending: summary.pending,
   };
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = list.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filter, q]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -126,7 +136,7 @@ export default function CountryAgentsDirectory({
           </div>
         ) : (
           <div className="grid gap-x-6 gap-y-0 px-2 sm:grid-cols-2 sm:px-3 lg:grid-cols-3">
-            {list.map((c) => {
+            {paged.map((c) => {
               const badge = STATUS_BADGE[c.status];
               return (
                 <article key={c.code} className="flex flex-col border-b border-slate-100 px-2 py-4">
@@ -171,6 +181,29 @@ export default function CountryAgentsDirectory({
             })}
           </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5">
+          <span>共 {list.length} 个国家 / 地区 · 第 {safePage} / {totalPages} 页</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              上一页
+            </button>
+            <span className="min-w-16 text-center tabular-nums">{safePage} / {totalPages}</span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
       </section>
 
       <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-xs leading-6 text-slate-500">
