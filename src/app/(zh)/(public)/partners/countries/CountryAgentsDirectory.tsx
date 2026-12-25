@@ -196,7 +196,7 @@ export default function CountryAgentsDirectory({
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">国家代理名录</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              按国家 / 地区查看国家代理入驻情况。国家代理负责该国家 / 地区的招标信息发布。
+              按国家 / 地区查看国家行业代理入驻情况。国家行业代理负责该国家 / 地区对应行业的招标信息发布。
             </p>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
@@ -285,29 +285,45 @@ export default function CountryAgentsDirectory({
                 <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${meta.badge}`}>{meta.label}</span>
               </div>
 
-              {selected.status === "active" ? (
-                <>
-                  <p className="mt-5 text-xs font-semibold text-slate-400">国家代理</p>
-                  <p className="mt-1 text-base font-bold text-slate-900">{selected.agentOrg || selected.agentName || "已入驻国家代理"}</p>
-                  <p className="mt-2 text-xs leading-5 text-slate-500">
-                    已发布采购需求 {selected.demandCount} 条{selected.since ? ` · 入驻于 ${selected.since}` : ""}
-                  </p>
-                  <Link href={`/partners/countries/${selected.code}`} className="mt-5 inline-flex rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+              <p className="mt-4 text-xs leading-5 text-slate-500">
+                {selected.industries.length === 0
+                  ? "该国暂无国家行业代理。"
+                  : `已有 ${selected.activeCount} 个行业代理${selected.pendingCount ? `，${selected.pendingCount} 个行业申请审核中` : ""}`}
+              </p>
+
+              {selected.industries.length > 0 ? (
+                <ul className="mt-3 space-y-2">
+                  {selected.industries.slice(0, 8).map((i) => (
+                    <li key={i.boardId} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700">{i.nameZh}</span>
+                        <span className="text-slate-400">ISIC {i.code}</span>
+                      </div>
+                      <div className="mt-1 text-slate-500">
+                        {i.status === "active"
+                          ? `${i.agentOrg || i.agentName || "已入驻"} · 已发布需求 ${i.demandCount} 条`
+                          : i.status === "pending"
+                            ? "代理申请审核中"
+                            : "暂不可申请"}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {selected.industries.length > 8 ? (
+                <div className="mt-2 text-xs text-slate-400">另有 {selected.industries.length - 8} 个行业，进入详情查看。</div>
+              ) : null}
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                {selected.status === "active" ? (
+                  <Link href={`/partners/countries/${selected.code}`} className="inline-flex rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
                     查看国家板块 →
                   </Link>
-                </>
-              ) : selected.status === "open" ? (
-                <>
-                  <p className="mt-5 text-sm leading-6 text-slate-600">该国暂无国家代理。国家代理负责该国家 / 地区的招标信息发布。</p>
-                  <a href={`${portalBase}/apply?country=${selected.code}`} className="mt-5 inline-flex rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
-                    申请国家代理 →
-                  </a>
-                </>
-              ) : selected.status === "pending" ? (
-                <p className="mt-5 text-sm leading-6 text-slate-600">该国家的国家代理申请正在审核中。</p>
-              ) : (
-                <p className="mt-5 text-sm leading-6 text-slate-600">该国家国家代理暂未开放申请。</p>
-              )}
+                ) : null}
+                <a href={`${portalBase}/apply?country=${selected.code}`} className="inline-flex rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+                  申请该国行业代理 →
+                </a>
+              </div>
             </>
           ) : (
             <>
@@ -317,7 +333,7 @@ export default function CountryAgentsDirectory({
                 点击左侧地图上的国家，或在上方搜索国家名称，查看该国的国家代理入驻情况。
               </p>
               <div className="mt-5 space-y-2 text-xs leading-5 text-slate-500">
-                <p><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-teal-600" /> 深绿色：已有国家代理</p>
+                <p><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-teal-600" /> 深绿色：已有国家行业代理</p>
                 <p><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-400" /> 黄色：招募中</p>
                 <p><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-blue-400" /> 蓝色：代理申请审核中</p>
               </div>
@@ -329,7 +345,7 @@ export default function CountryAgentsDirectory({
       <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-xs leading-6 text-slate-500">
         <h2 className="text-sm font-bold text-slate-900">关于国家代理</h2>
         <p className="mt-1">
-          国家代理负责该国家 / 地区的招标信息发布，拥有该国家板块的内容发布权限。申请在合作伙伴门户提交，经云境平台审核通过后生效。
+          国家行业代理按「国家 / 地区 + ISIC 行业大类」设置，负责对应行业的招标信息发布。申请在合作伙伴门户提交，经云境平台审核通过后生效。
         </p>
         <p className="mt-0.5">
           需要查找采购公告？<Link href="/procurement" className="font-semibold text-teal-700 hover:underline">浏览全球商机</Link>
