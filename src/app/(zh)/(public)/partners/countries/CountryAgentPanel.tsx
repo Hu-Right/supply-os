@@ -224,7 +224,7 @@ function CountryDetail({ card, onClose }: { card: CountryAgentCard; onClose: () 
 
       {card.status === "open" ? (
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-500">
-          席位按「国家 / 地区 × ISIC 行业小类」设置，申请时逐级选择到小类（4 位）。
+          席位按「国家 / 地区 × ISIC 行业大类」设置，申请时选择到行业大类（2 位）即可。
         </p>
       ) : null}
 

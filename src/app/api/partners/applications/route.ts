@@ -6,7 +6,7 @@
  *  - 未登录：随申请填写姓名 / 机构 / 手机号 / 邮箱，为这个手机号创建合作伙伴账号并提交申请；
  *    手机验证码登录仍在合作伙伴门户（这里不发送验证码、不创建登录态）。
  * 入参：{ countryCode, industryCode, name?, org?, phone?, email? }
- * industryCode 必须是 ISIC Rev.5 小类（4 位）。
+ * industryCode 必须是 ISIC Rev.5 行业大类（Division，2 位，87 个）。
  */
 import { NextResponse } from "next/server";
 import { COUNTRY_CODES } from "@/shared/constants/countries";
@@ -48,8 +48,8 @@ export async function POST(req: Request) {
 
   const industryCode = typeof body.industryCode === "string" ? body.industryCode.trim() : "";
   const industry = findIsicNode(industryCode);
-  if (!industry || industry.level !== 4) {
-    return NextResponse.json({ ok: false, error: { message: "请选择有效的 ISIC 行业小类" } }, { status: 400 });
+  if (!industry || industry.level !== 2) {
+    return NextResponse.json({ ok: false, error: { message: "请选择有效的 ISIC 行业大类" } }, { status: 400 });
   }
 
   let account = await getCurrentPartnerAccount();

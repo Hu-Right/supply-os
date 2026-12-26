@@ -2,8 +2,8 @@
  * 主站 · 国家行业代理申请（与合作伙伴门户共用同一套账号 / 板块数据）
  *
  * - 登录身份仍由合作伙伴门户的手机验证码登录创建，主站只读取同一个 `partner_session` Cookie。
- * - 申请仍写入 demand_boards（scope_type='industry'，industry_code = ISIC Rev.5 小类）。
- * - 一个「国家 + 行业小类」只有一个代理；本人被退回后可复用原记录重新提交。
+ * - 申请仍写入 demand_boards（scope_type='industry'，industry_code = ISIC Rev.5 行业大类，2 位）。
+ * - 一个「国家 + 行业大类」只有一个代理；本人被退回后可复用原记录重新提交。
  */
 import "server-only";
 import crypto from "node:crypto";

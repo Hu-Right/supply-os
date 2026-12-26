@@ -16,20 +16,20 @@ import CountryAgentPanel from "./CountryAgentPanel";
 import { REGION_ORDER, regionOf, type RegionKey } from "./regions";
 
 const STEPS = [
-  { title: "选择席位", desc: "选定国家 / 地区与 ISIC 行业小类，一个席位只设一名代理。" },
-  { title: "提交申请", desc: "登录合作伙伴账号后提交，等待云境平台审核。" },
+  { title: "选择席位", desc: "选定国家 / 地区与 ISIC 行业大类，一个席位只设一名代理。" },
+  { title: "提交申请", desc: "填写申请人信息后提交，无需先开通合作伙伴账号。" },
   { title: "审核开通", desc: "审核通过后获得该行业板块的招标信息发布权限。" },
 ];
 
 const RULES = [
-  "席位单位：国家 / 地区 + ISIC Rev.5 行业小类（4 位）。",
+  "席位单位：国家 / 地区 + ISIC Rev.5 行业大类（2 位）。",
   "一个席位只设一名代理；已有在审申请或已入驻代理时，其他人不可重复申请。",
   "代理负责该国家 / 地区对应行业的招标信息发布。",
   "申请被退回后，可在原申请上修改并重新提交。",
 ];
 
-/** ISIC Rev.5 行业小类数量（与行业分类树、申请页四级选择一致）。 */
-const ISIC_CLASS_COUNT = 463;
+/** ISIC Rev.5 行业大类（Division）数量，与申请页选择范围一致。 */
+const ISIC_DIVISION_COUNT = 87;
 
 export default function CountryAgentsDirectory({
   countries,
@@ -59,7 +59,7 @@ export default function CountryAgentsDirectory({
   }, [countries]);
   const overview = [
     { key: "countries", label: "国家 / 地区", value: summary.total, icon: Globe2, tone: "bg-sky-50 text-sky-700" },
-    { key: "classes", label: "ISIC 行业小类", value: ISIC_CLASS_COUNT, icon: Layers, tone: "bg-slate-100 text-slate-600" },
+    { key: "divisions", label: "ISIC 行业大类", value: ISIC_DIVISION_COUNT, icon: Layers, tone: "bg-slate-100 text-slate-600" },
   ];
 
   const select = useCallback((code: string) => {

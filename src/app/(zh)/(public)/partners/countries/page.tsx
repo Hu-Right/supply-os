@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "全球国家代理",
   description:
-    "按国家 / 地区查看云境国家行业代理入驻情况。席位按「国家 / 地区 × ISIC 行业小类」设置，每个席位一名代理；招募中的席位可提交申请。",
+    "按国家 / 地区查看云境国家行业代理入驻情况。席位按「国家 / 地区 × ISIC 行业大类」设置，每个席位一名代理；招募中的席位可提交申请。",
 };
 
 export default async function CountryAgentsPage() {

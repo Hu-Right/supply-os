@@ -23,8 +23,6 @@ export default function ApplyForm({
   const [countryCode, setCountryCode] = useState(initialCountryCode);
   const [sectionCode, setSectionCode] = useState("");
   const [divisionCode, setDivisionCode] = useState("");
-  const [groupCode, setGroupCode] = useState("");
-  const [classCode, setClassCode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -38,13 +36,9 @@ export default function ApplyForm({
   const country = countryOptions.find((c) => c.code === countryCode) || null;
   const section = ISIC_REV5_TREE.find((n) => n.code === sectionCode) || null;
   const divisions = section?.children || [];
-  const division = divisions.find((n) => n.code === divisionCode) || null;
-  const groups = division?.children || [];
-  const group = groups.find((n) => n.code === groupCode) || null;
-  const classes = group?.children || [];
-  const industry = useMemo(() => findIsicNode(classCode), [classCode]);
+  const industry = useMemo(() => findIsicNode(divisionCode), [divisionCode]);
   const selectedPath = industry ? isicPath(industry.code) : [];
-  const canSubmit = Boolean(country && industry && industry.level === 4);
+  const canSubmit = Boolean(country && industry && industry.level === 2);
 
   function goLogin() {
     const here = window.location.pathname + window.location.search;
@@ -56,7 +50,7 @@ export default function ApplyForm({
     setError("");
     setNeedsLogin(false);
     if (!country) return setError("请选择国家或地区");
-    if (!industry || industry.level !== 4) return setError("请选择完整的 ISIC 行业分类（门类 → 大类 → 中类 → 小类）");
+    if (!industry || industry.level !== 2) return setError("请选择完整的 ISIC 行业分类（门类 → 行业大类）");
     if (!account) {
       if (applicantName.trim().length < 2 || applicantName.trim().length > 50) return setError("请填写 2-50 个字符的姓名");
       if (applicantOrg.trim().length < 2 || applicantOrg.trim().length > 80) return setError("请填写 2-80 个字符的机构或单位名称");
@@ -166,41 +160,25 @@ export default function ApplyForm({
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Globe2 size={15} className="text-teal-700" /> 行业 · ISIC Rev.5
             </div>
-            <p className="mt-1 text-xs leading-5 text-slate-500">逐级选择到小类，最终以 ISIC 小类（4 位数字）作为代理行业范围。</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">选择行业大类（2 位数字）作为代理行业范围，不需要继续细化到中类 / 小类。</p>
 
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-slate-500">门类（Section）</span>
                 <select id="apply-section" className={SELECT_CLASS} value={sectionCode} onChange={(e) => {
-                  setSectionCode(e.target.value); setDivisionCode(""); setGroupCode(""); setClassCode("");
+                  setSectionCode(e.target.value); setDivisionCode("");
                 }}>
                   <option value="">请选择门类</option>
                   {ISIC_REV5_TREE.map((n) => (<option key={n.code} value={n.code}>{n.code} · {n.nameZh}</option>))}
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-500">大类（Division）</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-500">行业大类（Division）</span>
                 <select id="apply-division" className={SELECT_CLASS} value={divisionCode} disabled={!section} onChange={(e) => {
-                  setDivisionCode(e.target.value); setGroupCode(""); setClassCode("");
+                  setDivisionCode(e.target.value);
                 }}>
                   <option value="">{section ? "请选择大类" : "请先选择门类"}</option>
                   {divisions.map((n) => (<option key={n.code} value={n.code}>{n.code} · {n.nameZh}</option>))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-500">中类（Group）</span>
-                <select id="apply-group" className={SELECT_CLASS} value={groupCode} disabled={!division} onChange={(e) => {
-                  setGroupCode(e.target.value); setClassCode("");
-                }}>
-                  <option value="">{division ? "请选择中类" : "请先选择大类"}</option>
-                  {groups.map((n) => (<option key={n.code} value={n.code}>{n.code} · {n.nameZh}</option>))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-500">小类（Class，代理行业）</span>
-                <select id="apply-class" className={SELECT_CLASS} value={classCode} disabled={!group} onChange={(e) => setClassCode(e.target.value)}>
-                  <option value="">{group ? "请选择小类" : "请先选择中类"}</option>
-                  {classes.map((n) => (<option key={n.code} value={n.code}>{n.code} · {n.nameZh}</option>))}
                 </select>
               </label>
             </div>
@@ -271,7 +249,7 @@ export default function ApplyForm({
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900"><Globe2 size={15} /> 国家行业代理</h2>
           <ul className="mt-3 space-y-2 text-xs leading-5 text-slate-600">
-            <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 按「国家 / 地区 + ISIC 小类」认领，同一个国家的一个行业只设一个代理。</li>
+            <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 按「国家 / 地区 + ISIC 行业大类」认领，同一个国家的一个行业只设一个代理。</li>
             <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 同一国家的不同行业可以由不同代理负责。</li>
           </ul>
         </section>
