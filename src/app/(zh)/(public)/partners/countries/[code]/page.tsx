@@ -101,7 +101,7 @@ export default async function CountryAgentPage({ params }: { params: Promise<{ c
               <li key={d.id} className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h3 className="font-bold text-slate-900">{d.title}</h3>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{d.industryName} · {d.category}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">品目：{d.category || "未分类"}</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">采购方：{d.buyerName} · 截止：{d.deadline} · 更新：{d.updatedAt}</p>
               </li>

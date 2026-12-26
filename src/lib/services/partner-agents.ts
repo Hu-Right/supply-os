@@ -175,7 +175,6 @@ export interface CountryAgentDemandCard {
   buyerName: string;
   deadline: string;
   updatedAt: string;
-  industryName: string;
 }
 
 export interface CountryAgentDetail {
@@ -201,14 +200,11 @@ export async function getCountryAgentDetail(code: string): Promise<CountryAgentD
       buyer_name: string;
       deadline: string;
       updated_at: string;
-      board_name: string;
-      industry_code: string | null;
     })[]
   >(
     `SELECT d.id, d.title, d.category, d.buyer_name,
             DATE_FORMAT(d.deadline, '%Y-%m-%d') AS deadline,
-            DATE_FORMAT(d.updated_at, '%Y-%m-%d') AS updated_at,
-            b.name AS board_name, b.industry_code
+            DATE_FORMAT(d.updated_at, '%Y-%m-%d') AS updated_at
        FROM partner_demands d
        JOIN demand_boards b ON b.id = d.board_id
       WHERE b.country_code = ? AND b.scope_type = 'industry' AND b.status = 'active' AND d.status = 'published'
@@ -216,18 +212,14 @@ export async function getCountryAgentDetail(code: string): Promise<CountryAgentD
       LIMIT 50`,
     [cc]
   );
-  const demands = demandRows.map((d) => {
-    const div = findIsicNode(d.industry_code);
-    return {
-      id: Number(d.id),
-      title: d.title,
-      category: d.category,
-      buyerName: d.buyer_name,
-      deadline: d.deadline,
-      updatedAt: d.updated_at,
-      industryName: div?.nameZh || d.board_name,
-    };
-  });
+  const demands = demandRows.map((d) => ({
+    id: Number(d.id),
+    title: d.title,
+    category: d.category,
+    buyerName: d.buyer_name,
+    deadline: d.deadline,
+    updatedAt: d.updated_at,
+  }));
 
   return { card, demands };
 }
