@@ -9,7 +9,7 @@
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Check, Clock3, Globe2, Layers, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Globe2, Layers, ShieldCheck } from "lucide-react";
 import type { CountryAgentCard, CountryAgentStatus, CountryAgentSummary } from "@/lib/services/partner-agents";
 import AgentMapCanvas from "./AgentMapCanvas";
 import CountryAgentPanel from "./CountryAgentPanel";
@@ -57,12 +57,8 @@ export default function CountryAgentsDirectory({
     for (const c of countries) out[c.status] += 1;
     return out;
   }, [countries]);
-  const activeIndustries = useMemo(() => countries.reduce((n, c) => n + c.activeCount, 0), [countries]);
-  const pendingIndustries = useMemo(() => countries.reduce((n, c) => n + c.pendingCount, 0), [countries]);
   const overview = [
-    { key: "active", label: "已入驻行业代理", value: activeIndustries, icon: BadgeCheck, tone: "bg-teal-50 text-teal-700" },
-    { key: "pending", label: "审核中申请", value: pendingIndustries, icon: Clock3, tone: "bg-amber-50 text-amber-700" },
-    { key: "countries", label: "覆盖国家 / 地区", value: summary.total, icon: Globe2, tone: "bg-sky-50 text-sky-700" },
+    { key: "countries", label: "国家 / 地区", value: summary.total, icon: Globe2, tone: "bg-sky-50 text-sky-700" },
     { key: "classes", label: "ISIC 行业小类", value: ISIC_CLASS_COUNT, icon: Layers, tone: "bg-slate-100 text-slate-600" },
   ];
 
@@ -113,13 +109,13 @@ export default function CountryAgentsDirectory({
       </header>
 
       <section className="rounded-2xl border border-slate-200 bg-white px-5 py-4 sm:px-6">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+        <dl className="flex flex-wrap items-center gap-x-12 gap-y-4">
           {overview.map((item, index) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.key}
-                className={`flex items-center gap-3 ${index > 0 ? "sm:border-l sm:border-slate-100 sm:pl-5" : ""}`}
+                className={`flex items-center gap-3 ${index > 0 ? "sm:border-l sm:border-slate-100 sm:pl-12" : ""}`}
               >
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${item.tone}`}>
                   <Icon className="h-4 w-4" aria-hidden="true" />
