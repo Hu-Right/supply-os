@@ -351,11 +351,13 @@ export function drawBase(
   for (const m of model.markers) {
     const card = byCode.get(m.code);
     if (!card) continue;
+    if (card.status === "open") continue;
     const dimmed = Boolean(focus && card.status !== focus);
     const selected = m.code === selectedCode;
     const r = selected ? model.markerRadius * 1.4 : model.markerRadius;
     ctx.beginPath();
     ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+    // 小国圆点只标记已有代理 / 审核中的席位；招募中的小国不在地图上撒橙黄点，从右侧列表选择。
     ctx.fillStyle = dimmed ? DIM_DOT : STATUS_META[card.status].dot;
     ctx.fill();
     ctx.lineWidth = 1.4;

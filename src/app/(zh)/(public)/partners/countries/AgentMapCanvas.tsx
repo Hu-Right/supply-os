@@ -233,7 +233,7 @@ export default function AgentMapCanvas({
             })}
           </div>
           <p className="pointer-events-none absolute bottom-3.5 right-4 z-10 hidden text-[11px] text-slate-500 sm:block">
-            点击国家查看详情 · 小国以圆点标示
+            点击国家查看详情 · 小国可从右侧列表选择
           </p>
         </>
       ) : null}
