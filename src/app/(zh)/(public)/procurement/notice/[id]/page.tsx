@@ -8,10 +8,10 @@
  *              的 /procurement?notice_id=X 查询参数 URL（全部被搜索引擎视为
  *              /procurement 的重复页）。
  *
- *              付费边界（SSR HTML 对爬虫与未登录用户可见，必须守住）：
- *              仅渲染公开字段集 —— 主路径读新主表 notice（单表零 JOIN，id = notice.id），
- *              描述与搜索列表同口径截断 LEFT(description, 300) teaser；
- *              全文描述/联系人/文档档位内容只存在于解锁后的 API 路径。
+ *              模块清单保持原摘要页不变：面包屑、标题、基本信息、公告概况、登录 CTA、
+ *              同国家/地区其他公告、该采购方其他公告。仅把其中展示的信息按免费用户
+ *              详情页的可见范围与格式对齐（金额带币种、中文采购类型、免费试读片段等）；
+ *              不增加详情页的资格条件、相似机会等模块，不泄露完整正文/联系人/附件。
  *
  *              Next 16 的动态路由必须提供 generateStaticParams 才会注册为 ISR。
  *              这里返回空列表：构建期不查库、不预渲染任何公告；dynamicParams=true
@@ -24,17 +24,29 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContext } from "@/lib/db/context";
 import { findSeoNotice } from "@/lib/services/notice-v2/seo";
+import { loadPublicFreeNoticeView } from "@/lib/services/notice-v2/public-free-view";
 import { absoluteUrl } from "@/lib/services/seo/site";
 import { SITE_ENTITY, WEBSITE_ID } from "@/lib/services/seo/json-ld";
 import { pickDisplayTitle, pickDisplaySummary, pickMetaTitle } from "@/lib/services/notice-public/display";
 import { countryParam } from "@/lib/services/seo/country-slug";
-import { noticeTypeCodeLabel } from "@/shared/utils/notice-type";
+import { noticeTypeCodeLabel, noticeTypeKey } from "@/shared/utils/notice-type";
 import { countryName } from "@/shared/constants/countries";
-import { formatNoticeUTCDate, formatNoticeDate, formatNoticeCstDate, resolveNoticeDeadlineTs, UNPUBLISHED_LABEL } from "@/shared/utils/notice-datetime/format";
+import { formatNoticeUTCDate, formatNoticeCstDate, formatNoticeTs, resolveNoticeDeadlineTs } from "@/shared/utils/notice-datetime/format";
 import { NoticeBasicInfoCard, NoticeSectionHeader } from "@/features/procurement/components/NoticeBasicInfoCard";
+import { toNoticeDetailView } from "@/features/procurement/api/noticeDetailAdapter";
 import { buildNoticeTeaser } from "@/shared/utils/text-preview";
 import { industryDisplayName } from "@/shared/utils/industry-section";
 import { calendarDaysLeftCst, sanitizeEpochSec } from "@/shared/utils/unixTs";
+import {
+  formatNoticeAmount,
+  formatNoticeDeadline,
+  formatNoticeDeadlineLocal,
+  pickNoticeTitle,
+} from "@/shared/utils/noticeDisplay";
+import { SERVER_BUNDLES } from "@/core/i18n/bundles";
+
+const ZH = SERVER_BUNDLES.zh.translation;
+const tZh = (key: string): string => ZH[key] ?? key;
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -116,29 +128,6 @@ function parseNoticeId(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
   const id = Number(raw);
   return id > 0 && id <= 0xffffffff ? id : null;
-}
-
-/**
- * 截止日期：统一走语义层口径（resolveNoticeDeadlineTs），并按全站统一时区
- * （北京时间）展示，与列表卡片/详情组件同一数值——此前这里只取 UTC 日期，
- * 跨日时会比卡片差一天。
- * 例外：源文本有时分但无时区令牌（timezone_source=assumed_utc）时，ts 即原文
- * 墙上时间，按 UTC 还原，不做 +8。
- * 粒度：源带真实时刻（时分非零）→ 显示到分（与 SEO/导出链路同一口径）；
- * 纯日期源只显示日期，绝不臆造 00:00（2026-11-13 前详情页硬编码到日，与
- * format.ts 锁定规范「有真实时刻即显示 HH:mm」相悖）。
- * 非 known（unknown/placeholder/typo_suspect/invalid）→「未公布」。
- */
-function formatDeadline(row: NoticeSeoRow): string {
-  const ts = resolveNoticeDeadlineTs({
-    state: row.deadline_state,
-    effectiveTs: row.effective_ts,
-  });
-  if (!ts) return UNPUBLISHED_LABEL;
-  const d = new Date(ts * 1000);
-  const hasTime = d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0;
-  const wallTime = String(row.timezone_source ?? "").trim() === "assumed_utc" && !row.deadline_timezone;
-  return wallTime ? formatNoticeUTCDate(ts, hasTime) : formatNoticeCstDate(ts, hasTime);
 }
 
 function buildSummary(row: NoticeSeoRow): string {
@@ -244,33 +233,66 @@ export default async function NoticeSeoPage({ params }: PageProps) {
   const id = parseNoticeId(raw);
   if (!id) notFound();
 
-  const row = await fetchNotice(id);
-  if (!row) notFound();
-
-  const deadline = formatDeadline(row);
-  const url = absoluteUrl(`/procurement/notice/${id}`);
+  const ctx = getContext();
+  const [row, freeDetail] = await Promise.all([
+    fetchNotice(id),
+    loadPublicFreeNoticeView(ctx.dbPool, ctx.benefitSystemRepo, id),
+  ]);
+  if (!row || !freeDetail) notFound();
+  const notice = toNoticeDetailView(freeDetail);
   const expired = isExpired(row);
+
+  const url = absoluteUrl(`/procurement/notice/${id}`);
   const country = countryLabel(row);
   // 国别链接统一用国家码：与 /procurement?country= 的 canonical 逐字一致，
   // 避免同一国别出现「链接写中文名、canonical 写码」的两个 URL
   const countryHref = row.country_code
     ? `/procurement?country=${encodeURIComponent(countryParam(row.country_code))}`
     : null;
-  // 中文优先：与登录后详情同一规则（title_cn 有效则用中文，否则回退原文）
-  const displayTitle = pickDisplayTitle(row);
-  // 剩余天数：与详情页同一日历口径（北京时间），页面是 ISR 3600s，只精确到「天」。
+  // 中文优先：与免费详情同一取值链（titleCn 优先，其次原文标题）。
+  const displayTitle = pickNoticeTitle(notice, "zh") || pickDisplayTitle(row);
+  // 截止时间（供 JSON-LD expires 与旧摘要口径使用）。
   const deadlineEpoch = resolveNoticeDeadlineTs({
     state: row.deadline_state,
     effectiveTs: row.effective_ts,
   });
-  const daysLeft = deadlineEpoch ? calendarDaysLeftCst(deadlineEpoch * 1000) : null;
-  // 公告概况：公开面唯一的正文片段（300 字），句末截断避免硬切半句。
-  const overview = buildNoticeTeaser(pickDisplaySummary(row, 300), {
+  // 可见信息沿用原标题/基本信息/公告概况结构，但字段格式与免费详情一致。
+  const publishDate = notice.publishedTs ? formatNoticeTs(notice.publishedTs) : "-";
+  const deadlineText =
+    formatNoticeDeadline(
+      notice.deadlineTs,
+      notice.deadlineType,
+      notice.deadlineTimezone,
+      "zh",
+      tZh,
+      notice.timezoneSource,
+    ) || tZh("procurement_noDeadline");
+  const deadlineLocal = formatNoticeDeadlineLocal(
+    notice.deadlineTs,
+    notice.deadlineTimezone,
+    notice.timezoneSource,
+  );
+  const deadlineDisplay = deadlineLocal ? `${deadlineText}（${deadlineLocal}）` : deadlineText;
+  const bidDeadline = !notice.deadlineType || notice.deadlineType === "bid";
+  const daysLeft =
+    bidDeadline && notice.deadlineTs != null
+      ? calendarDaysLeftCst(Number(notice.deadlineTs) * 1000)
+      : null;
+  const typeKey = noticeTypeKey(notice.noticeTypeCode);
+  const typeLabel = typeKey ? tZh(typeKey) : notice.noticeTypeCode || "-";
+  const visibleBuyer = notice.buyerNameCn || notice.buyerName || tZh("procurement_buyerUnavailable");
+  const budgetText = formatNoticeAmount(notice.estimatedValue, notice.currencyCode, "zh");
+  // 免费详情默认给平台整理试读，没有整理试读时回退官方原文试读；
+  // 两者都没有（例如该公告未开启试读）才回退原摘要口径的 300 字公开片段。
+  const freePreview = notice.descriptionPreview?.curated ?? notice.descriptionPreview?.original ?? null;
+  const fallbackOverview = buildNoticeTeaser(pickDisplaySummary(row, 300), {
     limit: 300,
     truncated: !!Number(row.description_truncated ?? 0),
   });
+  const overview = freePreview?.text || fallbackOverview;
+  const overviewEllipsis = freePreview?.truncated ? "…" : "";
   // 品目（采购类别）：服务表 industry 是 canonical slug，展示层映射为中文标签。
-  const industry = industryDisplayName(row.industry, "zh");
+  const industry = industryDisplayName(notice.industry, "zh");
   // 页面最后一次有依据的内容变更：与 sitemap 的 lastmod 共用 NOTICE_LASTMOD_EXPR，
   // 不再把 last_fetched_at（例行重抓水位）冒充成修改时间。只写进 JSON-LD 供时效判断。
   const lastModifiedEpoch = Math.max(
@@ -303,8 +325,8 @@ export default async function NoticeSeoPage({ params }: PageProps) {
   // 原则：页面上展示什么，结构化数据就给什么；不凭空加页面没有的实体。
   // 参考编号统一展示站内公告主键 notice.id（与列表/详情同一口径）。
   const noticeNo = String(row.id);
-  const buyerName = row.agency || row.agency_full || "";
-  const noticeTypeLabel = noticeTypeCodeLabel(row.notice_type) || "";
+  const buyerName = visibleBuyer || row.agency || row.agency_full || "";
+  const noticeTypeLabel = typeLabel === "-" ? noticeTypeCodeLabel(row.notice_type) || "" : typeLabel;
   const deadlineIso = deadlineEpoch ? formatNoticeUTCDate(deadlineEpoch) : null;
 
   const jsonLd = [
@@ -323,7 +345,7 @@ export default async function NoticeSeoPage({ params }: PageProps) {
       headline: displayTitle,
       name: displayTitle,
       url,
-      // 与「公告概况」同文：页面给 300 字，这里也给 300 字
+      // 与页面公开摘要同源（中文优先，最多 300 字）。
       description: overview || buildSummary(row),
       // 采购公告是强时效内容：发布日与最后改动日分开给，AI/结果页才能判断「这页是否被更正过」。
       // dateModified 取服务表 updated_at（对账修正后前移），不能再用发布日期——否则改过的公告永远显示「没更新」。
@@ -386,7 +408,7 @@ export default async function NoticeSeoPage({ params }: PageProps) {
         </ol>
       </nav>
 
-      {/* 标题（类型/国家等已在下方「基本信息」，不再出来回重复的徽标排） */}
+      {/* 模块清单沿用原摘要页；字段取值与格式与免费用户详情页对齐。 */}
       <header className="space-y-3">
         {expired && (
           <span className="inline-block border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-500">
@@ -396,8 +418,6 @@ export default async function NoticeSeoPage({ params }: PageProps) {
         <h1 dir="auto" className="text-2xl font-bold leading-snug text-slate-900 sm:text-3xl">{displayTitle}</h1>
       </header>
 
-      {/* 基本信息：与登录后详情页共用同一张表（NoticeBasicInfoCard）。
-          来源平台属 VIP，公开页不传 → 不渲染该行。 */}
       <NoticeBasicInfoCard
         labels={{
           title: "基本信息",
@@ -412,13 +432,13 @@ export default async function NoticeSeoPage({ params }: PageProps) {
           sourcePlatform: "来源平台",
         }}
         reference={noticeNo}
-        buyer={row.agency || row.agency_full || "未公开"}
-        country={country}
-        noticeType={noticeTypeCodeLabel(row.notice_type) || row.notice_type || "-"}
-        publishDate={formatNoticeDate(row.published_date) || "-"}
+        buyer={visibleBuyer}
+        country={country || null}
+        noticeType={typeLabel}
+        publishDate={publishDate}
         deadline={
           <>
-            {deadline}
+            {deadlineDisplay}
             {daysLeft != null && daysLeft >= 0 ? (
               <span className="ml-2 whitespace-nowrap text-[11px] font-bold text-rose-500">
                 {daysLeft === 0 ? "今天截止" : `剩余 ${daysLeft} 天`}
@@ -427,24 +447,24 @@ export default async function NoticeSeoPage({ params }: PageProps) {
           </>
         }
         industry={industry}
-        budget={row.estimated_value ?? null}
+        budget={budgetText || null}
         budgetPlaceholder="预算待定"
       />
 
-      {/* 公告概况：公开面唯一放行的正文片段（300 字），句末截断 + 渐隐 */}
+      {/* 原摘要页「公告概况」模块不变；内容取免费用户详情页可见的试读片段。 */}
       {overview ? (
         <section className="border border-slate-200 bg-white">
           <NoticeSectionHeader title="公告概况" />
           <div className="relative px-4 py-3 sm:px-5">
             <p dir="auto" className="whitespace-pre-line break-words text-sm leading-7 text-slate-600">
-              {overview}
+              {overview}{overviewEllipsis}
             </p>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-white to-transparent" />
           </div>
         </section>
       ) : null}
 
-      {/* 登录 CTA —— 与详情页锁定提示同形制（琥珀色提示条 + 主按钮） */}
+      {/* 原摘要页的登录引导模块不变。 */}
       <section className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800">
         <span className="shrink-0">完整公告内容、联系人与采购文件需登录后查看</span>
         <Link

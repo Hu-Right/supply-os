@@ -23,6 +23,7 @@ import {
   NOTICE_DESCRIPTION_PREVIEW_BENEFIT,
 } from "@/lib/services/benefit-matrix";
 import { resolveNoticeDescriptionFields } from "@/lib/services/notice-v2/description-preview";
+import { buildRestrictedNoticeDetailDto } from "@/lib/services/notice-v2/public-free-view";
 import { EC_OUT_OF_CATEGORY, EC_INVALID_PARAMS, EC_CONTENT_LOCKED, EC_NOT_FOUND } from "@/shared/constants/api";
 import type { NoticeDetailDto } from "@/types/notice-api";
 
@@ -59,30 +60,12 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       if (!qualificationEntitled && !filesEntitled && descriptionPreviewLevel < 1) {
         routeError(403, EC_CONTENT_LOCKED, "公告已锁定，请先开通会员", { coreLocked: true });
       }
-      const descriptionFields = resolveNoticeDescriptionFields({
-        contentOrig: detail.contentOrig,
-        contentZh: detail.contentZh,
-        summaryZh: detail.summaryZh,
-        locked: true,
-        translationReadable,
-        previewLevel: descriptionPreviewLevel,
-      });
-      const payload: NoticeDetailDto = {
-        ...detail,
-        coreLocked: true,
+      const payload = buildRestrictedNoticeDetailDto(detail, {
         qualificationAccess: qualificationEntitled,
         fileAccess: filesEntitled,
-        contentOrig: descriptionFields.contentOrig,
-        contentZh: descriptionFields.contentZh,
-        descriptionPreview: descriptionFields.descriptionPreview,
-        summaryZh: null,
-        summaryEn: null,
-        contacts: null,
-        items: [],
-        docs: filesEntitled ? detail.docs : [],
-        requirements: qualificationEntitled ? detail.requirements : [],
-        sourceUrl: filesEntitled ? detail.sourceUrl : "",
-      };
+        previewLevel: descriptionPreviewLevel,
+        translationReadable,
+      });
       return NextResponse.json(payload);
     }
 

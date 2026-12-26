@@ -31,4 +31,17 @@ describe("公告公开摘要页 ISR 注册", () => {
       /export function generateStaticParams\(\): Array<\{ id: string \}> \{\s*return \[\];\s*\}/,
     );
   });
+
+  it("沿用原摘要页模块清单，仅把展示数据对齐免费用户详情，不搬入详情页其他模块", () => {
+    expect(source).toContain("loadPublicFreeNoticeView");
+    expect(source).toContain("<NoticeBasicInfoCard");
+    expect(source).toContain('title="公告概况"');
+    expect(source).toContain("打开公告详情");
+    expect(source).toContain("同国家/地区的其他公告");
+    expect(source).toContain("该采购方的其他公告");
+    expect(source).not.toContain("<PublicFreeNoticeDetail");
+    expect(source).not.toContain("<QualificationTab");
+    expect(source).not.toContain("<SimilarTab");
+    expect(source).not.toContain("<NoticeDetail ");
+  });
 });
