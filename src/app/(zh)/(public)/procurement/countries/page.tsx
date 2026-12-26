@@ -13,6 +13,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { jsonLdScript, SITE_ENTITY } from "@/lib/services/seo/json-ld";
 import { listCountryLandings, type CountryLanding } from "@/lib/services/seo/landing";
@@ -79,15 +80,14 @@ export default async function CountriesHubPage() {
     <div className="mx-auto max-w-6xl space-y-6 py-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
 
-      <nav aria-label={isZh ? "面包屑" : "Breadcrumb"} className="text-sm text-slate-500">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li><Link href="/" className="hover:text-training-green">{isZh ? "首页" : "Home"}</Link></li>
-          <li aria-hidden>/</li>
-          <li><Link href="/procurement" className="hover:text-training-green">{isZh ? "全球商机" : "Global opportunities"}</Link></li>
-          <li aria-hidden>/</li>
-          <li className="text-slate-700">{isZh ? "按国家浏览" : "By country"}</li>
-        </ol>
-      </nav>
+      <Breadcrumb
+        ariaLabel={isZh ? "面包屑" : "Breadcrumb"}
+        items={[
+          { label: isZh ? "首页" : "Home", href: "/" },
+          { label: isZh ? "全球商机" : "Global opportunities", href: "/procurement" },
+          { label: isZh ? "按国家浏览" : "By country" },
+        ]}
+      />
 
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">

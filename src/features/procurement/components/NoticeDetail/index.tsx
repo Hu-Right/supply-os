@@ -10,7 +10,7 @@
  *              - 长正文按长度折叠（>800 字显示前 800 字 + 展开全文）；
  *              - 锁态/会员态沿用现有 coreAccessible + gates 判定，子组件各自处理锁定面板。
  */
-import { ArrowLeft, Bookmark, Lock, Share2 } from "lucide-react";
+import { Bookmark, Lock, Share2 } from "lucide-react";
 import { NoticeDescriptionSection } from "../NoticeDescriptionSection";
 import { NoticeBasicInfoCard } from "../NoticeBasicInfoCard";
 import { AiSummarySection } from "../AiSummarySection";
@@ -24,6 +24,7 @@ import { FilesTab } from "./FilesTab";
 import { SimilarTab } from "./SimilarTab";
 import { AiEvaluationPanel } from "../AiEvaluationPanel";
 import { NoticePackExperience } from "@/features/notice-pack/NoticePackExperience";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 
 import { useNoticeDetailScope } from "./use-notice-detail-scope";
 
@@ -50,19 +51,14 @@ export function NoticeDetail(props: NoticeDetailProps) {
   );
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 pb-24 md:pb-2">
-      {/* 面包屑 */}
-      <nav className="flex items-center gap-2 text-xs text-slate-500">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1 transition-colors hover:text-teal-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t("detail_breadcrumb")}
-        </button>
-        <span className="text-slate-300">/</span>
-        <span className="font-medium text-slate-700">{t("detail_breadcrumbDetail")}</span>
-      </nav>
+      <Breadcrumb
+        backIcon
+        ariaLabel={locale === "zh" ? "面包屑" : "Breadcrumb"}
+        items={[
+          { label: t("detail_breadcrumb"), onClick: onBack },
+          { label: t("detail_breadcrumbDetail") },
+        ]}
+      />
 
       {/* 标题 + 操作（标签排已并入下方基本信息，2026-11-26） */}
       <section className="border border-slate-200 bg-white">

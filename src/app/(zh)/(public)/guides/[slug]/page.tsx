@@ -9,6 +9,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import { notFound } from "next/navigation";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { jsonLdScript, SITE_ENTITY, WEBSITE_ID } from "@/lib/services/seo/json-ld";
@@ -104,15 +105,14 @@ export default async function GuideScenarioPage({ params }: Ctx) {
         dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
       />
 
-      <nav aria-label="面包屑" className="mb-6 text-xs text-slate-500">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li><Link href="/" className="hover:text-teal-700">首页</Link></li>
-          <li aria-hidden>/</li>
-          <li><Link href="/guides" className="hover:text-teal-700">投标指南</Link></li>
-          <li aria-hidden>/</li>
-          <li className="max-w-[18rem] truncate text-slate-700" title={scenario.title}>{scenario.title}</li>
-        </ol>
-      </nav>
+      <Breadcrumb
+        className="mb-6"
+        items={[
+          { label: "首页", href: "/" },
+          { label: "投标指南", href: "/guides" },
+          { label: scenario.title, title: scenario.title },
+        ]}
+      />
 
       <header className="mb-8 border-b border-slate-200 pb-6">
         <h1 className="text-2xl font-bold leading-snug text-slate-900 sm:text-3xl">{scenario.title}</h1>
@@ -223,5 +223,4 @@ export default async function GuideScenarioPage({ params }: Ctx) {
     </article>
   );
 }
-
 

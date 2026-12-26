@@ -22,6 +22,7 @@ import { cache } from "react";
 import type { RowDataPacket } from "mysql2/promise";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import { getContext } from "@/lib/db/context";
 import { findSeoNotice } from "@/lib/services/notice-v2/seo";
 import { loadPublicFreeNoticeView } from "@/lib/services/notice-v2/public-free-view";
@@ -384,29 +385,13 @@ export default async function NoticeSeoPage({ params }: PageProps) {
           执行任意 JS；JSON.stringify 不转义 <，必须替换为 unicode 转义 */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* 面包屑 */}
-      <nav aria-label="面包屑" className="text-sm text-slate-500">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li><Link href="/" className="hover:text-teal-700">首页</Link></li>
-          <li aria-hidden>/</li>
-          <li><Link href="/procurement" className="hover:text-teal-700">全球商机</Link></li>
-          <li aria-hidden>/</li>
-          {country && countryHref && (
-            <>
-              <li>
-                <Link
-                  href={countryHref}
-                  className="hover:text-teal-700"
-                >
-                  {country}
-                </Link>
-              </li>
-              <li aria-hidden>/</li>
-            </>
-          )}
-          <li className="max-w-[16rem] truncate text-slate-700" title={displayTitle}>公告 #{row.id}</li>
-        </ol>
-      </nav>
+      <Breadcrumb
+        backIcon
+        items={[
+          { label: "全球商机", href: "/procurement" },
+          { label: `公告 #${row.id}`, title: displayTitle },
+        ]}
+      />
 
       {/* 模块清单沿用原摘要页；字段取值与格式与免费用户详情页对齐。 */}
       <header className="space-y-3">

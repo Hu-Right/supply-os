@@ -39,6 +39,7 @@ describe("公告公开摘要页 ISR 注册", () => {
     expect(source).toContain("打开公告详情");
     expect(source).toContain("同国家/地区的其他公告");
     expect(source).toContain("该采购方的其他公告");
+    expect(source).toContain("<Breadcrumb");
     expect(source).not.toContain("<PublicFreeNoticeDetail");
     expect(source).not.toContain("<QualificationTab");
     expect(source).not.toContain("<SimilarTab");

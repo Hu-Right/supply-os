@@ -93,6 +93,9 @@ export type { WechatQRModalProps } from "./WechatQRModal";
 
 export { CountryFlag, lookupCountryIso2 } from "./CountryFlag";
 
+export { Breadcrumb } from "./Breadcrumb";
+export type { BreadcrumbItem, BreadcrumbProps } from "./Breadcrumb";
+
 
 export { HotTagBar } from "./HotTagBar";
 export type { HotTagBarProps, HotTagItem } from "./HotTagBar";

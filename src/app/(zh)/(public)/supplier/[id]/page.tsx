@@ -13,8 +13,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import {
   loadSupplierProfile,
   loadSupplierScorecard,
@@ -26,6 +24,7 @@ import { SupplierProfileBody } from "@/features/supplier-profile/components/Supp
 import { SupplierSimilarSection } from "@/features/supplier-profile/components/SupplierSimilarSection";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/services/seo/site";
 import { jsonLdScript } from "@/lib/services/seo/json-ld";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import { parseSupplierId } from "@/lib/utils/supplier-id";
 
 /** 供应商主页按访客语言渲染：非中文一律英文（2026-11-30）。代价是失去 ISR，改为按请求渲染。 */
@@ -157,13 +156,15 @@ export default async function SupplierProfilePage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumbJsonLd) }} />
 
-      <nav aria-label={copyLocale === "zh" ? "面包屑" : "Breadcrumb"} className="mb-4 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-        <Link href="/" className="hover:text-teal-700">{COPY.breadcrumbHome}</Link>
-        <ChevronRight className="h-3 w-3 text-slate-300" />
-        <Link href="/supplier" className="hover:text-teal-700">{COPY.breadcrumbDirectory}</Link>
-        <ChevronRight className="h-3 w-3 text-slate-300" />
-        <span className="truncate font-semibold text-slate-700" aria-current="page">{profile.company}</span>
-      </nav>
+      <Breadcrumb
+        className="mb-4"
+        ariaLabel={copyLocale === "zh" ? "面包屑" : "Breadcrumb"}
+        items={[
+          { label: COPY.breadcrumbHome, href: "/" },
+          { label: COPY.breadcrumbDirectory, href: "/supplier" },
+          { label: profile.company },
+        ]}
+      />
 
       <div className="space-y-5">
         <SupplierProfileHeader profile={profile} claimed={claimed} copy={COPY} locale={copyLocale} />
