@@ -45,4 +45,9 @@ describe("公告公开摘要页 ISR 注册", () => {
     expect(source).not.toContain("<SimilarTab");
     expect(source).not.toContain("<NoticeDetail ");
   });
+
+  it("页面容器宽度与详情页一致（1200px），不再使用更窄的 max-w-4xl", () => {
+    expect(source).toContain('className="mx-auto max-w-[1200px] space-y-4 py-4"');
+    expect(source).not.toContain("mx-auto max-w-4xl");
+  });
 });
