@@ -28,12 +28,8 @@ const RULES = [
   "申请被退回后，可在原申请上修改并重新提交。",
 ];
 
-const OVERVIEW: { key: string; label: string; hint: string; icon: typeof Globe2; tone: string; value: (s: CountryAgentSummary) => number }[] = [
-  { key: "active", label: "已入驻国家", hint: "已有行业代理", icon: BadgeCheck, tone: "bg-teal-50 text-teal-700", value: (s) => s.active },
-  { key: "pending", label: "审核中", hint: "代理申请待审核", icon: Clock3, tone: "bg-amber-50 text-amber-700", value: (s) => s.pending },
-  { key: "open", label: "招募中", hint: "暂时没有代理", icon: Layers, tone: "bg-sky-50 text-sky-700", value: (s) => s.open },
-  { key: "total", label: "国家 / 地区", hint: "覆盖全球", icon: Globe2, tone: "bg-slate-100 text-slate-600", value: (s) => s.total },
-];
+/** ISIC Rev.5 行业小类数量（与行业分类树、申请页四级选择一致）。 */
+const ISIC_CLASS_COUNT = 463;
 
 export default function CountryAgentsDirectory({
   countries,
@@ -61,6 +57,14 @@ export default function CountryAgentsDirectory({
     for (const c of countries) out[c.status] += 1;
     return out;
   }, [countries]);
+  const activeIndustries = useMemo(() => countries.reduce((n, c) => n + c.activeCount, 0), [countries]);
+  const pendingIndustries = useMemo(() => countries.reduce((n, c) => n + c.pendingCount, 0), [countries]);
+  const overview = [
+    { key: "active", label: "已入驻行业代理", value: activeIndustries, icon: BadgeCheck, tone: "bg-teal-50 text-teal-700" },
+    { key: "pending", label: "审核中申请", value: pendingIndustries, icon: Clock3, tone: "bg-amber-50 text-amber-700" },
+    { key: "countries", label: "覆盖国家 / 地区", value: summary.total, icon: Globe2, tone: "bg-sky-50 text-sky-700" },
+    { key: "classes", label: "ISIC 行业小类", value: ISIC_CLASS_COUNT, icon: Layers, tone: "bg-slate-100 text-slate-600" },
+  ];
 
   const select = useCallback((code: string) => {
     setSelectedCode(code);
@@ -110,7 +114,7 @@ export default function CountryAgentsDirectory({
 
       <section className="rounded-2xl border border-slate-200 bg-white px-5 py-4 sm:px-6">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
-          {OVERVIEW.map((item, index) => {
+          {overview.map((item, index) => {
             const Icon = item.icon;
             return (
               <div
@@ -121,13 +125,10 @@ export default function CountryAgentsDirectory({
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <dt className="text-xs text-slate-500">{item.label}</dt>
-                  <dd className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className="text-2xl font-black leading-none tracking-tight text-slate-900 tabular-nums">
-                      {item.value(summary)}
-                    </span>
-                    <span className="text-[11px] text-slate-400">{item.hint}</span>
+                  <dd className="text-[26px] font-black leading-none tracking-tight text-slate-900 tabular-nums">
+                    {item.value}
                   </dd>
+                  <dt className="mt-1.5 text-xs text-slate-500">{item.label}</dt>
                 </div>
               </div>
             );
