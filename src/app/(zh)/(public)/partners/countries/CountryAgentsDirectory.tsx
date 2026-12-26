@@ -23,7 +23,7 @@ import type { CountryAgentCard, CountryAgentSummary, CountryAgentStatus } from "
 const STATUS_META: Record<CountryAgentStatus, { label: string; fill: string; badge: string }> = {
   active: { label: "已入驻", fill: "#0d9488", badge: "bg-teal-50 text-teal-700 ring-teal-200" },
   pending: { label: "审核中", fill: "#60a5fa", badge: "bg-blue-50 text-blue-700 ring-blue-200" },
-  open: { label: "招募中", fill: "#fcd34d", badge: "bg-amber-50 text-amber-700 ring-amber-200" },
+  open: { label: "招募中", fill: "#fde7a8", badge: "bg-amber-50 text-amber-700 ring-amber-200" },
   unavailable: { label: "暂未开放", fill: "#cbd5e1", badge: "bg-slate-100 text-slate-500 ring-slate-200" },
 };
 
@@ -190,24 +190,22 @@ export default function CountryAgentsDirectory({
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       <header className="rounded-2xl border border-slate-200 bg-white px-5 py-5 sm:px-6">
         <div className="text-xs font-semibold text-teal-700">全球国家代理</div>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
-          <div>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">国家代理名录</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
               按国家 / 地区查看国家行业代理入驻情况。国家行业代理负责该国家 / 地区对应行业的招标信息发布。
             </p>
           </div>
-          <div className="flex flex-col items-start gap-3 sm:items-end">
-            <Link href="/partners/apply" className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-teal-800">
-              申请国家行业代理 →
-            </Link>
-            <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
-              <span><b className="mr-1 text-xl font-black text-teal-700">{summary.active}</b>已入驻</span>
-              <span><b className="mr-1 text-xl font-black text-amber-600">{summary.open}</b>招募中</span>
-              <span><b className="mr-1 text-xl font-black text-blue-700">{summary.pending}</b>审核中</span>
-              <span className="text-slate-400">共 {summary.total} 个国家 / 地区</span>
-            </div>
-          </div>
+          <Link href="/partners/apply" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-teal-800">
+            申请国家行业代理 →
+          </Link>
+        </div>
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-7 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+          <span><b className="mr-1 text-xl font-black text-teal-700">{summary.active}</b>已入驻</span>
+          <span><b className="mr-1 text-xl font-black text-amber-600">{summary.open}</b>招募中</span>
+          <span><b className="mr-1 text-xl font-black text-blue-700">{summary.pending}</b>审核中</span>
+          <span className="text-slate-400">共 {summary.total} 个国家 / 地区</span>
         </div>
       </header>
 
@@ -277,7 +275,7 @@ export default function CountryAgentsDirectory({
           </div>
         </section>
 
-        <aside className="rounded-2xl border border-slate-200 bg-white p-5">
+        <aside className="self-start rounded-2xl border border-slate-200 bg-white p-5">
           {selected ? (
             <>
               <div className="flex items-start justify-between gap-3">
