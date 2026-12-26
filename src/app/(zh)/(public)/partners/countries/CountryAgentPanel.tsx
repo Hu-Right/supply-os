@@ -182,7 +182,7 @@ function CountryDetail({ card, onClose }: { card: CountryAgentCard; onClose: () 
 
   let summary: string;
   if (card.status === "active") {
-    summary = `已有 ${card.activeCount} 个行业入驻国家行业代理${
+    summary = `该国家已有 ${card.activeCount} 个行业的国家行业代理${
       card.pendingCount ? `，另有 ${card.pendingCount} 个行业申请审核中` : ""
     }${card.demandCount ? `，累计发布需求 ${card.demandCount} 条` : ""}。`;
   } else if (card.status === "pending") {
@@ -230,7 +230,7 @@ function CountryDetail({ card, onClose }: { card: CountryAgentCard; onClose: () 
 
       {card.industries.length > 0 ? (
         <>
-          <h3 className="mt-4 text-xs font-semibold text-slate-500">行业代理</h3>
+          <h3 className="mt-4 text-xs font-semibold text-slate-500">负责行业 / 申请行业</h3>
           <ul className="mt-2 space-y-2">
             {card.industries.slice(0, 8).map((i) => (
               <li key={i.boardId} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">

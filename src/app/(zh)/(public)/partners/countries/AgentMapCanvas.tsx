@@ -14,7 +14,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { initCountryNames } from "@/shared/data/countryNames";
 import { buildWorld, loadWorld, type WorldGeo } from "@/features/home/components/world-map";
-import type { CountryAgentStatus } from "@/lib/services/partner-agents";
+import type { CountryAgentCard, CountryAgentStatus } from "@/lib/services/partner-agents";
 import {
   buildModel,
   drawBase,
@@ -27,7 +27,7 @@ import {
 import { STATUS_META, STATUS_ORDER } from "./agentStatus";
 
 export interface AgentMapCanvasProps {
-  countries: MapCountry[];
+  countries: (MapCountry & { industries?: CountryAgentCard["industries"] })[];
   /** 各状态的国家数，显示在图例上 */
   counts: Record<CountryAgentStatus, number>;
   selectedCode: string | null;
@@ -164,7 +164,7 @@ export default function AgentMapCanvas({
         {hovered ? (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+12px)] whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-xl"
+            className="pointer-events-none absolute z-20 max-w-[280px] -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-xl"
             style={{ left: hover?.x, top: hover?.y }}
           >
             <div className="font-semibold text-slate-900">{hovered.name}</div>
@@ -173,6 +173,16 @@ export default function AgentMapCanvas({
               {STATUS_META[hovered.status].label}
               <span className="text-slate-400">{hovered.code}</span>
             </div>
+            {hovered.industries?.filter((i) => i.status === "active").slice(0, 2).map((i) => (
+              <div key={i.boardId} className="mt-1 whitespace-normal text-[11px] leading-4 text-slate-600">
+                负责：{i.nameZh}
+              </div>
+            ))}
+            {(hovered.industries?.filter((i) => i.status === "pending").length ?? 0) > 0 ? (
+              <div className="mt-1 text-[11px] leading-4 text-amber-700">
+                {hovered.industries!.filter((i) => i.status === "pending").length} 个行业申请审核中
+              </div>
+            ) : null}
           </div>
         ) : null}
 

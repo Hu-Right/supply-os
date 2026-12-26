@@ -8,7 +8,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import type { RowDataPacket } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db/pool";
 
 export const PARTNER_SESSION_COOKIE = "partner_session";
@@ -46,6 +46,44 @@ export async function getCurrentPartnerAccount(): Promise<PartnerApplicant | nul
   );
   const row = rows[0];
   return row ? { id: Number(row.id), name: row.name, org: row.org || "", email: row.email || "" } : null;
+}
+
+/** 与合作门户登录同一口径：只接受中国大陆 11 位手机号，允许带 +86 / 0086。 */
+export function normalizePartnerPhone(input: unknown): string | null {
+  let digits = typeof input === "string" ? input.replace(/\D/g, "") : "";
+  if (digits.length === 15 && digits.startsWith("0086")) digits = digits.slice(4);
+  else if (digits.length === 13 && digits.startsWith("86")) digits = digits.slice(2);
+  return /^1[3-9]\d{9}$/.test(digits) ? digits : null;
+}
+
+export async function findPartnerAccountByPhone(phone: string): Promise<number | null> {
+  const [rows] = await getPool().query<(RowDataPacket & { id: number })[]>(
+    "SELECT id FROM partner_accounts WHERE phone = ? LIMIT 1",
+    [phone]
+  );
+  return rows[0] ? Number(rows[0].id) : null;
+}
+
+/** 主站公开申请时为新手机号建立合作伙伴账号；后续仍从门户用手机验证码登录。 */
+export async function createPartnerAccountForApplication(input: {
+  name: string;
+  phone: string;
+  org: string;
+  email: string | null;
+}): Promise<PartnerApplicant> {
+  const [result] = await getPool().execute<ResultSetHeader>(
+    "INSERT INTO partner_accounts (name, phone, email, initials, org, status) VALUES (?, ?, ?, ?, ?, 'active')",
+    [input.name, input.phone, input.email, input.name.trim().slice(0, 1).toUpperCase(), input.org]
+  );
+  return { id: Number(result.insertId), name: input.name, org: input.org, email: input.email || "" };
+}
+
+/** 申请没有创建成功时，删掉刚刚随申请创建的账号（不留下空账号）。 */
+export async function deleteUnusedPartnerAccount(accountId: number): Promise<void> {
+  await getPool().execute(
+    "DELETE FROM partner_accounts WHERE id = ? AND NOT EXISTS (SELECT 1 FROM demand_boards WHERE created_by_account_id = ?)",
+    [accountId, accountId]
+  );
 }
 
 export interface MainSiteBoardApplicationInput {

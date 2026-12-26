@@ -1,7 +1,5 @@
 // i18n-allow-file: 主站 · 国家行业代理申请页（中文主站页面）
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { COUNTRY_CODES } from "@/shared/constants/countries";
 import { getCurrentPartnerAccount } from "@/lib/services/partner-applications";
@@ -36,14 +34,6 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const countryCode = rawCountry && (COUNTRY_CODES as readonly string[]).includes(rawCountry.toUpperCase()) ? rawCountry.toUpperCase() : "";
 
   const account = await getCurrentPartnerAccount();
-  if (!account) {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
-    const proto = h.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
-    const origin = (process.env.MAIN_SITE_URL || process.env.NEXT_PUBLIC_MAIN_SITE_URL || `${proto}://${host}`).replace(/\/$/, "");
-    const next = `${origin}/partners/apply${countryCode ? `?country=${countryCode}` : ""}`;
-    redirect(`${portalBase()}/login?next=${encodeURIComponent(next)}`);
-  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -64,7 +54,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
       </header>
 
       <ApplyForm
-        account={{ name: account.name, org: account.org }}
+        account={account ? { name: account.name, org: account.org } : null}
         initialCountryCode={countryCode}
         portalBase={portalBase()}
         countryOptions={countryOptions()}

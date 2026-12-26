@@ -15,7 +15,7 @@ export default function ApplyForm({
   portalBase,
   countryOptions,
 }: {
-  account: { name: string; org: string };
+  account: { name: string; org: string } | null;
   initialCountryCode: string;
   portalBase: string;
   countryOptions: { code: string; name: string }[];
@@ -28,6 +28,12 @@ export default function ApplyForm({
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [applicantName, setApplicantName] = useState("");
+  const [applicantOrg, setApplicantOrg] = useState("");
+  const [applicantPhone, setApplicantPhone] = useState("");
+  const [applicantEmail, setApplicantEmail] = useState("");
 
   const country = countryOptions.find((c) => c.code === countryCode) || null;
   const section = ISIC_REV5_TREE.find((n) => n.code === sectionCode) || null;
@@ -40,27 +46,51 @@ export default function ApplyForm({
   const selectedPath = industry ? isicPath(industry.code) : [];
   const canSubmit = Boolean(country && industry && industry.level === 4);
 
+  function goLogin() {
+    const here = window.location.pathname + window.location.search;
+    window.location.assign(`${portalBase}/login?next=${encodeURIComponent(window.location.origin + here)}`);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    setNeedsLogin(false);
     if (!country) return setError("请选择国家或地区");
     if (!industry || industry.level !== 4) return setError("请选择完整的 ISIC 行业分类（门类 → 大类 → 中类 → 小类）");
+    if (!account) {
+      if (applicantName.trim().length < 2 || applicantName.trim().length > 50) return setError("请填写 2-50 个字符的姓名");
+      if (applicantOrg.trim().length < 2 || applicantOrg.trim().length > 80) return setError("请填写 2-80 个字符的机构或单位名称");
+      if (!/^1[3-9]\d{9}$/.test(applicantPhone.replace(/\D/g, ""))) return setError("请输入正确的 11 位手机号");
+      if (applicantEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail.trim())) return setError("邮箱格式不正确");
+    }
     setSubmitting(true);
     try {
+      const applicant = account
+        ? {}
+        : {
+            name: applicantName.trim(),
+            org: applicantOrg.trim(),
+            phone: applicantPhone.trim(),
+            email: applicantEmail.trim(),
+          };
       const res = await fetch("/api/partners/applications", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ countryCode, industryCode: industry.code }),
+        body: JSON.stringify({ countryCode, industryCode: industry.code, ...applicant }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: { message?: string } }
+        | { ok?: boolean; accountCreated?: boolean; error?: { message?: string; code?: string } }
         | null;
       if (res.status === 401) {
         const next = window.location.pathname + window.location.search;
         window.location.assign(`${portalBase}/login?next=${encodeURIComponent(window.location.origin + next)}`);
         return;
       }
-      if (!res.ok || !data?.ok) throw new Error(data?.error?.message || "提交失败，请稍后再试");
+      if (!res.ok || !data?.ok) {
+        if (data?.error?.code === "ACCOUNT_EXISTS") setNeedsLogin(true);
+        throw new Error(data?.error?.message || "提交失败，请稍后再试");
+      }
+      setAccountCreated(Boolean(data.accountCreated));
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "提交失败，请稍后再试");
@@ -77,7 +107,10 @@ export default function ApplyForm({
         </div>
         <h2 className="mt-4 text-2xl font-black text-slate-900">申请已提交</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-600">
-          你已申请「{country?.name} · {industry?.nameZh}」国家行业代理。平台审核通过后会开放内容发布权限，审核结果和退回原因可在「我的申请」查看。
+          你已申请「{country?.name} · {industry?.nameZh}」国家行业代理。
+          {accountCreated
+            ? "已为你的手机号创建合作伙伴账号；后续在合作伙伴门户用手机号和验证码登录，即可查看审核进度，审核通过后还能发布采购需求。"
+            : "平台审核通过后会开放内容发布权限，审核结果和退回原因可在「我的申请」查看。"}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a href={`${portalBase}/applications`} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-800">
@@ -95,6 +128,32 @@ export default function ApplyForm({
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <form onSubmit={submit} noValidate>
+          {!account ? (
+            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="text-sm font-bold text-slate-900">申请人信息</div>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                还没有合作伙伴账号也可以直接申请。提交后会为下面这个手机号创建合作伙伴账号，后续在合作伙伴门户用手机验证码登录即可查看审核进度。
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">姓名</span>
+                  <input id="apply-name" className={SELECT_CLASS} maxLength={50} autoComplete="name" value={applicantName} onChange={(e) => setApplicantName(e.target.value)} placeholder="请输入真实姓名" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">机构 / 单位</span>
+                  <input id="apply-org" className={SELECT_CLASS} maxLength={80} autoComplete="organization" value={applicantOrg} onChange={(e) => setApplicantOrg(e.target.value)} placeholder="请输入所在公司、机构或单位" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">手机号</span>
+                  <input id="apply-phone" className={SELECT_CLASS} type="tel" inputMode="numeric" maxLength={11} autoComplete="tel" value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value.replace(/\D/g, "").slice(0, 11))} placeholder="请输入 11 位手机号" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">邮箱（选填）</span>
+                  <input id="apply-email" className={SELECT_CLASS} type="email" maxLength={190} autoComplete="email" value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} placeholder="用于接收平台通知" />
+                </label>
+              </div>
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor="apply-country" className="mb-2 block text-sm font-semibold text-slate-800">国家 / 地区</label>
             <select id="apply-country" className={SELECT_CLASS} value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
@@ -165,7 +224,16 @@ export default function ApplyForm({
             ) : null}
           </div>
 
-          {error ? <div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
+          {error ? (
+            <div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+              {needsLogin ? (
+                <button type="button" onClick={goLogin} className="ml-2 font-bold underline underline-offset-2 hover:text-red-900">
+                  去合作伙伴门户登录
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-500">提交后待平台审核，通过后开放内容发布权限。</div>
@@ -178,12 +246,26 @@ export default function ApplyForm({
 
       <aside className="space-y-3">
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-bold text-slate-900">当前账号</h2>
-          <p className="mt-2 text-sm font-semibold text-slate-800">{account.name}</p>
-          <p className="mt-0.5 text-xs text-slate-500">{account.org}</p>
-          <a href={`${portalBase}/applications`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
-            <ListChecks size={14} /> 查看我的申请 <ArrowRight size={12} />
-          </a>
+          {account ? (
+            <>
+              <h2 className="text-sm font-bold text-slate-900">当前账号</h2>
+              <p className="mt-2 text-sm font-semibold text-slate-800">{account.name}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{account.org}</p>
+              <a href={`${portalBase}/applications`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+                <ListChecks size={14} /> 查看我的申请 <ArrowRight size={12} />
+              </a>
+            </>
+          ) : (
+            <>
+              <h2 className="text-sm font-bold text-slate-900">已有合作伙伴账号？</h2>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                不用重新注册，登录后会自动回到这里继续申请。
+              </p>
+              <button type="button" onClick={goLogin} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+                去合作伙伴门户登录 <ArrowRight size={12} />
+              </button>
+            </>
+          )}
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
