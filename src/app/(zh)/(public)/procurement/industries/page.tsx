@@ -1,6 +1,6 @@
-// i18n-allow-file: SEO 品目聚合落地页（ISR 3600），中文为主站索引语言；本地化需 locale 化路由架构
+// i18n-allow-file: SEO 品目聚合落地页（按请求动态渲染），中文为主站索引语言；本地化需 locale 化路由架构
 /**
- * /procurement/industries — 品目大类聚合索引页
+ * /procurement/industries — 品目大类聚合索引页（按请求动态渲染）
  *
  * 数据源 = hot-topics 的骨架 L1「包含」口径（标称数 = 点进去搜索能兑现的条数），
  * 不新写聚合 SQL，也不退回旧品类字典。点击进入 /procurement?commodity=CODE 组合筛选。
@@ -8,6 +8,11 @@
  * 为什么不给每个品目做独立详情页：backbone_path 无可用索引，
  * 单条详情页需要对该列做全表 FIND_IN_SET 扫描（实测 3.3s/次），
  * 数量级上不适合按页缓存；列表能力已由 /procurement 承担。
+ *
+ * 为什么不用构建期预渲染：构建机没有业务库，原实现会在 NEXT_PHASE 下返回空数组，
+ * 被 Next 当成成功结果预渲染并缓存 3600 秒，发布后整页显示「共 0 个品目大类」。
+ * 现在改为请求期取数（分组结果由 getCachedIndustryGroups 做 10 分钟进程缓存），
+ * 查询失败直接抛错返回错误页，不再把空数组或失败降级成 200 空目录。
  */
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,7 +21,7 @@ import { jsonLdScript, SITE_ENTITY } from "@/lib/services/seo/json-ld";
 import { listIndustryLandings } from "@/lib/services/seo/landing";
 import type { HotGroupItem } from "@/lib/services/notice-search/hot-topics";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 const HUB_PATH = "/procurement/industries";
 
@@ -35,12 +40,11 @@ export const metadata: Metadata = {
 };
 
 async function loadGroups(): Promise<HotGroupItem[]> {
-  if (process.env.NEXT_PHASE === "phase-production-build") return [];
   try {
     return await listIndustryLandings();
   } catch (err) {
     console.error("[industries] 品目聚合页装载失败:", (err as Error).message);
-    return [];
+    throw err;
   }
 }
 
@@ -125,4 +129,3 @@ export default async function IndustriesHubPage() {
     </div>
   );
 }
-

@@ -39,6 +39,8 @@ import { CACHE_TTL_MEDIUM_MS } from "@/shared/constants/time";
 
 const HOT_TOPICS_TTL_MS = CACHE_TTL_MEDIUM_MS;
 const HOT_TOPICS_LIMIT = 8;
+/** 品目目录页要展示全部骨架 L1，不能与首页 TOP8 共用截断后的结果。 */
+const INDUSTRY_DIRECTORY_LIMIT = 32;
 
 /** 热门品目大类：code = 骨架 L1 节点码（前端拼筛选链接），nameZh = 树名（展示唯一事实源） */
 export interface HotGroupItem {
@@ -53,6 +55,7 @@ export interface HotTopics {
 }
 
 let hotTopicsCache: { data: HotTopics; expires: number } | null = null;
+let industryDirectoryCache: { data: HotGroupItem[]; expires: number } | null = null;
 
 interface CountRow extends RowDataPacket {
   code: string;
@@ -106,20 +109,30 @@ export async function listTopGroups(pool: Pool, limit = HOT_TOPICS_LIMIT): Promi
   }));
 }
 
-async function countTopGroups(pool: Pool): Promise<HotGroupItem[]> {
-  return listTopGroups(pool, HOT_TOPICS_LIMIT);
+/**
+ * 全部骨架 L1（品目目录页用），与热门品目共用同一份 10 分钟进程缓存。
+ *
+ * 失败不写缓存：DB 抖动时的拒绝必须在下次请求重试，不能被当成「0 个品目」。
+ */
+export async function getCachedIndustryGroups(pool: Pool): Promise<HotGroupItem[]> {
+  if (industryDirectoryCache && industryDirectoryCache.expires > Date.now()) {
+    return industryDirectoryCache.data;
+  }
+  const data = await listTopGroups(pool, INDUSTRY_DIRECTORY_LIMIT);
+  industryDirectoryCache = { data, expires: Date.now() + HOT_TOPICS_TTL_MS };
+  return data;
 }
 
 /** 读取热门话题聚合（10 分钟 TTL，过期惰性重建；国家计数复用国家缓存） */
 export async function getHotTopics(pool: Pool): Promise<HotTopics> {
   if (hotTopicsCache && hotTopicsCache.expires > Date.now()) return hotTopicsCache.data;
-  const [countryList, industries] = await Promise.all([
+  const [countryList, allGroups] = await Promise.all([
     getNoticeCountries(pool),
-    countTopGroups(pool),
+    getCachedIndustryGroups(pool),
   ]);
   const data: HotTopics = {
     countries: countryList.slice(0, HOT_TOPICS_LIMIT),
-    industries,
+    industries: allGroups.slice(0, HOT_TOPICS_LIMIT),
   };
   hotTopicsCache = { data, expires: Date.now() + HOT_TOPICS_TTL_MS };
   return data;
@@ -128,5 +141,5 @@ export async function getHotTopics(pool: Pool): Promise<HotTopics> {
 /** 清除缓存（测试辅助） */
 export function clearHotTopicsCache(): void {
   hotTopicsCache = null;
+  industryDirectoryCache = null;
 }
-

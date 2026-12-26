@@ -22,7 +22,7 @@ import {
   expandCountryAliases,
 } from "@/lib/services/notice-search/countries";
 import { ensureCountryDisplaySnapshot, countryZhOf } from "@/lib/services/country/display";
-import { listTopGroups, type HotGroupItem } from "@/lib/services/notice-search/hot-topics";
+import { getCachedIndustryGroups, type HotGroupItem } from "@/lib/services/notice-search/hot-topics";
 
 /** 一条国别聚合数据（2026-11-25 起不再有独立落地页 URL，slug 随路由一并移除） */
 export interface CountryLanding {
@@ -97,5 +97,5 @@ export async function fetchCountryNotices(
 
 /** 品目大类落地清单（32 个骨架 L1，复用 hot-topics 的包含口径聚合） */
 export async function listIndustryLandings(pool?: Pool): Promise<HotGroupItem[]> {
-  return listTopGroups(pool ?? getPool(), 32);
+  return getCachedIndustryGroups(pool ?? getPool());
 }

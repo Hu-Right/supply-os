@@ -1,10 +1,15 @@
-// i18n-allow-file: SEO 国别聚合落地页（ISR 3600），中文为主站索引语言；本地化需 locale 化路由架构
+// i18n-allow-file: SEO 国别聚合落地页（按请求动态渲染），中文为主站索引语言；本地化需 locale 化路由架构
 /**
- * /procurement/countries — 国别聚合索引页
+ * /procurement/countries — 国别聚合索引页（按请求动态渲染）
  *
  * 承接「巴西 招标 / 法国 政府采购」这类稳定国别词，并把权重分发到
  * /procurement/country/[slug] 与公告详情页（此前这些页面之间没有任何内链）。
  * 计数与检索侧同口径（country_aliases 归一后的有效公告数）。
+ *
+ * 为什么不用构建期预渲染：构建机没有业务库，原实现会在 NEXT_PHASE 下返回空数组，
+ * 被 Next 当成成功结果预渲染并缓存 3600 秒，发布后整页显示「共 0 个国家/地区」。
+ * 现在改为请求期取数（国家分组复用 getNoticeCountries 的进程缓存），查询失败直接
+ * 抛错返回错误页，不再把空数组或失败降级成 200 空目录。
  */
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,7 +18,7 @@ import { jsonLdScript, SITE_ENTITY } from "@/lib/services/seo/json-ld";
 import { listCountryLandings, type CountryLanding } from "@/lib/services/seo/landing";
 import { countryParamOfName } from "@/lib/services/seo/country-slug";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 const HUB_PATH = "/procurement/countries";
 
@@ -32,12 +37,11 @@ export const metadata: Metadata = {
 };
 
 async function loadCountries(): Promise<CountryLanding[]> {
-  if (process.env.NEXT_PHASE === "phase-production-build") return [];
   try {
     return await listCountryLandings();
   } catch (err) {
     console.error("[countries] 国别聚合页装载失败:", (err as Error).message);
-    return [];
+    throw err;
   }
 }
 

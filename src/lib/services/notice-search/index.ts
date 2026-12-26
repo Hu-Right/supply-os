@@ -16,5 +16,5 @@
 export type { NoticeSearchParams, NoticeSearchResult, NoticeStatsResult } from "./types";
 export { getNoticeStats, getHomeNoticeStats, getNoticeDailyNew } from "./stats";
 export { refreshNoticeCountries, getNoticeCountries, expandCountryAliases, expandCountryAllForms } from "./countries";
-export { getHotTopics, clearHotTopicsCache } from "./hot-topics";
+export { getHotTopics, getCachedIndustryGroups, clearHotTopicsCache } from "./hot-topics";
 export type { HotTopics, HotGroupItem } from "./hot-topics";

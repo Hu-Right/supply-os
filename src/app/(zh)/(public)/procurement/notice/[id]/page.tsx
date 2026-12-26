@@ -13,8 +13,9 @@
  *              描述与搜索列表同口径截断 LEFT(description, 300) teaser；
  *              全文描述/联系人/文档档位内容只存在于解锁后的 API 路径。
  *
- *              无 generateStaticParams：12.7 万条按需生成（dynamicParams
- *              默认 true），ISR 3600s。
+ *              Next 16 的动态路由必须提供 generateStaticParams 才会注册为 ISR。
+ *              这里返回空列表：构建期不查库、不预渲染任何公告；dynamicParams=true
+ *              让所有公告在首次访问时按需生成，之后进入 ISR 缓存（revalidate=3600）。
  */
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -36,6 +37,16 @@ import { industryDisplayName } from "@/shared/utils/industry-section";
 import { calendarDaysLeftCst, sanitizeEpochSec } from "@/shared/utils/unixTs";
 
 export const revalidate = 3600;
+export const dynamicParams = true;
+
+/**
+ * 不能用真实公告列表做构建期参数：CI 构建机没有业务库，且 57 万条全量预渲染会拖垮
+ * 构建。空列表 + dynamicParams=true 是 Next 16 文档规定的“全部路径在运行时 ISR”写法。
+ * 没有这个导出，revalidate 不会生效，页面会按动态 SSR 返回 private, no-store。
+ */
+export function generateStaticParams(): Array<{ id: string }> {
+  return [];
+}
 
 /**
  * 是否已过截止时间（与 sitemap 的 ACTIVE_NOTICE_WHERE 同语义）。
