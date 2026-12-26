@@ -10,7 +10,7 @@
  *              key (no numeric-id indirection).
  */
 import {
-  Home, Globe, Trophy, Users, LayoutGrid, BookOpen, FileText, Puzzle,
+  Home, Globe, Trophy, Users, LayoutGrid, BookOpen, FileText, Puzzle, Handshake,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { LocaleKey } from "@/core/i18n";
@@ -30,6 +30,7 @@ export const NAV_TABS: NavTab[] = [
   { path: "/procurement", labelKey: "navGlobalOpportunities", shortLabelKey: "navShortOpportunities", icon: Globe },
   { path: "/award-intelligence", labelKey: "navAwardIntelligence", shortLabelKey: "navShortAwardIntelligence", icon: Trophy },
   { path: "/supplier", labelKey: "navSupplierLibrary", shortLabelKey: "navShortSuppliers", icon: Users },
+  { path: "/partners/countries", labelKey: "navCountryAgents", icon: Handshake },
   // ── 2026-12-11 合并：产业集群不再独立挂导航，并入供应商库作为第二检索轴 ──
   // 2026-12-12：/industry-belt 路由已删除，集群入口只剩 /supplier 页内的地图下钻。
   { path: "/services", labelKey: "navBiddingServices", icon: LayoutGrid },
@@ -49,4 +50,3 @@ export const NAV_TABS: NavTab[] = [
   // 恢复方式：取消下行注释，并把 Briefcase 补回上方 lucide-react 导入。
   // { path: "/crm", labelKey: "navWorkbench", shortLabelKey: "navShortWorkbench", icon: Briefcase, alert: true },
 ];
-
