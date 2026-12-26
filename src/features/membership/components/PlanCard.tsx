@@ -1,5 +1,5 @@
 /**
- * 套餐卡（周期 Tab 下的档位卡：个人版 / 企业版 / 人工对接）
+ * 套餐卡（周期 Tab 下的档位卡：个人会员 / 企业基础会员 / 企业尊享会员）
  * Plan Card Component
  *
  * @module features/membership/components/PlanCard

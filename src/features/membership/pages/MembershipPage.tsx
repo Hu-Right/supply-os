@@ -4,7 +4,7 @@
  *
  * @module features/membership/pages/MembershipPage
  * @description 定价区按**周期**分 Tab：月付 → 季付 → 年付；每个 Tab 下三张档位卡：
- *              个人版（L1）/ 企业版（L3）/ 人工对接（L4）——价格、权益、成交都在卡内。
+ *              个人会员（L1）/ 企业基础会员（L3）/ 企业尊享会员（L4）——价格、权益、成交都在卡内。
  *              周期 Tab 与周期数全部由目录字段（billingPeriodDays）驱动，不硬编码 30/90/365；
  *              增值服务 Tab 保持服务型 SKU；支付/升级/联系咨询逻辑下沉至 useMembershipPayment。
  */
@@ -185,7 +185,7 @@ export default function MembershipPage({ initialComparison }: MembershipPageProp
         </section>
       ) : (
         <>
-          {/* 套餐卡片区：当前周期 Tab 下三张档位卡（个人版 / 企业版 / 人工对接） */}
+          {/* 套餐卡片区：当前周期 Tab 下三张档位卡（个人会员 / 企业基础会员 / 企业尊享会员） */}
           <section className="bg-gradient-to-b from-slate-50/80 to-white py-12 pb-16">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="text-center mb-8">

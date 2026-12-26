@@ -9,7 +9,7 @@ import "server-only";
 export type NoticeV2ColumnKind = "opportunity" | "rfq";
 
 export const NOTICE_ACTIVE =
-  "(n.lifecycle = 1 AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP()))";
+  "(n.lifecycle = 1 AND n.visibility = 1 AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP()))";
 
 export const COLUMN_WHERE: Record<NoticeV2ColumnKind, string> = {
   opportunity: "n.is_opportunity = 1",

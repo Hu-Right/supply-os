@@ -27,7 +27,9 @@ import { countryName } from "@/shared/constants/countries";
 import { countryParam } from "@/lib/services/seo/country-slug";
 import { getContext } from "@/lib/db/context";
 import { buildCountryNameMaps } from "@/lib/services/country/alias-store";
+import { getNoticeDailyNew, getNoticeStats } from "@/lib/services/notice-search";
 import type { SearchResultsInitial } from "@/features/procurement/hooks/search/useSearchResults";
+import type { ListingStats } from "@/features/procurement/hooks/useListingStats";
 
 export const dynamic = "force-dynamic";
 
@@ -213,6 +215,31 @@ function buildCountryJsonLd(
   return JSON.stringify(payload).replace(/</g, "\\u003c");
 }
 
+/**
+ * 首屏统计与客户端「有效公告总数」使用同一份服务/缓存口径。
+ * 不把 Meili 搜索总数当作「库存活跃数」的占位值：索引是最终一致，
+ * 在重建/增量同步窗口会与数据库 COUNT 出现短暂差异。
+ */
+async function loadInitialListingStats(): Promise<ListingStats | undefined> {
+  try {
+    const pool = getContext().dbPool;
+    const [stats, daily] = await Promise.all([
+      getNoticeStats(pool),
+      getNoticeDailyNew(pool),
+    ]);
+    return {
+      active: stats.active,
+      todayNew: daily.todayNew,
+      yesterdayNew: daily.yesterdayNew,
+      deadlineIn30d: stats.deadlineIn30d,
+      withOriginalDocs: stats.withOriginalDocs,
+    };
+  } catch (err) {
+    console.warn("[procurement] 首屏统计加载失败，将由客户端重试:", (err as Error).message);
+    return undefined;
+  }
+}
+
 export default async function ProcurementPage({
   searchParams,
 }: {
@@ -228,11 +255,12 @@ export default async function ProcurementPage({
   //
   // ★ 两次查询互不依赖，必须并行：串行会把两次库往返叠成两倍首屏耗时
   //   （实测远端库单次往返 ~1.4s 时，页面从 3.0s 降到 1.5s）。
-  const [initialResults, countryMaps] = await Promise.all([
+  const [initialResults, countryMaps, initialListingStats] = await Promise.all([
     loadProcurementInitial(filtersFromParams(params)),
     // ★ 国名映射 SSR 快照（2026-11-27 水合修复）：alias-store 带 TTL 内存缓存，
     // 非首调基本零成本；经 props 进 PageClient 灌共享缓存，SSR 与客户端首帧的国名逐字一致。
     buildCountryNameMaps(getContext().dbPool),
+    loadInitialListingStats(),
   ]);
 
   const jsonLd =
@@ -250,7 +278,11 @@ export default async function ProcurementPage({
       {jsonLd ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       ) : null}
-      <PageClient initialResults={initialResults} countryMaps={countryMaps} />
+      <PageClient
+        initialResults={initialResults}
+        initialListingStats={initialListingStats}
+        countryMaps={countryMaps}
+      />
     </>
   );
 }

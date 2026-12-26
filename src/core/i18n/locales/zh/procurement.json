@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "预算金额",
   "procurement_minValue": "最小值",
   "procurement_maxValue": "最大值",
-  "procurement_resultsCount": "搜索结果 {count}+ 个机会",
+  "procurement_resultsCount": "找到 {count} 条采购公告",
   "procurement_filteredConditions": "已筛选条件：",
   "procurement_clearAll": "清空全部",
   "procurement_exportList": "导出列表",

@@ -29,6 +29,7 @@ describe("getNoticeStats", () => {
     const sqls = (mockPool.query as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(sqls.some((sql) => sql.includes("EXISTS (SELECT 1 FROM notice_ugt_label c WHERE c.notice_id = n.id)"))).toBe(true);
     expect(sqls.join("\n")).not.toContain("notice_item_code");
+    expect(sqls.some((sql) => sql.includes("n.visibility = 1"))).toBe(true);
     clearStatsCache();
   });
 

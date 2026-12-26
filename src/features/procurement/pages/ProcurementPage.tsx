@@ -17,7 +17,7 @@ import { LoadingOverlay } from "@/shared/ui";
 import { ListingStatsBar } from "../components/ListingStatsBar";
 import { useNoticeSearch } from "../hooks/useNoticeSearch";
 import type { SearchResultsInitial } from "../hooks/search/useSearchResults";
-import { useListingStats } from "../hooks/useListingStats";
+import { useListingStats, type ListingStats } from "../hooks/useListingStats";
 import { useCommodityCascade } from "../hooks/useCommodityCascade";
 import { useNoticeActions } from "../hooks/useNoticeActions";
 import { SearchFilterSection } from "../components/procurement-page/SearchFilterSection";
@@ -26,8 +26,10 @@ import { ResultsList, MatchRelaxedHint } from "../components/procurement-page/Re
 
 export default function ProcurementPage({
   initialResults,
+  initialListingStats,
 }: {
   initialResults?: SearchResultsInitial;
+  initialListingStats?: ListingStats;
 } = {}) {
   const { authUser, isVip, refreshAuth, authReady } = useAuth();
   const router = useRouter();
@@ -66,7 +68,7 @@ export default function ProcurementPage({
   const [commodityExpanded, setCommodityExpanded] = useState(true);
 
   // ── 规模条数据（已提取至 hook） ──
-  const listingStats = useListingStats();
+  const listingStats = useListingStats(initialListingStats);
 
   // ── 五级下拉选项：品目大类 → 段 → 族 → 类 → 品目 ──
   const commodity = useCommodityCascade();

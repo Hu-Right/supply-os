@@ -4,7 +4,7 @@
  *
  * @module features/membership/utils
  * @description 定价页布局：顶部「月 / 季度 / 年」三个周期 Tab，每 Tab 下三张档位卡
- *              （个人版 / 企业版 / 人工对接）。卡内 ✓/✗ 权益清单与额度一律读
+ *              （个人会员 / 企业基础会员 / 企业尊享会员）。卡内 ✓/✗ 权益清单与额度一律读
  *              `/api/membership/plans` 返回的服务端解析矩阵（ComparisonView）：
  *              enabled/display 由后端逐格算好，前端不维护 benefit_rank /
  *              COMPARISON_ROWS 客户端副本（旧客户端 SSOT 退役）。
@@ -116,7 +116,7 @@ export function pickServiceTabGroups<T extends { serviceCode: string }>(
 
 /* ── 档位归组（2026-10-28 三档体系）── */
 
-/** commercial_tier → 官网档位名 i18n 键（个人会员/企业会员/人工对接）；未登记 tier 回退数据行名。 */
+/** commercial_tier → 官网档位名 i18n 键（个人会员/企业基础会员/企业尊享会员）；未登记 tier 回退数据行名。 */
 export const TIER_NAME_KEYS: Readonly<Record<string, string>> = {
   L1: "tierPersonal",
   L3: "tierBusiness",

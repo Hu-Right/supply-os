@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "Montant du budget",
   "procurement_minValue": "Min",
   "procurement_maxValue": "Max",
-  "procurement_resultsCount": "{count}+ opportunités trouvées",
+  "procurement_resultsCount": "{count} avis de marché trouvés",
   "procurement_filteredConditions": "Filtré par :",
   "procurement_clearAll": "Tout effacer",
   "procurement_exportList": "Exporter la liste",

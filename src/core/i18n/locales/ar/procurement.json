@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "مبلغ الميزانية",
   "procurement_minValue": "الحد الأدنى",
   "procurement_maxValue": "الحد الأقصى",
-  "procurement_resultsCount": "تم العثور على {count}+ فرصة",
+  "procurement_resultsCount": "تم العثور على {count} إشعار شراء",
   "procurement_filteredConditions": "مصنف حسب:",
   "procurement_clearAll": "مسح الكل",
   "procurement_exportList": "تصدير القائمة",

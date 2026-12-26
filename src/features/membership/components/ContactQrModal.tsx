@@ -15,8 +15,8 @@ export interface ContactQrModalProps {
   open: boolean;
   onClose: () => void;
   /**
-   * 提示文案覆盖。默认 `contactQrHint` 是为「机构/API 版」套餐 CTA 写的（文案里点名 API 方案），
-   * 服务卡共用本弹窗时必须传自己的商品语境，否则点「投标辅助」也会被告知获取 API 版报价。
+   * 提示文案覆盖。默认 `contactQrHint` 只写企业级采购方案；
+   * 服务卡共用本弹窗时必须传自己的商品语境，避免点「投标辅助」也被告知企业会员方案。
    */
   hint?: string;
 }

@@ -25,11 +25,16 @@ const EMPTY_STATS: ListingStats = {
   withOriginalDocs: 0,
 };
 
-export function useListingStats(): ListingStats & { loading: boolean } {
-  const [stats, setStats] = useState<ListingStats>(EMPTY_STATS);
-  const [loading, setLoading] = useState(true);
+export function useListingStats(
+  initial?: ListingStats,
+): ListingStats & { loading: boolean } {
+  // 服务端直出时传入同一份统计，避免列表首屏先拿搜索总数顶替「有效公告总数」，
+  // 等客户端请求完成后数字又跳变。
+  const [stats, setStats] = useState<ListingStats>(initial ?? EMPTY_STATS);
+  const [loading, setLoading] = useState(!initial);
 
   useEffect(() => {
+    if (initial) return;
     api<{
       active: number; todayNew?: number; yesterdayNew?: number; deadlineIn30d?: number;
       withOriginalDocs?: number; bridged: number;
@@ -43,7 +48,7 @@ export function useListingStats(): ListingStats & { loading: boolean } {
       }))
       .catch((err) => console.warn("[useListingStats] 统计接口加载失败:", err))
       .finally(() => setLoading(false));
-  }, []);
+  }, [initial]);
 
   return { ...stats, loading };
 }

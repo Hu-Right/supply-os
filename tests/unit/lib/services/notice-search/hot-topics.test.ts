@@ -61,8 +61,10 @@ describe("热门品目按骨架 L1 聚合", () => {
     expect(HOT_TOP_GROUPS_SQL).not.toContain("notice_public");
   });
 
-  it("有效公告谓词保持字面内联（与 utils/notice-expired 同一口径，静态扫描不吃插值）", () => {
+  it("有效公告谓词保持字面内联，并与公开搜索索引准入一样排除定向公告", () => {
     expect(HOT_TOP_GROUPS_SQL).toContain("(n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())");
+    expect(HOT_TOP_GROUPS_SQL).toContain("n.lifecycle = 1");
+    expect(HOT_TOP_GROUPS_SQL).toContain("n.visibility = 1");
   });
 
   it("响应只给 {code, nameZh, count}：L1 树码即大类身份，树名即展示名（G 码退役后唯一口径）", async () => {

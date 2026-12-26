@@ -21,12 +21,12 @@ export const PLAN_LABEL: Record<string, string> = {
   personal_m: "个人会员 · 月付",
   personal_q: "个人会员 · 季付",
   personal_y: "个人会员 · 年付",
-  business_m: "企业会员 · 月付",
-  business_q: "企业会员 · 季付",
-  business_y: "企业会员 · 年付",
-  concierge_m: "人工对接 · 月付",
-  concierge_q: "人工对接 · 季付",
-  concierge_y: "人工对接 · 年付",
+  business_m: "企业基础会员 · 月付",
+  business_q: "企业基础会员 · 季付",
+  business_y: "企业基础会员 · 年付",
+  concierge_m: "企业尊享会员 · 月付",
+  concierge_q: "企业尊享会员 · 季付",
+  concierge_y: "企业尊享会员 · 年付",
 };
 
 /** 历史订单的旧套餐码（orders.product_name 存的是英文码，目录里已下架，仅展示映射用） */
@@ -54,4 +54,3 @@ export interface EnterpriseResult {
   bound: boolean;
   enterprise: { company: string; creditCode: string | null } | null;
 }
-

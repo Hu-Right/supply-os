@@ -29,6 +29,20 @@ describe("useListingStats", () => {
     expect(result.current).toEqual({ ...ZERO_STATS, loading: true });
   });
 
+  it("传入服务端首屏统计时直接使用，不先显示零值也不重复请求", () => {
+    const initial = {
+      active: 480957,
+      todayNew: 12,
+      yesterdayNew: 8,
+      deadlineIn30d: 200,
+      withOriginalDocs: 800,
+    };
+    mockApi.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useListingStats(initial));
+    expect(result.current).toEqual({ ...initial, loading: false });
+    expect(mockApi).not.toHaveBeenCalled();
+  });
+
   it("成功加载后返回统计数据", async () => {
     mockApi.mockResolvedValueOnce({
       active: 5000, todayNew: 12, deadlineIn30d: 200,

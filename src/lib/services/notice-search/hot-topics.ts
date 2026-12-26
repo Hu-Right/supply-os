@@ -29,9 +29,9 @@
  *              类型里没有、两个组件都没用），但它是首页聚合里第三条全表 FIND_IN_SET ——
  *              删字段就是删一次无收益的开销，而不是「先留着」。
  *
- *              有效公告谓词与 utils/notice-expired 的 ACTIVE_NOTICE_WHERE_NO_ALIAS
- *              逐字一致（该模块为唯一口径定义处；此处字面内联仅为满足静态安全扫描
- *              对 SQL 模板插值/动态语句的拦截，两处必须同步修改，禁止单边改动）。
+ *              有效公告谓词按主表 notice 的公开索引准入：lifecycle=1、visibility=1、
+ *              无截止或未到截止时间。与 stats.ts 的公开库存统计同口径；字面内联
+ *              仅为满足静态安全扫描对 SQL 模板插值/动态语句的拦截，两处必须同步修改。
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { getNoticeCountries } from "./countries";
@@ -90,6 +90,7 @@ export function hotTopGroupsSql(limit: number): string {
   JOIN notice n ON n.id = c.notice_id
   WHERE b.level = 1 AND b.status = 1
     AND n.lifecycle = 1
+    AND n.visibility = 1
     AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP())
   GROUP BY b.code, b.name_zh
   ORDER BY cnt DESC

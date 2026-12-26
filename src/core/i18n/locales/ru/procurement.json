@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "Сумма бюджета",
   "procurement_minValue": "Мин",
   "procurement_maxValue": "Макс",
-  "procurement_resultsCount": "Найдено {count}+ возможностей",
+  "procurement_resultsCount": "Найдено объявлений о закупках: {count}",
   "procurement_filteredConditions": "Отфильтровано по:",
   "procurement_clearAll": "Очистить всё",
   "procurement_exportList": "Экспортировать список",

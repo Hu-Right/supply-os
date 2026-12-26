@@ -26,8 +26,12 @@ let noticeStatsCache: { data: NoticeStatsResult; expires: number } | null = null
 /** 请求级锁：防止并发请求同时触发多轮 6 查询，只允许一个请求计算，其余等待结果 */
 let statsCalcPromise: Promise<NoticeStatsResult> | null = null;
 
-/** 主表「有效机会」谓词：无截止/截止为 0/未过期（与旧服务表 deadline_ts 口径对齐） */
-const NOTICE_ACTIVE = "(n.lifecycle = 1 AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP()))";
+/**
+ * 主表「有效机会」谓词：公开可见 + 未过期。
+ * 与 Meili 索引准入（NOTICE_SYNC_ADMISSION）一致：定向（visibility<>1）公告不算公开库存。
+ * 首页/列表统计、热门品目计数与搜索侧使用同一组有效/过期边界。
+ */
+const NOTICE_ACTIVE = "(n.lifecycle = 1 AND n.visibility = 1 AND (n.deadline_at IS NULL OR n.deadline_at = 0 OR n.deadline_at >= UNIX_TIMESTAMP()))";
 
 /** 取 COUNT 查询的唯一值（查询结果固定为 [{ total }]） */
 function countOf(result: [unknown, unknown]): number {

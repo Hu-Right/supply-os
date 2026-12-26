@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "Importe del presupuesto",
   "procurement_minValue": "Mín",
   "procurement_maxValue": "Máx",
-  "procurement_resultsCount": "{count}+ oportunidades encontradas",
+  "procurement_resultsCount": "{count} oportunidades de contratación encontradas",
   "procurement_filteredConditions": "Filtrado por:",
   "procurement_clearAll": "Limpiar todo",
   "procurement_exportList": "Exportar lista",

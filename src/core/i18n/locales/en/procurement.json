@@ -158,7 +158,7 @@
   "procurement_budgetAmount": "Budget amount",
   "procurement_minValue": "Min",
   "procurement_maxValue": "Max",
-  "procurement_resultsCount": "{count}+ opportunities found",
+  "procurement_resultsCount": "{count} procurement notices found",
   "procurement_filteredConditions": "Filtered by:",
   "procurement_clearAll": "Clear All",
   "procurement_exportList": "Export List",
