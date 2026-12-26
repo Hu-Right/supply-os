@@ -10,14 +10,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { COMPANY } from "@/lib/services/seo/company";
-import { absoluteUrl } from "@/lib/services/seo/site";
+import { absoluteUrl, pageSocialMetadata } from "@/lib/services/seo/site";
+
+const TITLE = "平台怎么样？运营主体、资质与定位说明";
+const DESCRIPTION = `云境·国际采购平台的运营主体是${COMPANY.name}：工商与资质信息、平台定位、联系方式与服务边界。`;
 
 export const metadata: Metadata = {
   // 2026-12-05：标题改为搜索词口径（词表 L1「怎么样 / 靠谱吗 / 是正规的吗」）。
   // 只写页面名片段，网站名由根 layout 的 title.template 拼在首位。
-  title: "平台怎么样？运营主体、资质与定位说明",
-  description: `云境·国际采购平台的运营主体是${COMPANY.name}：工商与资质信息、平台定位、联系方式与服务边界。`,
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: absoluteUrl("/about") },
+  ...pageSocialMetadata({ path: "/about", title: TITLE, description: DESCRIPTION }),
 };
 
 export default function AboutPage() {

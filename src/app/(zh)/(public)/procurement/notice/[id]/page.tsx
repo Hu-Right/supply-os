@@ -87,8 +87,8 @@ interface NoticeSeoRow extends RowDataPacket {
   estimated_value: string | null;
   industry: string | null;
   published_date: string | null;
-  /** 服务表行刷新水位（epoch 秒）：正文/截止/机构被对账修正后前移 */
-  updated_at: number | null;
+  /** 最近一次有依据的内容变更（epoch 秒）：首次上架/源站声明修改/已应用变更 */
+  content_updated_at: number | null;
   description: string | null;
   /** 中文摘要（同样只在公开 300 字内截断） */
   description_cn: string | null;
@@ -271,11 +271,11 @@ export default async function NoticeSeoPage({ params }: PageProps) {
   });
   // 品目（采购类别）：服务表 industry 是 canonical slug，展示层映射为中文标签。
   const industry = industryDisplayName(row.industry, "zh");
-  // 页面最后一次被改动的时间：服务表 updated_at（对账修正正文/截止/机构后前移）与发布日期取大者。
-  // 只写进 JSON-LD 给搜索引擎/AI 判断时效，不在页面上展示给用户。
+  // 页面最后一次有依据的内容变更：与 sitemap 的 lastmod 共用 NOTICE_LASTMOD_EXPR，
+  // 不再把 last_fetched_at（例行重抓水位）冒充成修改时间。只写进 JSON-LD 供时效判断。
   const lastModifiedEpoch = Math.max(
     sanitizeEpochSec(row.published_ts),
-    sanitizeEpochSec(row.updated_at),
+    sanitizeEpochSec(row.content_updated_at),
   );
   const dateModified = lastModifiedEpoch > 0 ? formatNoticeUTCDate(lastModifiedEpoch) : null;
   // 同国家 + 同买家的相关公告互不依赖：并行取，避免两次库往返串行叠加。

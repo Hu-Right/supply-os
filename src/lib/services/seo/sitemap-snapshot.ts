@@ -22,7 +22,7 @@ import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import {
-  NOTICE_LASTMOD_EXPR,
+  noticeLastmodExpr,
   resolveSitemapPerCountryLimit,
   SITEMAP_MAX_SHARDS,
   SITEMAP_NOTICE_WHERE,
@@ -137,10 +137,11 @@ export async function selectSitemapNoticeRows(
 
   selectionInflight = (async () => {
     const [rows] = await pool.query<NoticeRow[]>(
-      `SELECT t.id AS id, t.lastmod AS lastmod
+      `SELECT t.id AS id, ${noticeLastmodExpr("t")} AS lastmod
          FROM (
            SELECT n.id AS id,
-                  ${NOTICE_LASTMOD_EXPR} AS lastmod,
+                  n.first_fetched_at AS first_fetched_at,
+                  n.source_updated_at AS source_updated_at,
                   ROW_NUMBER() OVER (PARTITION BY n.country_code ORDER BY ${SITEMAP_RANK_ORDER}) AS rn
              FROM notice n
             WHERE ${SITEMAP_NOTICE_WHERE}

@@ -102,7 +102,9 @@ const jsonLd = {
     name: "云境·国际采购平台",
     url: SITE_URL,
     description: "外贸员的全球采购订单雷达 — 联合国、世界银行、各国政府招标信息一站式搜索与管理", // i18n-allow: JSON-LD 结构化数据，同上
-    inLanguage: ["zh-CN", "en", "fr", "es", "ru", "ar"],
+    // SEO 只存在中文内容面；界面 i18n（Cookie 切 UI 语言）不产生可索引的多语言页面。
+    // 此前声明六种语言会向搜索引擎/AI 传达错误的内容语言信号（ADR-0024）。
+    inLanguage: ["zh-CN"],
     potentialAction: {
       "@type": "SearchAction",
       target: `${SITE_URL}/procurement?q={search_term_string}`,
@@ -150,4 +152,3 @@ export default function RootLayout({
     </html>
   );
 }
-

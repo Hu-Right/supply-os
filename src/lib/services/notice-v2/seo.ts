@@ -21,6 +21,7 @@ import {
   NOTICE_TIMEZONE_SOURCE_LABELS,
   noticeTypeCodeFromNumbers,
 } from "@/shared/utils/notice-v2";
+import { NOTICE_LASTMOD_EXPR } from "@/lib/services/seo/indexable";
 
 /** 与 SEO 页既有 `NoticeSeoRow` 同形（字段名沿用旧列名，值为新主表映射结果） */
 export interface NoticeSeoRowV2 {
@@ -45,7 +46,8 @@ export interface NoticeSeoRowV2 {
   industry: string | null;
   published_date: string | null;
   published_ts: number | null;
-  updated_at: number | null;
+  /** 最近一次有依据的内容变更（首次上架/源站声明修改/已应用变更），不是例行抓取时间 */
+  content_updated_at: number | null;
   description: string | null;
   description_cn: string | null;
   /**
@@ -79,7 +81,7 @@ interface RawRow extends RowDataPacket {
   industry: string | null;
   published_date: string | null;
   published_ts: number | null;
-  updated_at: number | null;
+  content_updated_at: number | null;
   description: string | null;
   description_cn: string | null;
   description_truncated: number;
@@ -114,7 +116,7 @@ export async function findSeoNotice(pool: Pool, id: number): Promise<NoticeSeoRo
                  THEN DATE_FORMAT(DATE_ADD(FROM_UNIXTIME(n.published_at), INTERVAL 8 HOUR), '%Y-%m-%d')
             END AS published_date,
             n.published_at AS published_ts,
-            n.last_fetched_at AS updated_at,
+            ${NOTICE_LASTMOD_EXPR} AS content_updated_at,
             n.content_orig AS description,
             n.content_zh AS description_cn,
             0 AS description_truncated
@@ -152,7 +154,7 @@ export async function findSeoNotice(pool: Pool, id: number): Promise<NoticeSeoRo
     industry: row.industry ?? null,
     published_date: row.published_date ?? null,
     published_ts: row.published_ts == null ? null : Number(row.published_ts),
-    updated_at: row.updated_at == null ? null : Number(row.updated_at),
+    content_updated_at: row.content_updated_at == null ? null : Number(row.content_updated_at),
     description: row.description ?? null,
     description_cn: row.description_cn ?? null,
     description_truncated: Number(row.description_truncated) || 0,

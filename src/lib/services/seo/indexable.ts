@@ -99,21 +99,43 @@ export const SITEMAP_RANK_ORDER = `(CASE WHEN n.amount_value IS NOT NULL AND n.a
   n.id DESC`;
 
 /**
- * lastmod 唯一口径：首次入库 / 最后抓取 / 源站声明修改 三者取最大。
+ * lastmod 唯一口径：首次入库 / 源站声明的有效修改时间 / 已应用的公告变更 三者取最大。
  *
- * 入库后被 reconcile 改写的公告（截止时间更正、正文补齐）必须触发重抓，只取入库时间
- * 会让这类更新永远不被发现。
+ * 不再取 `last_fetched_at`：它是例行重抓水位，不是内容修改时间（同一公告两天内可被
+ * 重抓多次，原文和译文都没变）。若继续使用，会让 sitemap 和页面 dateModified 每次
+ * 抓取都声称“刚更新”，误导搜索引擎的新鲜度判断。
  *
- * [2026-11-26] 旧服务表 `updated_at` 混入过 `YYYYMMDDHHMMSS` 形态脏值（实测 84 行），
- * 直接格式化会输出「2612-01-18」这种未来 lastmod。这里对每个时间列都加合法区间
- * （2000-01-01 ~ 2100-01-01，与 `shared/utils/unixTs` 的 EPOCH_SEC_MIN/MAX 同口径），
- * 超范围按 0 处理。
+ * `source_updated_at` 实测混有晚于当前时间的脏值（把截止时间写成了更新时间），
+ * 因此只接受 2000-01-01 以后且不晚于当前时刻的值；其余回退到 first_fetched_at。
+ * `notice_revision.applied_at` 是站内已应用的补遗/澄清/更正记录，也属于真实内容变化。
+ * 首次入库时间用于没有源站修改声明的公告：它在首次上架时确定，之后例行重抓不再变化。
  */
 const SANE_TS = (col: string) =>
   `CASE WHEN COALESCE(${col}, 0) BETWEEN 946684800 AND 4102444800 THEN ${col} ELSE 0 END`;
 
-export const NOTICE_LASTMOD_EXPR = `GREATEST(
-  ${SANE_TS("n.first_fetched_at")},
-  ${SANE_TS("n.last_fetched_at")},
-  ${SANE_TS("n.source_updated_at")}
-)`;
+/**
+ * 同一个 lastmod 口径的别名版：供派生表外层对最终入选行求值，避免对全部候选公告
+ * 都执行 notice_revision 相关子查询。别名由代码控制，不接受外部输入。
+ */
+export function noticeLastmodExpr(alias: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error(`invalid SQL alias: ${alias}`);
+  return `GREATEST(
+    COALESCE(${SANE_TS(`${alias}.first_fetched_at`)}, 0),
+    COALESCE(
+      CASE WHEN ${alias}.source_updated_at BETWEEN 946684800 AND UNIX_TIMESTAMP()
+           THEN ${alias}.source_updated_at ELSE 0 END,
+      0
+    ),
+    COALESCE((
+      SELECT MAX(
+        CASE WHEN r.applied_at BETWEEN 946684800 AND UNIX_TIMESTAMP()
+             THEN r.applied_at ELSE 0 END
+      )
+        FROM notice_revision r
+       WHERE r.notice_id = ${alias}.id
+    ), 0)
+  )`;
+}
+
+/** 默认别名 n：页面详情查询与口径测试使用。 */
+export const NOTICE_LASTMOD_EXPR = noticeLastmodExpr("n");

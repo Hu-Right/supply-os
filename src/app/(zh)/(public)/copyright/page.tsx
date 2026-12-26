@@ -4,14 +4,18 @@
  */
 import type { Metadata } from "next";
 import { LegalPageContent } from "../legal-page";
-import { absoluteUrl } from "@/lib/services/seo/site";
+import { absoluteUrl, pageSocialMetadata } from "@/lib/services/seo/site";
+
+const TITLE = "版权与数据库使用说明";
+const DESCRIPTION = "云境·国际采购平台标讯原文版权、平台编排权利、转载与下载使用规则";
 
 export const metadata: Metadata = {
-  title: "版权与数据库使用说明",
-  description: "云境·国际采购平台标讯原文版权、平台编排权利、转载与下载使用规则",
+  title: TITLE,
+  description: DESCRIPTION,
   // self-canonical 必须逐页声明，不能靠根 layout 继承（会继承成首页 canonical，
   // 而本页在 /sitemap/static.xml 里被提交收录）——见 app/(zh)/layout.tsx 的说明
   alternates: { canonical: absoluteUrl("/copyright") },
+  ...pageSocialMetadata({ path: "/copyright", title: TITLE, description: DESCRIPTION }),
 };
 
 export default function CopyrightPage() {

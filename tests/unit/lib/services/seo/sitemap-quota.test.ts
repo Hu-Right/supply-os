@@ -13,6 +13,8 @@ import {
   resolveSitemapPerCountryLimit,
   SITEMAP_PER_COUNTRY_LIMIT_DEFAULT,
   SITEMAP_RANK_ORDER,
+  NOTICE_LASTMOD_EXPR,
+  noticeLastmodExpr,
 } from "@/lib/services/seo/indexable";
 import { splitIntoShards } from "@/lib/services/seo/sitemap-snapshot";
 
@@ -72,5 +74,23 @@ describe("SITEMAP_RANK_ORDER", () => {
     expect(SITEMAP_RANK_ORDER).toContain("amount_value");
     expect(SITEMAP_RANK_ORDER).toContain("CHAR_LENGTH");
     expect(SITEMAP_RANK_ORDER).toContain("n.id DESC");
+  });
+});
+
+describe("公告 lastmod 使用内容时间而不是抓取水位", () => {
+  it("不读取 last_fetched_at；使用首次入库、有效源站修改时间和已应用变更", () => {
+    expect(NOTICE_LASTMOD_EXPR).not.toContain("last_fetched_at");
+    expect(NOTICE_LASTMOD_EXPR).toContain("first_fetched_at");
+    expect(NOTICE_LASTMOD_EXPR).toContain("source_updated_at");
+    expect(NOTICE_LASTMOD_EXPR).toContain("notice_revision");
+    expect(NOTICE_LASTMOD_EXPR).toContain("UNIX_TIMESTAMP()");
+  });
+
+  it("派生表别名版使用传入别名，并拒绝非法 SQL 别名", () => {
+    const sql = noticeLastmodExpr("t");
+    expect(sql).toContain("t.first_fetched_at");
+    expect(sql).toContain("t.source_updated_at");
+    expect(sql).not.toContain("n.first_fetched_at");
+    expect(() => noticeLastmodExpr("t; DROP TABLE notice")).toThrow("invalid SQL alias");
   });
 });

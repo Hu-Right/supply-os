@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pageSocialMetadata } from "@/lib/services/seo/site";
 
 const SITE = process.env.SITE_URL?.replace(/\/$/, "") || "https://osneosmart.com";
 
@@ -33,7 +34,15 @@ const layoutSource = readFileSync(
  * 路径 → 期望 canonical，必须与 `sitemap-static.ts` 的 STATIC_PATHS 逐字一致
  * （sitemap 提交的 URL 与页面声明的 canonical 不一致时，搜索引擎会忽略这次提交）。
  */
-const PAGES: Array<[path: string, load: () => Promise<{ metadata?: { alternates?: { canonical?: unknown } | null } }>]> = [
+interface LoadedPageMetadata {
+  metadata?: {
+    alternates?: { canonical?: unknown } | null;
+    openGraph?: { url?: unknown; title?: unknown; images?: unknown } | null;
+    twitter?: { title?: unknown; images?: unknown } | null;
+  };
+}
+
+const PAGES: Array<[path: string, load: () => Promise<LoadedPageMetadata>]> = [
   ["/terms", () => import("../../../src/app/(zh)/(public)/terms/page")],
   ["/privacy", () => import("../../../src/app/(zh)/(public)/privacy/page")],
   ["/copyright", () => import("../../../src/app/(zh)/(public)/copyright/page")],
@@ -41,6 +50,8 @@ const PAGES: Array<[path: string, load: () => Promise<{ metadata?: { alternates?
   ["/account-cancellation", () => import("../../../src/app/(zh)/(public)/account-cancellation/page")],
   ["/complaint", () => import("../../../src/app/(zh)/(public)/complaint/page")],
   ["/notice-source", () => import("../../../src/app/(zh)/(public)/notice-source/page")],
+  ["/about", () => import("../../../src/app/(zh)/(public)/about/page")],
+  ["/rfq", () => import("../../../src/app/(zh)/(public)/rfq/page")],
 ];
 
 describe("根 layout 不声明站点级 canonical", () => {
@@ -60,6 +71,12 @@ describe("根 layout 不声明站点级 canonical", () => {
     expect(codeOnly).not.toMatch(/alternates\s*:/);
     expect(codeOnly).not.toMatch(/canonical\s*:/);
   });
+
+  it("WebSite 结构化数据的语言声明只包含实际可索引的 zh-CN", () => {
+    // jsonLd 的 WebSite 对象定义在 viewport 之后，必须查整份 layout 源码。
+    expect(layoutSource).toMatch(/inLanguage\s*:\s*\["zh-CN"\]/);
+    expect(layoutSource).not.toMatch(/inLanguage\s*:\s*\[[^\]]*"(?:en|fr|es|ru|ar)"/);
+  });
 });
 
 describe("sitemap 静态片里的法律/信任页声明 self-canonical", () => {
@@ -77,6 +94,30 @@ describe("sitemap 静态片里的法律/信任页声明 self-canonical", () => {
       expect(canonical, `${routePath} 的 canonical 被指回首页`).not.toBe(`${SITE}/`);
       expect(canonical).not.toBe(SITE);
     }
+  });
+
+  it.each(PAGES)("%s 的 Open Graph / Twitter 指向自身且带分享图", async (routePath, load) => {
+    const meta = (await load()).metadata;
+    expect(String(meta?.openGraph?.url)).toBe(`${SITE}${routePath}`);
+    expect(String(meta?.openGraph?.title)).toContain("云境·国际采购平台");
+    expect(String(meta?.twitter?.title)).toContain("云境·国际采购平台");
+    expect(JSON.stringify(meta?.openGraph?.images)).toContain("og-default");
+    expect(JSON.stringify(meta?.twitter?.images)).toContain("og-default");
+  });
+});
+
+describe("pageSocialMetadata", () => {
+  it("按入参路径生成自指分享地址，不回落首页", () => {
+    const social = pageSocialMetadata({
+      path: "/example",
+      title: "示例页",
+      description: "示例说明",
+    });
+    expect(String(social.openGraph?.url)).toBe(`${SITE}/example`);
+    expect(String(social.openGraph?.url)).not.toBe(`${SITE}/`);
+    expect(String(social.openGraph?.title)).toBe("云境·国际采购平台 | 示例页");
+    expect(String(social.twitter?.title)).toBe("云境·国际采购平台 | 示例页");
+    expect(JSON.stringify(social.openGraph?.images)).toContain("og-default");
   });
 });
 
