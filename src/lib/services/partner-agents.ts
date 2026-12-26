@@ -1,7 +1,7 @@
 /**
  * 国家行业代理目录（主站只读门户侧的表）
  *
- * 板块单位 = 国家 / 地区 + ISIC Rev.5 行业大类（Division）。
+ * 板块单位 = 国家 / 地区 + ISIC Rev.5 行业小类（Class，4 位，与申请表一致）。
  * 数据源（同一个 crm 库）：
  *  - demand_boards：scope_type='industry'；active = 已入驻行业代理，pending_review = 审核中
  *  - partner_accounts：代理机构 / 联系人（由门户入驻）

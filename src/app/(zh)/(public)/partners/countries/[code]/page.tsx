@@ -2,7 +2,7 @@
 /**
  * /partners/countries/[code] — 单个国家代理板块
  *
- * 读取 demand_boards (scope_type='country')：有 active 代理则展示代理与已发布采购需求；
+ * 读取 demand_boards (scope_type='industry')：有 active 代理则展示代理与已发布采购需求；
  * 空位则引导到子站申请。只读，不在这里做申请 / 审核。
  */
 import type { Metadata } from "next";

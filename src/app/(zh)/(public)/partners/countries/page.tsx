@@ -1,9 +1,9 @@
-// i18n-allow-file: 公开国家代理招募页（中文主站）
+// i18n-allow-file: 公开国家代理名录页（中文主站）
 /**
- * /partners/countries — 全球国家代理目录
+ * /partners/countries — 全球国家行业代理名录
  *
- * 主站只展示与导流：有 active 国家代理的显示代理，没有的显示空位并链接到合作伙伴门户的子站申请页。
- * 申请 / 审核都不在主站做。
+ * 主站只展示与导流：展示每个国家 / 地区各行业的代理入驻情况，空席位链到主站的申请页
+ * （/partners/apply，复用合作伙伴门户的登录态）。审核在后台做，不在主站。
  */
 import type { Metadata } from "next";
 import { listCountryAgentDirectory } from "@/lib/services/partner-agents";
@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "全球国家代理",
-  description: "按国家 / 地区查看云境国家代理入驻情况。每个国家 / 地区设一名国家代理，负责该国的招标信息发布。",
+  description:
+    "按国家 / 地区查看云境国家行业代理入驻情况。席位按「国家 / 地区 × ISIC 行业小类」设置，每个席位一名代理；招募中的席位可提交申请。",
 };
 
 export default async function CountryAgentsPage() {
