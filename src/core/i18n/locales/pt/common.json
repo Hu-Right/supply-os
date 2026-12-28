@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "Marco de execução devolvido para correção",
   "notifBProcurementMilestoneRejected": "O marco “{milestoneTitle}” da necessidade {reference} foi devolvido para correção. Revise a nota e complemente.",
   "notifTProcurementMilestoneDue": "Marco de execução próximo do vencimento",
-  "notifBProcurementMilestoneDue": "O marco “{milestoneTitle}” da necessidade {reference} vence em {dueDate}. Envie a execução a tempo."
+  "notifBProcurementMilestoneDue": "O marco “{milestoneTitle}” da necessidade {reference} vence em {dueDate}. Envie a execução a tempo.",
+  "notifTProcurementMilestonePaid": "Pagamento registrado para o marco de execução",
+  "notifBProcurementMilestonePaid": "O pagamento de {paymentAmount} {currency} foi registrado para o marco “{milestoneTitle}” da necessidade {reference}."
 }

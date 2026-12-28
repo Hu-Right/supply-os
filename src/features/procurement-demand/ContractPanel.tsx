@@ -44,6 +44,7 @@ function MilestoneCreateForm({
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [description, setDescription] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,10 +61,12 @@ function MilestoneCreateForm({
         title: text,
         description: description.trim() || undefined,
         dueDate: dueDate || null,
+        paymentAmount: paymentAmount.trim() || null,
       });
       setTitle("");
       setDueDate("");
       setDescription("");
+      setPaymentAmount("");
       await onCreated();
     } catch (err) {
       setError((err as Error).message || t("pc_err_generic"));
@@ -99,6 +102,17 @@ function MilestoneCreateForm({
         disabled={busy}
         placeholder={t("pc_contract_milestone_desc_ph")}
         className="mt-2 w-full rounded-lg border border-secondary-300 bg-white px-3 py-2 text-xs"
+      />
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        value={paymentAmount}
+        onChange={(event) => setPaymentAmount(event.target.value)}
+        maxLength={24}
+        disabled={busy}
+        placeholder={t("pc_contract_milestone_payment_ph")}
+        className="mt-2 w-full rounded-lg border border-secondary-300 bg-white px-3 py-2 text-xs sm:w-64"
       />
       {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
       <button
@@ -192,7 +206,7 @@ export function ContractPanel({
 
   const actMilestone = async (
     milestone: ContractMilestone,
-    action: "submit" | "accept" | "reject",
+    action: "submit" | "accept" | "reject" | "pay",
   ) => {
     let note: string | undefined;
     if (action === "submit" || action === "reject") {
@@ -309,6 +323,14 @@ export function ContractPanel({
                             {milestone.description && (
                               <p className="mt-1 whitespace-pre-line text-xs text-secondary-600">{milestone.description}</p>
                             )}
+                            {milestone.paymentAmount && (
+                              <p className="mt-1 text-xs text-secondary-600">
+                                <span className="font-semibold">{t("pc_contract_milestone_payment_label")}: </span>
+                                {milestone.paymentAmount} {contract.currency}
+                                {" · "}
+                                {t(`pc_contract_milestone_payment_${milestone.paymentStatus}`)}
+                              </p>
+                            )}
                             {milestone.submissionNote && (
                               <p className="mt-1 text-xs text-secondary-600">
                                 <span className="font-semibold">{t("pc_contract_milestone_submission_note")}: </span>
@@ -352,6 +374,19 @@ export function ContractPanel({
                                   </button>
                                 </>
                               )}
+                              {mode === "buyer"
+                                && milestone.status === "accepted"
+                                && milestone.paymentAmount
+                                && milestone.paymentStatus === "pending" && (
+                                  <button
+                                    type="button"
+                                    disabled={busy != null}
+                                    onClick={() => void actMilestone(milestone, "pay")}
+                                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                                  >
+                                    {t("pc_contract_milestone_pay")}
+                                  </button>
+                                )}
                             </div>
                           </div>
                         ))}

@@ -214,9 +214,42 @@ describe("contract milestones", () => {
     expect(r).toEqual({ ok: true, id: 77 });
     const insert = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_contract_milestones"));
     expect(insert?.[1]).toEqual([
-      3, 7, "首批交付", "全部货物到交付地点", "2027-01-15", 42, NOW, NOW,
+      3, 7, "首批交付", "全部货物到交付地点", "2027-01-15",
+      null, "none", 42, NOW, NOW,
     ]);
     expect(connCalls.some(([sql]) => sql.includes("contract_milestone_created"))).toBe(true);
+  });
+
+  it("节点可登记付款金额并将状态置为待付款，已登记总额不得超过合同金额", async () => {
+    const { pool, connCalls } = fakeDb({
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contracts c") && sql.includes("b.user_id")) {
+          return [[{ id: 3, project_id: 7, version_no: 2, status: "accepted", amount: "1000.00", buyer_user_id: 42 }]];
+        }
+        if (sql.includes("SELECT COALESCE(SUM(payment_amount), 0) AS total")) return [[{ total: "800.00" }]];
+        if (sql.includes("INSERT INTO procurement_contract_milestones")) return [{ insertId: 78 }];
+        return [{ affectedRows: 1 }];
+      },
+    });
+    const r = await createContractMilestone(pool, {
+      contractId: 3, buyerUserId: 42, title: "尾款节点", paymentAmount: "200.00", at: NOW,
+    });
+    expect(r).toEqual({ ok: true, id: 78 });
+    const insert = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_contract_milestones"));
+    expect(insert?.[1]?.slice(5, 8)).toEqual(["200.00", "pending", 42]);
+
+    const over = fakeDb({
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contracts c") && sql.includes("b.user_id")) {
+          return [[{ id: 3, project_id: 7, version_no: 2, status: "accepted", amount: "100.00", buyer_user_id: 42 }]];
+        }
+        if (sql.includes("SELECT COALESCE(SUM(payment_amount), 0) AS total")) return [[{ total: "80.00" }]];
+        return [{ affectedRows: 1 }];
+      },
+    });
+    expect(await createContractMilestone(over.pool, {
+      contractId: 3, buyerUserId: 42, title: "超限节点", paymentAmount: "30.00", at: NOW,
+    })).toEqual({ ok: false, reason: "payment_exceeds_contract" });
   });
 
   it("供应商提交履约说明，采购方验收通过", async () => {
@@ -269,6 +302,43 @@ describe("contract milestones", () => {
       milestoneId: 77, userId: 42, action: "reject", note: "不行", at: NOW,
     })).toEqual({ ok: false, reason: "note_required" });
     expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  it("验收通过后可登记付款；供应商无权登记", async () => {
+    const payable = {
+      ...MILESTONE_ROW,
+      milestone_status: "accepted",
+      milestone_title: "首批交付",
+      reference: "OSPR-2026-000007",
+      currency: "CNY",
+      payment_amount: "200.00",
+      payment_status: "pending",
+    };
+    const { pool, connCalls } = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contract_milestones m")
+          ? [[payable]]
+          : [{ affectedRows: 1 }]
+      ),
+    });
+    expect(await transitionContractMilestone(pool, {
+      milestoneId: 77, userId: 42, action: "pay", at: NOW,
+    })).toEqual({ ok: true, id: 77, status: "accepted" });
+    const update = connCalls.find(([sql]) => sql.includes("payment_status = 'paid'"));
+    expect(update?.[0]).toContain("paid_by");
+    const event = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_events"));
+    expect(event?.[1]?.[4]).toBe("contract_milestone_paid");
+
+    const other = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contract_milestones m")
+          ? [[payable]]
+          : [{ affectedRows: 1 }]
+      ),
+    });
+    expect(await transitionContractMilestone(other.pool, {
+      milestoneId: 77, userId: 9, action: "pay", at: NOW,
+    })).toEqual({ ok: false, reason: "forbidden" });
   });
 });
 

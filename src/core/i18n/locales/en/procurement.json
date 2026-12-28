@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "Acceptance note",
   "pc_contract_milestone_pending_completion": "Some milestones have not been accepted; the contract cannot be marked completed yet.",
   "pc_contract_milestone_note_required": "Enter a note of at least 4 characters",
-  "pc_contract_milestone_due_label": "Milestone date"
+  "pc_contract_milestone_due_label": "Milestone date",
+  "pc_contract_milestone_payment_ph": "Payment amount (optional)",
+  "pc_contract_milestone_payment_label": "Payment record",
+  "pc_contract_milestone_payment_none": "Not recorded",
+  "pc_contract_milestone_payment_pending": "Payment pending",
+  "pc_contract_milestone_payment_paid": "Paid",
+  "pc_contract_milestone_pay": "Record payment",
+  "pc_contract_milestone_pay_ok": "Payment recorded"
 }

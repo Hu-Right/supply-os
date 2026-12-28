@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "Nota de aceitação",
   "pc_contract_milestone_pending_completion": "Ainda há marcos sem aceite; o contrato não pode ser marcado como concluído.",
   "pc_contract_milestone_note_required": "Informe uma nota com pelo menos 4 caracteres",
-  "pc_contract_milestone_due_label": "Data do marco"
+  "pc_contract_milestone_due_label": "Data do marco",
+  "pc_contract_milestone_payment_ph": "Valor do pagamento (opcional)",
+  "pc_contract_milestone_payment_label": "Registro de pagamento",
+  "pc_contract_milestone_payment_none": "Não registrado",
+  "pc_contract_milestone_payment_pending": "Pagamento pendente",
+  "pc_contract_milestone_payment_paid": "Pago",
+  "pc_contract_milestone_pay": "Registrar pagamento",
+  "pc_contract_milestone_pay_ok": "Pagamento registrado"
 }

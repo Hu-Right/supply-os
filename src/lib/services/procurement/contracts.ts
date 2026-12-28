@@ -51,6 +51,9 @@ export interface ContractMilestoneView {
   reviewNote: string;
   reviewedAt: number | null;
   createdAt: number;
+  paymentAmount: string | null;
+  paymentStatus: "none" | "pending" | "paid";
+  paidAt: number | null;
 }
 
 interface ContractMilestoneRow extends RowDataPacket {
@@ -65,6 +68,9 @@ interface ContractMilestoneRow extends RowDataPacket {
   review_note: string | null;
   reviewed_at: number | null;
   created_at: number;
+  payment_amount: string | number | null;
+  payment_status: string | null;
+  paid_at: number | null;
 }
 
 interface ContractRow extends RowDataPacket {
@@ -136,6 +142,11 @@ function milestoneViewOf(row: ContractMilestoneRow): ContractMilestoneView {
     reviewNote: String(row.review_note ?? ""),
     reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
     createdAt: Number(row.created_at ?? 0),
+    paymentAmount: row.payment_amount == null ? null : String(row.payment_amount),
+    paymentStatus: row.payment_status === "pending" || row.payment_status === "paid"
+      ? row.payment_status
+      : "none",
+    paidAt: row.paid_at == null ? null : Number(row.paid_at),
   };
 }
 
@@ -175,7 +186,8 @@ export async function listProjectContracts(
   if (contractIds.length > 0) {
     const [milestoneRows] = await db.query(
       `SELECT id, contract_id, title, description, due_date, status, submission_note,
-              submitted_at, review_note, reviewed_at, created_at
+              submitted_at, review_note, reviewed_at, created_at,
+              payment_amount, payment_status, paid_at
          FROM procurement_contract_milestones
         WHERE contract_id IN (${contractIds.map(() => "?").join(",")})
         ORDER BY due_date IS NULL, due_date, id`,
@@ -502,7 +514,12 @@ export type CreateMilestoneResult =
   | { ok: true; id: number }
   | {
       ok: false;
-      reason: "invalid_content" | "not_found" | "forbidden" | "state_invalid";
+      reason:
+        | "invalid_content"
+        | "not_found"
+        | "forbidden"
+        | "state_invalid"
+        | "payment_exceeds_contract";
     };
 
 /** 采购方在已接受的合同下创建履约节点（到期日/说明均可选）。 */
@@ -514,6 +531,7 @@ export async function createContractMilestone(
     title: string;
     description?: string;
     dueDate?: string | null;
+    paymentAmount?: string | number | null;
     at?: number;
   },
 ): Promise<CreateMilestoneResult> {
@@ -521,11 +539,15 @@ export async function createContractMilestone(
   const title = String(input.title ?? "").trim();
   const description = String(input.description ?? "").trim();
   const dueDate = input.dueDate == null ? "" : String(input.dueDate).trim();
+  const paymentAmount = input.paymentAmount == null || String(input.paymentAmount).trim() === ""
+    ? null
+    : Number(input.paymentAmount);
   if (
     title.length < 2
     || title.length > 200
     || description.length > 1000
     || (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))
+    || (paymentAmount != null && (!Number.isFinite(paymentAmount) || paymentAmount <= 0 || paymentAmount > 1e12))
   ) {
     return { ok: false, reason: "invalid_content" };
   }
@@ -533,7 +555,7 @@ export async function createContractMilestone(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT c.id, c.project_id, c.version_no, c.status, b.user_id AS buyer_user_id
+      `SELECT c.id, c.project_id, c.version_no, c.status, c.amount, b.user_id AS buyer_user_id
          FROM procurement_contracts c
          JOIN procurement_projects p ON p.id = c.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
@@ -553,17 +575,31 @@ export async function createContractMilestone(
       await conn.rollback();
       return { ok: false, reason: "state_invalid" };
     }
+    const paymentStatus = paymentAmount == null ? "none" : "pending";
+    if (paymentAmount != null && contract.amount != null) {
+      const [sumRows] = await conn.query(
+        "SELECT COALESCE(SUM(payment_amount), 0) AS total FROM procurement_contract_milestones WHERE contract_id = ?",
+        [input.contractId],
+      );
+      const existingTotal = Number((sumRows as Array<{ total?: string | number }>)[0]?.total ?? 0);
+      if (existingTotal + paymentAmount > Number(contract.amount) + 0.0001) {
+        await conn.rollback();
+        return { ok: false, reason: "payment_exceeds_contract" };
+      }
+    }
     const [ins] = await conn.query(
       `INSERT INTO procurement_contract_milestones
          (contract_id, project_id, title, description, due_date, status,
-          created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+          payment_amount, payment_status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
       [
         input.contractId,
         Number(contract.project_id),
         title,
         description || null,
         dueDate || null,
+        paymentAmount == null ? null : paymentAmount.toFixed(2),
+        paymentStatus,
         input.buyerUserId,
         at,
         at,
@@ -578,7 +614,12 @@ export async function createContractMilestone(
         Number(contract.project_id),
         Number(contract.version_no),
         input.buyerUserId,
-        JSON.stringify({ contractId: input.contractId, milestoneId: id, title }),
+        JSON.stringify({
+          contractId: input.contractId,
+          milestoneId: id,
+          title,
+          ...(paymentAmount == null ? {} : { paymentAmount: paymentAmount.toFixed(2) }),
+        }),
         at,
       ],
     );
@@ -592,7 +633,7 @@ export async function createContractMilestone(
   }
 }
 
-export type MilestoneAction = "submit" | "accept" | "reject";
+export type MilestoneAction = "submit" | "accept" | "reject" | "pay";
 
 export type TransitionMilestoneResult =
   | { ok: true; id: number; status: string }
@@ -627,7 +668,8 @@ export async function transitionContractMilestone(
     await conn.beginTransaction();
     const [rows] = await conn.query(
       `SELECT m.id, m.contract_id, m.project_id, m.title AS milestone_title,
-              m.status AS milestone_status, c.status AS contract_status, c.supplier_id, c.version_no,
+              m.status AS milestone_status, m.payment_amount, m.payment_status,
+              c.status AS contract_status, c.supplier_id, c.version_no, c.currency,
               p.reference,
               b.user_id AS buyer_user_id
          FROM procurement_contract_milestones m
@@ -648,13 +690,22 @@ export async function transitionContractMilestone(
     const allowed =
       (input.action === "submit" && isSupplier && (status === "pending" || status === "rejected"))
       || (input.action === "accept" && isOwner && status === "submitted")
-      || (input.action === "reject" && isOwner && status === "submitted");
+      || (input.action === "reject" && isOwner && status === "submitted")
+      || (
+        input.action === "pay"
+        && isOwner
+        && status === "accepted"
+        && Number(row.payment_amount ?? 0) > 0
+        && String(row.payment_status ?? "") !== "paid"
+      );
     if (!allowed || String(row.contract_status) !== CONTRACT_STATUS.ACCEPTED) {
       await conn.rollback();
       return { ok: false, reason: isOwner || isSupplier ? "state_invalid" : "forbidden" };
     }
     const nextStatus =
-      input.action === "submit" ? "submitted" : input.action === "accept" ? "accepted" : "rejected";
+      input.action === "submit" ? "submitted"
+        : input.action === "accept" || input.action === "pay" ? "accepted"
+          : "rejected";
     if (input.action === "submit") {
       await conn.query(
         `UPDATE procurement_contract_milestones
@@ -662,6 +713,14 @@ export async function transitionContractMilestone(
                 review_note = NULL, reviewed_by = NULL, reviewed_at = NULL, updated_at = ?
           WHERE id = ? AND contract_id = ? AND status IN ('pending','rejected')`,
         [note, input.userId, at, at, input.milestoneId, Number(row.contract_id)],
+      );
+    } else if (input.action === "pay") {
+      await conn.query(
+        `UPDATE procurement_contract_milestones
+            SET payment_status = 'paid', paid_by = ?, paid_at = ?, updated_at = ?
+          WHERE id = ? AND contract_id = ? AND status = 'accepted'
+            AND payment_status = 'pending' AND payment_amount > 0`,
+        [input.userId, at, at, input.milestoneId, Number(row.contract_id)],
       );
     } else {
       await conn.query(
@@ -682,7 +741,8 @@ export async function transitionContractMilestone(
     const eventKind =
       input.action === "submit" ? "contract_milestone_submitted"
         : input.action === "accept" ? "contract_milestone_accepted"
-          : "contract_milestone_rejected";
+          : input.action === "reject" ? "contract_milestone_rejected"
+            : "contract_milestone_paid";
     await conn.query(
       `INSERT INTO procurement_events
          (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
@@ -697,6 +757,12 @@ export async function transitionContractMilestone(
           contractId: Number(row.contract_id),
           milestoneId: Number(row.id),
           ...(note ? { note } : {}),
+          ...(input.action === "pay"
+            ? {
+                paymentAmount: String(row.payment_amount ?? ""),
+                currency: String(row.currency ?? ""),
+              }
+            : {}),
         }),
         at,
       ],
@@ -712,6 +778,20 @@ export async function transitionContractMilestone(
         refId: Number(row.project_id),
         payload: { reference, milestoneTitle: String(row.milestone_title ?? "") },
         dedupeKey: `procurement.milestone_submitted:${Number(row.id)}:${at}`,
+      });
+    } else if (input.action === "pay") {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: "procurement.milestone_paid",
+        link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+        projectId: Number(row.project_id),
+        payload: {
+          reference,
+          milestoneTitle: String(row.milestone_title ?? ""),
+          paymentAmount: String(row.payment_amount ?? ""),
+          currency: String(row.currency ?? ""),
+        },
+        dedupeKey: `procurement.milestone_paid:${Number(row.id)}:${at}`,
       });
     } else {
       await notifySupplier(db, {

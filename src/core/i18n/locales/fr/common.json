@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "Jalon d'exécution renvoyé pour correction",
   "notifBProcurementMilestoneRejected": "Le jalon « {milestoneTitle} » du besoin {reference} a été renvoyé pour correction. Consultez la note et complétez-le.",
   "notifTProcurementMilestoneDue": "Jalon d'exécution bientôt à échéance",
-  "notifBProcurementMilestoneDue": "Le jalon « {milestoneTitle} » du besoin {reference} arrive à échéance le {dueDate}. Soumettez l'exécution à temps."
+  "notifBProcurementMilestoneDue": "Le jalon « {milestoneTitle} » du besoin {reference} arrive à échéance le {dueDate}. Soumettez l'exécution à temps.",
+  "notifTProcurementMilestonePaid": "Paiement enregistré pour le jalon d'exécution",
+  "notifBProcurementMilestonePaid": "Le paiement de {paymentAmount} {currency} a été enregistré pour le jalon « {milestoneTitle} » du besoin {reference}."
 }

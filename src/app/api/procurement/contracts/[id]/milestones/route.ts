@@ -37,6 +37,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       title: String(body.title ?? ""),
       description: body.description == null ? "" : String(body.description),
       dueDate: body.dueDate == null ? null : String(body.dueDate),
+      paymentAmount: body.paymentAmount == null ? null : (body.paymentAmount as string | number),
     });
     if (!result.ok) {
       switch (result.reason) {
@@ -48,6 +49,9 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           break;
         case "state_invalid":
           routeError(409, EC_RFQ_STATE_INVALID, "仅供应商已接受的履约中合同可新增节点");
+          break;
+        case "payment_exceeds_contract":
+          routeError(409, EC_RFQ_STATE_INVALID, "履约节点付款金额合计不能超过合同金额");
           break;
         default:
           routeError(400, EC_INVALID_PARAMS, "节点名称 2–200 字，说明不超过 1000 字，日期格式为 YYYY-MM-DD");

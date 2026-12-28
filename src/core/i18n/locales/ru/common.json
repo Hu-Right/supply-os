@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "Этап исполнения возвращён на исправление",
   "notifBProcurementMilestoneRejected": "Этап «{milestoneTitle}» по потребности {reference} возвращён на исправление. Ознакомьтесь с замечанием и дополните его.",
   "notifTProcurementMilestoneDue": "Срок этапа исполнения приближается",
-  "notifBProcurementMilestoneDue": "Срок этапа «{milestoneTitle}» по потребности {reference} истекает {dueDate}. Своевременно отправьте исполнение."
+  "notifBProcurementMilestoneDue": "Срок этапа «{milestoneTitle}» по потребности {reference} истекает {dueDate}. Своевременно отправьте исполнение.",
+  "notifTProcurementMilestonePaid": "Оплата по этапу исполнения зарегистрирована",
+  "notifBProcurementMilestonePaid": "Для этапа «{milestoneTitle}» по потребности {reference} зарегистрирована оплата {paymentAmount} {currency}."
 }

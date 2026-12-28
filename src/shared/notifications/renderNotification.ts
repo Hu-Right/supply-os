@@ -155,6 +155,16 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
           milestoneTitle: p(n, "milestoneTitle"),
         }),
       };
+    case "procurement.milestone_paid":
+      return {
+        title: t("notifTProcurementMilestonePaid"),
+        body: t("notifBProcurementMilestonePaid", {
+          reference: p(n, "reference"),
+          milestoneTitle: p(n, "milestoneTitle"),
+          paymentAmount: p(n, "paymentAmount"),
+          currency: p(n, "currency"),
+        }),
+      };
     case "procurement.milestone_due":
       return {
         title: t("notifTProcurementMilestoneDue"),

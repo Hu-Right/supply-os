@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "Note de réception",
   "pc_contract_milestone_pending_completion": "Certains jalons ne sont pas encore acceptés ; le contrat ne peut pas être marqué terminé.",
   "pc_contract_milestone_note_required": "Saisissez une note d'au moins 4 caractères",
-  "pc_contract_milestone_due_label": "Date du jalon"
+  "pc_contract_milestone_due_label": "Date du jalon",
+  "pc_contract_milestone_payment_ph": "Montant du paiement (facultatif)",
+  "pc_contract_milestone_payment_label": "Enregistrement du paiement",
+  "pc_contract_milestone_payment_none": "Non enregistré",
+  "pc_contract_milestone_payment_pending": "Paiement en attente",
+  "pc_contract_milestone_payment_paid": "Payé",
+  "pc_contract_milestone_pay": "Enregistrer le paiement",
+  "pc_contract_milestone_pay_ok": "Paiement enregistré"
 }

@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "Performance milestone returned for correction",
   "notifBProcurementMilestoneRejected": "Milestone “{milestoneTitle}” for requirement {reference} was returned for correction. Review the note and supplement it.",
   "notifTProcurementMilestoneDue": "Performance milestone due soon",
-  "notifBProcurementMilestoneDue": "Milestone “{milestoneTitle}” for requirement {reference} is due on {dueDate}. Please submit performance promptly."
+  "notifBProcurementMilestoneDue": "Milestone “{milestoneTitle}” for requirement {reference} is due on {dueDate}. Please submit performance promptly.",
+  "notifTProcurementMilestonePaid": "Payment recorded for performance milestone",
+  "notifBProcurementMilestonePaid": "Payment of {paymentAmount} {currency} has been recorded for milestone “{milestoneTitle}” under requirement {reference}."
 }

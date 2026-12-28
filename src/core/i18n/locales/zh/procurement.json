@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "验收意见",
   "pc_contract_milestone_pending_completion": "仍有未通过验收的履约节点，不能确认合同履约完成。",
   "pc_contract_milestone_note_required": "请填写不少于 4 个字的说明",
-  "pc_contract_milestone_due_label": "节点日期"
+  "pc_contract_milestone_due_label": "节点日期",
+  "pc_contract_milestone_payment_ph": "付款金额（可选）",
+  "pc_contract_milestone_payment_label": "付款登记",
+  "pc_contract_milestone_payment_none": "未登记付款",
+  "pc_contract_milestone_payment_pending": "待付款",
+  "pc_contract_milestone_payment_paid": "已付款",
+  "pc_contract_milestone_pay": "登记已付款",
+  "pc_contract_milestone_pay_ok": "付款已登记"
 }

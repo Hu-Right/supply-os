@@ -355,5 +355,20 @@ describe("renderNotification 新类型登记", () => {
     });
     expect(r8.title).toBe("notifTProcurementMilestoneDue");
     expect(r8.body).toContain("2026-12-31");
+
+    const r9 = renderNotification(t, {
+      type: "procurement.milestone_paid",
+      title: "",
+      body: "",
+      payload: {
+        reference: "OSPR-2026-000007",
+        milestoneTitle: "首批交付",
+        paymentAmount: "200.00",
+        currency: "CNY",
+      },
+    });
+    expect(r9.title).toBe("notifTProcurementMilestonePaid");
+    expect(r9.body).toContain("200.00");
+    expect(r9.body).toContain("CNY");
   });
 });

@@ -52,6 +52,7 @@ const CATEGORIES: Array<{ key: CategoryKey; labelKey: string; types: string[] | 
       "procurement.milestone_submitted",
       "procurement.milestone_accepted",
       "procurement.milestone_rejected",
+      "procurement.milestone_paid",
       "procurement.milestone_due",
       // 后台审核类（2026-11 统一收口进通知模块）
       "procurement.auto_review",

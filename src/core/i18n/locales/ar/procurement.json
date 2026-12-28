@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "ملاحظة القبول",
   "pc_contract_milestone_pending_completion": "توجد مراحل لم تُقبل بعد؛ لا يمكن تعليم العقد كمكتمل.",
   "pc_contract_milestone_note_required": "أدخل ملاحظة من 4 أحرف على الأقل",
-  "pc_contract_milestone_due_label": "تاريخ المرحلة"
+  "pc_contract_milestone_due_label": "تاريخ المرحلة",
+  "pc_contract_milestone_payment_ph": "مبلغ الدفع (اختياري)",
+  "pc_contract_milestone_payment_label": "تسجيل الدفع",
+  "pc_contract_milestone_payment_none": "غير مسجل",
+  "pc_contract_milestone_payment_pending": "بانتظار الدفع",
+  "pc_contract_milestone_payment_paid": "مدفوع",
+  "pc_contract_milestone_pay": "تسجيل الدفع",
+  "pc_contract_milestone_pay_ok": "تم تسجيل الدفع"
 }

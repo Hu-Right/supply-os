@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "أُعيدت مرحلة التنفيذ للتصحيح",
   "notifBProcurementMilestoneRejected": "أُعيدت المرحلة «{milestoneTitle}» للطلب {reference} للتصحيح. راجع الملاحظة واستكملها.",
   "notifTProcurementMilestoneDue": "موعد مرحلة التنفيذ يقترب",
-  "notifBProcurementMilestoneDue": "تنتهي مهلة المرحلة «{milestoneTitle}» للطلب {reference} في {dueDate}. يرجى تقديم التنفيذ في الوقت المناسب."
+  "notifBProcurementMilestoneDue": "تنتهي مهلة المرحلة «{milestoneTitle}» للطلب {reference} في {dueDate}. يرجى تقديم التنفيذ في الوقت المناسب.",
+  "notifTProcurementMilestonePaid": "تم تسجيل دفع لمرحلة التنفيذ",
+  "notifBProcurementMilestonePaid": "تم تسجيل دفع مبلغ {paymentAmount} {currency} للمرحلة «{milestoneTitle}» للطلب {reference}."
 }

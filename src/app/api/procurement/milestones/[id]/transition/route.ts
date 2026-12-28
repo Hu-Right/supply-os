@@ -34,8 +34,8 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     routeError(400, EC_INVALID_PARAMS, "请求数据格式错误");
   }
   const action = String(body.action ?? "");
-  if (!["submit", "accept", "reject"].includes(action)) {
-    routeError(400, EC_INVALID_PARAMS, "action 必须是 submit、accept 或 reject");
+  if (!["submit", "accept", "reject", "pay"].includes(action)) {
+    routeError(400, EC_INVALID_PARAMS, "action 必须是 submit、accept、reject 或 pay");
   }
   try {
     const result = await transitionContractMilestone(getPool(), {

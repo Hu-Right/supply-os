@@ -483,5 +483,7 @@
   "notifTProcurementMilestoneRejected": "Hito de ejecución devuelto para corrección",
   "notifBProcurementMilestoneRejected": "El hito «{milestoneTitle}» de la necesidad {reference} fue devuelto para corrección. Revisa la nota y complétalo.",
   "notifTProcurementMilestoneDue": "Hito de ejecución próximo a vencer",
-  "notifBProcurementMilestoneDue": "El hito «{milestoneTitle}» de la necesidad {reference} vence el {dueDate}. Presenta la ejecución a tiempo."
+  "notifBProcurementMilestoneDue": "El hito «{milestoneTitle}» de la necesidad {reference} vence el {dueDate}. Presenta la ejecución a tiempo.",
+  "notifTProcurementMilestonePaid": "Pago registrado para el hito de ejecución",
+  "notifBProcurementMilestonePaid": "Se registró el pago de {paymentAmount} {currency} para el hito «{milestoneTitle}» de la necesidad {reference}."
 }

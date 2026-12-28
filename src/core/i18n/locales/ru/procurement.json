@@ -1460,5 +1460,12 @@
   "pc_contract_milestone_review_note": "Заключение приемки",
   "pc_contract_milestone_pending_completion": "Есть этапы, не прошедшие приемку; контракт нельзя отметить завершённым.",
   "pc_contract_milestone_note_required": "Укажите пояснение длиной не менее 4 символов",
-  "pc_contract_milestone_due_label": "Дата этапа"
+  "pc_contract_milestone_due_label": "Дата этапа",
+  "pc_contract_milestone_payment_ph": "Сумма платежа (необязательно)",
+  "pc_contract_milestone_payment_label": "Учёт платежа",
+  "pc_contract_milestone_payment_none": "Не зарегистрирован",
+  "pc_contract_milestone_payment_pending": "Ожидает оплаты",
+  "pc_contract_milestone_payment_paid": "Оплачено",
+  "pc_contract_milestone_pay": "Зарегистрировать оплату",
+  "pc_contract_milestone_pay_ok": "Оплата зарегистрирована"
 }
