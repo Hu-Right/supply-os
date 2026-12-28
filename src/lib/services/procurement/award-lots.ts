@@ -33,6 +33,8 @@ export interface AwardLotView {
   company: string;
   amount: string | null;
   currency: string | null;
+  reason: string;
+  decidedAt: number;
 }
 
 export type AwardLotsResult =
@@ -240,6 +242,8 @@ export async function awardLots(
         company: row.company,
         amount: row.amount,
         currency: row.currency,
+        reason: input.reason,
+        decidedAt: at,
       });
     }
 
@@ -354,7 +358,7 @@ export async function awardLots(
 export async function listAwardLots(db: Pool, projectId: number): Promise<AwardLotView[]> {
   const [rows] = await db.query(
     `SELECT a.id, a.lot_id, l.lot_no, l.title, a.response_id, a.supplier_id,
-            s.company, a.amount, a.currency
+            s.company, a.amount, a.currency, a.reason, a.created_ts
        FROM procurement_award_lots a
        JOIN procurement_lots l ON l.id = a.lot_id
        JOIN supplier s ON s.id = a.supplier_id
@@ -372,5 +376,7 @@ export async function listAwardLots(db: Pool, projectId: number): Promise<AwardL
     company: String(r.company),
     amount: r.amount == null ? null : String(r.amount),
     currency: r.currency == null ? null : String(r.currency),
+    reason: String(r.reason ?? ""),
+    decidedAt: Number(r.created_ts ?? 0),
   }));
 }

@@ -348,6 +348,9 @@ export default function BuyerResponsesPageClient() {
                 <span className="font-bold">{singleAward.amount ?? "—"} {singleAward.currency ?? ""}</span>
               </div>
               <p className="mt-2 text-xs text-teal-800">{singleAward.reason}</p>
+              <Link href={`/rfq/${projectId}/result`} className="mt-3 inline-block text-xs font-semibold text-teal-700 underline">
+                {t("awardPublicView")}
+              </Link>
             </section>
           ) : canSingleAward ? (
             <section className="rounded-xl border border-secondary-200 bg-white p-4">

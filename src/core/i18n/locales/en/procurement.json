@@ -1488,5 +1488,17 @@
   "quote_supplier_type_undeclared": "Not declared",
   "quote_supplier_type_required": "Supplier type requirement: {type}",
   "quote_supplier_type_select_ph": "Select your supplier type",
-  "quote_supplier_type_required_error": "Please select your supplier type before submitting"
+  "quote_supplier_type_required_error": "Please select your supplier type before submitting",
+  "awardPublicTitle": "Award notice",
+  "awardPublicSubtitle": "This page shows the public result after award.",
+  "awardPublicWinner": "Awarded supplier",
+  "awardPublicAmount": "Award amount",
+  "awardPublicReason": "Award reason",
+  "awardPublicDecidedAt": "Award date",
+  "awardPublicReference": "Reference",
+  "awardPublicLot": "Lot",
+  "awardPublicNotFound": "No award notice available",
+  "awardPublicNotFoundHint": "This requirement has not been awarded or has no public award result.",
+  "awardPublicBack": "Back to procurement opportunities",
+  "awardPublicView": "View award notice"
 }

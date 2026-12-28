@@ -1488,5 +1488,17 @@
   "quote_supplier_type_undeclared": "未声明",
   "quote_supplier_type_required": "本项目供应商类型要求：{type}",
   "quote_supplier_type_select_ph": "请选择您的供应商类型",
-  "quote_supplier_type_required_error": "请选择供应商类型后再提交"
+  "quote_supplier_type_required_error": "请选择供应商类型后再提交",
+  "awardPublicTitle": "中标公示",
+  "awardPublicSubtitle": "本页面展示已定标的公开结果。",
+  "awardPublicWinner": "中标供应商",
+  "awardPublicAmount": "中标金额",
+  "awardPublicReason": "定标理由",
+  "awardPublicDecidedAt": "定标日期",
+  "awardPublicReference": "需求编号",
+  "awardPublicLot": "标包",
+  "awardPublicNotFound": "暂无中标公示",
+  "awardPublicNotFoundHint": "该项目尚未定标，或没有可公开的中标结果。",
+  "awardPublicBack": "返回采购机会",
+  "awardPublicView": "查看中标公示"
 }

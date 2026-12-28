@@ -1488,5 +1488,17 @@
   "quote_supplier_type_undeclared": "غير مصرح",
   "quote_supplier_type_required": "نوع المورد المطلوب: {type}",
   "quote_supplier_type_select_ph": "اختر نوع المورد",
-  "quote_supplier_type_required_error": "يرجى اختيار نوع المورد قبل الإرسال."
+  "quote_supplier_type_required_error": "يرجى اختيار نوع المورد قبل الإرسال.",
+  "awardPublicTitle": "إعلان الترسية",
+  "awardPublicSubtitle": "تعرض هذه الصفحة النتيجة العلنية بعد الترسية.",
+  "awardPublicWinner": "المورد الفائز",
+  "awardPublicAmount": "قيمة الترسية",
+  "awardPublicReason": "سبب الترسية",
+  "awardPublicDecidedAt": "تاريخ الترسية",
+  "awardPublicReference": "الرقم المرجعي",
+  "awardPublicLot": "الدفعة",
+  "awardPublicNotFound": "لا يوجد إعلان ترسية متاح",
+  "awardPublicNotFoundHint": "لم تتم ترسية هذا الطلب بعد أو لا توجد نتيجة علنية.",
+  "awardPublicBack": "العودة إلى فرص الشراء",
+  "awardPublicView": "عرض إعلان الترسية"
 }

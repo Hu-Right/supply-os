@@ -384,6 +384,16 @@ export default function RfqQuotePageClient() {
               )}
             </div>
           )}
+          {closedAward && (
+            <div className="mt-4">
+              <Link
+                href={`/rfq/${projectId}/result`}
+                className="text-sm font-semibold text-teal-700 underline"
+              >
+                {t("awardPublicView")}
+              </Link>
+            </div>
+          )}
 
           {detail.status === "closed"
             && detail.closeReason === "awarded"

@@ -1488,5 +1488,17 @@
   "quote_supplier_type_undeclared": "No declarado",
   "quote_supplier_type_required": "Tipo de proveedor exigido: {type}",
   "quote_supplier_type_select_ph": "Seleccione su tipo de proveedor",
-  "quote_supplier_type_required_error": "Seleccione el tipo de proveedor antes de enviar"
+  "quote_supplier_type_required_error": "Seleccione el tipo de proveedor antes de enviar",
+  "awardPublicTitle": "Anuncio de adjudicación",
+  "awardPublicSubtitle": "Esta página muestra el resultado público tras la adjudicación.",
+  "awardPublicWinner": "Proveedor adjudicatario",
+  "awardPublicAmount": "Importe adjudicado",
+  "awardPublicReason": "Motivo de adjudicación",
+  "awardPublicDecidedAt": "Fecha de adjudicación",
+  "awardPublicReference": "Referencia",
+  "awardPublicLot": "Lote",
+  "awardPublicNotFound": "No hay anuncio de adjudicación disponible",
+  "awardPublicNotFoundHint": "Esta necesidad no ha sido adjudicada o no tiene resultado público.",
+  "awardPublicBack": "Volver a oportunidades de compra",
+  "awardPublicView": "Ver anuncio de adjudicación"
 }
