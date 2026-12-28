@@ -163,11 +163,11 @@ describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
 
     const insert = calls.find(([sql]) => sql.includes("INSERT INTO procurement_reviews"));
     expect(insert).toBeDefined();
-    const evidence = JSON.parse(String((insert![1] as unknown[])[4])) as Record<string, unknown>;
+    const evidence = JSON.parse(String((insert![1] as unknown[])[5])) as Record<string, unknown>;
     expect(evidence.autoReview).toBe("need_info");
     expect(evidence.override).toEqual({ reason: overrideReason });
     // 幂等键落库（列值与 evidence 同时写）
-    expect((insert![1] as unknown[])[6]).toBe("cb-1");
+    expect((insert![1] as unknown[])[7]).toBe("cb-1");
     expect(evidence.callbackId).toBe("cb-1");
   });
 
@@ -176,7 +176,7 @@ describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
     const r = await applyReviewDecision(pool, approve());
     expect(r.ok).toBe(true);
     const insert = calls.find(([sql]) => sql.includes("INSERT INTO procurement_reviews"));
-    const evidence = JSON.parse(String((insert![1] as unknown[])[4])) as Record<string, unknown>;
+    const evidence = JSON.parse(String((insert![1] as unknown[])[5])) as Record<string, unknown>;
     expect(evidence.autoReview).toBe("missing");
   });
 
@@ -212,7 +212,7 @@ describe("applyReviewDecision — 回调幂等（迁移 018：callback_id 唯一
     const { pool, calls } = fakeDb(handlers({ autoResult: "pass" }));
     await applyReviewDecision(pool, approve({ callbackId: "" }));
     const insert = calls.find(([sql]) => sql.includes("INSERT INTO procurement_reviews"));
-    const stored = String((insert![1] as unknown[])[6]);
+    const stored = String((insert![1] as unknown[])[7]);
     expect(stored).toMatch(/^[0-9a-f]{64}$/);
   });
 

@@ -62,6 +62,7 @@ export type ReviewDecisionResult =
         | "same_reviewer"
         | "initial_required"
         | "checklist_required"
+        | "hash_mismatch"
         | "publish_blocked";
       /** publish_blocked 时指出具体未通过项，供调用方给出可行动文案 */
       blockedBy?: PublishBlocker;

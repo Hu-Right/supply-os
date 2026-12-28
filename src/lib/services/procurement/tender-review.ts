@@ -27,6 +27,7 @@ import {
 import { transitionProjectWithin, type TxLike } from "./lifecycle";
 import { buildPublicDescription, upsertProjection } from "./projection";
 import type { ProjectRow } from "./projects";
+import { PROJECT_EDITABLE_COLUMNS } from "./projects-types";
 import { isAuthorizationVerified } from "./authorization";
 import { isBuyerPublishable } from "./buyers";
 import { formatTenderNo } from "./reference";
@@ -165,17 +166,43 @@ export async function applyReviewDecision(
     }
 
     const approved = input.decision === "approved";
-    if (approved) {
+    if (approved && input.stage) {
       // 审核/发布只能针对提交时冻结的完整版本；没有 revision 供审计的版本不得发布。
       const [frozen] = await conn.query(
         "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
         [input.projectId, input.version],
       );
-      if (!(frozen as Array<{ content_hash?: string }>)[0]?.content_hash) {
+      const frozenHash = String((frozen as Array<{ content_hash?: string }>)[0]?.content_hash ?? "");
+      if (!frozenHash) {
         await conn.rollback();
         return { ok: false, reason: "publish_blocked", blockedBy: "content_hash" };
       }
-      if (input.stage) {
+      // 审核必须绑定提交时的同一份内容：若草稿表、标包、明细或附件在送审后被改动，拒绝发布。
+        const [lotsForHash] = await conn.query(
+          `SELECT lot_no, title, scope_note, qualification_requirements,
+                  qualification_requirements_json, technical_requirements, acceptance_method,
+                  warranty_terms, delivery_days, delivery_note, award_method, award_note
+             FROM procurement_lots WHERE project_id = ? ORDER BY lot_no`,
+          [input.projectId],
+        );
+        const [itemsForHash] = await conn.query(
+          "SELECT * FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no",
+          [input.projectId],
+        );
+        const [attsForHash] = await conn.query(
+          "SELECT filename, file_key, file_hash, kind, lot_no FROM procurement_attachments WHERE project_id = ? AND version_no = ?",
+          [input.projectId, input.version],
+        );
+        const editable: Record<string, unknown> = {};
+        const rowRecord = row as unknown as Record<string, unknown>;
+        for (const col of PROJECT_EDITABLE_COLUMNS) editable[col] = rowRecord[col] ?? null;
+        const currentHash = createHash("sha256")
+          .update(JSON.stringify({ project: editable, lots: lotsForHash, items: itemsForHash, attachments: attsForHash }), "utf8")
+          .digest("hex");
+        if (currentHash !== frozenHash) {
+          await conn.rollback();
+          return { ok: false, reason: "hash_mismatch" };
+        }
         const keys = [
           "buyer_subject", "agent_authorization", "requirement_completeness",
           "category_scope", "budget_funding", "supplier_qualification",
@@ -188,7 +215,6 @@ export async function applyReviewDecision(
           await conn.rollback();
           return { ok: false, reason: "checklist_required" };
         }
-      }
     }
 
     // 方式复核（F06 feasibility，设计稿 §4.4）：发布前修正采购方式，同事务改写 + 判定留痕。

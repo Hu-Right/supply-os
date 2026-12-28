@@ -140,6 +140,9 @@ export const POST = withRoute(async (req: NextRequest) => {
         case "checklist_required":
           routeError(400, EC_INVALID_PARAMS, "审核通过前必须逐项确认九项审核清单");
           break;
+        case "hash_mismatch":
+          routeError(409, EC_RFQ_STATE_INVALID, "送审内容已发生变化，与提交冻结的内容哈希不一致，请退回后重新提交");
+          break;
         case "authorization_required":
           routeError(403, EC_RFQ_AUTHORIZATION_REQUIRED, BLOCKED_MESSAGE.authorization);
           break;
