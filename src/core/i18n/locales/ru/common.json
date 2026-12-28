@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "Преимущества перенесены на страницу тарифов.",
   "settingsMyFavorites": "Мои избранные",
   "navIndustryBelt": "Промышленные кластеры",
-  "navShortIndustryBelt": "Кластеры"
+  "navShortIndustryBelt": "Кластеры",
+  "notifTProcurementAwarded": "Закупка присуждена",
+  "notifBProcurementAwarded": "Спрос {reference} присуждён на сумму {amount} {currency}.",
+  "notifTProcurementNotAwarded": "Результат определения победителя",
+  "notifBProcurementNotAwarded": "Спрос {reference} завершён; ваше предложение не выбрано.",
+  "quote_compliance_pass": "Соответствует",
+  "quote_compliance_fail": "Не соответствует",
+  "quote_compliance_pending": "Ожидает проверки"
 }

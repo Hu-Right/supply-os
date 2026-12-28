@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "تم نقل المزايا إلى صفحة الخطط.",
   "settingsMyFavorites": "المفضلة",
   "navIndustryBelt": "المجموعات الصناعية",
-  "navShortIndustryBelt": "المجموعات"
+  "navShortIndustryBelt": "المجموعات",
+  "notifTProcurementAwarded": "تم إرساء طلب الشراء",
+  "notifBProcurementAwarded": "تم إرساء الطلب {reference} بمبلغ {amount} {currency}.",
+  "notifTProcurementNotAwarded": "نتيجة إرساء طلب الشراء",
+  "notifBProcurementNotAwarded": "تم إرساء الطلب {reference} ولم يتم اختيار عرضك.",
+  "quote_compliance_pass": "مطابق",
+  "quote_compliance_fail": "غير مطابق",
+  "quote_compliance_pending": "بانتظار المراجعة"
 }

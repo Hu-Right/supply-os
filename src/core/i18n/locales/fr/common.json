@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "Les avantages sont déplacés vers la page des forfaits.",
   "settingsMyFavorites": "Mes favoris",
   "navIndustryBelt": "Clusters industriels",
-  "navShortIndustryBelt": "Clusters"
+  "navShortIndustryBelt": "Clusters",
+  "notifTProcurementAwarded": "Demande attribuée",
+  "notifBProcurementAwarded": "La demande {reference} a été attribuée pour {amount} {currency}.",
+  "notifTProcurementNotAwarded": "Résultat d’attribution",
+  "notifBProcurementNotAwarded": "La demande {reference} a été attribuée et votre offre n’a pas été retenue.",
+  "quote_compliance_pass": "Conforme",
+  "quote_compliance_fail": "Non conforme",
+  "quote_compliance_pending": "En attente de vérification"
 }

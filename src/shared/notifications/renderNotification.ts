@@ -59,6 +59,20 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
         title: t("notifTProcurementOpened"),
         body: t("notifBProcurementOpened", { reference: p(n, "reference"), count: p(n, "responseCount") || "0" }),
       };
+    case "procurement.awarded":
+      return {
+        title: t("notifTProcurementAwarded"),
+        body: t("notifBProcurementAwarded", {
+          reference: p(n, "reference"),
+          amount: p(n, "amount"),
+          currency: p(n, "currency"),
+        }),
+      };
+    case "procurement.not_awarded":
+      return {
+        title: t("notifTProcurementNotAwarded"),
+        body: t("notifBProcurementNotAwarded", { reference: p(n, "reference") }),
+      };
     case "procurement.eoi_closed":
       return {
         title: t("notifTProcurementEoiClosed"),

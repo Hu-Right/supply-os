@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "Membership benefits have moved to the Membership plans page.",
   "settingsMyFavorites": "My favorites",
   "navIndustryBelt": "Industry clusters",
-  "navShortIndustryBelt": "Clusters"
+  "navShortIndustryBelt": "Clusters",
+  "notifTProcurementAwarded": "Procurement awarded",
+  "notifBProcurementAwarded": "Demand {reference} has been awarded for {amount} {currency}.",
+  "notifTProcurementNotAwarded": "Procurement award result",
+  "notifBProcurementNotAwarded": "Demand {reference} has been awarded and your quote was not selected.",
+  "quote_compliance_pass": "Compliant",
+  "quote_compliance_fail": "Non-compliant",
+  "quote_compliance_pending": "Pending review"
 }

@@ -162,7 +162,8 @@ export default function BuyerResponsesPageClient() {
     }
   };
 
-  const complianceLabel = (s: string) => s === "pass" ? "符合性通过" : s === "fail" ? "不合格" : "待审查";
+  const complianceLabel = (s: string) =>
+    s === "pass" ? t("quote_compliance_pass") : s === "fail" ? t("quote_compliance_fail") : t("quote_compliance_pending");
 
   if (!authReady || loading) return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
   if (!authUser) {
@@ -226,7 +227,7 @@ export default function BuyerResponsesPageClient() {
                       onClick={() => void markCompliant(r)}
                       className="rounded-lg border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-700 disabled:opacity-50"
                     >
-                      符合性通过
+                      {t("quote_compliance_pass")}
                     </button>
                   )}
                   {r.status === "submitted" && r.complianceStatus !== "fail" && (
@@ -236,7 +237,7 @@ export default function BuyerResponsesPageClient() {
                       onClick={() => void markDisqualified(r)}
                       className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 disabled:opacity-50"
                     >
-                      不合格
+                      {t("quote_compliance_fail")}
                     </button>
                   )}
                 </div>

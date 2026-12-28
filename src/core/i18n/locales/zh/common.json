@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "会员权益已迁移至「会员套餐」页，可查看/升级/续费",
   "settingsMyFavorites": "我的收藏",
   "navIndustryBelt": "产业集群",
-  "navShortIndustryBelt": "产业集群"
+  "navShortIndustryBelt": "产业集群",
+  "notifTProcurementAwarded": "采购需求已授标",
+  "notifBProcurementAwarded": "需求 {reference} 已授标，中标金额 {amount} {currency}。",
+  "notifTProcurementNotAwarded": "采购需求定标结果",
+  "notifBProcurementNotAwarded": "需求 {reference} 已完成定标，你的报价未中标。",
+  "quote_compliance_pass": "符合性通过",
+  "quote_compliance_fail": "不合格",
+  "quote_compliance_pending": "待审查"
 }

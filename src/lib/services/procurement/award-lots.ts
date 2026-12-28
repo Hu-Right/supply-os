@@ -16,6 +16,7 @@ import { transitionProjectWithin, type TxLike } from "./lifecycle";
 import { loadLatestTender } from "./responses-shared";
 import { removeProjection } from "./projection";
 import { deleteNoticeDocuments } from "@/lib/services/meilisearch/client";
+import { notifySupplier } from "./awards";
 
 export interface AwardLotInput {
   lotId: number;
@@ -302,6 +303,45 @@ export async function awardLots(
     );
 
     await conn.commit();
+
+    // 授标结果通知所有有效报价供应商：每个中标标包一条中标通知；未中标且没有中任何标包的供应商一条未中标通知。
+    const reference = String(project.reference ?? "");
+    for (const award of awards) {
+      await notifySupplier(db, {
+        supplierId: award.supplierId,
+        type: "procurement.awarded",
+        link: "/settings/quotes",
+        projectId: input.projectId,
+        payload: {
+          reference,
+          amount: award.amount,
+          currency: award.currency,
+          lotNo: award.lotNo,
+          lotTitle: award.lotTitle,
+        },
+        dedupeKey: `procurement.awarded:${input.projectId}:v${Number(project.version_no)}:s${award.supplierId}:lot${award.lotId}`,
+      });
+    }
+    const [loserRows] = await db.query(
+      `SELECT DISTINCT r.supplier_id
+         FROM procurement_responses r
+        WHERE r.project_id = ? AND r.version_no = ? AND r.status = ?
+          AND NOT EXISTS (
+            SELECT 1 FROM procurement_award_lots a
+             WHERE a.project_id = r.project_id AND a.version_no = r.version_no AND a.supplier_id = r.supplier_id
+          )`,
+      [input.projectId, Number(project.version_no), RESPONSE_STATUS.NOT_AWARDED],
+    );
+    for (const row of loserRows as Array<{ supplier_id: number }>) {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: "procurement.not_awarded",
+        link: "/settings/quotes",
+        projectId: input.projectId,
+        payload: { reference },
+        dedupeKey: `procurement.not_awarded:${input.projectId}:v${Number(project.version_no)}:${Number(row.supplier_id)}`,
+      });
+    }
     return { ok: true, awards };
   } catch (err) {
     await conn.rollback();

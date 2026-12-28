@@ -24,7 +24,7 @@ export * from "./awards-types";
 import type { AwardResult, AwardView, ShortlistEntryView, ShortlistResult } from "./awards-types";
 
 
-async function notifySupplier(
+export async function notifySupplier(
   db: Pool,
   input: { supplierId: number; type: string; link: string; projectId: number; payload: Record<string, unknown>; dedupeKey: string },
 ): Promise<void> {
@@ -171,10 +171,16 @@ export async function awardResponse(
     );
     const awardId = Number(ins.insertId);
 
-    await conn.query("UPDATE procurement_responses SET status = 'evaluated', updated_ts = ? WHERE id = ?", [
+    await conn.query("UPDATE procurement_responses SET status = ?, updated_ts = ? WHERE id = ?", [
+      RESPONSE_STATUS.AWARDED,
       at,
       input.responseId,
     ]);
+    await conn.query(
+      `UPDATE procurement_responses SET status = ?, updated_ts = ?
+        WHERE project_id = ? AND version_no = ? AND id <> ? AND status = ?`,
+      [RESPONSE_STATUS.NOT_AWARDED, at, input.projectId, Number(project.version_no), input.responseId, RESPONSE_STATUS.SUBMITTED],
+    );
     await conn.query("UPDATE procurement_tenders SET status = ? WHERE id = ?", [TENDER_STATUS.AWARDED, tender.id]);
 
     const moved = await transitionProjectWithin(conn as unknown as TxLike, {
@@ -222,10 +228,10 @@ export async function awardResponse(
     // 通知：中标 + 落选（best-effort）
     const [losers] = await db.query(
       `SELECT DISTINCT supplier_id FROM procurement_responses
-        WHERE project_id = ? AND version_no = ? AND id <> ? AND status IN ('submitted','disqualified')`,
-      [input.projectId, Number(project.version_no), input.responseId],
+        WHERE project_id = ? AND version_no = ? AND status = ?`,
+      [input.projectId, Number(project.version_no), RESPONSE_STATUS.NOT_AWARDED],
     );
-    const link = `/rfq/${input.projectId}`;
+    const link = "/settings/quotes";
     const reference = String(project.reference ?? "");
     await notifySupplier(db, {
       supplierId: Number(response.supplier_id),

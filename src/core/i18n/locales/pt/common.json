@@ -455,5 +455,12 @@
   "settingsMembershipMoved": "Os benefícios foram movidos para a página de planos.",
   "settingsMyFavorites": "Meus favoritos",
   "navIndustryBelt": "Clusters industriais",
-  "navShortIndustryBelt": "Clusters"
+  "navShortIndustryBelt": "Clusters",
+  "notifTProcurementAwarded": "Demanda adjudicada",
+  "notifBProcurementAwarded": "A demanda {reference} foi adjudicada por {amount} {currency}.",
+  "notifTProcurementNotAwarded": "Resultado da adjudicação",
+  "notifBProcurementNotAwarded": "A demanda {reference} foi adjudicada e sua cotação não foi selecionada.",
+  "quote_compliance_pass": "Conforme",
+  "quote_compliance_fail": "Não conforme",
+  "quote_compliance_pending": "Pendente de análise"
 }
