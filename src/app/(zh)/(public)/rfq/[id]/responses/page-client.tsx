@@ -13,6 +13,7 @@ import { useAuth } from "@/core/auth";
 import { useLocale } from "@/core/i18n";
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
 import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
+import { ContractPanel } from "@/features/procurement-demand/ContractPanel";
 import {
   fetchAwardLots,
   fetchBuyerResponses,
@@ -271,6 +272,12 @@ export default function BuyerResponsesPageClient() {
           deadlineAt={detail.quoteDeadlineAt}
         />
       </div>
+
+      {detail.status === "closed" && detail.closeReason === "awarded" && (
+        <div className="mb-4">
+          <ContractPanel projectId={projectId} mode="buyer" />
+        </div>
+      )}
 
       {!summary.opened ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">

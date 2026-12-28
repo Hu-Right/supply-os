@@ -7,7 +7,7 @@
  *              （全局单调、天然唯一，唯一索引兜底），年份按 Asia/Shanghai 计（业务时区）。
  *              发布编号 `OSPT-{年}-{6位id}` 同构（tender 自增主键）。语义同旧 rfq/reference.ts。
  */
-import { PROJECT_REF_PREFIX, TENDER_NO_PREFIX } from "@/shared/constants/procurement";
+import { CONTRACT_NO_PREFIX, PROJECT_REF_PREFIX, TENDER_NO_PREFIX } from "@/shared/constants/procurement";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
 
@@ -30,6 +30,14 @@ export function formatTenderNo(id: number, publishedAtSec: number): string {
     throw new Error(`formatTenderNo: invalid id ${id}`);
   }
   return `${TENDER_NO_PREFIX}-${procurementYear(publishedAtSec)}-${String(Math.trunc(id)).padStart(6, "0")}`;
+}
+
+/** 由合同自增 id 与生成时间生成合同编号 */
+export function formatContractNo(id: number, createdAtSec: number): string {
+  if (!Number.isFinite(id) || id <= 0) {
+    throw new Error(`formatContractNo: invalid id ${id}`);
+  }
+  return `${CONTRACT_NO_PREFIX}-${procurementYear(createdAtSec)}-${String(Math.trunc(id)).padStart(6, "0")}`;
 }
 
 /** 校验需求编号形态（入库前自检与回调参数校验） */

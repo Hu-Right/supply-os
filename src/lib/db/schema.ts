@@ -129,6 +129,8 @@ import { migration as procurementResponseComplianceMigration } from "./migration
 import { migration as partnerProcurementAuthorizationsMigration } from "./migrations/117-partner-procurement-authorizations";
 import { migration as procurementDuplicateOfMigration } from "./migrations/118-procurement-duplicate-of";
 import { migration as procurementQuestionsMigration } from "./migrations/119-procurement-questions";
+import { migration as procurementContractsMigration } from "./migrations/120-procurement-contracts";
+import { migration as contractAwardSourceMigration } from "./migrations/121-contract-award-source";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -244,6 +246,8 @@ export const ALL_MIGRATIONS: Migration[] = [
   partnerProcurementAuthorizationsMigration,
   procurementDuplicateOfMigration,
   procurementQuestionsMigration,
+  procurementContractsMigration,
+  contractAwardSourceMigration,
 ];
 
 /**

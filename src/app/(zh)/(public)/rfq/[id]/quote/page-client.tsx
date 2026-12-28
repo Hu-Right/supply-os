@@ -19,6 +19,7 @@ import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencie
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
 import { resolveProjectDisplayStatus } from "@/features/procurement-demand/project-status";
 import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
+import { ContractPanel } from "@/features/procurement-demand/ContractPanel";
 import {
   createQuoteDraft,
   patchQuoteDraft,
@@ -350,6 +351,14 @@ export default function RfqQuotePageClient() {
               )}
             </div>
           )}
+
+          {detail.status === "closed"
+            && detail.closeReason === "awarded"
+            && closedQuote.response.status === "awarded" && (
+              <div className="mt-4">
+                <ContractPanel projectId={projectId} mode="supplier" />
+              </div>
+            )}
 
           <div className="mt-5 flex flex-wrap gap-2">
             <Link href="/settings/quotes" className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800">

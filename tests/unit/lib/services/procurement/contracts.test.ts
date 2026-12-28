@@ -1,0 +1,199 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Pool } from "mysql2/promise";
+import {
+  generateProjectContracts,
+  listProjectContracts,
+  transitionContract,
+} from "@/lib/services/procurement/contracts";
+
+const NOW = 1_777_593_600;
+
+function fakeDb(options: {
+  conn?: (sql: string, params?: unknown[]) => unknown;
+  pool?: (sql: string, params?: unknown[]) => unknown;
+}) {
+  const connCalls: Array<[string, unknown[] | undefined]> = [];
+  const poolCalls: Array<[string, unknown[] | undefined]> = [];
+  const conn = {
+    beginTransaction: vi.fn().mockResolvedValue(undefined),
+    commit: vi.fn().mockResolvedValue(undefined),
+    rollback: vi.fn().mockResolvedValue(undefined),
+    release: vi.fn(),
+    query: vi.fn(async (sql: string, params?: unknown[]) => {
+      connCalls.push([sql, params]);
+      return options.conn?.(sql, params) ?? [[]];
+    }),
+  };
+  const pool = {
+    query: vi.fn(async (sql: string, params?: unknown[]) => {
+      poolCalls.push([sql, params]);
+      return options.pool?.(sql, params) ?? [[]];
+    }),
+    getConnection: vi.fn().mockResolvedValue(conn),
+  } as unknown as Pool;
+  return { pool, conn, connCalls, poolCalls };
+}
+
+describe("generateProjectContracts", () => {
+  it("只对已授标结案的 award 生成合同草稿，并写合同编号与审计事件", async () => {
+    const award = {
+      award_source: "lot",
+      award_id: 11,
+      version_no: 2,
+      lot_id: 8,
+      supplier_id: 5,
+      amount: "900.00",
+      currency: "CNY",
+      buyer_id: 25,
+      title_zh: "采购学生课桌",
+      background: "新学期采购",
+      deadline_date: "2026-12-31",
+      payment_terms: "验收后 30 天付款",
+      lot_no: "LOT-01",
+      lot_title: "课桌",
+    };
+    const { pool, conn, connCalls } = fakeDb({
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_projects p") && sql.includes("b.user_id = ?")) {
+          return [[{ id: 7, status: "closed", close_reason: "awarded" }]];
+        }
+        if (sql.includes("FROM procurement_awards a") && sql.includes("c.id IS NULL")) {
+          return [[award]];
+        }
+        if (sql.includes("INSERT INTO procurement_contracts")) return [{ insertId: 3 }];
+        return [{ affectedRows: 1 }];
+      },
+    });
+
+    const r = await generateProjectContracts(pool, { projectId: 7, buyerUserId: 42, at: NOW });
+
+    expect(r).toEqual({ ok: true, created: 1, contractIds: [3] });
+    const insert = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_contracts"));
+    expect(insert?.[1]).toEqual([
+      "TMP-lot-11", 7, 2, "lot", 11, 5, 25, "采购学生课桌 · LOT-01 课桌",
+      "新学期采购", "900.00", "CNY", "2026-12-31", "验收后 30 天付款",
+      "draft", 42, NOW, NOW,
+    ]);
+    const renumber = connCalls.find(([sql]) => sql.includes("UPDATE procurement_contracts SET contract_no"));
+    expect(renumber?.[1]?.[0]).toMatch(/^OSCT-\d{4}-000003$/);
+    expect(connCalls.some(([sql]) => sql.includes("'contract_created'"))).toBe(true);
+    expect(conn.commit).toHaveBeenCalledOnce();
+  });
+
+  it("未授标结案不能生成合同", async () => {
+    const { pool, conn } = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_projects p") ? [[{ id: 7, status: "published", close_reason: null }]] : [[]]
+      ),
+    });
+    const r = await generateProjectContracts(pool, { projectId: 7, buyerUserId: 42, at: NOW });
+    expect(r).toEqual({ ok: false, reason: "state_invalid" });
+    expect(conn.rollback).toHaveBeenCalled();
+  });
+});
+
+const CONTRACT = {
+  id: 3,
+  contract_no: "OSCT-2026-000003",
+  project_id: 7,
+  version_no: 2,
+  award_id: 11,
+  supplier_id: 5,
+  buyer_user_id: 42,
+  status: "draft",
+};
+
+describe("transitionContract", () => {
+  it("采购方发出草稿合同", async () => {
+    const { pool, connCalls } = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contracts c") ? [[CONTRACT]] : [{ affectedRows: 1 }]
+      ),
+    });
+    const r = await transitionContract(pool, { contractId: 3, userId: 42, action: "issue", at: NOW });
+    expect(r).toEqual({ ok: true, id: 3, status: "issued" });
+    const update = connCalls.find(([sql]) => sql.includes("UPDATE procurement_contracts SET"));
+    expect(update?.[0]).toContain("issued_at = ?");
+    expect(update?.[1]?.slice(0, 3)).toEqual(["issued", NOW, 42]);
+    const event = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_events"));
+    expect(event?.[1]?.[4]).toBe("contract_issued");
+  });
+
+  it("中选供应商接受已发出的合同；其他供应商被拒绝", async () => {
+    const issued = { ...CONTRACT, status: "issued" };
+    const { pool, conn } = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contracts c") ? [[issued]] : [{ affectedRows: 1 }]
+      ),
+      pool: (sql) => (
+        sql.includes("FROM users") ? [[{ supplier_id: 5 }]] : [[]]
+      ),
+    });
+    const ok = await transitionContract(pool, { contractId: 3, userId: 9, action: "accept", at: NOW });
+    expect(ok).toEqual({ ok: true, id: 3, status: "accepted" });
+    expect(conn.commit).toHaveBeenCalledOnce();
+
+    const other = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contracts c") ? [[issued]] : [{ affectedRows: 1 }]
+      ),
+      pool: (sql) => (
+        sql.includes("FROM users") ? [[{ supplier_id: 99 }]] : [[]]
+      ),
+    });
+    const denied = await transitionContract(other.pool, { contractId: 3, userId: 8, action: "accept", at: NOW });
+    expect(denied).toEqual({ ok: false, reason: "forbidden" });
+  });
+
+  it("只有已接受合同可确认履约完成，且只有采购方可操作", async () => {
+    const accepted = { ...CONTRACT, status: "accepted" };
+    const { pool } = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contracts c") ? [[accepted]] : [{ affectedRows: 1 }]
+      ),
+    });
+    expect(await transitionContract(pool, { contractId: 3, userId: 42, action: "complete", at: NOW }))
+      .toEqual({ ok: true, id: 3, status: "completed" });
+    expect(await transitionContract(pool, { contractId: 3, userId: 9, action: "complete", at: NOW }))
+      .toEqual({ ok: false, reason: "forbidden" });
+  });
+
+  it("取消合同必须填写原因", async () => {
+    const pool = { getConnection: vi.fn() } as unknown as Pool;
+    expect(await transitionContract(pool, { contractId: 3, userId: 42, action: "cancel", at: NOW }))
+      .toEqual({ ok: false, reason: "reason_required" });
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe("listProjectContracts", () => {
+  it("供应商只能看到与自己相关的合同；采购方能看到全部并可生成缺失草稿", async () => {
+    const pool = fakeDb({
+      pool: (sql) => {
+        if (sql.includes("SELECT p.id, p.status, p.close_reason")) {
+          return [[{ id: 7, status: "closed", close_reason: "awarded", buyer_user_id: 42 }]];
+        }
+        if (sql.includes("FROM users")) return [[{ supplier_id: 5 }]];
+        if (sql.includes("FROM procurement_contracts c")) return [[]];
+        if (sql.includes("COUNT(*)") && sql.includes("procurement_award_lots")) return [[{ n: 2 }]];
+        return [[]];
+      },
+    }).pool;
+
+    const supplier = await listProjectContracts(pool, { projectId: 7, userId: 9 });
+    expect(supplier.ok).toBe(true);
+    if (!supplier.ok) return;
+    expect(supplier.canGenerate).toBe(false);
+    expect(supplier.contracts).toEqual([]);
+    const query = vi.mocked(pool.query).mock.calls.find(([sql]) => (
+      String(sql).includes("SELECT c.*, s.company")
+    ));
+    expect(query?.[1]).toEqual([7, 5]);
+
+    const buyer = await listProjectContracts(pool, { projectId: 7, userId: 42 });
+    expect(buyer.ok).toBe(true);
+    if (!buyer.ok) return;
+    expect(buyer.missingAwards).toBe(2);
+    expect(buyer.canGenerate).toBe(true);
+  });
+});

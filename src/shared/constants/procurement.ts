@@ -30,6 +30,15 @@ export const PROJECT_CLOSE_REASON = {
   SHORTLISTED: "shortlisted", // EOI 已形成短名单结案（P1a 新增；后续按 prequalified 另起正式采购）
 } as const;
 
+/** 中标合同状态（采购方生成/发出，中选供应商接受，采购方确认履约完成） */
+export const CONTRACT_STATUS = {
+  DRAFT: "draft",
+  ISSUED: "issued",
+  ACCEPTED: "accepted",
+  COMPLETED: "completed",
+  CANCELLED: "cancelled",
+} as const;
+
 /** 可发布状态：核验与授权闸口的判定基准 */
 export const PUBLISHABLE_STATUSES: readonly string[] = [
   PROJECT_STATUS.SUBMITTED,
@@ -303,6 +312,8 @@ export const RESPONSE_RECEIPT_PREFIX = "OSRP";
 export const PROJECT_REF_PREFIX = "OSPR";
 /** 正式发布编号前缀：OSPT-{年}-{6位id} */
 export const TENDER_NO_PREFIX = "OSPT";
+/** 中标合同编号前缀：OSCT-{年}-{6位id} */
+export const CONTRACT_NO_PREFIX = "OSCT";
 
 /** 状态机合法转移表：key=from, value=允许的 to 集合（含终态自环由调用方裁决） */
 export const PROJECT_TRANSITIONS: Record<string, readonly string[]> = {
