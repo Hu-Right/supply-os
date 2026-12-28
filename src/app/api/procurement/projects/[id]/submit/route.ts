@@ -37,6 +37,16 @@ const SUBMIT_FIELD_LABELS: Record<string, string> = {
   quote_deadline: "报价截止时间",
   authorize_publish: "发布授权",
   items: "采购明细",
+  background: "项目背景 / 采购目的",
+  rfq_scope: "RFQ 仅适用于货物或标准服务",
+  deadline_passed: "报价截止时间必须晚于当前时间",
+  currency: "预算币种",
+  payment_terms: "付款条件",
+  supplier_quals: "供应商资格要求",
+  item_spec: "明细规格 / 技术要求",
+  item_quantity: "明细数量必须大于 0",
+  item_unit: "明细单位",
+  lots: "标包与明细归属不完整",
 };
 
 export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {

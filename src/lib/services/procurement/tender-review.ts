@@ -165,6 +165,17 @@ export async function applyReviewDecision(
     }
 
     const approved = input.decision === "approved";
+    if (approved) {
+      // 审核/发布只能针对提交时冻结的完整版本；没有 revision 供审计的版本不得发布。
+      const [frozen] = await conn.query(
+        "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+        [input.projectId, input.version],
+      );
+      if (!(frozen as Array<{ content_hash?: string }>)[0]?.content_hash) {
+        await conn.rollback();
+        return { ok: false, reason: "publish_blocked", blockedBy: "content_hash" };
+      }
+    }
 
     // 方式复核（F06 feasibility，设计稿 §4.4）：发布前修正采购方式，同事务改写 + 判定留痕。
     // 修正值非法（不在开放集）时按无效载荷忽略，方式闸（checkPublishGates ⑥）兜底拦截。

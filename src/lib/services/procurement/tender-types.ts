@@ -16,7 +16,8 @@ export type PublishBlocker =
   | "auto_review"
   | "override_reason"
   | "method_not_available"
-  | "tender_config_invalid";
+  | "tender_config_invalid"
+  | "content_hash";
 
 export interface ReviewDecisionInput {
   projectId: number;

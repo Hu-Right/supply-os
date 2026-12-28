@@ -188,7 +188,23 @@ export async function submitProject(
     }
 
     // 页面 `*` 字段与 API 同口径：直接调接口也不能提交缺项需求
-    const missingFields = missingSubmitFields(row, itemList as Array<{ name_zh?: string; ugt_code?: string }>);
+    const missingFields = missingSubmitFields(
+      row,
+      itemList as Array<{
+        name_zh?: string;
+        ugt_code?: string;
+        spec?: string;
+        quantity?: number | string | null;
+        qty_unit?: string;
+        lot_id?: number | null;
+      }>,
+      at,
+    );
+    if (String(row.method ?? "") === "rfq") {
+      const hasLot = itemList.some((it) => (it as { lot_id?: number | null }).lot_id != null);
+      const hasUnassignedLot = itemList.some((it) => (it as { lot_id?: number | null }).lot_id == null);
+      if (hasLot && hasUnassignedLot) missingFields.push("lots");
+    }
     if (missingFields.length > 0) {
       await conn.rollback();
       return { ok: false, reason: "missing_fields", fields: missingFields };

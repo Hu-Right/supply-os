@@ -76,7 +76,17 @@ export type SubmitMissingField =
   | "delivery_city"
   | "quote_deadline"
   | "authorize_publish"
-  | "items";
+  | "items"
+  | "background"
+  | "rfq_scope"
+  | "deadline_passed"
+  | "currency"
+  | "payment_terms"
+  | "supplier_quals"
+  | "item_spec"
+  | "item_quantity"
+  | "item_unit"
+  | "lots";
 
 /**
  * 提交前必填校验（与 F02 页面 `*` 同口径）
@@ -95,8 +105,20 @@ export function missingSubmitFields(
     | "delivery_city"
     | "quote_deadline_at"
     | "authorize_publish"
+    | "method"
+    | "background"
+    | "payment_terms"
+    | "supplier_quals"
+    | "budget_currency"
   >,
-  items: Array<{ name_zh?: string | null; ugt_code?: string | null }>,
+  items: Array<{
+    name_zh?: string | null;
+    ugt_code?: string | null;
+    spec?: string | null;
+    quantity?: number | string | null;
+    qty_unit?: string | null;
+  }>,
+  now = Math.floor(Date.now() / 1000),
 ): SubmitMissingField[] {
   const missing: SubmitMissingField[] = [];
   if (!String(row.title_zh ?? "").trim()) missing.push("title");
@@ -111,6 +133,18 @@ export function missingSubmitFields(
   if (!row.quote_deadline_at) missing.push("quote_deadline");
   if (Number(row.authorize_publish) !== 1) missing.push("authorize_publish");
   if (!items.some((it) => Boolean(String(it.name_zh ?? "").trim()))) missing.push("items");
+  if (String(row.method ?? "") === "rfq") {
+    if (!String(row.background ?? "").trim()) missing.push("background");
+    const objectTypes = String(row.object_types ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    if (objectTypes.some((v) => !["goods", "service"].includes(v))) missing.push("rfq_scope");
+    if (row.quote_deadline_at && Number(row.quote_deadline_at) <= now) missing.push("deadline_passed");
+    if (!/^[A-Z]{3}$/.test(String(row.budget_currency ?? ""))) missing.push("currency");
+    if (!String(row.payment_terms ?? "").trim()) missing.push("payment_terms");
+    if (!String(row.supplier_quals ?? "").trim()) missing.push("supplier_quals");
+    if (items.some((it) => !String(it.spec ?? "").trim())) missing.push("item_spec");
+    if (items.some((it) => !(Number(it.quantity) > 0))) missing.push("item_quantity");
+    if (items.some((it) => !String(it.qty_unit ?? "").trim())) missing.push("item_unit");
+  }
   return missing;
 }
 
