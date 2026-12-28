@@ -32,6 +32,7 @@ import { deleteNoticeDocuments } from "@/lib/services/meilisearch/client";
  */
 
 import { notifyBuyer } from "./tender-review";
+import { notifySupplier } from "./awards";
 
 export async function withdrawProject(
   db: Pool,
@@ -45,12 +46,12 @@ export async function withdrawProject(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT p.id, p.status, p.notice_pk FROM procurement_projects p
+      `SELECT p.id, p.status, p.version_no, p.notice_pk FROM procurement_projects p
         JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],
     );
-    const row = (rows as Array<{ id: number; status: string; notice_pk: number | null }>)[0];
+    const row = (rows as Array<{ id: number; status: string; version_no: number; notice_pk: number | null }>)[0];
     if (!row) {
       await conn.rollback();
       return { ok: false, reason: "not_found" };
@@ -77,8 +78,29 @@ export async function withdrawProject(
       await conn.query("DELETE FROM platform_notice_guard WHERE notice_id = ?", [Number(row.notice_pk)]);
     }
     await conn.query(
-      "UPDATE procurement_tenders SET status = 'cancelled' WHERE project_id = ? AND status = 'published'",
+      "UPDATE procurement_tenders SET status = 'cancelled' WHERE project_id = ? AND status IN ('published','closed')",
       [input.projectId],
+    );
+    const [revisionRows] = await conn.query(
+      "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+      [input.projectId, Number(row.version_no)],
+    );
+    await conn.query(
+      `INSERT INTO procurement_events
+         (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, 'buyer', ?, 'withdrawn', ?, ?)`,
+      [
+        input.projectId,
+        Number(row.version_no),
+        input.buyerUserId,
+        JSON.stringify({
+          reason: input.reason == null ? null : String(input.reason).slice(0, 255),
+          previousStatus: row.status,
+          noticeId: row.notice_pk,
+          contentHash: String((revisionRows as Array<{ content_hash?: string }>)[0]?.content_hash ?? ""),
+        }),
+        at,
+      ],
     );
 
     await conn.commit();
@@ -134,7 +156,7 @@ export async function extendProjectDeadline(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT p.id, p.status, p.method, p.notice_pk, p.reference, b.user_id AS buyer_user_id,
+      `SELECT p.id, p.status, p.version_no, p.method, p.notice_pk, p.reference, b.user_id AS buyer_user_id,
               t.id AS tender_id, t.deadline_at AS tender_deadline
          FROM procurement_projects p
          JOIN procurement_buyers b ON b.id = p.buyer_id
@@ -148,6 +170,7 @@ export async function extendProjectDeadline(
     const row = (rows as Array<{
       id: number;
       status: string;
+      version_no: number;
       method: string;
       notice_pk: number | null;
       reference: string;
@@ -174,6 +197,10 @@ export async function extendProjectDeadline(
       await conn.rollback();
       return { ok: false, reason: "not_published" };
     }
+    if (oldDeadlineAt <= at) {
+      await conn.rollback();
+      return { ok: false, reason: "invalid_deadline" };
+    }
     if (newDeadlineAt <= oldDeadlineAt) {
       await conn.rollback();
       return { ok: false, reason: "invalid_deadline" };
@@ -193,6 +220,12 @@ export async function extendProjectDeadline(
       at,
       input.projectId,
     ]);
+    // 已提交的报价仍保持密封，但密封期必须跟新截止一致。
+    await conn.query(
+      `UPDATE procurement_responses SET sealed_until = ?, updated_ts = ?
+        WHERE project_id = ? AND version_no = ? AND status IN ('draft','submitted','withdrawn')`,
+      [newDeadlineAt, at, input.projectId, Number(row.version_no)],
+    );
     // 投影行截止同步：notice 是唯一事实表。
     if (row.notice_pk != null) {
       await conn.query(
@@ -200,18 +233,32 @@ export async function extendProjectDeadline(
         [newDeadlineAt, at, Number(row.notice_pk)],
       );
     }
+    const [amendRows] = await conn.query(
+      "SELECT COUNT(*) AS n FROM procurement_events WHERE project_id = ? AND kind = 'deadline_extended'",
+      [input.projectId],
+    );
+    const amendmentNo = Number((amendRows as Array<{ n: number }>)[0]?.n ?? 0) + 1;
+    const [revisionRows] = await conn.query(
+      "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+      [input.projectId, Number(row.version_no)],
+    );
+    const contentHash = String((revisionRows as Array<{ content_hash?: string }>)[0]?.content_hash ?? "");
     await conn.query(
       `INSERT INTO procurement_events
-         (project_id, tender_id, actor_type, actor_id, kind, payload, created_ts)
-       VALUES (?, ?, 'buyer', ?, 'deadline_extended', ?, ?)`,
+         (project_id, version_no, tender_id, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, ?, 'buyer', ?, 'deadline_extended', ?, ?)`,
       [
         input.projectId,
+        Number(row.version_no),
         row.tender_id,
         input.buyerUserId,
         JSON.stringify({
           oldDeadlineAt,
           newDeadlineAt,
           reason: input.reason == null ? null : String(input.reason).slice(0, 255),
+          amendmentNo,
+          noticeVersion: 1 + amendmentNo,
+          contentHash,
         }),
         at,
       ],
@@ -233,6 +280,30 @@ export async function extendProjectDeadline(
       },
       dedupeKey: `procurement.deadline_extended:${row.tender_id}:${newDeadlineAt}`,
     });
+
+    // 延期影响所有已表达参与意向的供应商，不能只通知采购方。
+    const [participants] = await db.query(
+      `SELECT DISTINCT supplier_id FROM procurement_responses
+        WHERE project_id = ? AND version_no = ?
+          AND status IN ('submitted','withdrawn','evaluated','disqualified','awarded','not_awarded')`,
+      [input.projectId, Number(row.version_no)],
+    );
+    for (const participant of participants as Array<{ supplier_id: number }>) {
+      await notifySupplier(db, {
+        supplierId: Number(participant.supplier_id),
+        type: "procurement.deadline_extended",
+        link: `/rfq/${input.projectId}/quote`,
+        projectId: input.projectId,
+        payload: {
+          reference: String(row.reference),
+          projectId: input.projectId,
+          tenderId: Number(row.tender_id),
+          oldDeadlineDate: formatShanghaiDate(oldDeadlineAt),
+          newDeadlineDate: formatShanghaiDate(newDeadlineAt),
+        },
+        dedupeKey: `procurement.deadline_extended:${row.tender_id}:${newDeadlineAt}:supplier:${Number(participant.supplier_id)}`,
+      });
+    }
 
     return { ok: true, tenderId: Number(row.tender_id), oldDeadlineAt, newDeadlineAt };
   } catch (err) {

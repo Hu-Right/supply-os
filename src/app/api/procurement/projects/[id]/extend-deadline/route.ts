@@ -44,13 +44,17 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   if (!Number.isFinite(deadlineAt) || deadlineAt <= 0) {
     routeError(400, EC_INVALID_PARAMS, "请提供有效的 deadlineAt（epoch 秒）");
   }
+  const reason = body.reason == null ? "" : String(body.reason).trim();
+  if (reason.length < 4) {
+    routeError(400, EC_INVALID_PARAMS, "延长截止必须填写不少于 4 个字的原因");
+  }
 
   try {
     const result = await extendProjectDeadline(getPool(), {
       projectId,
       buyerUserId: auth.userId,
       newDeadlineAt: deadlineAt,
-      reason: body.reason == null ? null : String(body.reason),
+      reason,
     });
     if (!result.ok) {
       switch (result.reason) {

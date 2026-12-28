@@ -29,12 +29,16 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   } catch {
     body = {};
   }
+  const reason = body.reason == null ? "" : String(body.reason).trim();
+  if (reason.length < 4) {
+    routeError(400, EC_INVALID_PARAMS, "撤回必须填写不少于 4 个字的原因");
+  }
 
   try {
     const result = await withdrawProject(getPool(), {
       projectId,
       buyerUserId: auth.userId,
-      reason: body.reason == null ? null : String(body.reason),
+      reason,
     });
     if (!result.ok) {
       switch (result.reason) {

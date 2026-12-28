@@ -470,6 +470,9 @@ export async function getProjectRevisionBundle(
     project: {
       ...bundle.project,
       ...((snapshot.project as Partial<ProjectRow> | undefined) ?? {}),
+      // 发布后截止延期是正式补遗事件，公开面必须与 notice/tender 的最新截止一致。
+      quote_deadline_at: bundle.project.quote_deadline_at,
+      deadline_date: bundle.project.deadline_date,
     },
     lots: (snapshot.lots as ProjectDetailBundle["lots"] | undefined) ?? bundle.lots,
     items: (snapshot.items as ProjectDetailBundle["items"] | undefined) ?? bundle.items,
