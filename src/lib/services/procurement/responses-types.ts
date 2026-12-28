@@ -103,7 +103,10 @@ export type ResponseResult<T> =
         | "rfp_envelope_required"
         | "rfq_terms_required"
         | "rfq_items_incomplete"
-        | "currency_mismatch";
+        | "currency_mismatch"
+        | "certification_missing";
+      /** certification_missing 时缺失的强制认证名称 */
+      missingCertNames?: string[];
     };
 
 export interface ResponseDetail {

@@ -67,6 +67,15 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       case "currency_mismatch":
         routeError(400, EC_INVALID_PARAMS, "报价币种必须与 RFQ 预算币种一致");
         break;
+      case "certification_missing": {
+        const names = (result.missingCertNames ?? []).join("、");
+        routeError(
+          400,
+          EC_INVALID_PARAMS,
+          `缺少强制认证：${names || "请先在能力档案补充认证资质"}。补齐后再提交报价`,
+        );
+        break;
+      }
       default:
         routeError(409, EC_RFQ_STATE_INVALID, "当前状态不允许提交");
     }

@@ -24,6 +24,7 @@ import {
   RESPONSE_TRANSITIONS,
   TENDER_STATUS,
 } from "@/shared/constants/procurement";
+import { parseCertRequirements } from "@/shared/constants/procurement-cert-requirements";
 import type { ProjectRow } from "./projects";
 export * from "./responses-types";
 import type {
@@ -242,8 +243,50 @@ export async function updateDraft(
 
 
 /**
+ * 强制认证自检：用供应商能力档案中的 certification_tags 与采购方的字典 code 求交集。
+ * 采购方自输入的 custom 项无法机判，留给开标后的资格审查清单。
+ */
+async function loadMandatoryCertShortfall(
+  db: Pick<Pool, "query">,
+  projectId: number,
+  supplierId: number,
+): Promise<string[]> {
+  const [projectRows] = await db.query(
+    "SELECT cert_requirements FROM procurement_projects WHERE id = ? LIMIT 1",
+    [projectId],
+  );
+  const required = parseCertRequirements(
+    (projectRows as Array<{ cert_requirements?: unknown }>)[0]?.cert_requirements,
+  ).filter((item) => item.mandatory && item.code.trim());
+  if (required.length === 0) return [];
+
+  const [supplierRows] = await db.query(
+    "SELECT certification_tags FROM supplier WHERE id = ? LIMIT 1",
+    [supplierId],
+  );
+  let tags: unknown = (supplierRows as Array<{ certification_tags?: unknown }>)[0]?.certification_tags;
+  if (typeof tags === "string") {
+    try {
+      tags = JSON.parse(tags) as unknown;
+    } catch {
+      tags = [];
+    }
+  }
+  const owned = new Set(
+    (Array.isArray(tags) ? tags : []).map((tag) => String(tag).trim().toUpperCase()),
+  );
+  return [
+    ...new Set(
+      required
+        .filter((item) => !owned.has(item.code.trim().toUpperCase()))
+        .map((item) => item.name || item.code),
+    ),
+  ];
+}
+
+/**
  * 提交（密封）：生成回执并锁定内容。重复提交幂等——已提交时原样返回首次回执。
- * 校验：草稿或已撤回、标讯仍开放、未过截止、至少一条带单价的明细。
+ * 校验：草稿或已撤回、标讯仍开放、未过截止、强制认证具备、至少一条带单价的明细。
  */
 export async function submitResponse(
   db: Pool,
@@ -285,6 +328,15 @@ export async function submitResponse(
     if (!tender || tender.status !== TENDER_STATUS.PUBLISHED || hasPassed(tender.deadline_at, at)) {
       await conn.rollback();
       return { ok: false, reason: "closed" };
+    }
+    const required = await loadMandatoryCertShortfall(conn, Number(row.project_id), Number(row.supplier_id));
+    if (required.length > 0) {
+      await conn.rollback();
+      return {
+        ok: false,
+        reason: "certification_missing",
+        missingCertNames: required,
+      };
     }
 
     const items = await loadItems(db, row.id);
