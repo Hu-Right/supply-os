@@ -485,5 +485,9 @@
   "notifTProcurementMilestoneDue": "Marco de execução próximo do vencimento",
   "notifBProcurementMilestoneDue": "O marco “{milestoneTitle}” da necessidade {reference} vence em {dueDate}. Envie a execução a tempo.",
   "notifTProcurementMilestonePaid": "Pagamento registrado para o marco de execução",
-  "notifBProcurementMilestonePaid": "O pagamento de {paymentAmount} {currency} foi registrado para o marco “{milestoneTitle}” da necessidade {reference}."
+  "notifBProcurementMilestonePaid": "O pagamento de {paymentAmount} {currency} foi registrado para o marco “{milestoneTitle}” da necessidade {reference}.",
+  "notifTProcurementContractCompleted": "Execução do contrato concluída",
+  "notifBProcurementContractCompleted": "O contrato {contractNo} da necessidade {reference} foi integralmente executado.",
+  "notifTProcurementContractCancelled": "Contrato cancelado",
+  "notifBProcurementContractCancelled": "O contrato {contractNo} da necessidade {reference} foi cancelado: {reason}."
 }

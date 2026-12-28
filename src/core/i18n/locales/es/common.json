@@ -485,5 +485,9 @@
   "notifTProcurementMilestoneDue": "Hito de ejecución próximo a vencer",
   "notifBProcurementMilestoneDue": "El hito «{milestoneTitle}» de la necesidad {reference} vence el {dueDate}. Presenta la ejecución a tiempo.",
   "notifTProcurementMilestonePaid": "Pago registrado para el hito de ejecución",
-  "notifBProcurementMilestonePaid": "Se registró el pago de {paymentAmount} {currency} para el hito «{milestoneTitle}» de la necesidad {reference}."
+  "notifBProcurementMilestonePaid": "Se registró el pago de {paymentAmount} {currency} para el hito «{milestoneTitle}» de la necesidad {reference}.",
+  "notifTProcurementContractCompleted": "Ejecución del contrato completada",
+  "notifBProcurementContractCompleted": "El contrato {contractNo} de la necesidad {reference} se ha cumplido en su totalidad.",
+  "notifTProcurementContractCancelled": "Contrato cancelado",
+  "notifBProcurementContractCancelled": "El contrato {contractNo} de la necesidad {reference} fue cancelado: {reason}."
 }

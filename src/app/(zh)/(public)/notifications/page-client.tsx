@@ -49,6 +49,8 @@ const CATEGORIES: Array<{ key: CategoryKey; labelKey: string; types: string[] | 
       "procurement.question_answered",
       "procurement.contract_issued",
       "procurement.contract_accepted",
+      "procurement.contract_completed",
+      "procurement.contract_cancelled",
       "procurement.milestone_submitted",
       "procurement.milestone_accepted",
       "procurement.milestone_rejected",

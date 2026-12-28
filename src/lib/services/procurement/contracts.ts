@@ -554,6 +554,28 @@ export async function transitionContract(
         payload: { reference, contractNo: String(row.contract_no) },
         dedupeKey: `procurement.contract_accepted:${Number(row.id)}`,
       });
+    } else if (input.action === "complete") {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: "procurement.contract_completed",
+        link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+        projectId: Number(row.project_id),
+        payload: { reference, contractNo: String(row.contract_no) },
+        dedupeKey: `procurement.contract_completed:${Number(row.id)}`,
+      });
+    } else if (input.action === "cancel") {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: "procurement.contract_cancelled",
+        link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+        projectId: Number(row.project_id),
+        payload: {
+          reference,
+          contractNo: String(row.contract_no),
+          reason: reason.slice(0, 255),
+        },
+        dedupeKey: `procurement.contract_cancelled:${Number(row.id)}:${at}`,
+      });
     }
     return { ok: true, id: Number(row.id), status: nextStatus };
   } catch (err) {

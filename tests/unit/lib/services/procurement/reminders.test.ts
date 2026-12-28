@@ -370,5 +370,27 @@ describe("renderNotification 新类型登记", () => {
     expect(r9.title).toBe("notifTProcurementMilestonePaid");
     expect(r9.body).toContain("200.00");
     expect(r9.body).toContain("CNY");
+
+    const r10 = renderNotification(t, {
+      type: "procurement.contract_completed",
+      title: "",
+      body: "",
+      payload: { reference: "OSPR-2026-000007", contractNo: "OSPC-2026-000003" },
+    });
+    expect(r10.title).toBe("notifTProcurementContractCompleted");
+    expect(r10.body).toContain("OSPC-2026-000003");
+
+    const r11 = renderNotification(t, {
+      type: "procurement.contract_cancelled",
+      title: "",
+      body: "",
+      payload: {
+        reference: "OSPR-2026-000007",
+        contractNo: "OSPC-2026-000003",
+        reason: "采购计划变更",
+      },
+    });
+    expect(r11.title).toBe("notifTProcurementContractCancelled");
+    expect(r11.body).toContain("采购计划变更");
   });
 });

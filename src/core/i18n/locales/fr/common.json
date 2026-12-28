@@ -485,5 +485,9 @@
   "notifTProcurementMilestoneDue": "Jalon d'exécution bientôt à échéance",
   "notifBProcurementMilestoneDue": "Le jalon « {milestoneTitle} » du besoin {reference} arrive à échéance le {dueDate}. Soumettez l'exécution à temps.",
   "notifTProcurementMilestonePaid": "Paiement enregistré pour le jalon d'exécution",
-  "notifBProcurementMilestonePaid": "Le paiement de {paymentAmount} {currency} a été enregistré pour le jalon « {milestoneTitle} » du besoin {reference}."
+  "notifBProcurementMilestonePaid": "Le paiement de {paymentAmount} {currency} a été enregistré pour le jalon « {milestoneTitle} » du besoin {reference}.",
+  "notifTProcurementContractCompleted": "Exécution du contrat terminée",
+  "notifBProcurementContractCompleted": "Le contrat {contractNo} du besoin {reference} a été entièrement exécuté.",
+  "notifTProcurementContractCancelled": "Contrat annulé",
+  "notifBProcurementContractCancelled": "Le contrat {contractNo} du besoin {reference} a été annulé : {reason}."
 }

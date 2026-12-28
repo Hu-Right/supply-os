@@ -131,6 +131,23 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
           contractNo: p(n, "contractNo"),
         }),
       };
+    case "procurement.contract_completed":
+      return {
+        title: t("notifTProcurementContractCompleted"),
+        body: t("notifBProcurementContractCompleted", {
+          reference: p(n, "reference"),
+          contractNo: p(n, "contractNo"),
+        }),
+      };
+    case "procurement.contract_cancelled":
+      return {
+        title: t("notifTProcurementContractCancelled"),
+        body: t("notifBProcurementContractCancelled", {
+          reference: p(n, "reference"),
+          contractNo: p(n, "contractNo"),
+          reason: p(n, "reason"),
+        }),
+      };
     case "procurement.milestone_submitted":
       return {
         title: t("notifTProcurementMilestoneSubmitted"),

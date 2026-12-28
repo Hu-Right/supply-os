@@ -485,5 +485,9 @@
   "notifTProcurementMilestoneDue": "履约节点即将到期",
   "notifBProcurementMilestoneDue": "采购需求 {reference} 的履约节点“{milestoneTitle}”将于 {dueDate} 到期，请及时提交履约。",
   "notifTProcurementMilestonePaid": "履约节点已登记付款",
-  "notifBProcurementMilestonePaid": "采购需求 {reference} 的履约节点“{milestoneTitle}”已登记付款 {paymentAmount} {currency}。"
+  "notifBProcurementMilestonePaid": "采购需求 {reference} 的履约节点“{milestoneTitle}”已登记付款 {paymentAmount} {currency}。",
+  "notifTProcurementContractCompleted": "合同履约已完成",
+  "notifBProcurementContractCompleted": "采购需求 {reference} 的合同 {contractNo} 已完成履约。",
+  "notifTProcurementContractCancelled": "合同已取消",
+  "notifBProcurementContractCancelled": "采购需求 {reference} 的合同 {contractNo} 已取消：{reason}。"
 }

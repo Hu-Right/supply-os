@@ -485,5 +485,9 @@
   "notifTProcurementMilestoneDue": "موعد مرحلة التنفيذ يقترب",
   "notifBProcurementMilestoneDue": "تنتهي مهلة المرحلة «{milestoneTitle}» للطلب {reference} في {dueDate}. يرجى تقديم التنفيذ في الوقت المناسب.",
   "notifTProcurementMilestonePaid": "تم تسجيل دفع لمرحلة التنفيذ",
-  "notifBProcurementMilestonePaid": "تم تسجيل دفع مبلغ {paymentAmount} {currency} للمرحلة «{milestoneTitle}» للطلب {reference}."
+  "notifBProcurementMilestonePaid": "تم تسجيل دفع مبلغ {paymentAmount} {currency} للمرحلة «{milestoneTitle}» للطلب {reference}.",
+  "notifTProcurementContractCompleted": "اكتمل تنفيذ العقد",
+  "notifBProcurementContractCompleted": "تم تنفيذ العقد {contractNo} للطلب {reference} بالكامل.",
+  "notifTProcurementContractCancelled": "تم إلغاء العقد",
+  "notifBProcurementContractCancelled": "تم إلغاء العقد {contractNo} للطلب {reference}: {reason}."
 }
