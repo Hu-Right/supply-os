@@ -195,6 +195,7 @@ describe("projectDetailViewOf — 公开详情给供应商脱敏明细", () => {
     ],
     attachments: [{ id: 1, version_no: 2, kind: "requirement", filename: "a.pdf", file_key: "attach_1", file_hash: "h", size_bytes: 1, uploaded_at: 1 }],
     reviews: [{ id: 1, version_no: 2, stage: "auto", result: "pass", reviewer: "system", note: null, created_at: 1 }],
+    amendments: [],
     authorization: { status: "verified" as const, signerName: "张三", signedAt: 2 },
   } as unknown as ProjectDetailBundle;
 

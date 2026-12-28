@@ -332,6 +332,22 @@ export async function extendDeadline(
   return api(`/api/procurement/projects/${id}/extend-deadline`, { method: "POST", body: { deadlineAt, reason } });
 }
 
+/**
+ * 发布补遗 / 文字更正。只允许不改变采购范围、供应商资格和评标办法的变更；
+ * 重大变更服务端会返回 409，要求撤回后重新发布。
+ */
+export async function publishAddendum(
+  id: number,
+  input: {
+    title: string;
+    body: string;
+    changeType: "clarification" | "correction";
+    nonSubstantiveAttestation: boolean;
+  },
+): Promise<{ amendmentNo: number; noticeVersion: number; contentHash: string }> {
+  return api(`/api/procurement/projects/${id}/addenda`, { method: "POST", body: input });
+}
+
 export async function fetchAuthorization(id: number): Promise<{
   letterHash: string;
   versionNo: number;

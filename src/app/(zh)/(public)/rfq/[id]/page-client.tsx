@@ -11,6 +11,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { fetchProject, fetchProjectPreview, type ProjectDetail } from "@/features/procurement-demand/api";
+import {
+  PROJECT_STATUS_BADGE_CLASS,
+  resolveProjectDisplayStatus,
+} from "@/features/procurement-demand/project-status";
 
 const VERIFY_BADGE: Record<string, string> = {
   pass: "bg-teal-100 text-teal-800",
@@ -115,6 +119,7 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
   const t2 = (cn: string, en: string) => (zh ? cn : en);
   const items = detail.items ?? [];
   const reviews = detail.reviews ?? [];
+  const displayStatus = resolveProjectDisplayStatus(detail);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
@@ -146,7 +151,7 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
       <div className="rounded-2xl border border-secondary-200 bg-white p-8 shadow-xs">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-extrabold text-secondary-900">{zh ? detail.titleZh : detail.titleEn || detail.titleZh}</h1>
-          {detail.status === "published" && !detail.isOwner && (
+          {displayStatus === "published" && !detail.isOwner && (
             <Link
               href={`/rfq/${detail.id}/quote`}
               className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
@@ -154,6 +159,9 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
               {t("quote_cta")}
             </Link>
           )}
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${PROJECT_STATUS_BADGE_CLASS[displayStatus]}`}>
+            {t(`pc_wb_status_${displayStatus}`)}
+          </span>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${VERIFY_BADGE[detail.requirementVerify] ?? "bg-secondary-100 text-secondary-600"}`}>
             {t2("需求核验", "Requirement")}: {VERIFY_TEXT[detail.requirementVerify]?.[zh ? 0 : 1] ?? detail.requirementVerify}
           </span>

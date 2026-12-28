@@ -20,6 +20,10 @@ import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { FlowStepper } from "@/features/procurement-demand/FlowStepper";
 import { ProcurementWizard } from "@/features/procurement-demand/ProcurementWizard";
+import {
+  PROJECT_STATUS_BADGE_CLASS,
+  resolveProjectDisplayStatus,
+} from "@/features/procurement-demand/project-status";
 import { ConfirmDialog } from "@/shared/ui";
 import {
   copyProject,
@@ -29,17 +33,9 @@ import {
   type ProjectDetail,
 } from "@/features/procurement-demand/api";
 import { AuthorizationPanel } from "./AuthorizationPanel";
+import { AddendumPanel } from "./AddendumPanel";
 import { ProjectSummary } from "./ProjectSummary";
 import { ReviewProgress } from "./ReviewProgress";
-
-const STATUS_CLS: Record<string, string> = {
-  draft: "bg-secondary-100 text-secondary-600",
-  need_info: "bg-amber-100 text-amber-800",
-  submitted: "bg-sky-100 text-sky-800",
-  under_review: "bg-sky-100 text-sky-800",
-  published: "bg-teal-100 text-teal-800",
-  closed: "bg-secondary-200 text-secondary-600",
-};
 
 /** 七步流程里用户此刻处在第几步（由项目状态推导，不再写死） */
 function currentStep(d: ProjectDetail): number {
@@ -198,6 +194,7 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
   }
 
   const editable = detail.status === "draft" || detail.status === "need_info";
+  const displayStatus = resolveProjectDisplayStatus(detail);
 
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8 bg-[#F5F8FB] px-4 py-6 sm:px-6 lg:px-8 print:bg-white print:p-0">
@@ -212,8 +209,8 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
               </h1>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[detail.status] ?? "bg-secondary-100"}`}>
-                {t(`pc_wb_status_${detail.status}`)}
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${PROJECT_STATUS_BADGE_CLASS[displayStatus]}`}>
+                {t(`pc_wb_status_${displayStatus}`)}
               </span>
               {["published", "submitted", "under_review", "closed"].includes(detail.status) && (
                 <Link
@@ -291,7 +288,7 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
                 </button>
               </div>
               {/* 延长截止：市场型方式（rfq/eoi）专属；itb/rfp 走招标文件补遗通道，不在此提供 */}
-              {(detail.method === "rfq" || detail.method === "eoi") && (
+              {detail.method === "rfq" && displayStatus === "published" && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-teal-200 pt-3">
                   <span className="text-xs font-semibold text-teal-900">{t("pc_extend_deadline_label")}</span>
                   <input
@@ -311,6 +308,9 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
                 </div>
               )}
             </section>
+            {displayStatus === "published" && (
+              <AddendumPanel projectId={projectId} onPublished={load} />
+            )}
             <ProjectSummary detail={detail} />
           </div>
         )}

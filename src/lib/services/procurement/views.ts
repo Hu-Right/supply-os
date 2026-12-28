@@ -74,6 +74,7 @@ export function projectSummaryViewOf(row: ProjectRow) {
     reference: toStr(row.reference),
     versionNo: Number(row.version_no),
     status: toStr(row.status),
+    closeReason: toStr(row.close_reason),
     titleZh: toStr(row.title_zh),
     titleEn: toStr(row.title_en),
     purpose: toStr(row.purpose),

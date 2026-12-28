@@ -17,6 +17,7 @@ import { Button, Select } from "@/shared/ui";
 import { FileDropzone } from "@/features/procurement-demand/FileDropzone";
 import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
+import { resolveProjectDisplayStatus } from "@/features/procurement-demand/project-status";
 import {
   createQuoteDraft,
   patchQuoteDraft,
@@ -66,6 +67,7 @@ export default function RfqQuotePageClient() {
   const [closedLoading, setClosedLoading] = useState(true);
   const [profileGate, setProfileGate] = useState(false);
   const startedRef = useRef(false);
+  const displayStatus = detail ? resolveProjectDisplayStatus(detail) : null;
 
   useEffect(() => {
     if (!projectId) return;
@@ -79,7 +81,7 @@ export default function RfqQuotePageClient() {
 
   // 项目已截止/已定标后仍让参与供应商查看自己的回执与授标结果；此时不能创建新草稿。
   useEffect(() => {
-    if (!authReady || !authUser || !detail || detail.status === "published") return;
+    if (!authReady || !authUser || !detail || displayStatus === "published") return;
     let cancelled = false;
     setClosedLoading(true);
     fetchMyQuoteForProject(projectId)
@@ -94,7 +96,7 @@ export default function RfqQuotePageClient() {
       .catch((err) => { if (!cancelled) setError((err as Error).message || t("pc_err_generic")); })
       .finally(() => { if (!cancelled) setClosedLoading(false); });
     return () => { cancelled = true; };
-  }, [authReady, authUser, detail, projectId, t]);
+  }, [authReady, authUser, detail, displayStatus, projectId, t]);
 
   const lotKeys = useMemo(() => {
     const keys = (detail?.lots ?? []).map((lot) => String(lot.id ?? lot.lotNo));
@@ -117,7 +119,7 @@ export default function RfqQuotePageClient() {
 
   useEffect(() => {
     if (!authReady || !authUser || !detail || startedRef.current) return;
-    if (detail.status !== "published") return;
+    if (displayStatus !== "published") return;
     startedRef.current = true;
     createQuoteDraft(projectId)
       .then((d: QuoteDetail) => {
@@ -157,7 +159,7 @@ export default function RfqQuotePageClient() {
         setError(message);
         if (message.includes("企业") || message.includes("绑定")) setProfileGate(true);
       });
-  }, [authReady, authUser, detail, projectId, lotKeys, t]);
+  }, [authReady, authUser, detail, displayStatus, projectId, lotKeys, t]);
 
   const rows = useMemo(() => {
     if (!detail) return [];
@@ -293,7 +295,7 @@ export default function RfqQuotePageClient() {
     return <div className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-secondary-500">{error || t("pc_load_failed")}</div>;
   }
 
-  if (detail.status !== "published") {
+  if (displayStatus !== "published") {
     if (closedLoading) {
       return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
     }

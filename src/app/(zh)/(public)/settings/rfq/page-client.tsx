@@ -13,19 +13,14 @@ import { useRouter } from "next/navigation";
 import { useLocale } from "@/core/i18n";
 import { api } from "@/core/http";
 import { copyProject, fetchMyProjects, removeProject, withdrawProject, type ProjectSummary } from "@/features/procurement-demand/api";
+import {
+  PROJECT_STATUS_BADGE_CLASS,
+  resolveProjectDisplayStatus,
+} from "@/features/procurement-demand/project-status";
 import { ConfirmDialog, Pagination } from "@/shared/ui";
 
 /** 工作台每页条数：卡片信息密度高，10 条一页比默认 20 条更好扫读 */
 const PAGE_SIZE = 10;
-
-const STATUS_BADGE: Record<string, string> = {
-  draft: "bg-secondary-100 text-secondary-600",
-  submitted: "bg-amber-100 text-amber-800",
-  need_info: "bg-red-100 text-red-700",
-  under_review: "bg-blue-100 text-blue-700",
-  published: "bg-teal-100 text-teal-800",
-  closed: "bg-secondary-100 text-secondary-400",
-};
 
 interface AuthStatus {
   letterHash: string;
@@ -190,7 +185,9 @@ function PageClientInner() {
         <div className="py-10 text-center text-sm text-secondary-400">{t("pc_wb_empty")}</div>
       ) : (
         <div className="grid gap-3">
-          {items.map((p) => (
+          {items.map((p) => {
+            const displayStatus = resolveProjectDisplayStatus(p);
+            return (
             <div key={p.id} className="rounded-xl border border-secondary-200 p-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
@@ -203,7 +200,7 @@ function PageClientInner() {
                   <div className="mt-1 text-xs text-secondary-400">{p.reference} · v{p.versionNo}</div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[p.status] ?? ""}`}>{t(`pc_wb_status_${p.status}`)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PROJECT_STATUS_BADGE_CLASS[displayStatus]}`}>{t(`pc_wb_status_${displayStatus}`)}</span>
                   {authBadge(p)}
                   {verifyBadges(p)}
                 </div>
@@ -247,7 +244,8 @@ function PageClientInner() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
