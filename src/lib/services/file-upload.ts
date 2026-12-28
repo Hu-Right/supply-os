@@ -217,7 +217,7 @@ export async function getProcurementScan(
 
 /** 需求附件文件名白名单：attach_<projectId>_<uid>_<ts>.<ext>（pdf/图片/office/zip） */
 export const PROCUREMENT_FILE_FILENAME_RE =
-  /^attach_[0-9]+_[0-9a-zA-Z_-]{1,80}_[0-9]+\.(jpg|jpeg|png|webp|pdf|doc|docx|xls|xlsx|zip)$/;
+  /^attach_[0-9]+_[0-9a-zA-Z_-]{1,80}_[0-9]+\.(jpg|jpeg|png|webp|pdf|doc|docx|xls|xlsx|ppt|pptx|zip)$/;
 
 /** 新式鉴权 URL 前缀（存库与回文件路由共用同一事实源） */
 export const PROCUREMENT_FILE_URL_PREFIX = "/api/procurement/attachment-files";
@@ -234,6 +234,8 @@ export function procurementFileContentType(filename: string): string {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".xls": "application/vnd.ms-excel",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ".zip": "application/zip",
   }[ext] ?? "application/octet-stream";
 }

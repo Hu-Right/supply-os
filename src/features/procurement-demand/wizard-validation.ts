@@ -23,9 +23,9 @@ export function validateWizardStep(
   state: WizardValidationState,
   t: (key: string) => string,
 ): string {
-  const { form, items, derivedUgt } = state;
+  const { form, items } = state;
   if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
-  if (index === 1 && !derivedUgt) return t("pc_err_category");
+  // 采购品类可选：多品类/成套采购不要求项目级单一品类；分类只用于匹配和检索。
   if (index === 2 && items.filter((it) => it.nameZh.trim()).length === 0) return t("pc_err_items");
   if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {

@@ -21,7 +21,8 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3">
         <div>
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-secondary-800">
-            {t("pc_category")} <span className="text-rose-500">*</span>
+            {t("pc_category")}{" "}
+            <span className="text-xs font-normal text-secondary-400">{t("pc_category_optional")}</span>
             <FieldHintTooltip label={t("pc_category")} content={t("pc_category_hint")} />
           </h3>
         </div>

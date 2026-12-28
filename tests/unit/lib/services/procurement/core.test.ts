@@ -7,6 +7,7 @@ import type { Pool } from "mysql2/promise";
 import { createProject, submitProject } from "@/lib/services/procurement/projects";
 import { formatProjectReference, formatTenderNo, isProjectReference } from "@/lib/services/procurement/reference";
 import { isBuyerPublishable, upsertBuyer } from "@/lib/services/procurement/buyers";
+import { missingSubmitFields } from "@/lib/services/procurement/projects-types";
 
 const NOW = 1_777_593_600;
 
@@ -21,6 +22,28 @@ describe("reference — 编号器", () => {
   });
   it("非法 id 抛错", () => {
     expect(() => formatProjectReference(0, NOW)).toThrow();
+  });
+});
+
+describe("多品类采购的提交字段", () => {
+  it("没有项目级主品类也可以通过必填校验", () => {
+    expect(missingSubmitFields({
+      title_zh: "刚果农业机械设备采购（17 个包）",
+      purpose: "real",
+      object_types: "goods",
+      primary_ugt_code: null,
+      delivery_country: "CD",
+      delivery_city: "金沙萨",
+      quote_deadline_at: NOW + 86_400,
+      authorize_publish: 1,
+      method: "rfq",
+      background: "多品类农业机械采购，详见附件清单",
+      payment_terms: "验收后 30 日内付款",
+      supplier_quals: "无特殊要求",
+      budget_currency: "USD",
+    }, [{
+      name_zh: "锄头", spec: "标准款", quantity: 400, qty_unit: "台",
+    }], NOW)).toEqual([]);
   });
 });
 
@@ -203,12 +226,14 @@ describe("projects — 创建与提交（确认最终版本）", () => {
         "FROM procurement_items",
         () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]],
       ],
-      ["FROM procurement_attachments", () => [[{ file_key: "attach_7_1_1.pdf" }]]],
+      ["FROM procurement_attachments", () => [[{
+        file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash", lot_no: null,
+      }]]],
       ["FROM procurement_lots", () => [[{ lot_no: "LOT-01", title: "光伏组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
     ]);
 
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.versionNo).toBe(2);
@@ -234,8 +259,43 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ["SELECT * FROM procurement_projects", () => [[projectRow]]],
       ["FROM procurement_items", () => [[]]],
     ]);
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
     expect(r).toEqual({ ok: false, reason: "empty_items" });
+  });
+
+  it("提交必须确认采购清单附件与结构化报价明细一致", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 1, status: "draft",
+      title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
+      primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚", delivery_city: "内罗毕",
+      quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+    };
+    const { pool } = fakeConn([
+      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+    ]);
+    expect(await submitProject(pool, {
+      projectId: 7, confirmedBy: 42, listConsistencyConfirmed: false, at: NOW,
+    })).toEqual({ ok: false, reason: "consistency_required" });
+  });
+
+  it("提交必须至少有一份采购清单附件", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 1, status: "draft",
+      title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
+      primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚", delivery_city: "内罗毕",
+      quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+    };
+    const { pool } = fakeConn([
+      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["FROM procurement_attachments", () => [[]]],
+    ]);
+    expect(await submitProject(pool, {
+      projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW,
+    })).toEqual({ ok: false, reason: "missing_purchase_list" });
   });
 
   it("同一采购主体/主品目/截止时间重复：自动关联已有需求，不生成新版本或重复提交", async () => {
@@ -273,10 +333,13 @@ describe("projects — 创建与提交（确认最终版本）", () => {
         () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件", spec: "单晶硅", quantity: 10, qty_unit: "MW" }]],
       ],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["FROM procurement_attachments", () => [[{
+        id: 1, file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash",
+      }]]],
       ["FROM v_procurement_active_duplicate_keys", () => [[existing]]],
     ]);
 
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
 
     expect(r).toEqual({
       ok: false,
@@ -329,11 +392,13 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
       ["FROM v_procurement_active_duplicate_keys", () => [[]]],
-      ["FROM procurement_attachments", () => [[]]],
+      ["FROM procurement_attachments", () => [[{
+        file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash",
+      }]]],
       ["FROM procurement_lots", () => [[]]],
     ]);
 
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
 
     expect(r.ok).toBe(true);
     expect(calls.some(([sql]) => sql.includes("duplicate_of_project_id = NULL"))).toBe(true);
@@ -360,7 +425,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "pending" }]]],
     ]);
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
     // 未认证时不落任何写入：快照、附件挂版本、状态转移都不该发生
     expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_revisions"))).toBe(false);
@@ -389,7 +454,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "restricted" }]]],
     ]);
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
   });
 
@@ -413,7 +478,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ["SELECT * FROM procurement_projects", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
     ]);
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
     expect(r).toEqual({
       ok: false,
       reason: "missing_fields",

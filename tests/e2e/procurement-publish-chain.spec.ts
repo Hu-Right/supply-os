@@ -205,10 +205,23 @@ test.describe.serial("采购需求发布链", () => {
     });
     expect(itemsRes.ok(), `明细写入失败: ${itemsRes.status()} ${await itemsRes.text()}`).toBeTruthy();
 
+    const listRes = await request.post(`${BASE}/api/procurement/projects/${projectId}/attachments`, {
+      headers: authHeaders(token),
+      multipart: {
+        file: {
+          name: "purchase-list.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: Buffer.from("e2e purchase list"),
+        },
+        kind: "purchase_list",
+      },
+    });
+    expect(listRes.ok(), `采购清单上传失败: ${listRes.status()} ${await listRes.text()}`).toBeTruthy();
+
     // 提交（资格前置 + 必填校验 + 自动初审）
     const submitRes = await request.post(`${BASE}/api/procurement/projects/${projectId}/submit`, {
       headers: { ...authHeaders(token), "content-type": "application/json" },
-      data: {},
+      data: { listConsistencyConfirmed: true },
     });
     expect(submitRes.ok(), `提交失败: ${submitRes.status()} ${await submitRes.text()}`).toBeTruthy();
     const submitted = (await submitRes.json()) as { versionNo?: number; status?: string };

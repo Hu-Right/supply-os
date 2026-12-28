@@ -126,10 +126,6 @@ export function missingSubmitFields(
   if (!String(row.title_zh ?? "").trim()) missing.push("title");
   if (!String(row.purpose ?? "").trim()) missing.push("purpose");
   if (!String(row.object_types ?? "").trim()) missing.push("object_types");
-  const hasCategory =
-    Boolean(String(row.primary_ugt_code ?? "").trim()) ||
-    items.some((it) => Boolean(String(it.ugt_code ?? "").trim()));
-  if (!hasCategory) missing.push("category");
   if (!String(row.delivery_country ?? "").trim()) missing.push("delivery_country");
   if (!String(row.delivery_city ?? "").trim()) missing.push("delivery_city");
   if (!row.quote_deadline_at) missing.push("quote_deadline");

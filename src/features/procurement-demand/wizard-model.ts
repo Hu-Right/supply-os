@@ -108,7 +108,7 @@ export const METHOD_OPTIONS = ["rfq", "itb", "rfp", "eoi", "lta"] as const;
 export const COMPLIANCE_OPTIONS = ["export_control", "dangerous", "medical", "dual_use", "other"];
 export const INSTALL_NEEDS = ["installation", "commissioning", "training"];
 export const CONTACT_DISCLOSURE = ["none", "org_only", "budget_all"];
-export const ATTACHMENT_KINDS = ["requirement", "tech_doc", "drawing", "bom", "sample", "other"];
+export const ATTACHMENT_KINDS = ["purchase_list", "requirement", "tech_doc", "drawing", "bom", "sample", "other"];
 
 /** 付款方式快捷预设：点一下填入，仍可在文本框里改比例/账期 */
 export const PAYMENT_PRESET_KEYS = [

@@ -660,7 +660,7 @@
   "pc_category_l1": "Nivel 1",
   "pc_category_l2": "Nivel 2",
   "pc_category_l3": "Nivel 3 (recomendado)",
-  "pc_category_hint": "Elija la categoría más fina; la asociación agrega a nivel 1.",
+  "pc_category_hint": "Opcional. Se utiliza para búsqueda y emparejamiento; déjelo vacío en compras de varias categorías.",
   "pc_items": "Lista de artículos",
   "pc_items_section_hint": "Una fila por línea; nombre, especificación, cantidad, unidad y lote en una tabla.",
   "pc_items_lot_hint": "Deja el lote vacío para líneas sin asignar; los requisitos se definen después.",
@@ -1500,5 +1500,16 @@
   "awardPublicNotFound": "No hay anuncio de adjudicación disponible",
   "awardPublicNotFoundHint": "Esta necesidad no ha sido adjudicada o no tiene resultado público.",
   "awardPublicBack": "Volver a oportunidades de compra",
-  "awardPublicView": "Ver anuncio de adjudicación"
+  "awardPublicView": "Ver anuncio de adjudicación",
+  "pc_category_optional": "opcional",
+  "pc_attach_purchase_list": "Lista de compra",
+  "pc_purchase_list_section": "Documentos de compra y lista de compra",
+  "pc_purchase_list_first": "Sube primero la lista de compra. Los ítems estructurados se usan para que los proveedores coticen línea por línea; si no tienes Excel, descarga la plantilla y complétala.",
+  "pc_purchase_list_required": "Antes de enviar es obligatorio adjuntar al menos una “Lista de compra”.",
+  "pc_items_detail_toggle": "Ver / editar ítems estructurados de cotización ({count})",
+  "pc_purchase_list_confirm": "He comprobado que el archivo de lista de compra coincide con los ítems estructurados de cotización.",
+  "pc_purchase_list_confirm_error": "Confirme que la lista de compra coincide con los ítems estructurados de cotización.",
+  "pc_public_list_note": "El contenido de la compra se rige por el archivo de lista de compra; los ítems estructurados se usan para la cotización línea por línea.",
+  "pc_public_items_toggle": "Ver ítems estructurados de cotización ({count})",
+  "pc_multi_category": "Compra multicategoría"
 }

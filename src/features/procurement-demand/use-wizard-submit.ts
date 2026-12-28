@@ -21,6 +21,7 @@ export interface WizardSubmitParams {
   files: File[];
   attachKind: string;
   attachLotNo: string;
+  listConsistencyConfirmed: boolean;
   projectId: number | null;
   loadFailed: string;
   t: (key: string) => string;
@@ -43,7 +44,8 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed, t,
+    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, listConsistencyConfirmed,
+    projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
   } = p;
@@ -91,12 +93,17 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       const msg = validateStep(i);
       if (msg) { setStep(i); setError(msg); return; }
     }
+    if (!listConsistencyConfirmed) {
+      setStep(2);
+      setError(t("pc_purchase_list_confirm_error"));
+      return;
+    }
     setSubmitting(true);
     setError("");
     try {
       const pid = await saveDraft();
       if (!pid) throw new Error(t("pc_err_generic"));
-      await submitProject(pid);
+      await submitProject(pid, listConsistencyConfirmed);
       // 提交后仍停在同一发布页：由状态壳切到"授权书 + 核验进度"，不再跳设置中心
       if (onSubmitted) onSubmitted();
       else router.replace(`/rfq/${pid}/publish`);

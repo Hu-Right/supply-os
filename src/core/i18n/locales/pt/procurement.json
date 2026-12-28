@@ -660,7 +660,7 @@
   "pc_category_l1": "Nível 1",
   "pc_category_l2": "Nível 2",
   "pc_category_l3": "Nível 3 (recomendado)",
-  "pc_category_hint": "Escolha a categoria mais fina; a correspondência agrega no nível 1.",
+  "pc_category_hint": "Opcional. Usado para pesquisa e matching de fornecedores; deixe em branco em compras de várias categorias.",
   "pc_items": "Lista de itens",
   "pc_items_section_hint": "Uma linha por item; nome, especificação, quantidade, unidade e lote numa tabela.",
   "pc_items_lot_hint": "Deixe o lote vazio para itens sem lote; os requisitos são definidos depois.",
@@ -1500,5 +1500,16 @@
   "awardPublicNotFound": "Nenhum aviso de adjudicação disponível",
   "awardPublicNotFoundHint": "Esta necessidade ainda não foi adjudicada ou não tem resultado público.",
   "awardPublicBack": "Voltar às oportunidades de compra",
-  "awardPublicView": "Ver aviso de adjudicação"
+  "awardPublicView": "Ver aviso de adjudicação",
+  "pc_category_optional": "opcional",
+  "pc_attach_purchase_list": "Lista de compras",
+  "pc_purchase_list_section": "Documentos da compra e lista de compras",
+  "pc_purchase_list_first": "Envie primeiro a lista de compras. Os itens estruturados servem para a cotação item a item; sem arquivo Excel, baixe o modelo e preencha.",
+  "pc_purchase_list_required": "É obrigatório anexar ao menos uma “Lista de compras” antes de enviar.",
+  "pc_items_detail_toggle": "Ver / editar itens estruturados da cotação ({count})",
+  "pc_purchase_list_confirm": "Verifiquei que o anexo da lista de compras corresponde aos itens estruturados da cotação.",
+  "pc_purchase_list_confirm_error": "Confirme se a lista de compras corresponde aos itens estruturados da cotação.",
+  "pc_public_list_note": "O conteúdo da compra é regido pelo anexo da lista de compras; os itens estruturados servem para a cotação item a item.",
+  "pc_public_items_toggle": "Ver itens estruturados da cotação ({count})",
+  "pc_multi_category": "Compra multicategoria"
 }

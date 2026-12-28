@@ -11,6 +11,8 @@ export interface DuplicateKey {
   buyerId: number;
   ugtCode: string;
   quoteDeadlineAt: number;
+  /** 多品类项目没有主品目时的标题回退（仍要求同主体、同标题、同截止时间） */
+  titleZh?: string;
 }
 
 export interface DuplicateRequirement {
@@ -41,7 +43,7 @@ function validKey(key: DuplicateKey): boolean {
   return Boolean(
     Number.isFinite(key.buyerId)
     && key.buyerId > 0
-    && key.ugtCode.trim()
+    && (key.ugtCode.trim() || String(key.titleZh ?? "").trim())
     && Number.isFinite(key.quoteDeadlineAt)
     && key.quoteDeadlineAt > 0,
   );
@@ -54,17 +56,19 @@ export async function findActiveDuplicate(
   excludeProjectId: number,
 ): Promise<DuplicateRequirement | null> {
   if (!validKey(key)) return null;
+  const useUgt = Boolean(key.ugtCode.trim());
+  const matchColumn = useUgt ? "ugt_code = UPPER(TRIM(?))" : "title_zh = TRIM(?)";
   const [rows] = await conn.query<DuplicateRow[]>(
     `SELECT project_id, reference, title_zh, status
        FROM v_procurement_active_duplicate_keys
       WHERE buyer_id = ?
-        AND ugt_code = UPPER(TRIM(?))
+        AND ${matchColumn}
         AND deadline_at = ?
         AND project_id <> ?
       ORDER BY FIELD(status, 'published', 'under_review', 'submitted'), project_id
       LIMIT 1
       FOR UPDATE`,
-    [key.buyerId, key.ugtCode, key.quoteDeadlineAt, excludeProjectId],
+    [key.buyerId, useUgt ? key.ugtCode : String(key.titleZh ?? ""), key.quoteDeadlineAt, excludeProjectId],
   );
   return rowToDuplicate(rows[0]);
 }
@@ -76,16 +80,18 @@ export async function findActiveDuplicateById(
   key: DuplicateKey,
 ): Promise<DuplicateRequirement | null> {
   if (!validKey(key) || !Number.isFinite(projectId) || projectId <= 0) return null;
+  const useUgt = Boolean(key.ugtCode.trim());
+  const matchColumn = useUgt ? "ugt_code = UPPER(TRIM(?))" : "title_zh = TRIM(?)";
   const [rows] = await conn.query<DuplicateRow[]>(
     `SELECT project_id, reference, title_zh, status
        FROM v_procurement_active_duplicate_keys
       WHERE project_id = ?
         AND buyer_id = ?
-        AND ugt_code = UPPER(TRIM(?))
+        AND ${matchColumn}
         AND deadline_at = ?
       LIMIT 1
       FOR UPDATE`,
-    [projectId, key.buyerId, key.ugtCode, key.quoteDeadlineAt],
+    [projectId, key.buyerId, useUgt ? key.ugtCode : String(key.titleZh ?? ""), key.quoteDeadlineAt],
   );
   return rowToDuplicate(rows[0]);
 }

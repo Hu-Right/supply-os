@@ -287,6 +287,7 @@ export async function applyReviewDecision(
           buyerId: Number(row.buyer_id),
           ugtCode: String(row.primary_ugt_code ?? ""),
           quoteDeadlineAt: Number(row.quote_deadline_at ?? 0),
+          titleZh: String(row.title_zh ?? ""),
         };
         const linkedProjectId = Number(row.duplicate_of_project_id ?? 0);
         const duplicate = (
@@ -310,10 +311,13 @@ export async function applyReviewDecision(
                 JSON.stringify({
                   duplicateOfProjectId: duplicate.id,
                   duplicateOfReference: duplicate.reference,
-                  matchedBy: ["buyer_id", "primary_ugt_code", "quote_deadline_at"],
+                  matchedBy: duplicateKey.ugtCode.trim()
+                    ? ["buyer_id", "primary_ugt_code", "quote_deadline_at"]
+                    : ["buyer_id", "title_zh", "quote_deadline_at"],
                   blockedAt: "final_review",
                   buyerId: duplicateKey.buyerId,
                   ugtCode: duplicateKey.ugtCode,
+                  titleZh: duplicateKey.titleZh,
                   quoteDeadlineAt: duplicateKey.quoteDeadlineAt,
                 }),
                 at,

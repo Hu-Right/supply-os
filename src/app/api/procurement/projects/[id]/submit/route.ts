@@ -61,9 +61,20 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   if (!(await isProjectOwnedBy(pool, projectId, auth.userId))) {
     routeError(403, EC_FORBIDDEN, "无权操作此项目");
   }
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
+  const listConsistencyConfirmed = body.listConsistencyConfirmed === true;
 
   try {
-    const result = await submitProject(pool, { projectId, confirmedBy: auth.userId });
+    const result = await submitProject(pool, {
+      projectId,
+      confirmedBy: auth.userId,
+      listConsistencyConfirmed,
+    });
     if (!result.ok) {
       switch (result.reason) {
         case "not_found":
@@ -71,6 +82,12 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           break;
         case "empty_items":
           routeError(400, EC_INVALID_PARAMS, "至少需要一条采购明细才能提交");
+          break;
+        case "consistency_required":
+          routeError(400, EC_INVALID_PARAMS, "请先确认采购清单附件与结构化报价明细一致");
+          break;
+        case "missing_purchase_list":
+          routeError(400, EC_INVALID_PARAMS, "提交前必须至少上传一份“采购清单”附件");
           break;
         case "buyer_not_verified":
           // 与发布闸同一错误码（44005）：同一失败条件在提交/发布两处口径一致，前端归类不变。

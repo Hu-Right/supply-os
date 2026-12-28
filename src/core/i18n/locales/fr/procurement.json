@@ -660,7 +660,7 @@
   "pc_category_l1": "Niveau 1",
   "pc_category_l2": "Niveau 2",
   "pc_category_l3": "Niveau 3 (recommandé)",
-  "pc_category_hint": "Choisissez la catégorie la plus fine; l'association agrège au niveau 1.",
+  "pc_category_hint": "Facultatif. Utilisé pour la recherche et la mise en correspondance fournisseurs ; laissez vide pour un achat multi-catégories.",
   "pc_items": "Liste des articles",
   "pc_items_section_hint": "Une ligne par article ; nom, spécification, quantité, unité et lot dans un tableau.",
   "pc_items_lot_hint": "Laissez le lot vide pour les lignes non affectées ; les exigences se définissent ensuite.",
@@ -1500,5 +1500,16 @@
   "awardPublicNotFound": "Aucun avis d’attribution disponible",
   "awardPublicNotFoundHint": "Ce besoin n’a pas encore été attribué ou aucun résultat public n’est disponible.",
   "awardPublicBack": "Retour aux opportunités d’achat",
-  "awardPublicView": "Voir l’avis d’attribution"
+  "awardPublicView": "Voir l’avis d’attribution",
+  "pc_category_optional": "facultatif",
+  "pc_attach_purchase_list": "Liste d’achat",
+  "pc_purchase_list_section": "Documents d’achat et liste d’achat",
+  "pc_purchase_list_first": "Téléversez d’abord la liste d’achat. Les lignes structurées servent aux offres ligne par ligne ; sans fichier Excel, téléchargez le modèle et complétez-le.",
+  "pc_purchase_list_required": "Au moins une pièce jointe « Liste d’achat » est requise avant soumission.",
+  "pc_items_detail_toggle": "Voir / modifier les lignes structurées de l’offre ({count})",
+  "pc_purchase_list_confirm": "J’ai vérifié que la pièce jointe de la liste d’achat correspond aux lignes structurées de l’offre.",
+  "pc_purchase_list_confirm_error": "Veuillez confirmer que la liste d’achat correspond aux lignes structurées de l’offre.",
+  "pc_public_list_note": "Le contenu de l’achat fait foi par la pièce jointe de la liste d’achat ; les lignes structurées servent à l’offre ligne par ligne.",
+  "pc_public_items_toggle": "Voir les lignes structurées de l’offre ({count})",
+  "pc_multi_category": "Achat multi-catégories"
 }

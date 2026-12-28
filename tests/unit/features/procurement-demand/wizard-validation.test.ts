@@ -18,8 +18,8 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(0, { ...base, form: { ...base.form, titleZh: "  采购  " } }, t)).toBe("");
   });
 
-  it("步骤 1：未选类目 → 拦住", () => {
-    expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("pc_err_category");
+  it("步骤 1：采购品类可选，多品类采购可以不选", () => {
+    expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("");
   });
 
   it("步骤 2：没有品目或资质名为空 → 拦住", () => {

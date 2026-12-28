@@ -328,8 +328,14 @@ export async function replaceItems(
   });
 }
 
-export async function submitProject(id: number): Promise<{ status: string; versionNo: number; reference: string }> {
-  return api(`/api/procurement/projects/${id}/submit`, { method: "POST", body: {} });
+export async function submitProject(
+  id: number,
+  listConsistencyConfirmed: boolean,
+): Promise<{ status: string; versionNo: number; reference: string }> {
+  return api(`/api/procurement/projects/${id}/submit`, {
+    method: "POST",
+    body: { listConsistencyConfirmed },
+  });
 }
 
 export async function withdrawProject(id: number, reason: string): Promise<{ status: string }> {

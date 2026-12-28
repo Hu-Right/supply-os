@@ -158,7 +158,7 @@ export async function updateProject(
  */
 export async function submitProject(
   db: Pool,
-  input: { projectId: number; confirmedBy: number; at?: number },
+  input: { projectId: number; confirmedBy: number; listConsistencyConfirmed?: boolean; at?: number },
 ): Promise<
   | { ok: true; status: string; versionNo: number; reference: string }
   | {
@@ -169,7 +169,9 @@ export async function submitProject(
         | "empty_items"
         | "buyer_not_verified"
         | "missing_fields"
-        | "duplicate_linked";
+        | "duplicate_linked"
+        | "missing_purchase_list"
+        | "consistency_required";
       fields?: SubmitMissingField[];
       duplicate?: DuplicateRequirement;
     }
@@ -233,12 +235,27 @@ export async function submitProject(
       await conn.rollback();
       return { ok: false, reason: "buyer_not_verified" };
     }
+    if (input.listConsistencyConfirmed !== true) {
+      await conn.rollback();
+      return { ok: false, reason: "consistency_required" };
+    }
+    const [purchaseListRows] = await conn.query(
+      `SELECT id FROM procurement_attachments
+        WHERE project_id = ? AND version_no = 0 AND kind = 'purchase_list'
+        LIMIT 1`,
+      [input.projectId],
+    );
+    if ((purchaseListRows as RowDataPacket[]).length === 0) {
+      await conn.rollback();
+      return { ok: false, reason: "missing_purchase_list" };
+    }
     // 同一采购主体的提交串行化：否则两条相同需求可能同时查不到对方而都进入审核。
     await conn.query("SELECT id FROM procurement_buyers WHERE id = ? FOR UPDATE", [row.buyer_id]);
     const duplicateKey = {
       buyerId: Number(row.buyer_id),
       ugtCode: firstUgt ?? "",
       quoteDeadlineAt: Number(row.quote_deadline_at ?? 0),
+      titleZh: String(row.title_zh ?? ""),
     };
     const linkedProjectId = Number(row.duplicate_of_project_id ?? 0);
     const existingLink = linkedProjectId
@@ -262,9 +279,12 @@ export async function submitProject(
             JSON.stringify({
               duplicateOfProjectId: duplicate.id,
               duplicateOfReference: duplicate.reference,
-              matchedBy: ["buyer_id", "primary_ugt_code", "quote_deadline_at"],
+              matchedBy: duplicateKey.ugtCode.trim()
+                ? ["buyer_id", "primary_ugt_code", "quote_deadline_at"]
+                : ["buyer_id", "title_zh", "quote_deadline_at"],
               buyerId: duplicateKey.buyerId,
               ugtCode: duplicateKey.ugtCode,
+              titleZh: duplicateKey.titleZh,
               quoteDeadlineAt: duplicateKey.quoteDeadlineAt,
             }),
             at,

@@ -105,9 +105,10 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   /** 标包元信息：key = lotNo；向导只维护编号，名称/范围/资质/交付/评标在这里补 */
   const [lotMeta, setLotMeta] = useState<Record<string, LotMeta>>({});
   const [files, setFiles] = useState<File[]>([]);
-  const [attachKind, setAttachKind] = useState("requirement");
+  const [attachKind, setAttachKind] = useState("purchase_list");
   const [attachLotNo, setAttachLotNo] = useState("");
   const [attachments, setAttachments] = useState<ProjectDetail["attachments"]>([]);
+  const [listConsistencyConfirmed, setListConsistencyConfirmed] = useState(false);
   const [l1Options, setL1Options] = useState<CommodityTreeOption[]>([]);
   const [l2Options, setL2Options] = useState<CommodityTreeOption[]>([]);
   const [l3Options, setL3Options] = useState<CommodityTreeOption[]>([]);
@@ -331,10 +332,15 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
-    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed, t,
+    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed,
+    listConsistencyConfirmed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,
   });
+
+  useEffect(() => {
+    setListConsistencyConfirmed(false);
+  }, [items, files, attachments]);
 
   const onImportExcel = async (file: File | null) => {
     if (!file) return;
@@ -411,6 +417,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     attachLotNo,
     setAttachLotNo,
     attachments,
+    listConsistencyConfirmed,
+    setListConsistencyConfirmed,
     l1Options,
     setL1Options,
     l2Options,

@@ -279,26 +279,14 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
           />
         </div>
 
-        {items.length > 0 && (
-          <div className="mt-6">
-            <h2 className="text-sm font-bold text-secondary-900">{t2("采购明细", "Item list")}</h2>
-            <div className="mt-2 grid gap-2">
-              {items.map((it) => (
-                <div key={it.id} className="rounded-lg border border-secondary-200 p-3 text-sm text-secondary-700">
-                  {it.lineNo}. {zh ? it.nameZh : it.nameEn || it.nameZh}
-                  {it.spec ? `（${it.spec}）` : ""} × {it.quantity ?? "-"} {it.qtyUnit}
-                  {it.alternativesAllowed && <span className="ml-2 text-xs text-secondary-400">{t2("允许同等/替代", "alternatives allowed")}</span>}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {(detail.attachments ?? []).length > 0 && (
           <div className="mt-6">
-            <h2 className="text-sm font-bold text-secondary-900">{t2("附件", "Attachments")}</h2>
+            <h2 className="text-sm font-bold text-secondary-900">{t2("采购文件", "Procurement documents")}</h2>
+            <p className="mt-1 text-xs text-secondary-500">{t("pc_public_list_note")}</p>
             <ul className="mt-2 divide-y divide-secondary-100 rounded-lg border border-secondary-200 px-3">
-              {(detail.attachments ?? []).map((a) => (
+              {[...(detail.attachments ?? [])]
+                .sort((a, b) => Number(b.kind === "purchase_list") - Number(a.kind === "purchase_list"))
+                .map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                   <a href={a.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-700 hover:underline">
                     {a.filename}
@@ -308,9 +296,26 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
                   </span>
                   {a.lotNo && <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[11px] text-teal-700">{a.lotNo}</span>}
                 </li>
-              ))}
+                ))}
             </ul>
           </div>
+        )}
+
+        {items.length > 0 && (
+          <details className="mt-6 rounded-lg border border-secondary-200 bg-white px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-secondary-700">
+              {t("pc_public_items_toggle", { count: items.length })}
+            </summary>
+            <div className="mt-2 grid gap-2">
+              {items.map((it) => (
+                <div key={it.id} className="rounded-lg border border-secondary-200 p-3 text-sm text-secondary-700">
+                  {it.lineNo}. {zh ? it.nameZh : it.nameEn || it.nameZh}
+                  {it.spec ? `（${it.spec}）` : ""} × {it.quantity ?? "-"} {it.qtyUnit}
+                  {it.alternativesAllowed && <span className="ml-2 text-xs text-secondary-400">{t2("允许同等/替代", "alternatives allowed")}</span>}
+                </div>
+              ))}
+            </div>
+          </details>
         )}
 
         {/* 采购方本人：核验时间线（F04 自动初审 + F05 人工核验留痕） */}
