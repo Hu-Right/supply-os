@@ -127,6 +127,8 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
       noticeVersion: toNum(payload.noticeVersion),
       title: toStr(payload.title),
       body: toStr(payload.body),
+      changeType: toStr(payload.changeType),
+      nonSubstantiveAttestation: payload.nonSubstantiveAttestation === true,
       reason: payload.reason == null ? null : toStr(payload.reason),
       oldDeadlineAt: toNum(payload.oldDeadlineAt),
       newDeadlineAt: toNum(payload.newDeadlineAt),

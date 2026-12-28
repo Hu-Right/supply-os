@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
-import { withRoute, routeError } from "@/lib/middleware/route-handler";
+import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import {
   EC_FORBIDDEN,
   EC_INTERNAL_ERROR,
@@ -33,12 +33,21 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   }
   const title = String(body.title ?? "").trim();
   const content = String(body.body ?? "").trim();
+  const changeTypeRaw = String(body.changeType ?? "");
+  const changeType = changeTypeRaw === "clarification" || changeTypeRaw === "correction" || changeTypeRaw === "major"
+    ? changeTypeRaw
+    : null;
+  if (!changeType) {
+    routeError(400, EC_INVALID_PARAMS, "changeType 必须是 clarification、correction 或 major");
+  }
   try {
     const result = await publishAddendum(getPool(), {
       projectId,
       buyerUserId: auth.userId,
       title,
       body: content,
+      changeType,
+      nonSubstantiveAttestation: body.nonSubstantiveAttestation === true,
     });
     if (!result.ok) {
       switch (result.reason) {
@@ -47,6 +56,12 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           break;
         case "invalid_content":
           routeError(400, EC_INVALID_PARAMS, "补遗标题需 2–120 字，正文需 4–4000 字");
+          break;
+        case "major_change_requires_republish":
+          routeError(409, EC_RFQ_STATE_INVALID, "改变采购范围、供应商资格或评标办法的，不能通过补遗发布；请取消原 RFQ 后重新发布");
+          break;
+        case "attestation_required":
+          routeError(400, EC_INVALID_PARAMS, "发布补遗前必须声明：不改变采购范围、供应商资格和评标办法");
           break;
         case "state_invalid":
           routeError(409, EC_RFQ_STATE_INVALID, "仅报价中的 RFQ 可发布补遗或更正");
@@ -62,6 +77,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       contentHash: result.contentHash,
     });
   } catch (err) {
+    if (err instanceof RouteError) throw err;
     console.warn("[api/procurement/projects/[id]/addenda] failed:", (err as Error).message);
     routeError(500, EC_INTERNAL_ERROR, "补遗发布失败，请稍后重试");
   }

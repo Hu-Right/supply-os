@@ -15,17 +15,30 @@ export async function publishAddendum(
     buyerUserId: number;
     title: string;
     body: string;
+    /** 变更分类：仅允许不改变范围/资格/评标的澄清或文字更正 */
+    changeType: "clarification" | "correction" | "major";
+    /** 采购方确认本次补遗不改变采购范围、供应商资格和评标办法 */
+    nonSubstantiveAttestation: boolean;
     at?: number;
   },
 ): Promise<
   | { ok: true; amendmentNo: number; noticeVersion: number; contentHash: string }
-  | { ok: false; reason: "forbidden" | "state_invalid" | "invalid_content" }
+  | {
+      ok: false;
+      reason: "forbidden" | "state_invalid" | "invalid_content" | "major_change_requires_republish" | "attestation_required";
+    }
 > {
   const at = input.at ?? Math.floor(Date.now() / 1000);
   const title = input.title.trim();
   const body = input.body.trim();
   if (title.length < 2 || title.length > 120 || body.length < 4 || body.length > 4000) {
     return { ok: false, reason: "invalid_content" };
+  }
+  if (input.changeType === "major") {
+    return { ok: false, reason: "major_change_requires_republish" };
+  }
+  if ((input.changeType !== "clarification" && input.changeType !== "correction") || input.nonSubstantiveAttestation !== true) {
+    return { ok: false, reason: "attestation_required" };
   }
   const conn = await db.getConnection();
   try {
@@ -87,6 +100,8 @@ export async function publishAddendum(
           amendmentNo,
           noticeVersion,
           contentHash,
+          changeType: input.changeType,
+          nonSubstantiveAttestation: true,
         }),
         at,
       ],

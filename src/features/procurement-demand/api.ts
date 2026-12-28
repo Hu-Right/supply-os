@@ -105,6 +105,8 @@ export interface ProjectDetail extends ProjectSummary {
     noticeVersion: number | null;
     title: string;
     body: string;
+    changeType: string;
+    nonSubstantiveAttestation: boolean;
     reason: string | null;
     oldDeadlineAt: number | null;
     newDeadlineAt: number | null;
