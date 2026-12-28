@@ -58,6 +58,58 @@ export interface QuoteDetail {
   total: string;
 }
 
+export interface MyAwardView {
+  projectId: number;
+  supplierId: number;
+  company: string;
+  amount: string | null;
+  currency: string | null;
+  reason: string;
+  decidedAt: number;
+  reference: string;
+}
+
+export interface MyLotAwardView {
+  id: number;
+  lotId: number;
+  lotNo: string;
+  lotTitle: string;
+  responseId: number;
+  supplierId: number;
+  company: string;
+  amount: string | null;
+  currency: string | null;
+}
+
+export type MyAwardResult =
+  | { kind: "single"; award: MyAwardView }
+  | { kind: "lots"; awards: MyLotAwardView[] };
+
+/** 关闭/授标后读取自己的报价，用于展示既有回执和结果（不再创建新草稿）。 */
+export async function fetchMyQuoteForProject(projectId: number): Promise<QuoteDetail | null> {
+  const list = await api<{ items: Array<{ id: number; projectId: number }> }>("/api/procurement/responses");
+  const mine = list.items.find((it) => Number(it.projectId) === projectId);
+  if (!mine) return null;
+  return api<QuoteDetail>(`/api/procurement/responses/${mine.id}`);
+}
+
+/** 项目结束后，供应商查看自己的授标结果（单笔或按标包）。 */
+export async function fetchMyAwardResult(projectId: number): Promise<MyAwardResult | null> {
+  try {
+    const single = await api<{ award: MyAwardView }>(`/api/procurement/projects/${projectId}/award`);
+    if (single.award) return { kind: "single", award: single.award };
+  } catch {
+    // 多标包或无单笔授标时继续尝试按包结果
+  }
+  try {
+    const lots = await api<{ awards: MyLotAwardView[] }>(`/api/procurement/projects/${projectId}/award-lots`);
+    if (Array.isArray(lots.awards) && lots.awards.length > 0) return { kind: "lots", awards: lots.awards };
+  } catch {
+    // 尚未定标或无权查看时不显示结果
+  }
+  return null;
+}
+
 export interface QuoteDraftItemInput {
   itemId: number;
   lotId: number | null;

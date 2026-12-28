@@ -23,8 +23,11 @@ import {
   submitQuote,
   uploadQuoteFile,
   withdrawQuote,
+  fetchMyQuoteForProject,
+  fetchMyAwardResult,
   type QuoteDetail,
   type QuoteResponse,
+  type MyAwardResult,
 } from "@/features/procurement-demand/quote-api";
 
 type ItemDraft = {
@@ -58,6 +61,9 @@ export default function RfqQuotePageClient() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<{ receiptNo: string; receiptHash: string; submittedAt: number } | null>(null);
+  const [closedQuote, setClosedQuote] = useState<QuoteDetail | null>(null);
+  const [closedAward, setClosedAward] = useState<MyAwardResult | null>(null);
+  const [closedLoading, setClosedLoading] = useState(true);
   const [profileGate, setProfileGate] = useState(false);
   const startedRef = useRef(false);
 
@@ -70,6 +76,25 @@ export default function RfqQuotePageClient() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [projectId]);
+
+  // 项目已截止/已定标后仍让参与供应商查看自己的回执与授标结果；此时不能创建新草稿。
+  useEffect(() => {
+    if (!authReady || !authUser || !detail || detail.status === "published") return;
+    let cancelled = false;
+    setClosedLoading(true);
+    fetchMyQuoteForProject(projectId)
+      .then(async (quote) => {
+        if (cancelled) return;
+        setClosedQuote(quote);
+        if (quote) {
+          const award = await fetchMyAwardResult(projectId).catch(() => null);
+          if (!cancelled) setClosedAward(award);
+        }
+      })
+      .catch((err) => { if (!cancelled) setError((err as Error).message || t("pc_err_generic")); })
+      .finally(() => { if (!cancelled) setClosedLoading(false); });
+    return () => { cancelled = true; };
+  }, [authReady, authUser, detail, projectId, t]);
 
   const lotKeys = useMemo(() => {
     const keys = (detail?.lots ?? []).map((lot) => String(lot.id ?? lot.lotNo));
@@ -269,6 +294,71 @@ export default function RfqQuotePageClient() {
   }
 
   if (detail.status !== "published") {
+    if (closedLoading) {
+      return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
+    }
+    if (closedQuote) {
+      const r = closedQuote.response;
+      const statusKey = r.status === "awarded" ? "quote_my_awarded"
+        : r.status === "not_awarded" ? "quote_my_not_awarded"
+          : r.status === "withdrawn" ? "quote_my_withdrawn"
+            : r.status === "disqualified" ? "quote_compliance_fail"
+              : r.status === "draft" ? "quote_my_draft" : "quote_my_submitted";
+      return (
+        <div className="mx-auto max-w-3xl px-4 py-8">
+          <Link href={`/rfq/${projectId}`} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_back")}</Link>
+          <h1 className="mt-1 text-xl font-extrabold text-secondary-900">{t("settingsMyQuotes")}</h1>
+          <p className="mt-0.5 text-xs text-secondary-500">{detail.titleZh || detail.titleEn} · {detail.reference}</p>
+          <div className="mt-4 rounded-xl border border-secondary-200 bg-white p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="rounded-full bg-secondary-100 px-2.5 py-1 text-xs font-semibold text-secondary-700">
+                {t(statusKey)}
+              </span>
+              <span className="text-sm text-secondary-700">{t("quote_my_total")}: <b className="text-secondary-900">{closedQuote.total} {r.currency}</b></span>
+            </div>
+            {(r.receiptNo || r.receiptHash) && (
+              <dl className="mt-4 grid gap-1 text-xs text-secondary-500">
+                {r.receiptNo && <div><dt className="inline font-semibold">{t("quote_receipt_no")}: </dt><dd className="inline break-all">{r.receiptNo}</dd></div>}
+                {r.receiptHash && <div><dt className="inline font-semibold">Hash: </dt><dd className="inline break-all">{r.receiptHash}</dd></div>}
+              </dl>
+            )}
+            <p className="mt-3 text-xs text-secondary-400">{t("quote_closed")}</p>
+          </div>
+
+          {closedAward && (
+            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-5">
+              <h2 className="text-sm font-bold text-teal-900">{t("quote_award_result")}</h2>
+              {closedAward.kind === "single" ? (
+                <div className="mt-3 grid gap-1 text-sm text-teal-900">
+                  <div className="font-semibold">{closedAward.award.company}</div>
+                  <div>{closedAward.award.amount} {closedAward.award.currency}</div>
+                  <div className="text-xs text-teal-800">{closedAward.award.reason}</div>
+                </div>
+              ) : (
+                <div className="mt-3 grid gap-2">
+                  {closedAward.awards.map((item) => (
+                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-teal-900">
+                      <span className="font-semibold">{item.lotNo} · {item.lotTitle}</span>
+                      <span>{item.company}</span>
+                      <b>{item.amount} {item.currency}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link href="/settings/quotes" className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800">
+              {t("settingsMyQuotes")}
+            </Link>
+            <Link href={`/rfq/${projectId}`} className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-semibold text-secondary-600">
+              {t("quote_back")}
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="text-lg font-bold text-secondary-900">{t("quote_closed")}</h1>
