@@ -100,7 +100,10 @@ export type ResponseResult<T> =
         | "state_invalid"
         | "no_items"
         | "eoi_content_required"
-        | "rfp_envelope_required";
+        | "rfp_envelope_required"
+        | "rfq_terms_required"
+        | "rfq_items_incomplete"
+        | "currency_mismatch";
     };
 
 export interface ResponseDetail {

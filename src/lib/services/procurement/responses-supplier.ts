@@ -323,6 +323,35 @@ export async function submitResponse(
       await conn.rollback();
       return { ok: false, reason: "no_items" };
     }
+    if (String(row.method) === PROCUREMENT_METHOD.RFQ) {
+      // RFQ v0.1：整单有效期、交期、含税口径必填；比较的是含税总价。
+      if (
+        Number(row.validity_days ?? 0) <= 0
+        || Number(row.lead_time_days ?? 0) <= 0
+        || Number(row.tax_included) !== 1
+      ) {
+        await conn.rollback();
+        return { ok: false, reason: "rfq_terms_required" };
+      }
+      // 每一行已报的明细必须有正数单价、正数数量和单位，禁止用占位行参与最低价比较。
+      if (items.some((it) => (
+        !(Number(it.unit_price) > 0)
+        || !(Number(it.quantity) > 0)
+        || !String(it.uom ?? "").trim()
+      ))) {
+        await conn.rollback();
+        return { ok: false, reason: "rfq_items_incomplete" };
+      }
+      const [projectRows] = await conn.query(
+        "SELECT budget_currency FROM procurement_projects WHERE id = ? LIMIT 1",
+        [row.project_id],
+      );
+      const budgetCurrency = String((projectRows as Array<{ budget_currency?: string }>)[0]?.budget_currency ?? "").trim();
+      if (budgetCurrency && String(row.currency).trim().toUpperCase() !== budgetCurrency.toUpperCase()) {
+        await conn.rollback();
+        return { ok: false, reason: "currency_mismatch" };
+      }
+    }
     const [countRows] = await conn.query(
       "SELECT COUNT(*) AS n FROM procurement_events WHERE response_id = ? AND kind = 'response_submitted'",
       [row.id],

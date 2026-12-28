@@ -58,6 +58,15 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       case "rfp_envelope_required":
         routeError(400, EC_RFQ_ENVELOPE_REQUIRED, "方案征集响应需同时提交技术标与商务标文件");
         break;
+      case "rfq_terms_required":
+        routeError(400, EC_INVALID_PARAMS, "RFQ 报价必须填写报价有效期、交期，并明确为含税报价");
+        break;
+      case "rfq_items_incomplete":
+        routeError(400, EC_INVALID_PARAMS, "每条已报明细都必须有大于 0 的单价、数量和单位");
+        break;
+      case "currency_mismatch":
+        routeError(400, EC_INVALID_PARAMS, "报价币种必须与 RFQ 预算币种一致");
+        break;
       default:
         routeError(409, EC_RFQ_STATE_INVALID, "当前状态不允许提交");
     }
