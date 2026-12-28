@@ -7,7 +7,7 @@ import { DEFAULT_FORM, EMPTY_ITEM } from "@/features/procurement-demand/wizard-m
 import { validateWizardStep } from "@/features/procurement-demand/wizard-validation";
 
 const t = (key: string) => key;
-const base = { form: { ...DEFAULT_FORM }, items: [{ ...EMPTY_ITEM }], derivedUgt: "UGT-1" };
+const base = { form: { ...DEFAULT_FORM }, items: [{ ...EMPTY_ITEM }], derivedUgt: "UGT-05" };
 
 /** 资质行最小形状（与 CertRequirement 对齐） */
 const CERT_ROW = { code: "", name: "", custom: true, mandatory: true };
@@ -18,8 +18,9 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(0, { ...base, form: { ...base.form, titleZh: "  采购  " } }, t)).toBe("");
   });
 
-  it("步骤 1：采购品类可选，多品类采购可以不选", () => {
-    expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("");
+  it("步骤 1：采购品类必填，至少选到 L1", () => {
+    expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("pc_err_category");
+    expect(validateWizardStep(1, { ...base, derivedUgt: "UGT-05" }, t)).toBe("");
   });
 
   it("步骤 2：没有品目可提交，但自填资质名不能为空", () => {

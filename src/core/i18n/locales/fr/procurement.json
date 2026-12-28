@@ -660,7 +660,7 @@
   "pc_category_l1": "Niveau 1",
   "pc_category_l2": "Niveau 2",
   "pc_category_l3": "Niveau 3 (recommandé)",
-  "pc_category_hint": "Facultatif. Utilisé pour la recherche et la mise en correspondance fournisseurs ; laissez vide pour un achat multi-catégories.",
+  "pc_category_hint": "Obligatoire. Sélectionnez au moins le niveau 1 (L1) ; vous pouvez vous arrêter au L2 ou aller jusqu’au L3 selon votre connaissance de la catégorie (maximum L3).",
   "pc_items": "Liste des articles",
   "pc_items_section_hint": "Une ligne par article ; nom, spécification, quantité, unité et lot dans un tableau.",
   "pc_items_lot_hint": "Laissez le lot vide pour les lignes non affectées ; les exigences se définissent ensuite.",
@@ -1501,7 +1501,6 @@
   "awardPublicNotFoundHint": "Ce besoin n’a pas encore été attribué ou aucun résultat public n’est disponible.",
   "awardPublicBack": "Retour aux opportunités d’achat",
   "awardPublicView": "Voir l’avis d’attribution",
-  "pc_category_optional": "facultatif",
   "pc_attach_purchase_list": "Liste d’achat",
   "pc_purchase_list_section": "Documents d’achat et liste d’achat",
   "pc_purchase_list_first": "Téléversez la pièce jointe de la liste d’achat comme contenu final de cet achat. La base de prix structurée est facultative et sert uniquement à la comparaison automatique ligne par ligne.",
@@ -1515,5 +1514,6 @@
   "pc_items_optional_title": "Base de prix structurée (facultative)",
   "pc_items_optional_hint": "Nécessaire uniquement pour la comparaison automatique ligne par ligne. L’avis est régi par la pièce jointe de la liste d’achat ; sa publication ne requiert pas cette base.",
   "quote_baseline_pending_title": "Liste de prix ligne par ligne non encore générée",
-  "quote_baseline_pending_body": "Ce projet a été publié avec une pièce jointe de liste d’achat, mais la plateforme n’a pas encore généré de base de prix structurée. Consultez les documents d’achat et contactez l’acheteur ou la plateforme pour l’ajouter avant de faire une offre."
+  "quote_baseline_pending_body": "Ce projet a été publié avec une pièce jointe de liste d’achat, mais la plateforme n’a pas encore généré de base de prix structurée. Consultez les documents d’achat et contactez l’acheteur ou la plateforme pour l’ajouter avant de faire une offre.",
+  "pc_category_level_hint": "Choisissez au moins L1. L2 et L3 peuvent rester vides ; choisissez le niveau de détail que vous connaissez."
 }

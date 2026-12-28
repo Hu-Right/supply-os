@@ -8,6 +8,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { serializeCertRequirements } from "@/shared/constants/procurement-cert-requirements";
 import { serializeGuarantees } from "@/shared/constants/guarantees";
+import { backboneNodeLevel } from "@/shared/constants/commodity-code";
 export interface ProjectRow extends RowDataPacket {
   id: number;
   reference: string;
@@ -126,6 +127,10 @@ export function missingSubmitFields(
   if (!String(row.title_zh ?? "").trim()) missing.push("title");
   if (!String(row.purpose ?? "").trim()) missing.push("purpose");
   if (!String(row.object_types ?? "").trim()) missing.push("object_types");
+  const selectedUgt = String(row.primary_ugt_code ?? "").trim()
+    || String(items.find((it) => String(it.ugt_code ?? "").trim())?.ugt_code ?? "").trim();
+  const categoryLevel = backboneNodeLevel(selectedUgt);
+  if (categoryLevel < 1 || categoryLevel > 3) missing.push("category");
   if (!String(row.delivery_country ?? "").trim()) missing.push("delivery_country");
   if (!String(row.delivery_city ?? "").trim()) missing.push("delivery_city");
   if (!row.quote_deadline_at) missing.push("quote_deadline");
@@ -154,6 +159,7 @@ export const PROJECT_EDITABLE_COLUMNS = [
   "internal_project_no",
   "object_types",
   "method",
+  "primary_ugt_code",
   "usage_env",
   "cert_requirements",
   "incoterm_version",

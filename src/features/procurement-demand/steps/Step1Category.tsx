@@ -21,8 +21,7 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3">
         <div>
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-secondary-800">
-            {t("pc_category")}{" "}
-            <span className="text-xs font-normal text-secondary-400">{t("pc_category_optional")}</span>
+            {t("pc_category")} <span className="text-rose-500">*</span>
             <FieldHintTooltip label={t("pc_category")} content={t("pc_category_hint")} />
           </h3>
         </div>
@@ -54,6 +53,7 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
             {l3Options.map((o) => <option key={o.key} value={o.key}>{treeOptionLabel(o, locale)}</option>)}
           </Select>
         </div>
+        <p className="text-xs text-secondary-500">{t("pc_category_level_hint")}</p>
       </section>
 
       <section className="grid gap-2 border-t border-secondary-100 pt-5">

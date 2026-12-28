@@ -25,25 +25,41 @@ describe("reference — 编号器", () => {
   });
 });
 
-describe("多品类采购的提交字段", () => {
-  it("没有项目级主品类也可以通过必填校验", () => {
+describe("采购品类必填（L1-L3）", () => {
+  const categoryFields = {
+    title_zh: "刚果农业机械设备采购（17 个包）",
+    purpose: "real",
+    object_types: "goods",
+    delivery_country: "CD",
+    delivery_city: "金沙萨",
+    quote_deadline_at: NOW + 86_400,
+    authorize_publish: 1,
+    method: "rfq",
+    background: "多品类农业机械采购，详见附件清单",
+    payment_terms: "验收后 30 日内付款",
+    supplier_quals: "无特殊要求",
+    budget_currency: "USD",
+  };
+  const categoryItems = [{
+    name_zh: "锄头", spec: "标准款", quantity: 400, qty_unit: "台",
+  }];
+
+  it("没有品类不能通过必填校验", () => {
     expect(missingSubmitFields({
-      title_zh: "刚果农业机械设备采购（17 个包）",
-      purpose: "real",
-      object_types: "goods",
-      primary_ugt_code: null,
-      delivery_country: "CD",
-      delivery_city: "金沙萨",
-      quote_deadline_at: NOW + 86_400,
-      authorize_publish: 1,
-      method: "rfq",
-      background: "多品类农业机械采购，详见附件清单",
-      payment_terms: "验收后 30 日内付款",
-      supplier_quals: "无特殊要求",
-      budget_currency: "USD",
-    }, [{
-      name_zh: "锄头", spec: "标准款", quantity: 400, qty_unit: "台",
-    }], NOW)).toEqual([]);
+      ...categoryFields, primary_ugt_code: null,
+    }, categoryItems, NOW)).toContain("category");
+  });
+
+  it("只选到 L1 也可以通过必填校验", () => {
+    expect(missingSubmitFields({
+      ...categoryFields, primary_ugt_code: "UGT-05",
+    }, categoryItems, NOW)).toEqual([]);
+  });
+
+  it("超过 L3 的品类不能通过必填校验", () => {
+    expect(missingSubmitFields({
+      ...categoryFields, primary_ugt_code: "UGT-05050101",
+    }, categoryItems, NOW)).toContain("category");
   });
 });
 
@@ -257,7 +273,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     const projectRow = {
       id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft",
       title_zh: "刚果农业机械设备采购（17 个包）", purpose: "real", object_types: "goods",
-      primary_ugt_code: null, delivery_country: "CD", delivery_city: "金沙萨",
+      primary_ugt_code: "UGT-05", delivery_country: "CD", delivery_city: "金沙萨",
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
       method: "rfq", background: "多品类农业机械采购，详见采购清单附件",
       budget_currency: "USD", payment_terms: "验收后 30 日内付款", supplier_quals: "无特殊要求",

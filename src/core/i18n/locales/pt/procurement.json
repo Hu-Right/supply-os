@@ -660,7 +660,7 @@
   "pc_category_l1": "Nível 1",
   "pc_category_l2": "Nível 2",
   "pc_category_l3": "Nível 3 (recomendado)",
-  "pc_category_hint": "Opcional. Usado para pesquisa e matching de fornecedores; deixe em branco em compras de várias categorias.",
+  "pc_category_hint": "Obrigatório. Selecione pelo menos o nível 1 (L1); pode parar no L2 ou ir até o L3 conforme seu conhecimento da categoria (máximo L3).",
   "pc_items": "Lista de itens",
   "pc_items_section_hint": "Uma linha por item; nome, especificação, quantidade, unidade e lote numa tabela.",
   "pc_items_lot_hint": "Deixe o lote vazio para itens sem lote; os requisitos são definidos depois.",
@@ -1501,7 +1501,6 @@
   "awardPublicNotFoundHint": "Esta necessidade ainda não foi adjudicada ou não tem resultado público.",
   "awardPublicBack": "Voltar às oportunidades de compra",
   "awardPublicView": "Ver aviso de adjudicação",
-  "pc_category_optional": "opcional",
   "pc_attach_purchase_list": "Lista de compras",
   "pc_purchase_list_section": "Documentos da compra e lista de compras",
   "pc_purchase_list_first": "Envie o anexo da lista de compras como conteúdo final desta contratação. A base de preços estruturada é opcional e serve apenas para a comparação automática item a item.",
@@ -1515,5 +1514,6 @@
   "pc_items_optional_title": "Base de preços estruturada (opcional)",
   "pc_items_optional_hint": "Necessária apenas para comparação automática item a item. O aviso é regido pelo anexo da lista de compras; a publicação não exige esta base.",
   "quote_baseline_pending_title": "Lista de preços item a item ainda não gerada",
-  "quote_baseline_pending_body": "Este projeto foi publicado com um anexo de lista de compras, mas a plataforma ainda não gerou uma base de preços estruturada. Consulte os documentos da compra e contate o comprador ou a plataforma para adicionar a base antes de cotar."
+  "quote_baseline_pending_body": "Este projeto foi publicado com um anexo de lista de compras, mas a plataforma ainda não gerou uma base de preços estruturada. Consulte os documentos da compra e contate o comprador ou a plataforma para adicionar a base antes de cotar.",
+  "pc_category_level_hint": "Selecione pelo menos L1. L2 e L3 podem ficar vazios; escolha o nível de detalhe que conhece."
 }

@@ -36,6 +36,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/core/i18n";
 import { fetchCommodityTreeChildren, type CommodityTreeOption } from "@/core/api/commodityTree";
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
+import { commodityNodeChain } from "@/shared/constants/commodity-code";
 import { certRequirementsFromText, certRequirementsText } from "./lot-cert-text";
 import { FlowStepper } from "./FlowStepper";
 import { useWizardAutosave } from "./use-wizard-autosave";
@@ -187,6 +188,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     fetchProject(props.editId)
       .then((d: ProjectDetail) => {
         if (cancelled) return;
+        const savedCategory = d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "";
+        const [categoryL1, categoryL2, categoryL3] = commodityNodeChain(savedCategory);
         setForm((p: FormState) => ({
           ...p,
           titleZh: d.titleZh,
@@ -228,9 +231,9 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
           contactDisclosure: d.contactDisclosure || "org_only",
           allowPartialBid: d.allowPartialBid !== false,
           maxAwardLots: d.maxAwardLots == null ? "" : String(d.maxAwardLots),
-          categoryL3: d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "",
-          categoryL2: (d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "").slice(0, 7),
-          categoryL1: (d.items[0]?.ugtCode ?? d.primaryUgtCode ?? "").slice(0, 6),
+          categoryL1,
+          categoryL2,
+          categoryL3,
         }));
         // 标包回填：用 lots 的 id ↔ items.lotId 还原 lotNo。
         // 旧实现写死 lotNo:""，把"编辑一次"变成"把整张标包表删空"（persist 以 lotNo 反推 lots）。

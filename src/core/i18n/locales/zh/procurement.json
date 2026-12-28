@@ -749,7 +749,7 @@
   "pc_category_l1": "一级品类",
   "pc_category_l2": "二级品类",
   "pc_category_l3": "三级品类（推荐）",
-  "pc_category_hint": "可选。用于搜索和供应商匹配；多品类采购可以留空。",
+  "pc_category_hint": "必填。至少选到一级（L1），可根据你的认知选到二级（L2）或三级（L3），最高 L3。",
   "pc_items": "采购明细",
   "pc_items_section_hint": "一行一条；名称、规格、数量、单位、标包都在同一张表里。",
   "pc_items_lot_hint": "标包号留空则作为未分包明细；下一步统一维护标包要求。",
@@ -1501,7 +1501,6 @@
   "awardPublicNotFoundHint": "该项目尚未定标，或没有可公开的中标结果。",
   "awardPublicBack": "返回采购机会",
   "awardPublicView": "查看中标公示",
-  "pc_category_optional": "可选",
   "pc_attach_purchase_list": "采购清单",
   "pc_purchase_list_section": "采购文件与采购清单",
   "pc_purchase_list_first": "上传作为本次采购最终内容的采购清单附件。结构化报价底表是可选项，仅在需要自动逐项比价时使用。",
@@ -1515,5 +1514,6 @@
   "pc_items_optional_title": "结构化报价底表（可选）",
   "pc_items_optional_hint": "只有需要自动逐项比价时才需要生成。采购公告以采购清单附件为准；不填报价底表不影响发布。",
   "quote_baseline_pending_title": "逐项报价清单尚未生成",
-  "quote_baseline_pending_body": "本项目按采购清单附件发布，平台尚未生成逐项报价底表。请先查看采购文件，并联系采购方或平台补充报价底表后再返回报价。"
+  "quote_baseline_pending_body": "本项目按采购清单附件发布，平台尚未生成逐项报价底表。请先查看采购文件，并联系采购方或平台补充报价底表后再返回报价。",
+  "pc_category_level_hint": "至少选择一级；二级、三级可留空，按你对该品类的认知选择细度。"
 }

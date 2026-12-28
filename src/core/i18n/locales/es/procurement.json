@@ -660,7 +660,7 @@
   "pc_category_l1": "Nivel 1",
   "pc_category_l2": "Nivel 2",
   "pc_category_l3": "Nivel 3 (recomendado)",
-  "pc_category_hint": "Opcional. Se utiliza para búsqueda y emparejamiento; déjelo vacío en compras de varias categorías.",
+  "pc_category_hint": "Obligatorio. Seleccione al menos el nivel 1 (L1); puede detenerse en L2 o llegar hasta L3 según lo bien que conozca la categoría (máximo L3).",
   "pc_items": "Lista de artículos",
   "pc_items_section_hint": "Una fila por línea; nombre, especificación, cantidad, unidad y lote en una tabla.",
   "pc_items_lot_hint": "Deja el lote vacío para líneas sin asignar; los requisitos se definen después.",
@@ -1501,7 +1501,6 @@
   "awardPublicNotFoundHint": "Esta necesidad no ha sido adjudicada o no tiene resultado público.",
   "awardPublicBack": "Volver a oportunidades de compra",
   "awardPublicView": "Ver anuncio de adjudicación",
-  "pc_category_optional": "opcional",
   "pc_attach_purchase_list": "Lista de compra",
   "pc_purchase_list_section": "Documentos de compra y lista de compra",
   "pc_purchase_list_first": "Suba el archivo de lista de compra como contenido final de esta contratación. La tabla de precios estructurada es opcional y solo se usa para la comparación automática ítem por ítem.",
@@ -1515,5 +1514,6 @@
   "pc_items_optional_title": "Tabla de precios estructurada (opcional)",
   "pc_items_optional_hint": "Solo se necesita para comparar precios automáticamente ítem por ítem. La convocatoria se rige por el adjunto de la lista de compra; publicarla no exige esta tabla.",
   "quote_baseline_pending_title": "La lista de precios por ítem aún no está generada",
-  "quote_baseline_pending_body": "Este proyecto se publicó con un archivo de lista de compra, pero la plataforma aún no ha generado una tabla de precios estructurada. Revise los documentos de compra y contacte al comprador o a la plataforma para añadirla antes de cotizar."
+  "quote_baseline_pending_body": "Este proyecto se publicó con un archivo de lista de compra, pero la plataforma aún no ha generado una tabla de precios estructurada. Revise los documentos de compra y contacte al comprador o a la plataforma para añadirla antes de cotizar.",
+  "pc_category_level_hint": "Seleccione al menos L1. L2 y L3 pueden quedar vacíos; elija el nivel de detalle que conoce."
 }

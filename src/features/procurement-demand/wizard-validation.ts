@@ -23,9 +23,10 @@ export function validateWizardStep(
   state: WizardValidationState,
   t: (key: string) => string,
 ): string {
-  const { form, items } = state;
+  const { form, items, derivedUgt } = state;
   if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
-  // 采购品类可选；采购明细不是发布必填——发布以采购清单附件为准，明细仅用于自动比价。
+  // 品类必填，最低 L1、最高 L3；采购明细不是发布必填。
+  if (index === 1 && !derivedUgt) return t("pc_err_category");
   if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
     return t("pc_err_budget");

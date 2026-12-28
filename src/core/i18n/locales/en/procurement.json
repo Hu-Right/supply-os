@@ -660,7 +660,7 @@
   "pc_category_l1": "Level 1",
   "pc_category_l2": "Level 2",
   "pc_category_l3": "Level 3 (recommended)",
-  "pc_category_hint": "Optional. Used for search and supplier matching; leave empty for multi-category procurement.",
+  "pc_category_hint": "Required. Select at least level 1 (L1); you may stop at L2 or go up to L3 depending on how specifically you know the category (maximum L3).",
   "pc_items": "Item list",
   "pc_items_section_hint": "One row per item; name, spec, quantity, unit and lot in one table.",
   "pc_items_lot_hint": "Leave lot blank for unassigned items; lot requirements are maintained next.",
@@ -1501,7 +1501,6 @@
   "awardPublicNotFoundHint": "This requirement has not been awarded or has no public award result.",
   "awardPublicBack": "Back to procurement opportunities",
   "awardPublicView": "View award notice",
-  "pc_category_optional": "optional",
   "pc_attach_purchase_list": "Purchase list",
   "pc_purchase_list_section": "Procurement documents and purchase list",
   "pc_purchase_list_first": "Upload the purchase-list attachment as the final content of this procurement. The structured pricing baseline is optional and is used only for automatic item-by-item comparison.",
@@ -1515,5 +1514,6 @@
   "pc_items_optional_title": "Structured pricing baseline (optional)",
   "pc_items_optional_hint": "Only needed for automatic item-by-item price comparison. The procurement notice is governed by the purchase-list attachment; publishing does not require this baseline.",
   "quote_baseline_pending_title": "Item-by-item pricing list not yet generated",
-  "quote_baseline_pending_body": "This project was published with a purchase-list attachment, but the platform has not generated a structured pricing baseline. Please review the procurement documents and contact the buyer or platform to add the baseline before quoting."
+  "quote_baseline_pending_body": "This project was published with a purchase-list attachment, but the platform has not generated a structured pricing baseline. Please review the procurement documents and contact the buyer or platform to add the baseline before quoting.",
+  "pc_category_level_hint": "Select at least L1. L2 and L3 may be left empty; choose the level of detail you know."
 }

@@ -20,6 +20,7 @@ export function buildProjectPatch(form: FormState, locale: string): Record<strin
     internalProjectNo: form.internalProjectNo.trim() || null,
     objectTypes: form.objectTypes.join(",") || "goods",
     method: form.method,
+    primaryUgtCode: form.categoryL3 || form.categoryL2 || form.categoryL1 || null,
     usageEnv: form.usageEnv.trim() || null,
     certRequirements: form.certRequirements,
     budgetAmount: parseBudgetAmount(form.budgetAmount),

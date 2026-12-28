@@ -196,7 +196,9 @@ export async function submitProject(
     );
     const itemList = items as RowDataPacket[];
     // 主品类快照：第一条明细的 UGT 码（提交查重与匹配/检索/投影共用）
-    const firstUgt = String((itemList[0] as { ugt_code?: string | null })?.ugt_code ?? "") || null;
+    const firstUgt = String((itemList[0] as { ugt_code?: string | null })?.ugt_code ?? "").trim()
+      || String(row.primary_ugt_code ?? "").trim()
+      || null;
 
     // 页面 `*` 字段与 API 同口径：直接调接口也不能提交缺项需求
     const missingFields = missingSubmitFields(

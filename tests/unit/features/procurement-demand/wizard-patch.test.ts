@@ -63,4 +63,13 @@ describe("buildProjectPatch", () => {
     expect(disabled.allowPartialBid).toBe(0);
     expect(disabled.maxAwardLots).toBeNull();
   });
+
+  it("选中的最细品类写入主表，未继续选择时保留 L1/L2", () => {
+    const l1 = buildProjectPatch({ ...DEFAULT_FORM, categoryL1: "UGT-05" }, "zh");
+    expect(l1.primaryUgtCode).toBe("UGT-05");
+    const l3 = buildProjectPatch({
+      ...DEFAULT_FORM, categoryL1: "UGT-05", categoryL2: "UGT-0505", categoryL3: "UGT-050501",
+    }, "zh");
+    expect(l3.primaryUgtCode).toBe("UGT-050501");
+  });
 });
