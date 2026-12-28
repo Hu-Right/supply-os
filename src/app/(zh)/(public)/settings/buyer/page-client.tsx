@@ -41,6 +41,7 @@ import {
 } from "@/shared/constants/registration-id";
 
 import { useBuyerSettings } from "./use-buyer-settings";
+import { PartnerAuthorizationCard } from "@/features/procurement-demand/PartnerAuthorizationCard";
 
 export default function PageClient() {
   const { regIdType, buyer, setBuyer, riskFlags, setRiskFlags, duplicates, setDuplicates, loading, setLoading, saving, setSaving, message, setMessage, messageCls, setMessageCls, form, setForm, licenseFile, setLicenseFile, licenseError, setLicenseError, authDocFile, setAuthDocFile, authDocError, setAuthDocError, t, locale, fileRef, countrySelectOptions, load, onSave, inputCls, labelCls, f, regIdField, regIdLabel, regIdPlaceholder, roleOptions, statusBanner, waited, goForm, } = useBuyerSettings();
@@ -328,6 +329,9 @@ export default function PageClient() {
           </button>
         </div>
       </div>
+      {buyer?.status === "verified" && buyer.id != null && (
+        <PartnerAuthorizationCard buyerId={Number(buyer.id)} />
+      )}
     </div>
   );
 }
