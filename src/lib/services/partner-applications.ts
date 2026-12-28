@@ -1,7 +1,9 @@
 /**
  * 主站 · 国家行业代理申请（与合作伙伴门户共用同一套账号 / 板块数据）
  *
- * - 登录身份仍由合作伙伴门户的手机验证码登录创建，主站只读取同一个 `partner_session` Cookie。
+ * - 主站申请按主站登录账号（Authorization Bearer JWT → users.id）归属，不再沿用浏览器里可能残留的
+ *   合作伙伴门户 partner_session（避免把申请挂到别人的渠道商账号上）。
+ * - 主站账号首次申请时自动绑定 / 创建 partner_accounts（main_user_id）。
  * - 申请仍写入 demand_boards（scope_type='industry'，industry_code = ISIC Rev.5 行业大类，2 位）。
  * - 一个「国家 + 行业大类」只有一个代理；本人被退回后可复用原记录重新提交。
  */
@@ -10,6 +12,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db/pool";
+import { verifyAccessToken } from "@/lib/services/jwt";
 
 export const PARTNER_SESSION_COOKIE = "partner_session";
 
@@ -84,6 +87,92 @@ export async function deleteUnusedPartnerAccount(accountId: number): Promise<voi
     "DELETE FROM partner_accounts WHERE id = ? AND NOT EXISTS (SELECT 1 FROM demand_boards WHERE created_by_account_id = ?)",
     [accountId, accountId]
   );
+}
+
+export interface MainSiteUser {
+  id: number;
+  email: string;
+  phone: string | null;
+  name: string;
+}
+
+/** 从主站登录态（Authorization: Bearer <access token>）取当前主站用户。 */
+export async function getMainSiteUserFromRequest(req: Request): Promise<MainSiteUser | null> {
+  const auth = req.headers.get("authorization") || "";
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  let uid = 0;
+  try {
+    uid = Number(verifyAccessToken(match[1]).uid || 0);
+  } catch {
+    return null;
+  }
+  if (!uid) return null;
+  const [rows] = await getPool().query<
+    (RowDataPacket & { id: number; email: string | null; phone: string | null; display_name: string | null; nickname: string | null })[]
+  >(
+    "SELECT id, email, phone, display_name, nickname FROM users WHERE id = ? AND account_status = 'active' LIMIT 1",
+    [uid]
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    email: row.email || "",
+    phone: row.phone || null,
+    name: row.nickname || row.display_name || "合作伙伴",
+  };
+}
+
+/** 主站账号 → 合作伙伴账号：已有绑定直接返回；同手机号已有合作伙伴账号则绑定；否则创建。 */
+export async function getOrCreatePartnerAccountForMainUser(
+  user: MainSiteUser,
+  input: { org: string }
+): Promise<PartnerApplicant> {
+  const pool = getPool();
+  const [linked] = await pool.query<PartnerAccountRow[]>(
+    "SELECT id, name, org, email FROM partner_accounts WHERE main_user_id = ? LIMIT 1",
+    [user.id]
+  );
+  if (linked[0]) {
+    return {
+      id: Number(linked[0].id),
+      name: linked[0].name,
+      org: linked[0].org || "",
+      email: linked[0].email || "",
+    };
+  }
+
+  const phone = normalizePartnerPhone(user.phone);
+  if (!phone) throw new Error("MAIN_USER_PHONE_MISSING");
+  const [byPhone] = await pool.query<(RowDataPacket & { id: number; name: string; org: string; email: string | null; main_user_id: number | null })[]>(
+    "SELECT id, name, org, email, main_user_id FROM partner_accounts WHERE phone = ? LIMIT 1",
+    [phone]
+  );
+  if (byPhone[0]) {
+    if (byPhone[0].main_user_id != null && Number(byPhone[0].main_user_id) !== user.id) {
+      throw new Error("MAIN_USER_PHONE_CONFLICT");
+    }
+    await pool.execute("UPDATE partner_accounts SET main_user_id = ?, status = 'active' WHERE id = ?", [
+      user.id,
+      byPhone[0].id,
+    ]);
+    return {
+      id: Number(byPhone[0].id),
+      name: byPhone[0].name,
+      org: byPhone[0].org || "",
+      email: byPhone[0].email || "",
+    };
+  }
+
+  const name = user.name.trim().slice(0, 50) || "合作伙伴";
+  const org = input.org.trim().slice(0, 80) || "未填写";
+  const [result] = await pool.execute<ResultSetHeader>(
+    `INSERT INTO partner_accounts (main_user_id, name, phone, email, initials, org, status)
+     VALUES (?, ?, ?, ?, ?, ?, 'active')`,
+    [user.id, name, phone, user.email || null, name.slice(0, 1).toUpperCase(), org]
+  );
+  return { id: Number(result.insertId), name, org, email: user.email || "" };
 }
 
 export interface MainSiteBoardApplicationInput {

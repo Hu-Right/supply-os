@@ -3,23 +3,25 @@
 // i18n-allow-file: 主站 · 国家行业代理申请（中文主站页面）
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Globe2, ListChecks, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Globe2, ShieldCheck } from "lucide-react";
 import { ISIC_REV5_TREE, findIsicNode, isicPath } from "@/shared/data/isicRev5";
+import { useAuth } from "@/core/auth/AuthContext";
+import { getAuthToken } from "@/core/http/auth-token-storage";
 
 const SELECT_CLASS =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 
 export default function ApplyForm({
-  account,
   initialCountryCode,
   portalBase,
   countryOptions,
 }: {
-  account: { name: string; org: string } | null;
   initialCountryCode: string;
   portalBase: string;
   countryOptions: { code: string; name: string }[];
 }) {
+  const { authUser } = useAuth();
+  const account = authUser ? { name: authUser.nickname || authUser.email || "合作伙伴", org: "" } : null;
   const [countryCode, setCountryCode] = useState(initialCountryCode);
   const [sectionCode, setSectionCode] = useState("");
   const [divisionCode, setDivisionCode] = useState("");
@@ -51,7 +53,9 @@ export default function ApplyForm({
     setNeedsLogin(false);
     if (!country) return setError("请选择国家或地区");
     if (!industry || industry.level !== 2) return setError("请选择完整的 ISIC 行业分类（门类 → 行业大类）");
-    if (!account) {
+    if (account) {
+      if (applicantOrg.trim().length < 2 || applicantOrg.trim().length > 80) return setError("请填写 2-80 个字符的机构或单位名称");
+    } else {
       if (applicantName.trim().length < 2 || applicantName.trim().length > 50) return setError("请填写 2-50 个字符的姓名");
       if (applicantOrg.trim().length < 2 || applicantOrg.trim().length > 80) return setError("请填写 2-80 个字符的机构或单位名称");
       if (!/^1[3-9]\d{9}$/.test(applicantPhone.replace(/\D/g, ""))) return setError("请输入正确的 11 位手机号");
@@ -60,7 +64,7 @@ export default function ApplyForm({
     setSubmitting(true);
     try {
       const applicant = account
-        ? {}
+        ? { org: applicantOrg.trim() }
         : {
             name: applicantName.trim(),
             org: applicantOrg.trim(),
@@ -69,7 +73,10 @@ export default function ApplyForm({
           };
       const res = await fetch("/api/partners/applications", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(getAuthToken() ? { authorization: `Bearer ${getAuthToken()}` } : {}),
+        },
         body: JSON.stringify({ countryCode, industryCode: industry.code, ...applicant }),
       });
       const data = (await res.json().catch(() => null)) as
@@ -122,6 +129,20 @@ export default function ApplyForm({
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <form onSubmit={submit} noValidate>
+          {account ? (
+            <div className="mb-5 rounded-xl border border-teal-100 bg-teal-50/50 p-4">
+              <div className="text-sm font-bold text-slate-900">当前主站账号</div>
+              <p className="mt-1 text-sm font-semibold text-slate-800">
+                {authUser?.nickname || account.name}
+                {authUser?.email ? <span className="ml-2 font-normal text-slate-500">{authUser.email}</span> : null}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">本次申请会归属到这个主站账号绑定的合作伙伴账号。</p>
+              <label className="mt-3 block">
+                <span className="mb-1.5 block text-xs font-semibold text-slate-500">机构 / 单位</span>
+                <input id="apply-org" className={SELECT_CLASS} maxLength={80} autoComplete="organization" value={applicantOrg} onChange={(e) => setApplicantOrg(e.target.value)} placeholder="请输入所在公司、机构或单位" />
+              </label>
+            </div>
+          ) : null}
           {!account ? (
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <div className="text-sm font-bold text-slate-900">申请人信息</div>
@@ -226,12 +247,10 @@ export default function ApplyForm({
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
           {account ? (
             <>
-              <h2 className="text-sm font-bold text-slate-900">当前账号</h2>
-              <p className="mt-2 text-sm font-semibold text-slate-800">{account.name}</p>
-              <p className="mt-0.5 text-xs text-slate-500">{account.org}</p>
-              <a href={`${portalBase}/applications`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
-                <ListChecks size={14} /> 查看我的申请 <ArrowRight size={12} />
-              </a>
+              <h2 className="text-sm font-bold text-slate-900">当前主站账号</h2>
+              <p className="mt-2 text-sm font-semibold text-slate-800">{authUser?.nickname || account.name}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{authUser?.email || ""}</p>
+              <p className="mt-3 text-xs leading-5 text-slate-500">审核结果请在合作伙伴门户使用主站绑定的手机号验证码登录查看。</p>
             </>
           ) : (
             <>

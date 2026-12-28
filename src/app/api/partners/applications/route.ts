@@ -1,10 +1,10 @@
 /**
  * 主站 · 提交国家行业代理申请
  *
- * 主站申请页不要求先有合作伙伴账号：
- *  - 已登录（partner_session Cookie）：直接把申请挂到当前账号；
- *  - 未登录：随申请填写姓名 / 机构 / 手机号 / 邮箱，为这个手机号创建合作伙伴账号并提交申请；
- *    手机验证码登录仍在合作伙伴门户（这里不发送验证码、不创建登录态）。
+ * 归属以主站登录账号为准（Authorization Bearer JWT → users.id），不再读取合作伙伴门户的
+ * partner_session Cookie，避免浏览器里残留的渠道商登录态把申请挂到别人账号。
+ *  - 主站已登录：主站账号绑定 / 自动创建 partner_accounts（main_user_id），申请挂到该账号；
+ *  - 主站未登录：按填写的手机号创建新合作伙伴账号（已有手机号则让用户先登录门户）。
  * 入参：{ countryCode, industryCode, name?, org?, phone?, email? }
  * industryCode 必须是 ISIC Rev.5 行业大类（Division，2 位，87 个）。
  */
@@ -12,11 +12,13 @@ import { NextResponse } from "next/server";
 import { COUNTRY_CODES } from "@/shared/constants/countries";
 import { findIsicNode } from "@/shared/data/isicRev5";
 import {
+  PARTNER_SESSION_COOKIE,
   createBoardApplication,
   createPartnerAccountForApplication,
   deleteUnusedPartnerAccount,
   findPartnerAccountByPhone,
-  getCurrentPartnerAccount,
+  getMainSiteUserFromRequest,
+  getOrCreatePartnerAccountForMainUser,
   normalizePartnerPhone,
 } from "@/lib/services/partner-applications";
 
@@ -52,11 +54,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: { message: "请选择有效的 ISIC 行业大类" } }, { status: 400 });
   }
 
-  let account = await getCurrentPartnerAccount();
+  const mainUser = await getMainSiteUserFromRequest(req);
+  let account: Awaited<ReturnType<typeof getOrCreatePartnerAccountForMainUser>> | null = null;
   let createdAccountId: number | null = null;
   let accountCreated = false;
 
-  if (!account) {
+  if (mainUser) {
+    const org = typeof body.org === "string" ? body.org.trim() : "";
+    try {
+      account = await getOrCreatePartnerAccountForMainUser(mainUser, { org });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      if (code === "MAIN_USER_PHONE_MISSING") {
+        return NextResponse.json(
+          { ok: false, error: { message: "请先在主站账号绑定手机号，再申请国家行业代理。" } },
+          { status: 400 }
+        );
+      }
+      if (code === "MAIN_USER_PHONE_CONFLICT") {
+        return NextResponse.json(
+          { ok: false, error: { code: "ACCOUNT_EXISTS", message: "该手机号已绑定其他主站账号，无法重复申请。" } },
+          { status: 409 }
+        );
+      }
+      throw err;
+    }
+  } else {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const org = typeof body.org === "string" ? body.org.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -104,7 +127,10 @@ export async function POST(req: Request) {
       if (createdAccountId) await deleteUnusedPartnerAccount(createdAccountId).catch(() => {});
       return NextResponse.json({ ok: false, error: { message: result.message, code: result.reason } }, { status: 409 });
     }
-    return NextResponse.json({ ok: true, id: result.id, status: result.status, accountCreated }, { status: 201 });
+    const response = NextResponse.json({ ok: true, id: result.id, status: result.status, accountCreated }, { status: 201 });
+    // 清掉可能残留的其他合作伙伴门户登录态，避免用户再看到错误账号的申请列表。
+    response.cookies.set(PARTNER_SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+    return response;
   } catch (err) {
     if (createdAccountId) await deleteUnusedPartnerAccount(createdAccountId).catch(() => {});
     throw err;

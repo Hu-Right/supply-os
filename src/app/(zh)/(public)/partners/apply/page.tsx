@@ -2,7 +2,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { COUNTRY_CODES } from "@/shared/constants/countries";
-import { getCurrentPartnerAccount } from "@/lib/services/partner-applications";
 import ApplyForm from "./ApplyForm";
 
 export const dynamic = "force-dynamic";
@@ -33,8 +32,6 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const rawCountry = Array.isArray(sp.country) ? sp.country[0] : sp.country;
   const countryCode = rawCountry && (COUNTRY_CODES as readonly string[]).includes(rawCountry.toUpperCase()) ? rawCountry.toUpperCase() : "";
 
-  const account = await getCurrentPartnerAccount();
-
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       <div className="text-xs text-slate-500">
@@ -54,7 +51,6 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
       </header>
 
       <ApplyForm
-        account={account ? { name: account.name, org: account.org } : null}
         initialCountryCode={countryCode}
         portalBase={portalBase()}
         countryOptions={countryOptions()}
