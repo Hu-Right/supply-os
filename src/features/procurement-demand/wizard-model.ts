@@ -101,7 +101,8 @@ export const DEFAULT_FORM: FormState = {
 };
 
 export const PURPOSE_OPTIONS = ["real", "budgeting", "research", "future_plan"];
-export const OBJECT_OPTIONS = ["goods", "engineering", "service", "solution"];
+/** RFQ v0.1 只适用货物和标准服务；工程/解决方案不进入向导选项 */
+export const OBJECT_OPTIONS = ["goods", "service"];
 /** 采购方式选项（P0 仅 rfq 可选，其余禁用展示；可用集 = PROCUREMENT_METHOD_AVAILABLE） */
 export const METHOD_OPTIONS = ["rfq", "itb", "rfp", "eoi", "lta"] as const;
 export const COMPLIANCE_OPTIONS = ["export_control", "dangerous", "medical", "dual_use", "other"];
