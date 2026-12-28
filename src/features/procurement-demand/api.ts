@@ -250,11 +250,8 @@ export async function fetchMyProjects(
   return api(`/api/procurement/projects${qs ? `?${qs}` : ""}`);
 }
 
-export async function createProject(agentBoardId?: string): Promise<{ id: number; reference: string }> {
-  return api("/api/procurement/projects", {
-    method: "POST",
-    body: agentBoardId ? { agentBoardId } : {},
-  });
+export async function createProject(): Promise<{ id: number; reference: string }> {
+  return api("/api/procurement/projects", { method: "POST", body: {} });
 }
 
 export async function fetchProject(id: number): Promise<ProjectDetail> {

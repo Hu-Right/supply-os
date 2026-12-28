@@ -20,7 +20,6 @@ import {
   EC_RFQ_STATE_INVALID,
 } from "@/shared/constants/api";
 import { isProjectOwnedBy, submitProject } from "@/lib/services/procurement/projects";
-import { transitionProject } from "@/lib/services/procurement/lifecycle";
 import { runAutoReview } from "@/lib/services/procurement/reviews";
 
 interface Ctx {
@@ -84,45 +83,6 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           routeError(409, EC_RFQ_STATE_INVALID, "当前状态不可提交");
       }
     }
-    const [sourceRows] = await pool.query(
-      "SELECT source_type, partner_account_id FROM procurement_projects WHERE id = ? LIMIT 1",
-      [projectId],
-    );
-    const source = (sourceRows as Array<{ source_type?: string; partner_account_id?: number | null }>)[0];
-
-    if (source?.source_type === "partner_agent") {
-      // 国家行业代理走统一的国家代理需求审核队列（under_review），
-      // 不进入主站采购方核验/授权书/自动初审流程。
-      const now = Math.floor(Date.now() / 1000);
-      const moved = await transitionProject(pool, {
-        projectId,
-        to: "under_review",
-        actor: "system",
-        actorId: null,
-        at: now,
-      });
-      if (!moved.ok) {
-        routeError(409, EC_RFQ_STATE_INVALID, "当前状态不可提交");
-      }
-      await pool.query(
-        `INSERT INTO procurement_events
-          (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
-         VALUES (?, ?, 'partner', ?, 'partner_submitted', ?, ?)`,
-        [
-          projectId,
-          result.versionNo,
-          source.partner_account_id ?? null,
-          JSON.stringify({ label: "提交审核", tone: null, note: null }),
-          now,
-        ],
-      );
-      return NextResponse.json({
-        status: "under_review",
-        versionNo: result.versionNo,
-        reference: result.reference,
-      });
-    }
-
     /** 提交结果视图 */
     const projectSubmittedViewOf = (status: string, versionNo: number, reference: string) => ({
       status,

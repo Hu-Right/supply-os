@@ -12,9 +12,6 @@ export interface ProjectRow extends RowDataPacket {
   id: number;
   reference: string;
   buyer_id: number;
-  source_type?: string;
-  partner_account_id?: number | null;
-  partner_board_id?: string | null;
   version_no: number;
   status: string;
   close_reason: string | null;

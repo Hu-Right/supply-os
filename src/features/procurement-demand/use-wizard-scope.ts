@@ -92,24 +92,15 @@ import {
   type FormState,
   type ItemRow,
   type LotMeta,
-  type AgentBoardContext,
   EMPTY_LOT_META,
 } from "./wizard-model";
 
 
-export function useWizardScope(props: {
-  editId?: number;
-  onSubmitted?: (projectId?: number) => void;
-  agentBoard?: AgentBoardContext;
-}) {
+export function useWizardScope(props: { editId?: number; onSubmitted?: () => void }) {
   const { t, locale } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<FormState>(() => (
-    props.agentBoard
-      ? { ...DEFAULT_FORM, deliveryCountry: props.agentBoard.countryCode || "" }
-      : DEFAULT_FORM
-  ));
+  const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [items, setItems] = useState<ItemRow[]>([{ ...EMPTY_ITEM }]);
   /** 标包元信息：key = lotNo；向导只维护编号，名称/范围/资质/交付/评标在这里补 */
   const [lotMeta, setLotMeta] = useState<Record<string, LotMeta>>({});
@@ -336,13 +327,11 @@ export function useWizardScope(props: {
   const { persist, syncUrl } = useWizardAutosave({
     form, items, lotMeta, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
-    agentBoardId: props.agentBoard?.id,
     setProjectId, setSaveState, setSaveError, setLastSavedAt,
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
     form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed, t,
-    agentBoardId: props.agentBoard?.id,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,
   });
@@ -492,7 +481,6 @@ export function useWizardScope(props: {
     STEPS,
     inputCls,
     labelCls,
-    agentBoard: props.agentBoard,
   };
 }
 
