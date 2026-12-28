@@ -175,6 +175,20 @@ export async function applyReviewDecision(
         await conn.rollback();
         return { ok: false, reason: "publish_blocked", blockedBy: "content_hash" };
       }
+      if (input.stage) {
+        const keys = [
+          "buyer_subject", "agent_authorization", "requirement_completeness",
+          "category_scope", "budget_funding", "supplier_qualification",
+          "evaluation_rule", "compliance", "attachments",
+        ];
+        const checklist = input.checklist && typeof input.checklist === "object"
+          ? input.checklist
+          : {};
+        if (keys.some((key) => checklist[key] !== true)) {
+          await conn.rollback();
+          return { ok: false, reason: "checklist_required" };
+        }
+      }
     }
 
     // 方式复核（F06 feasibility，设计稿 §4.4）：发布前修正采购方式，同事务改写 + 判定留痕。
@@ -248,6 +262,7 @@ export async function applyReviewDecision(
         ? { reason: String(input.overrideReason ?? "").trim() }
         : null,
       stage: input.stage ?? "legacy",
+      checklist: input.checklist ?? null,
     });
     let reviewStage = "requirement";
 

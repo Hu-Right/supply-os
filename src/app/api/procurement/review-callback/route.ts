@@ -85,6 +85,9 @@ export const POST = withRoute(async (req: NextRequest) => {
   if (stageRaw != null && stageRaw !== "initial" && stageRaw !== "final") {
     routeError(400, EC_INVALID_PARAMS, "stage 必须是 initial 或 final");
   }
+  const checklist = body.checklist && typeof body.checklist === "object"
+    ? body.checklist as Record<string, unknown>
+    : null;
   const overrideAutoReview = body.overrideAutoReview === true;
   const overrideReason = body.overrideReason == null ? null : String(body.overrideReason);
   // 方式复核（F06 feasibility，设计稿 §4.4）：correctedMethod 非法值在服务层按无效载荷忽略
@@ -110,6 +113,7 @@ export const POST = withRoute(async (req: NextRequest) => {
       reason,
       reviewerRef,
       stage: stageRaw ?? undefined,
+      checklist,
       callbackId,
       overrideAutoReview,
       overrideReason,
@@ -132,6 +136,9 @@ export const POST = withRoute(async (req: NextRequest) => {
           break;
         case "initial_required":
           routeError(409, EC_RFQ_STATE_INVALID, "该版本尚未完成平台初审，不能直接复核发布");
+          break;
+        case "checklist_required":
+          routeError(400, EC_INVALID_PARAMS, "审核通过前必须逐项确认九项审核清单");
           break;
         case "authorization_required":
           routeError(403, EC_RFQ_AUTHORIZATION_REQUIRED, BLOCKED_MESSAGE.authorization);

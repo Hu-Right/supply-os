@@ -28,6 +28,8 @@ export interface ReviewDecisionInput {
   reviewerRef?: string | null;
   /** 平台两级审核：initial=初审，final=复核；缺省保持旧单级回调行为 */
   stage?: "initial" | "final";
+  /** 平台审核九项清单；stage 存在时，通过前必须全部为 true */
+  checklist?: Record<string, unknown> | null;
   /** 回调幂等键（X-Review-Request-Id） */
   callbackId: string;
   /** 推翻自动初审否决结论（need_info/risk）时置 true，并给出 ≥10 字说明 */
@@ -59,6 +61,7 @@ export type ReviewDecisionResult =
         | "callback_dup_conflict"
         | "same_reviewer"
         | "initial_required"
+        | "checklist_required"
         | "publish_blocked";
       /** publish_blocked 时指出具体未通过项，供调用方给出可行动文案 */
       blockedBy?: PublishBlocker;
