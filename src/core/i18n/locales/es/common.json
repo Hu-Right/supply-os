@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "La demanda {reference} fue adjudicada y su cotización no fue seleccionada.",
   "quote_compliance_pass": "Conforme",
   "quote_compliance_fail": "No conforme",
-  "quote_compliance_pending": "Pendiente de revisión"
+  "quote_compliance_pending": "Pendiente de revisión",
+  "notifTProcurementAmended": "Adenda / corrección de la compra",
+  "notifBProcurementAmended": "La demanda {reference} tiene una nueva adenda/corrección: {title} (aviso v{version}). Revise los requisitos actualizados."
 }

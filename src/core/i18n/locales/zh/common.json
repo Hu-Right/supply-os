@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "需求 {reference} 已完成定标，你的报价未中标。",
   "quote_compliance_pass": "符合性通过",
   "quote_compliance_fail": "不合格",
-  "quote_compliance_pending": "待审查"
+  "quote_compliance_pending": "待审查",
+  "notifTProcurementAmended": "采购需求发布补遗 / 更正",
+  "notifBProcurementAmended": "需求 {reference} 已发布补遗/更正：{title}（公告 v{version}）。请重新查看需求。"
 }

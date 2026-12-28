@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "Demand {reference} has been awarded and your quote was not selected.",
   "quote_compliance_pass": "Compliant",
   "quote_compliance_fail": "Non-compliant",
-  "quote_compliance_pending": "Pending review"
+  "quote_compliance_pending": "Pending review",
+  "notifTProcurementAmended": "Procurement addendum / correction",
+  "notifBProcurementAmended": "Demand {reference} has a new addendum/correction: {title} (notice v{version}). Please review the updated requirements."
 }

@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "La demande {reference} a été attribuée et votre offre n’a pas été retenue.",
   "quote_compliance_pass": "Conforme",
   "quote_compliance_fail": "Non conforme",
-  "quote_compliance_pending": "En attente de vérification"
+  "quote_compliance_pending": "En attente de vérification",
+  "notifTProcurementAmended": "Avenant / correction de l’appel d’offres",
+  "notifBProcurementAmended": "La demande {reference} comporte un nouvel avenant/correction : {title} (avis v{version}). Veuillez revoir les exigences mises à jour."
 }

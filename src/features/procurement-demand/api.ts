@@ -97,6 +97,19 @@ export interface ProjectDetail extends ProjectSummary {
     signerName: string | null;
     signedAt: number | null;
   };
+  amendments: Array<{
+    id: number;
+    kind: string;
+    createdAt: number;
+    amendmentNo: number | null;
+    noticeVersion: number | null;
+    title: string;
+    body: string;
+    reason: string | null;
+    oldDeadlineAt: number | null;
+    newDeadlineAt: number | null;
+    contentHash: string;
+  }>;
   isOwner: boolean;
   /** 仅 owner 返回：预算是否可公开（编辑回填用，避免用"有金额"反推） */
   budgetPublic?: boolean;

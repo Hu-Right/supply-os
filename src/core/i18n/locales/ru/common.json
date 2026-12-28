@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "Спрос {reference} завершён; ваше предложение не выбрано.",
   "quote_compliance_pass": "Соответствует",
   "quote_compliance_fail": "Не соответствует",
-  "quote_compliance_pending": "Ожидает проверки"
+  "quote_compliance_pending": "Ожидает проверки",
+  "notifTProcurementAmended": "Дополнение / исправление закупки",
+  "notifBProcurementAmended": "Спрос {reference} получил дополнение/исправление: {title} (уведомление v{version}). Проверьте обновлённые требования."
 }

@@ -234,7 +234,7 @@ export async function extendProjectDeadline(
       );
     }
     const [amendRows] = await conn.query(
-      "SELECT COUNT(*) AS n FROM procurement_events WHERE project_id = ? AND kind = 'deadline_extended'",
+      "SELECT COUNT(*) AS n FROM procurement_events WHERE project_id = ? AND kind IN ('deadline_extended','addendum_published')",
       [input.projectId],
     );
     const amendmentNo = Number((amendRows as Array<{ n: number }>)[0]?.n ?? 0) + 1;

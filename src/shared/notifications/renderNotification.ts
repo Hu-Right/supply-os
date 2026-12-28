@@ -73,6 +73,15 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
         title: t("notifTProcurementNotAwarded"),
         body: t("notifBProcurementNotAwarded", { reference: p(n, "reference") }),
       };
+    case "procurement.amended":
+      return {
+        title: t("notifTProcurementAmended"),
+        body: t("notifBProcurementAmended", {
+          reference: p(n, "reference"),
+          title: p(n, "title"),
+          version: p(n, "noticeVersion"),
+        }),
+      };
     case "procurement.eoi_closed":
       return {
         title: t("notifTProcurementEoiClosed"),

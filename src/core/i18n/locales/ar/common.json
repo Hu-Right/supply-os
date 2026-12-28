@@ -462,5 +462,7 @@
   "notifBProcurementNotAwarded": "تم إرساء الطلب {reference} ولم يتم اختيار عرضك.",
   "quote_compliance_pass": "مطابق",
   "quote_compliance_fail": "غير مطابق",
-  "quote_compliance_pending": "بانتظار المراجعة"
+  "quote_compliance_pending": "بانتظار المراجعة",
+  "notifTProcurementAmended": "ملحق / تصحيح طلب الشراء",
+  "notifBProcurementAmended": "تم نشر ملحق/تصحيح للطلب {reference}: {title} (الإشعار v{version}). يرجى مراجعة المتطلبات المحدثة."
 }

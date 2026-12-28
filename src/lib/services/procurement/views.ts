@@ -117,6 +117,22 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
     rawLevel === "none" || rawLevel === "budget_all" ? rawLevel : "org_only";
   const showBudget = isOwner || Number(row.budget_public) === 1 || level === "budget_all";
   const showOrgName = isOwner || level !== "none";
+  const amendments = (bundle.amendments ?? []).map((ev) => {
+    const payload = (toJsonValue(ev.payload) ?? {}) as Record<string, unknown>;
+    return {
+      id: Number(ev.id),
+      kind: toStr(ev.kind),
+      createdAt: Number(ev.created_ts ?? 0),
+      amendmentNo: toNum(payload.amendmentNo),
+      noticeVersion: toNum(payload.noticeVersion),
+      title: toStr(payload.title),
+      body: toStr(payload.body),
+      reason: payload.reason == null ? null : toStr(payload.reason),
+      oldDeadlineAt: toNum(payload.oldDeadlineAt),
+      newDeadlineAt: toNum(payload.newDeadlineAt),
+      contentHash: toStr(payload.contentHash),
+    };
+  });
 
   const base = {
     id: Number(row.id),
@@ -173,6 +189,7 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
     authorization: isOwner
       ? bundle.authorization
       : { status: bundle.authorization.status, signerName: null, signedAt: null },
+    amendments,
     isOwner,
   };
 
@@ -291,4 +308,3 @@ export function buyerVerificationViewOf(row: BuyerVerificationRow) {
     createdAt: toNum(row.created_at),
   };
 }
-

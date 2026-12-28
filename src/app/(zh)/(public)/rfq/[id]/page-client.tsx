@@ -229,6 +229,37 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
           </div>
         )}
 
+        {(detail.amendments ?? []).length > 0 && (
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <h2 className="text-sm font-bold text-secondary-900">{t2("补遗 / 更正公告", "Addenda / corrections")}</h2>
+            <div className="mt-2 grid gap-2">
+              {(detail.amendments ?? []).map((a) => {
+                const deadlineChanged = a.kind === "deadline_extended";
+                return (
+                  <div key={a.id} className="rounded-lg border border-amber-200 bg-white p-3 text-sm text-secondary-700">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.noticeVersion != null && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">v{a.noticeVersion}</span>
+                      )}
+                      <b className="text-secondary-900">
+                        {deadlineChanged ? t2("报价截止时间延长", "Quote deadline extended") : a.title}
+                      </b>
+                    </div>
+                    {deadlineChanged && a.newDeadlineAt != null ? (
+                      <p className="mt-1 text-xs text-secondary-600">
+                        {new Date((a.oldDeadlineAt ?? 0) * 1000).toLocaleString()} → {new Date(a.newDeadlineAt * 1000).toLocaleString()}
+                      </p>
+                    ) : (
+                      <p className="mt-1 whitespace-pre-line text-xs text-secondary-600">{a.body}</p>
+                    )}
+                    {a.reason && <p className="mt-1 text-xs text-secondary-500">{a.reason}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {items.length > 0 && (
           <div className="mt-6">
             <h2 className="text-sm font-bold text-secondary-900">{t2("采购明细", "Item list")}</h2>
