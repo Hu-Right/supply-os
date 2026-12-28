@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "جارٍ الرفع…",
   "pc_contract_milestone_file_hint": "PDF أو صورة أو Office أو ZIP بحجم يصل إلى 20 ميجابايت لكل ملف؛ لا يمكن الإضافة بعد الإرسال للمراجعة.",
   "pc_contract_milestone_file_ok": "تم رفع ملف الدليل",
-  "pc_contract_milestone_file_too_large": "لا يجوز أن يتجاوز الملف الواحد 20 ميجابايت"
+  "pc_contract_milestone_file_too_large": "لا يجوز أن يتجاوز الملف الواحد 20 ميجابايت",
+  "pc_contract_milestone_file_delete": "إزالة",
+  "pc_contract_milestone_file_deleting": "جارٍ الإزالة…",
+  "pc_contract_milestone_file_delete_confirm": "إزالة ملف الدليل هذا؟",
+  "pc_contract_milestone_file_delete_ok": "تمت إزالة ملف الدليل"
 }

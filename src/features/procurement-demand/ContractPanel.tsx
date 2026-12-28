@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/core/i18n";
 import {
   createContractMilestone,
+  deleteMilestoneFile,
   fetchProjectContracts,
   generateProjectContracts,
   transitionContract,
@@ -257,6 +258,22 @@ export function ContractPanel({
     }
   };
 
+  const removeEvidence = async (milestoneId: number, fileId: number) => {
+    if (!window.confirm(t("pc_contract_milestone_file_delete_confirm"))) return;
+    setBusy(`file-del:${fileId}`);
+    setError("");
+    setNotice("");
+    try {
+      await deleteMilestoneFile(milestoneId, fileId);
+      await load();
+      setNotice(t("pc_contract_milestone_file_delete_ok"));
+    } catch (err) {
+      setError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (loading) {
     return (
       <section className="rounded-2xl border border-secondary-200 bg-white p-5 text-sm text-secondary-400">
@@ -357,15 +374,29 @@ export function ContractPanel({
                                   {t("pc_contract_milestone_files_title")}:
                                 </span>
                                 {(milestone.files ?? []).map((file) => (
-                                  <a
-                                    key={file.id}
-                                    href={file.fileUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="rounded border border-secondary-200 bg-secondary-50 px-2 py-0.5 text-teal-700 underline"
-                                  >
-                                    {file.filename}
-                                  </a>
+                                  <span key={file.id} className="inline-flex items-center gap-1">
+                                    <a
+                                      href={file.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rounded border border-secondary-200 bg-secondary-50 px-2 py-0.5 text-teal-700 underline"
+                                    >
+                                      {file.filename}
+                                    </a>
+                                    {mode === "supplier"
+                                      && (milestone.status === "pending" || milestone.status === "rejected") && (
+                                        <button
+                                          type="button"
+                                          disabled={busy != null}
+                                          onClick={() => void removeEvidence(milestone.id, file.id)}
+                                          className="text-xs text-rose-600 disabled:opacity-50"
+                                        >
+                                          {busy === `file-del:${file.id}`
+                                            ? t("pc_contract_milestone_file_deleting")
+                                            : t("pc_contract_milestone_file_delete")}
+                                        </button>
+                                      )}
+                                  </span>
                                 ))}
                               </div>
                             )}

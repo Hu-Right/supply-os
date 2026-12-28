@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "上传中…",
   "pc_contract_milestone_file_hint": "支持 PDF、图片、Office 或 ZIP，单个不超过 20MB；提交验收后不可再补充。",
   "pc_contract_milestone_file_ok": "证据文件已上传",
-  "pc_contract_milestone_file_too_large": "单个文件不能超过 20MB"
+  "pc_contract_milestone_file_too_large": "单个文件不能超过 20MB",
+  "pc_contract_milestone_file_delete": "移除",
+  "pc_contract_milestone_file_deleting": "移除中…",
+  "pc_contract_milestone_file_delete_confirm": "确认移除这个证据文件？",
+  "pc_contract_milestone_file_delete_ok": "证据文件已移除"
 }

@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "Subiendo…",
   "pc_contract_milestone_file_hint": "PDF, imagen, Office o ZIP de hasta 20 MB por archivo; no se pueden añadir archivos tras enviar a revisión.",
   "pc_contract_milestone_file_ok": "Archivo de prueba subido",
-  "pc_contract_milestone_file_too_large": "Un único archivo no puede superar 20 MB"
+  "pc_contract_milestone_file_too_large": "Un único archivo no puede superar 20 MB",
+  "pc_contract_milestone_file_delete": "Eliminar",
+  "pc_contract_milestone_file_deleting": "Eliminando…",
+  "pc_contract_milestone_file_delete_confirm": "¿Eliminar este archivo de prueba?",
+  "pc_contract_milestone_file_delete_ok": "Archivo de prueba eliminado"
 }

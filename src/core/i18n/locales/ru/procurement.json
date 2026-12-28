@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "Загрузка…",
   "pc_contract_milestone_file_hint": "PDF, изображение, Office или ZIP до 20 МБ на файл; после отправки на проверку файлы добавлять нельзя.",
   "pc_contract_milestone_file_ok": "Файл доказательства загружен",
-  "pc_contract_milestone_file_too_large": "Один файл не должен превышать 20 МБ"
+  "pc_contract_milestone_file_too_large": "Один файл не должен превышать 20 МБ",
+  "pc_contract_milestone_file_delete": "Удалить",
+  "pc_contract_milestone_file_deleting": "Удаление…",
+  "pc_contract_milestone_file_delete_confirm": "Удалить этот файл доказательства?",
+  "pc_contract_milestone_file_delete_ok": "Файл доказательства удалён"
 }

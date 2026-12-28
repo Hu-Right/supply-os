@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "Enviando…",
   "pc_contract_milestone_file_hint": "PDF, imagem, Office ou ZIP com até 20 MB por arquivo; não é possível adicionar após enviar para revisão.",
   "pc_contract_milestone_file_ok": "Arquivo de evidência enviado",
-  "pc_contract_milestone_file_too_large": "Um único arquivo não pode exceder 20 MB"
+  "pc_contract_milestone_file_too_large": "Um único arquivo não pode exceder 20 MB",
+  "pc_contract_milestone_file_delete": "Remover",
+  "pc_contract_milestone_file_deleting": "Removendo…",
+  "pc_contract_milestone_file_delete_confirm": "Remover este arquivo de evidência?",
+  "pc_contract_milestone_file_delete_ok": "Arquivo de evidência removido"
 }

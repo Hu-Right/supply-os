@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "Uploading…",
   "pc_contract_milestone_file_hint": "PDF, image, Office or ZIP up to 20MB per file; no more files after submitting for review.",
   "pc_contract_milestone_file_ok": "Evidence file uploaded",
-  "pc_contract_milestone_file_too_large": "A single file cannot exceed 20 MB"
+  "pc_contract_milestone_file_too_large": "A single file cannot exceed 20 MB",
+  "pc_contract_milestone_file_delete": "Remove",
+  "pc_contract_milestone_file_deleting": "Removing…",
+  "pc_contract_milestone_file_delete_confirm": "Remove this evidence file?",
+  "pc_contract_milestone_file_delete_ok": "Evidence file removed"
 }

@@ -3,6 +3,7 @@ import type { Pool } from "mysql2/promise";
 import {
   addContractMilestoneFile,
   createContractMilestone,
+  deleteContractMilestoneFile,
   generateProjectContracts,
   listProjectContracts,
   transitionContract,
@@ -17,6 +18,7 @@ vi.mock("@/lib/services/file-upload", async (importOriginal) => {
       filename,
       url: `${actual.PROCUREMENT_FILE_URL_PREFIX}/${filename}`,
     })),
+    deleteProcurementFile: vi.fn(async () => undefined),
   };
 });
 
@@ -444,5 +446,30 @@ describe("contract milestone files", () => {
       milestoneId: 77, userId: 9, filename: "x.pdf",
       contentType: "application/pdf", buffer: Buffer.from("evidence"), at: NOW,
     })).toEqual({ ok: false, reason: "state_invalid" });
+  });
+
+  it("提交验收前供应商可移除自己的证据文件并写审计", async () => {
+    const { pool, connCalls } = fakeDb({
+      pool: (sql) => {
+        if (sql.includes("SELECT supplier_id FROM users")) return [[{ supplier_id: 5 }]];
+        return [[]];
+      },
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_milestone_files f")) {
+          return [[{
+            id: 88, file_key: "attach_7_9_abc_123.pdf", filename: "验收报告.pdf",
+            file_hash: "hash", milestone_status: "pending",
+            contract_status: "accepted", supplier_id: 5, project_id: 7, version_no: 2,
+          }]];
+        }
+        return [{ affectedRows: 1 }];
+      },
+    });
+    expect(await deleteContractMilestoneFile(pool, {
+      milestoneId: 77, fileId: 88, userId: 9,
+    })).toEqual({ ok: true });
+    expect(connCalls.some(([sql]) => sql.includes("DELETE FROM procurement_milestone_files"))).toBe(true);
+    const event = connCalls.find(([sql]) => sql.includes("contract_milestone_file_deleted"));
+    expect(String(event?.[0])).toContain("'contract_milestone_file_deleted'");
   });
 });

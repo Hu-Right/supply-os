@@ -1473,5 +1473,9 @@
   "pc_contract_milestone_file_uploading": "Téléversement…",
   "pc_contract_milestone_file_hint": "PDF, image, Office ou ZIP jusqu'à 20 Mo par fichier ; plus de fichier après soumission pour validation.",
   "pc_contract_milestone_file_ok": "Fichier de preuve téléversé",
-  "pc_contract_milestone_file_too_large": "Un fichier ne peut pas dépasser 20 Mo"
+  "pc_contract_milestone_file_too_large": "Un fichier ne peut pas dépasser 20 Mo",
+  "pc_contract_milestone_file_delete": "Supprimer",
+  "pc_contract_milestone_file_deleting": "Suppression…",
+  "pc_contract_milestone_file_delete_confirm": "Supprimer ce fichier de preuve ?",
+  "pc_contract_milestone_file_delete_ok": "Fichier de preuve supprimé"
 }

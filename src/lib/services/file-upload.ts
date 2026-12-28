@@ -272,6 +272,12 @@ export async function getProcurementFile(
   return { buffer: row.content, contentType: row.content_type || procurementFileContentType(filename) };
 }
 
+/** 删除采购需求/履约证据附件字节（仅在业务记录已移除后调用） */
+export async function deleteProcurementFile(filename: string): Promise<void> {
+  if (!PROCUREMENT_FILE_FILENAME_RE.test(filename)) return;
+  await getPool().execute("DELETE FROM upload_files WHERE filename = ?", [filename]);
+}
+
 // ── 发票文件（费用中心，invoice_<requestId>_<ts>.<ext>） ──
 // 回文件走 /api/billing/invoices/[filename]（申请单归属人鉴权 / 财务经办人）。
 

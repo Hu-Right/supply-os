@@ -116,3 +116,12 @@ export async function uploadMilestoneFile(
     body: form,
   });
 }
+
+export async function deleteMilestoneFile(
+  milestoneId: number,
+  fileId: number,
+): Promise<{ ok: true }> {
+  return api(`/api/procurement/milestones/${milestoneId}/files/${fileId}`, {
+    method: "DELETE",
+  });
+}
