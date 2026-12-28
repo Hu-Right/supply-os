@@ -79,6 +79,8 @@ export function computeReceiptHash(input: {
   }>;
   files: Array<{ file_hash: string }>;
   submittedAt: number;
+  /** 新增的完整报价快照（整单商务字段等）；不传时保持旧回执哈希口径不变。 */
+  extra?: unknown;
 }): string {
   const items = [...input.items]
     .sort((a, b) => a.seq - b.seq || Number(a.item_id ?? 0) - Number(b.item_id ?? 0))
@@ -87,11 +89,9 @@ export function computeReceiptHash(input: {
   const filesHash = createHash("sha256")
     .update(JSON.stringify(input.files.map((f) => f.file_hash).sort()), "utf8")
     .digest("hex");
+  const base = `OSRP|${input.projectId}|${input.versionNo}|${input.tenderId}|${input.supplierId}|${itemsHash}|${filesHash}|${input.submittedAt}`;
   return createHash("sha256")
-    .update(
-      `OSRP|${input.projectId}|${input.versionNo}|${input.tenderId}|${input.supplierId}|${itemsHash}|${filesHash}|${input.submittedAt}`,
-      "utf8",
-    )
+    .update(input.extra === undefined ? base : `${base}|${JSON.stringify(input.extra)}`, "utf8")
     .digest("hex");
 }
 

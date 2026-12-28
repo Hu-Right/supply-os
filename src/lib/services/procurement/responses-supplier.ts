@@ -130,7 +130,11 @@ export async function updateDraft(
       await conn.rollback();
       return { ok: false, reason: "forbidden" };
     }
-    if (row.status !== RESPONSE_STATUS.DRAFT) {
+    if (![
+      RESPONSE_STATUS.DRAFT,
+      RESPONSE_STATUS.SUBMITTED,
+      RESPONSE_STATUS.WITHDRAWN,
+    ].includes(row.status as never)) {
       await conn.rollback();
       return { ok: false, reason: "state_invalid" };
     }
@@ -141,6 +145,32 @@ export async function updateDraft(
     }
 
     const p = input.patch;
+    const reopening = row.status !== RESPONSE_STATUS.DRAFT;
+    if (reopening) {
+      // 截止前修改已提交/已撤回的报价：旧提交仍保留在 response_submitted 事件快照中，
+      // 这里只记录“重新编辑”动作，随后把当前响应指针回到 draft；再次提交会生成新回执。
+      await conn.query(
+        `INSERT INTO procurement_events
+           (project_id, version_no, tender_id, response_id, actor_type, actor_id, kind, payload, created_ts)
+         VALUES (?, ?, ?, ?, 'supplier', ?, 'response_revised', ?, ?)`,
+        [
+          row.project_id, row.version_no, row.tender_id, row.id, input.userId,
+          JSON.stringify({
+            fromStatus: row.status,
+            previousReceiptNo: row.receipt_no ?? null,
+            previousReceiptHash: row.receipt_hash ?? null,
+          }),
+          at,
+        ],
+      );
+      await conn.query(
+        `UPDATE procurement_responses
+            SET status = 'draft', receipt_no = NULL, receipt_hash = NULL,
+                submitted_ts = NULL, withdrawn_ts = NULL, updated_ts = ?
+          WHERE id = ?`,
+        [at, row.id],
+      );
+    }
     await conn.query(
       `UPDATE procurement_responses
           SET currency = COALESCE(?, currency),
@@ -293,6 +323,13 @@ export async function submitResponse(
       await conn.rollback();
       return { ok: false, reason: "no_items" };
     }
+    const [countRows] = await conn.query(
+      "SELECT COUNT(*) AS n FROM procurement_events WHERE response_id = ? AND kind = 'response_submitted'",
+      [row.id],
+    );
+    const revisionNo = Number((countRows as Array<{ n: number }>)[0]?.n ?? 0) + 1;
+    const baseReceiptNo = formatReceiptNo(Number(row.id), at);
+    const receiptNo = revisionNo === 1 ? baseReceiptNo : `${baseReceiptNo}-R${revisionNo}`;
     const receiptHash = computeReceiptHash({
       projectId: Number(row.project_id),
       versionNo: Number(row.version_no),
@@ -301,8 +338,18 @@ export async function submitResponse(
       items,
       files,
       submittedAt: at,
+      extra: {
+        currency: row.currency,
+        incoterm: row.incoterm,
+        incotermPlace: row.incoterm_place,
+        validityDays: row.validity_days,
+        leadTimeDays: row.lead_time_days,
+        taxIncluded: Number(row.tax_included) === 1,
+        remark: row.remark,
+        items,
+        files,
+      },
     });
-    const receiptNo = row.receipt_no ?? formatReceiptNo(Number(row.id), at);
     await conn.query(
       `UPDATE procurement_responses
           SET status = 'submitted', submitted_ts = ?, receipt_no = ?, receipt_hash = ?,
@@ -320,7 +367,26 @@ export async function submitResponse(
         row.tender_id,
         row.id,
         input.userId,
-        JSON.stringify({ receiptNo, receiptHash, itemCount: items.length, fileCount: files.length }),
+        JSON.stringify({
+          receiptNo,
+          receiptHash,
+          revisionNo,
+          itemCount: items.length,
+          fileCount: files.length,
+          snapshot: {
+            header: {
+              currency: row.currency,
+              incoterm: row.incoterm,
+              incotermPlace: row.incoterm_place,
+              validityDays: row.validity_days,
+              leadTimeDays: row.lead_time_days,
+              taxIncluded: Number(row.tax_included) === 1,
+              remark: row.remark,
+            },
+            items,
+            files,
+          },
+        }),
         at,
       ],
     );
@@ -400,11 +466,25 @@ export async function withdrawResponse(
       "UPDATE procurement_responses SET status = 'withdrawn', withdrawn_ts = ?, updated_ts = ? WHERE id = ?",
       [at, at, row.id],
     );
+    const [withdrawCountRows] = await conn.query(
+      "SELECT COUNT(*) AS n FROM procurement_events WHERE response_id = ? AND kind = 'response_submitted'",
+      [row.id],
+    );
+    const withdrawRevisionNo = Number((withdrawCountRows as Array<{ n: number }>)[0]?.n ?? 0);
     await conn.query(
       `INSERT INTO procurement_events
          (project_id, version_no, tender_id, response_id, actor_type, actor_id, kind, payload, created_ts)
        VALUES (?, ?, ?, ?, 'supplier', ?, 'response_withdrawn', ?, ?)`,
-      [row.project_id, row.version_no, row.tender_id, row.id, input.userId, JSON.stringify({ reason: input.reason ?? null }), at],
+      [
+        row.project_id, row.version_no, row.tender_id, row.id, input.userId,
+        JSON.stringify({
+          reason: input.reason ?? null,
+          revisionNo: withdrawRevisionNo,
+          receiptNo: row.receipt_no ?? null,
+          receiptHash: row.receipt_hash ?? null,
+        }),
+        at,
+      ],
     );
     await conn.commit();
     return { ok: true, status: RESPONSE_STATUS.WITHDRAWN };
