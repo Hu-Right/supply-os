@@ -5,6 +5,7 @@
  * @description 文件名 attach_<projectId>_<uid>_<ts>.<ext>，按项目归属（buyers.user_id）
  *              鉴权。草稿附件仅采购方可见；已发布需求的需求附件对登录供应商开放，
  *              以便供应商下载图纸/技术需求书/BOM/样品等报价必需文件。
+ *              中标合同的履约证据仅对采购方与对应中选供应商开放（即使需求已关闭）。
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
@@ -44,7 +45,19 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const isOwner = Number(row.user_id) === auth.userId;
   const isPublishedAttachment = row.status === "published" && row.attachment_id != null;
   if (!isOwner && !isPublishedAttachment) {
-    routeError(404, EC_NOT_FOUND, "文件不存在");
+    const [milestoneFiles] = await pool.query(
+      `SELECT 1
+         FROM procurement_milestone_files f
+         JOIN procurement_contract_milestones m ON m.id = f.milestone_id
+         JOIN procurement_contracts c ON c.id = m.contract_id
+         JOIN users u ON u.id = ? AND u.supplier_link_status = 'verified'
+        WHERE f.file_key = ? AND c.project_id = ? AND c.supplier_id = u.supplier_id
+        LIMIT 1`,
+      [auth.userId, filename, projectId],
+    );
+    if ((milestoneFiles as unknown[]).length === 0) {
+      routeError(404, EC_NOT_FOUND, "文件不存在");
+    }
   }
   const file = await getProcurementFile(filename);
   if (!file) routeError(404, EC_NOT_FOUND, "文件不存在");

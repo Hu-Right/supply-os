@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "Payment pending",
   "pc_contract_milestone_payment_paid": "Paid",
   "pc_contract_milestone_pay": "Record payment",
-  "pc_contract_milestone_pay_ok": "Payment recorded"
+  "pc_contract_milestone_pay_ok": "Payment recorded",
+  "pc_contract_milestone_files_title": "Performance evidence",
+  "pc_contract_milestone_file_add": "Add evidence file",
+  "pc_contract_milestone_file_uploading": "Uploading…",
+  "pc_contract_milestone_file_hint": "PDF, image, Office or ZIP up to 20MB per file; no more files after submitting for review.",
+  "pc_contract_milestone_file_ok": "Evidence file uploaded",
+  "pc_contract_milestone_file_too_large": "A single file cannot exceed 20 MB"
 }

@@ -14,6 +14,7 @@ import {
   generateProjectContracts,
   transitionContract,
   transitionContractMilestone,
+  uploadMilestoneFile,
   type ContractMilestone,
   type ProcurementContract,
 } from "./contracts-api";
@@ -237,6 +238,25 @@ export function ContractPanel({
     }
   };
 
+  const uploadEvidence = async (milestoneId: number, file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      setError(t("pc_contract_milestone_file_too_large"));
+      return;
+    }
+    setBusy(`file:${milestoneId}`);
+    setError("");
+    setNotice("");
+    try {
+      await uploadMilestoneFile(milestoneId, file);
+      await load();
+      setNotice(t("pc_contract_milestone_file_ok"));
+    } catch (err) {
+      setError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (loading) {
     return (
       <section className="rounded-2xl border border-secondary-200 bg-white p-5 text-sm text-secondary-400">
@@ -331,6 +351,24 @@ export function ContractPanel({
                                 {t(`pc_contract_milestone_payment_${milestone.paymentStatus}`)}
                               </p>
                             )}
+                            {(milestone.files ?? []).length > 0 && (
+                              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                                <span className="font-semibold text-secondary-600">
+                                  {t("pc_contract_milestone_files_title")}:
+                                </span>
+                                {(milestone.files ?? []).map((file) => (
+                                  <a
+                                    key={file.id}
+                                    href={file.fileUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded border border-secondary-200 bg-secondary-50 px-2 py-0.5 text-teal-700 underline"
+                                  >
+                                    {file.filename}
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                             {milestone.submissionNote && (
                               <p className="mt-1 text-xs text-secondary-600">
                                 <span className="font-semibold">{t("pc_contract_milestone_submission_note")}: </span>
@@ -345,6 +383,7 @@ export function ContractPanel({
                             )}
                             <div className="mt-2 flex flex-wrap gap-2">
                               {mode === "supplier" && (milestone.status === "pending" || milestone.status === "rejected") && (
+                                <>
                                 <button
                                   type="button"
                                   disabled={busy != null}
@@ -353,6 +392,26 @@ export function ContractPanel({
                                 >
                                   {t("pc_contract_milestone_submit")}
                                 </button>
+                                <label
+                                  className="cursor-pointer rounded-lg border border-secondary-300 px-3 py-1.5 text-xs font-semibold text-secondary-700 disabled:opacity-50"
+                                  title={t("pc_contract_milestone_file_hint")}
+                                >
+                                  {busy === `file:${milestone.id}`
+                                    ? t("pc_contract_milestone_file_uploading")
+                                    : t("pc_contract_milestone_file_add")}
+                                  <input
+                                    type="file"
+                                    className="hidden"
+                                    disabled={busy != null}
+                                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip"
+                                    onChange={(event) => {
+                                      const file = event.target.files?.[0];
+                                      event.target.value = "";
+                                      if (file) void uploadEvidence(milestone.id, file);
+                                    }}
+                                  />
+                                </label>
+                                </>
                               )}
                               {mode === "buyer" && milestone.status === "submitted" && (
                                 <>

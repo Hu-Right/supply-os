@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "待付款",
   "pc_contract_milestone_payment_paid": "已付款",
   "pc_contract_milestone_pay": "登记已付款",
-  "pc_contract_milestone_pay_ok": "付款已登记"
+  "pc_contract_milestone_pay_ok": "付款已登记",
+  "pc_contract_milestone_files_title": "履约证据",
+  "pc_contract_milestone_file_add": "添加证据文件",
+  "pc_contract_milestone_file_uploading": "上传中…",
+  "pc_contract_milestone_file_hint": "支持 PDF、图片、Office 或 ZIP，单个不超过 20MB；提交验收后不可再补充。",
+  "pc_contract_milestone_file_ok": "证据文件已上传",
+  "pc_contract_milestone_file_too_large": "单个文件不能超过 20MB"
 }

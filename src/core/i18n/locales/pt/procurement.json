@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "Pagamento pendente",
   "pc_contract_milestone_payment_paid": "Pago",
   "pc_contract_milestone_pay": "Registrar pagamento",
-  "pc_contract_milestone_pay_ok": "Pagamento registrado"
+  "pc_contract_milestone_pay_ok": "Pagamento registrado",
+  "pc_contract_milestone_files_title": "Evidências de execução",
+  "pc_contract_milestone_file_add": "Adicionar arquivo de evidência",
+  "pc_contract_milestone_file_uploading": "Enviando…",
+  "pc_contract_milestone_file_hint": "PDF, imagem, Office ou ZIP com até 20 MB por arquivo; não é possível adicionar após enviar para revisão.",
+  "pc_contract_milestone_file_ok": "Arquivo de evidência enviado",
+  "pc_contract_milestone_file_too_large": "Um único arquivo não pode exceder 20 MB"
 }

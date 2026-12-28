@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { saveProcurementFile } from "@/lib/services/file-upload";
 
-const MAX_SIZE = 20 * 1024 * 1024; // 20MB（图纸/BOM 场景比执照宽松）
+export const MAX_ATTACHMENT_SIZE = 20 * 1024 * 1024; // 20MB（图纸/BOM 场景比执照宽松）
 
 export const ALLOWED_ATTACHMENT_TYPES = [
   "application/pdf",
@@ -60,7 +60,7 @@ export async function addAttachment(
   if (!ALLOWED_ATTACHMENT_TYPES.includes(input.contentType)) {
     return { ok: false, reason: "bad_type" };
   }
-  if (input.buffer.length > MAX_SIZE) return { ok: false, reason: "too_large" };
+  if (input.buffer.length > MAX_ATTACHMENT_SIZE) return { ok: false, reason: "too_large" };
 
   const at = input.at ?? Math.floor(Date.now() / 1000);
   const ext = input.filename.includes(".") ? input.filename.slice(input.filename.lastIndexOf(".") + 1).toLowerCase() : "bin";

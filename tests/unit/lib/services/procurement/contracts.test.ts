@@ -1,12 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "mysql2/promise";
 import {
+  addContractMilestoneFile,
   createContractMilestone,
   generateProjectContracts,
   listProjectContracts,
   transitionContract,
   transitionContractMilestone,
 } from "@/lib/services/procurement/contracts";
+
+vi.mock("@/lib/services/file-upload", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/services/file-upload")>();
+  return {
+    ...actual,
+    saveProcurementFile: vi.fn(async ({ filename }: { filename: string }) => ({
+      filename,
+      url: `${actual.PROCUREMENT_FILE_URL_PREFIX}/${filename}`,
+    })),
+  };
+});
 
 const NOW = 1_777_593_600;
 
@@ -371,5 +383,66 @@ describe("listProjectContracts", () => {
     if (!buyer.ok) return;
     expect(buyer.missingAwards).toBe(2);
     expect(buyer.canGenerate).toBe(true);
+  });
+});
+
+describe("contract milestone files", () => {
+  const row = {
+    id: 77, contract_id: 3, project_id: 7, milestone_status: "pending",
+    contract_status: "accepted", supplier_id: 5, version_no: 2, reference: "OSPR-2026-000007",
+  };
+
+  it("中选供应商可在提交验收前上传履约证据并记录审计", async () => {
+    const { pool, connCalls } = fakeDb({
+      pool: (sql) => {
+        if (sql.includes("SELECT supplier_id FROM users")) return [[{ supplier_id: 5 }]];
+        return [[]];
+      },
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contract_milestones m")) return [[row]];
+        if (sql.includes("SELECT COUNT(*) AS n FROM procurement_milestone_files")) return [[{ n: 0 }]];
+        if (sql.includes("INSERT INTO procurement_milestone_files")) return [{ insertId: 88 }];
+        return [{ affectedRows: 1 }];
+      },
+    });
+    const result = await addContractMilestoneFile(pool, {
+      milestoneId: 77, userId: 9, filename: "验收报告.pdf",
+      contentType: "application/pdf", buffer: Buffer.from("evidence"), at: NOW,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.id).toBe(88);
+      expect(result.fileUrl).toContain("attach_7_9_");
+    }
+    const insert = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_milestone_files"));
+    const fileKey = String(insert?.[1]?.[3] ?? "");
+    expect(fileKey).toMatch(/^attach_7_9_[0-9a-f]{6}_\d+\.pdf$/);
+    const event = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_events"));
+    expect(String(event?.[0])).toContain("'contract_milestone_file_added'");
+    expect(JSON.parse(String(event?.[1]?.[3] ?? "{}"))).toMatchObject({
+      milestoneId: 77,
+      filename: "验收报告.pdf",
+      sizeBytes: 8,
+      fileHash: "ee8250fb76e094b34b471f13a73dbbe51d1ae142e9df59d7c0d31ec20f0a0a8e",
+    });
+  });
+
+  it("已提交验收的节点不能再补充证据", async () => {
+    const { pool } = fakeDb({
+      pool: (sql) => {
+        if (sql.includes("SELECT supplier_id FROM users")) return [[{ supplier_id: 5 }]];
+        return [[]];
+      },
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contract_milestones m")) {
+          return [[{ ...row, milestone_status: "submitted" }]];
+        }
+        return [{ affectedRows: 1 }];
+      },
+    });
+    expect(await addContractMilestoneFile(pool, {
+      milestoneId: 77, userId: 9, filename: "x.pdf",
+      contentType: "application/pdf", buffer: Buffer.from("evidence"), at: NOW,
+    })).toEqual({ ok: false, reason: "state_invalid" });
   });
 });

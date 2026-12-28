@@ -41,6 +41,16 @@ export interface ContractMilestone {
   paymentAmount: string | null;
   paymentStatus: "none" | "pending" | "paid";
   paidAt: number | null;
+  files: ContractMilestoneFile[];
+}
+
+export interface ContractMilestoneFile {
+  id: number;
+  filename: string;
+  fileUrl: string;
+  fileHash: string;
+  sizeBytes: number;
+  uploadedAt: number;
 }
 
 export async function fetchProjectContracts(projectId: number): Promise<{
@@ -92,5 +102,17 @@ export async function transitionContractMilestone(
   return api(`/api/procurement/milestones/${milestoneId}/transition`, {
     method: "POST",
     body: { action, ...(note ? { note } : {}) },
+  });
+}
+
+export async function uploadMilestoneFile(
+  milestoneId: number,
+  file: File,
+): Promise<{ id: number; fileUrl: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  return api(`/api/procurement/milestones/${milestoneId}/files`, {
+    method: "POST",
+    body: form,
   });
 }

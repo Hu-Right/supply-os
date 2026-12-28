@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "Ожидает оплаты",
   "pc_contract_milestone_payment_paid": "Оплачено",
   "pc_contract_milestone_pay": "Зарегистрировать оплату",
-  "pc_contract_milestone_pay_ok": "Оплата зарегистрирована"
+  "pc_contract_milestone_pay_ok": "Оплата зарегистрирована",
+  "pc_contract_milestone_files_title": "Доказательства исполнения",
+  "pc_contract_milestone_file_add": "Добавить файл доказательства",
+  "pc_contract_milestone_file_uploading": "Загрузка…",
+  "pc_contract_milestone_file_hint": "PDF, изображение, Office или ZIP до 20 МБ на файл; после отправки на проверку файлы добавлять нельзя.",
+  "pc_contract_milestone_file_ok": "Файл доказательства загружен",
+  "pc_contract_milestone_file_too_large": "Один файл не должен превышать 20 МБ"
 }

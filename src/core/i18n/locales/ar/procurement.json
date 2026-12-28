@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "بانتظار الدفع",
   "pc_contract_milestone_payment_paid": "مدفوع",
   "pc_contract_milestone_pay": "تسجيل الدفع",
-  "pc_contract_milestone_pay_ok": "تم تسجيل الدفع"
+  "pc_contract_milestone_pay_ok": "تم تسجيل الدفع",
+  "pc_contract_milestone_files_title": "أدلة التنفيذ",
+  "pc_contract_milestone_file_add": "إضافة ملف دليل",
+  "pc_contract_milestone_file_uploading": "جارٍ الرفع…",
+  "pc_contract_milestone_file_hint": "PDF أو صورة أو Office أو ZIP بحجم يصل إلى 20 ميجابايت لكل ملف؛ لا يمكن الإضافة بعد الإرسال للمراجعة.",
+  "pc_contract_milestone_file_ok": "تم رفع ملف الدليل",
+  "pc_contract_milestone_file_too_large": "لا يجوز أن يتجاوز الملف الواحد 20 ميجابايت"
 }

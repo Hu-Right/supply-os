@@ -5,6 +5,7 @@
  * draft / issued 阶段采购方可取消。合同不替代原始需求、报价和授标记录，
  * 所有状态变更在 procurement_events 追加审计事件。
  */
+import { createHash, randomBytes } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import {
   CONTRACT_STATUS,
@@ -15,6 +16,8 @@ import { formatContractNo } from "./reference";
 import { resolveSupplierIdForUser } from "./responses-shared";
 import { notifySupplier } from "./awards";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+import { PROCUREMENT_FILE_URL_PREFIX, saveProcurementFile } from "@/lib/services/file-upload";
+import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENT_SIZE } from "./attachments";
 
 export interface ContractView {
   id: number;
@@ -54,6 +57,16 @@ export interface ContractMilestoneView {
   paymentAmount: string | null;
   paymentStatus: "none" | "pending" | "paid";
   paidAt: number | null;
+  files: ContractMilestoneFileView[];
+}
+
+export interface ContractMilestoneFileView {
+  id: number;
+  filename: string;
+  fileUrl: string;
+  fileHash: string;
+  sizeBytes: number;
+  uploadedAt: number;
 }
 
 interface ContractMilestoneRow extends RowDataPacket {
@@ -147,6 +160,7 @@ function milestoneViewOf(row: ContractMilestoneRow): ContractMilestoneView {
       ? row.payment_status
       : "none",
     paidAt: row.paid_at == null ? null : Number(row.paid_at),
+    files: [],
   };
 }
 
@@ -201,6 +215,42 @@ export async function listProjectContracts(
     }
     for (const contract of contracts) {
       contract.milestones = byContract.get(contract.id) ?? [];
+    }
+    const milestoneIds = contracts.flatMap((contract) => contract.milestones.map((milestone) => milestone.id));
+    if (milestoneIds.length > 0) {
+      const [fileRows] = await db.query(
+        `SELECT id, milestone_id, filename, file_key, file_hash, size_bytes, uploaded_at
+           FROM procurement_milestone_files
+          WHERE milestone_id IN (${milestoneIds.map(() => "?").join(",")})
+          ORDER BY id`,
+        milestoneIds,
+      );
+      const filesByMilestone = new Map<number, ContractMilestoneFileView[]>();
+      for (const file of fileRows as Array<{
+        id: number;
+        milestone_id: number;
+        filename: string;
+        file_key: string;
+        file_hash: string;
+        size_bytes: number;
+        uploaded_at: number;
+      }>) {
+        const list = filesByMilestone.get(Number(file.milestone_id)) ?? [];
+        list.push({
+          id: Number(file.id),
+          filename: String(file.filename),
+          fileUrl: `${PROCUREMENT_FILE_URL_PREFIX}/${String(file.file_key)}`,
+          fileHash: String(file.file_hash),
+          sizeBytes: Number(file.size_bytes),
+          uploadedAt: Number(file.uploaded_at),
+        });
+        filesByMilestone.set(Number(file.milestone_id), list);
+      }
+      for (const contract of contracts) {
+        for (const milestone of contract.milestones) {
+          milestone.files = filesByMilestone.get(milestone.id) ?? [];
+        }
+      }
     }
   }
   let missingAwards = 0;
@@ -806,6 +856,135 @@ export async function transitionContractMilestone(
       });
     }
     return { ok: true, id: Number(row.id), status: nextStatus };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export type AddMilestoneFileResult =
+  | { ok: true; id: number; fileUrl: string }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "forbidden"
+        | "state_invalid"
+        | "bad_type"
+        | "too_large"
+        | "too_many";
+    };
+
+/**
+ * 供应商为尚未送出验收的履约节点上传证据文件。
+ * 提交后证据冻结；退回后可补充；合计最多 8 个文件。
+ */
+export async function addContractMilestoneFile(
+  db: Pool,
+  input: {
+    milestoneId: number;
+    userId: number;
+    filename: string;
+    contentType: string;
+    buffer: Buffer;
+    at?: number;
+  },
+): Promise<AddMilestoneFileResult> {
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(input.contentType)) {
+    return { ok: false, reason: "bad_type" };
+  }
+  if (input.buffer.length > MAX_ATTACHMENT_SIZE) return { ok: false, reason: "too_large" };
+  const supplierId = await resolveSupplierIdForUser(db, input.userId);
+  if (!supplierId) return { ok: false, reason: "forbidden" };
+  const at = input.at ?? Math.floor(Date.now() / 1000);
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      `SELECT m.id, m.contract_id, m.project_id, m.status AS milestone_status,
+              c.status AS contract_status, c.supplier_id, c.version_no, p.reference
+         FROM procurement_contract_milestones m
+         JOIN procurement_contracts c ON c.id = m.contract_id
+         JOIN procurement_projects p ON p.id = c.project_id
+        WHERE m.id = ? FOR UPDATE`,
+      [input.milestoneId],
+    );
+    const row = (rows as RowDataPacket[])[0];
+    if (!row) {
+      await conn.rollback();
+      return { ok: false, reason: "not_found" };
+    }
+    if (Number(row.supplier_id) !== supplierId) {
+      await conn.rollback();
+      return { ok: false, reason: "forbidden" };
+    }
+    const milestoneStatus = String(row.milestone_status);
+    if (
+      String(row.contract_status) !== CONTRACT_STATUS.ACCEPTED
+      || (milestoneStatus !== "pending" && milestoneStatus !== "rejected")
+    ) {
+      await conn.rollback();
+      return { ok: false, reason: "state_invalid" };
+    }
+    const [countRows] = await conn.query(
+      "SELECT COUNT(*) AS n FROM procurement_milestone_files WHERE milestone_id = ?",
+      [input.milestoneId],
+    );
+    if (Number((countRows as Array<{ n: number }>)[0]?.n ?? 0) >= 8) {
+      await conn.rollback();
+      return { ok: false, reason: "too_many" };
+    }
+    const filename = input.filename.trim().slice(0, 255) || "evidence";
+    const ext = filename.includes(".")
+      ? filename.slice(filename.lastIndexOf(".") + 1).toLowerCase()
+      : "bin";
+    const fileKey = `attach_${Number(row.project_id)}_${input.userId}_${randomBytes(3).toString("hex")}_${Date.now()}.${ext}`;
+    const fileHash = createHash("sha256").update(input.buffer).digest("hex");
+    const saved = await saveProcurementFile({
+      filename: fileKey,
+      buffer: input.buffer,
+      contentType: input.contentType,
+      uploadedBy: input.userId,
+    });
+    const [ins] = await conn.query(
+      `INSERT INTO procurement_milestone_files
+         (milestone_id, project_id, filename, file_key, content_type, file_hash,
+          size_bytes, uploaded_by, uploaded_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.milestoneId,
+        Number(row.project_id),
+        filename,
+        saved.filename,
+        input.contentType,
+        fileHash,
+        input.buffer.length,
+        input.userId,
+        at,
+      ],
+    );
+    await conn.query(
+      `INSERT INTO procurement_events
+         (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, 'supplier', ?, 'contract_milestone_file_added', ?, ?)`,
+      [
+        Number(row.project_id),
+        Number(row.version_no),
+        input.userId,
+        JSON.stringify({
+          contractId: Number(row.contract_id),
+          milestoneId: input.milestoneId,
+          filename,
+          fileHash,
+          sizeBytes: input.buffer.length,
+        }),
+        at,
+      ],
+    );
+    await conn.commit();
+    return { ok: true, id: Number((ins as { insertId?: number }).insertId ?? 0), fileUrl: saved.url };
   } catch (err) {
     await conn.rollback();
     throw err;

@@ -1467,5 +1467,11 @@
   "pc_contract_milestone_payment_pending": "Pago pendiente",
   "pc_contract_milestone_payment_paid": "Pagado",
   "pc_contract_milestone_pay": "Registrar pago",
-  "pc_contract_milestone_pay_ok": "Pago registrado"
+  "pc_contract_milestone_pay_ok": "Pago registrado",
+  "pc_contract_milestone_files_title": "Pruebas de ejecución",
+  "pc_contract_milestone_file_add": "Añadir archivo de prueba",
+  "pc_contract_milestone_file_uploading": "Subiendo…",
+  "pc_contract_milestone_file_hint": "PDF, imagen, Office o ZIP de hasta 20 MB por archivo; no se pueden añadir archivos tras enviar a revisión.",
+  "pc_contract_milestone_file_ok": "Archivo de prueba subido",
+  "pc_contract_milestone_file_too_large": "Un único archivo no puede superar 20 MB"
 }
