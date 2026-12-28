@@ -133,9 +133,12 @@ export async function saveMethodDecision(
 
   const [projRows] = await db.query(
     `SELECT p.id, p.version_no, p.status, p.method FROM procurement_projects p
-       JOIN procurement_buyers b ON b.id = p.buyer_id
-      WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
-    [input.projectId, input.userId],
+       LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
+       LEFT JOIN partner_accounts a ON a.id = p.partner_account_id
+      WHERE p.id = ?
+        AND (b.user_id = ? OR (p.source_type = 'partner_agent' AND a.main_user_id = ?))
+      LIMIT 1`,
+    [input.projectId, input.userId, input.userId],
   );
   const project = (projRows as Array<{ id: number; version_no: number; status: string; method: string }>)[0];
   if (!project) return { ok: false, reason: "not_found" };

@@ -9,8 +9,14 @@
  */
 import { useWizardScope } from "./use-wizard-scope";
 import { WizardSteps } from "./WizardSteps";
+import type { AgentBoardContext } from "./wizard-model";
 
-export function ProcurementWizard(props: { editId?: number; onSubmitted?: () => void }) {
+export function ProcurementWizard(props: {
+  editId?: number;
+  onSubmitted?: (projectId?: number) => void;
+  /** 国家行业代理模式：同一个向导，仅交付国家由板块预填并锁定 */
+  agentBoard?: AgentBoardContext;
+}) {
   const scope = useWizardScope(props);
   return <WizardSteps scope={scope} />;
 }

@@ -28,6 +28,8 @@ export interface WizardAutosaveParams {
   advisorInputs: unknown;
   publishMode: string;
   qaDeadlineDate: string;
+  /** 国家行业代理板块 id：创建草稿时一并写入主表来源字段 */
+  agentBoardId?: string;
   loading: boolean;
   submitting: boolean;
   t: (key: string) => string;
@@ -42,7 +44,7 @@ export interface WizardAutosaveParams {
 export function useWizardAutosave(p: WizardAutosaveParams) {
   const {
     form, items, lotMeta, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
-    publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
+    publishMode, qaDeadlineDate, agentBoardId, loading, submitting, t, projectIdRef, hydratedRef,
     setProjectId, setSaveState, setSaveError, setLastSavedAt,
   } = p;
   const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,9 +109,13 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
    */
   const syncUrl = useCallback((pid: number) => {
     if (typeof window === "undefined") return;
-    const target = `/rfq/${pid}/publish`;
-    if (window.location.pathname !== target) window.history.replaceState(null, "", target);
-  }, []);
+    const target = agentBoardId
+      ? `/rfq?agentBoard=${encodeURIComponent(agentBoardId)}&id=${pid}`
+      : `/rfq/${pid}/publish`;
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.replaceState(null, "", target);
+    }
+  }, [agentBoardId]);
 
   // 自动保存：有内容即防抖保存；新建时首次保存顺带建单。失败必须可见（可手动保存重试）。
   useEffect(() => {
@@ -126,7 +132,7 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
         try {
           let pid = projectIdRef.current;
           if (!pid) {
-            const created = await createProject();
+            const created = await createProject(agentBoardId);
             pid = created.id;
             projectIdRef.current = pid;
             setProjectId(pid);
@@ -149,6 +155,6 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
     return () => {
       if (autoTimer.current) clearTimeout(autoTimer.current);
     };
-  }, [form, items, loading, submitting, persist, syncUrl, t, hydratedRef, projectIdRef, setLastSavedAt, setProjectId, setSaveError, setSaveState]);
+  }, [form, items, loading, submitting, persist, syncUrl, t, hydratedRef, projectIdRef, setLastSavedAt, setProjectId, setSaveError, setSaveState, agentBoardId]);
   return { buildPatch, persist, syncUrl };
 }

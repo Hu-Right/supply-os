@@ -23,6 +23,7 @@ export interface WizardSubmitParams {
   attachLotNo: string;
   projectId: number | null;
   loadFailed: string;
+  agentBoardId?: string;
   t: (key: string) => string;
   /** 保存/提交前写入项目 id 与 ref（自动保存与 URL 绑定同源） */
   setProjectId: (id: number) => void;
@@ -37,13 +38,14 @@ export interface WizardSubmitParams {
   setSaveState: (state: "idle" | "saving" | "saved" | "error") => void;
   setSaveError: (message: string) => void;
   setAttachments: (updater: (prev: ProjectDetail["attachments"]) => ProjectDetail["attachments"]) => void;
-  onSubmitted?: () => void;
+  onSubmitted?: (projectId?: number) => void;
 }
 
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
     form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed, t,
+    agentBoardId,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
   } = p;
@@ -52,7 +54,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
   const saveDraft = async (): Promise<number | null> => {
     let pid = projectId;
     if (!pid) {
-      const created = await createProject();
+      const created = await createProject(agentBoardId);
       pid = created.id;
       setProjectId(pid);
       projectIdRef.current = pid;
@@ -98,7 +100,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       if (!pid) throw new Error(t("pc_err_generic"));
       await submitProject(pid);
       // 提交后仍停在同一发布页：由状态壳切到"授权书 + 核验进度"，不再跳设置中心
-      if (onSubmitted) onSubmitted();
+      if (onSubmitted) onSubmitted(pid);
       else router.replace(`/rfq/${pid}/publish`);
     } catch (err) {
       setError((err as Error).message || t("pc_err_generic"));

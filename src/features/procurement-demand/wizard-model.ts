@@ -1,5 +1,14 @@
 import type { GuaranteeRequirement } from "@/shared/constants/guarantees";
 import type { CertRequirement } from "@/shared/constants/procurement-cert-requirements";
+
+/** 国家行业代理复用主站向导时的板块上下文（国家/地区由代理板块预填并锁定） */
+export interface AgentBoardContext {
+  id: string;
+  name: string;
+  countryCode: string;
+  countryName: string;
+  industryCode?: string;
+}
 /**
  * RFQ 发布向导的模型层（纯数据，无 React）
  *

@@ -92,7 +92,7 @@ import {
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step4Delivery({ scope }: { scope: WizardScope }) {
-  const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, } = scope;
+  const { step, setStep, form, setForm, items, setItems, files, setFiles, attachKind, setAttachKind, l1Options, setL1Options, l2Options, setL2Options, l3Options, setL3Options, projectId, setProjectId, loading, setLoading, submitting, setSubmitting, error, setError, lastSavedAt, setLastSavedAt, saveState, setSaveState, saveError, setSaveError, notice, setNotice, loadFailed, setLoadFailed, reloadKey, setReloadKey, importMsg, setImportMsg, importing, setImporting, advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle, advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec, advisorPre, setAdvisorPre, advisorRule, setAdvisorRule, decisionNote, setDecisionNote, publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate, t, locale, persist, syncUrl, validateStep, onSubmit, onSaveDraft, rootRef, projectIdRef, hydratedRef, field, setItem, toggle, derivedUgt, recommendation, recommendedMethod, advisorInputs, countrySelectOptions, onImportExcel, STEPS, inputCls, labelCls, agentBoard, } = scope;
 
   return (
         <div className="grid gap-6">
@@ -110,8 +110,14 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
                 value={form.deliveryCountry || null}
                 onChange={(value) => field("deliveryCountry", String(value ?? ""))}
                 placeholder={t("pc_country_search")}
+                disabled={Boolean(agentBoard)}
                 className="mt-1"
               />
+              {agentBoard && (
+                <span className="mt-1 block text-[11px] font-normal text-secondary-400">
+                  已由国家行业代理板块锁定：{agentBoard.countryName || agentBoard.name}
+                </span>
+              )}
             </label>
             <label className={labelCls}>
               <span className="flex items-center gap-1">
@@ -261,4 +267,3 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
         </div>
   );
 }
-

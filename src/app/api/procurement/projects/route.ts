@@ -11,8 +11,8 @@ import { getPool } from "@/lib/db/pool";
 import { requireUserKeyOrThrow } from "@/lib/middleware/auth";
 import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handler";
 import { checkRateLimit } from "@/lib/middleware/rateLimiter";
-import { EC_INTERNAL_ERROR, EC_INVALID_PARAMS } from "@/shared/constants/api";
-import { createProject, listMine } from "@/lib/services/procurement/projects";
+import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS } from "@/shared/constants/api";
+import { createAgentProject, createProject, listMine } from "@/lib/services/procurement/projects";
 import { getBuyerIdByUserId } from "@/lib/services/procurement/buyers";
 import { projectSummaryViewOf } from "@/lib/services/procurement/views";
 
@@ -51,6 +51,46 @@ export const POST = withRoute(async (req: NextRequest) => {
   if (rl) return rl;
 
   try {
+    /**
+     * 国家行业代理发布：同一个 RFQ 向导发起创建时带 agentBoardId。
+     * 代理没有 procurement_buyers，改为通过 partner_accounts.main_user_id +
+     * 已生效的 demand_board_grants 判定归属；其余保存/明细/附件/提交接口继续复用。
+     */
+    const body = await req.json().catch(() => ({})) as { agentBoardId?: unknown };
+    const agentBoardId = typeof body.agentBoardId === "string" ? body.agentBoardId.trim() : "";
+    if (agentBoardId) {
+      const [rows] = await getPool().query(
+        `SELECT b.country_code, b.country_name, a.id AS account_id, a.name, a.org, a.email
+           FROM demand_boards b
+           JOIN demand_board_grants g ON g.board_id = b.id AND g.status = 'active'
+           JOIN partner_accounts a ON a.id = g.account_id
+          WHERE b.id = ? AND b.status = 'active' AND a.status = 'active'
+            AND a.main_user_id = ?
+          LIMIT 1`,
+        [agentBoardId, auth.userId],
+      );
+      const board = (rows as Array<{
+        country_code: string | null;
+        country_name: string | null;
+        account_id: number;
+        name: string | null;
+        org: string | null;
+        email: string | null;
+      }>)[0];
+      if (!board) routeError(403, EC_FORBIDDEN, "没有这个板块的发布权限");
+      const org = String(board.org ?? "").trim();
+      const buyerName = org && org !== "未填写" ? org : String(board.name ?? "").trim() || "国家行业代理";
+      const { projectId, reference } = await createAgentProject(getPool(), {
+        accountId: Number(board.account_id),
+        boardId: agentBoardId,
+        buyerName,
+        contactEmail: board.email ? String(board.email) : null,
+        country: board.country_name ? String(board.country_name) : null,
+        countryCode: board.country_code ? String(board.country_code) : null,
+      });
+      return NextResponse.json({ id: projectId, reference });
+    }
+
     const buyerId = await getBuyerIdByUserId(getPool(), auth.userId);
     if (!buyerId) {
       routeError(400, EC_INVALID_PARAMS, "请先完善采购主体认证信息");

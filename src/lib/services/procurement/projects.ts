@@ -37,9 +37,12 @@ export async function getProjectById(db: Pool, projectId: number): Promise<Proje
 export async function isProjectOwnedBy(db: Pool, projectId: number, userId: number): Promise<boolean> {
   const [rows] = await db.query(
     `SELECT p.id FROM procurement_projects p
-      JOIN procurement_buyers b ON b.id = p.buyer_id
-      WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
-    [projectId, userId],
+      LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
+      LEFT JOIN partner_accounts a ON a.id = p.partner_account_id
+      WHERE p.id = ?
+        AND (b.user_id = ? OR (p.source_type = 'partner_agent' AND a.main_user_id = ?))
+      LIMIT 1`,
+    [projectId, userId, userId],
   );
   return (rows as RowDataPacket[]).length > 0;
 }
@@ -65,6 +68,63 @@ export async function createProject(db: Pool, input: CreateProjectInput): Promis
       [input.buyerId, at, at],
     );
     const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
+    const reference = formatProjectReference(projectId, at);
+    await conn.query("UPDATE procurement_projects SET reference = ? WHERE id = ?", [reference, projectId]);
+    await conn.commit();
+    return { projectId, reference };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export interface CreateAgentProjectInput {
+  accountId: number;
+  boardId: string;
+  buyerName: string | null;
+  contactEmail: string | null;
+  country: string | null;
+  countryCode: string | null;
+  at?: number;
+}
+
+/**
+ * 国家行业代理创建需求草稿：复用主站 RFQ 的同一张 procurement_projects。
+ *
+ * 代理没有 procurement_buyers 账号，所以 buyer_id=NULL；归属由
+ * partner_accounts.main_user_id（当前登录主站账号）校验，见 isProjectOwnedBy。
+ * 国家/地区由代理板块预填，source_type 固定 partner_agent，供后续统一审核。
+ */
+export async function createAgentProject(
+  db: Pool,
+  input: CreateAgentProjectInput,
+): Promise<{ projectId: number; reference: string }> {
+  const at = input.at ?? Math.floor(Date.now() / 1000);
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [ins] = await conn.query(
+      `INSERT INTO procurement_projects
+        (buyer_id, reference, status, title_zh, purpose, source_type,
+         partner_account_id, partner_board_id, buyer_name, buyer_type, contact_email,
+         delivery_country, delivery_country_code, authorize_publish, created_at, updated_at)
+       VALUES (NULL, 'PENDING', 'draft', '', 'real', 'partner_agent',
+               ?, ?, ?, '国家行业代理', ?, ?, ?, 0, ?, ?)`,
+      [
+        input.accountId,
+        input.boardId,
+        input.buyerName,
+        input.contactEmail,
+        input.country,
+        input.countryCode,
+        at,
+        at,
+      ],
+    );
+    const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
+    if (!projectId) throw new Error("代理需求草稿创建失败");
     const reference = formatProjectReference(projectId, at);
     await conn.query("UPDATE procurement_projects SET reference = ? WHERE id = ?", [reference, projectId]);
     await conn.commit();
@@ -194,14 +254,17 @@ export async function submitProject(
       return { ok: false, reason: "missing_fields", fields: missingFields };
     }
 
-    // 资格前置：未认证主体不得提交（草稿不受影响，见函数头注释）
-    const [buyerRows] = await conn.query("SELECT status FROM procurement_buyers WHERE id = ? LIMIT 1", [
-      row.buyer_id,
-    ]);
-    const buyerStatus = String((buyerRows as Array<{ status: string }>)[0]?.status ?? "");
-    if (!isBuyerPublishable({ status: buyerStatus })) {
-      await conn.rollback();
-      return { ok: false, reason: "buyer_not_verified" };
+    // 资格前置：未认证主体不得提交（草稿不受影响，见函数头注释）。
+    // 国家行业代理没有 procurement_buyers 记录，其资格由已生效的代理板块授权承担。
+    if (row.source_type !== "partner_agent") {
+      const [buyerRows] = await conn.query("SELECT status FROM procurement_buyers WHERE id = ? LIMIT 1", [
+        row.buyer_id,
+      ]);
+      const buyerStatus = String((buyerRows as Array<{ status: string }>)[0]?.status ?? "");
+      if (!isBuyerPublishable({ status: buyerStatus })) {
+        await conn.rollback();
+        return { ok: false, reason: "buyer_not_verified" };
+      }
     }
     const [atts] = await conn.query(
       "SELECT filename, file_key, file_hash, kind, lot_no FROM procurement_attachments WHERE project_id = ? AND version_no = 0",
