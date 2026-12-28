@@ -31,6 +31,7 @@ export type AwardResult =
         | "not_opened"
         | "award_exists"
         | "response_invalid"
+        | "not_lowest"
         | "state_invalid"
         | "use_shortlist";
     };

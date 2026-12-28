@@ -143,6 +143,8 @@ export interface BuyerResponseSummary {
     total: string | null;
     currency: string | null;
     submittedAt: number | null;
+    complianceStatus: string;
+    complianceNote: string | null;
   }>;
 }
 
@@ -166,5 +168,8 @@ export interface CompareMatrix {
     unit: string | null;
     offers: CompareItemOffer[];
   }>;
-  totals: Array<{ responseId: number; supplierId: number; company: string; total: string | null; currency: string | null }>;
+  totals: Array<{
+    responseId: number; supplierId: number; company: string;
+    total: string | null; currency: string | null; complianceStatus: string;
+  }>;
 }

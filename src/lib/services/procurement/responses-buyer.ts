@@ -55,6 +55,7 @@ export async function listResponsesForBuyer(
 
   const [rows] = await db.query(
     `SELECT r.id, r.supplier_id, r.status, r.currency, r.submitted_ts, s.company,
+            r.compliance_status, r.compliance_note,
             (SELECT COALESCE(SUM(ri.unit_price * ri.quantity), 0)
                FROM procurement_response_items ri WHERE ri.response_id = r.id) AS total
        FROM procurement_responses r
@@ -88,6 +89,8 @@ export async function listResponsesForBuyer(
         total: priceVisible && r.total != null ? Number(r.total).toFixed(2) : null,
         currency: r.currency == null ? null : String(r.currency),
         submittedAt: r.submitted_ts == null ? null : Number(r.submitted_ts),
+        complianceStatus: String(r.compliance_status ?? "pending"),
+        complianceNote: r.compliance_note == null ? null : String(r.compliance_note),
       };
     }),
   };
@@ -179,13 +182,14 @@ export async function compareResponses(
       unit: it.qty_unit,
       offers: offersByItem.get(`${Number(it.id)}|${it.lot_id == null ? "" : Number(it.lot_id)}`) ?? [],
     })),
-    totals: list.items.map((r) => ({
-      responseId: r.responseId,
-      supplierId: r.supplierId,
-      company: r.company,
-      total: r.total,
-      currency: r.currency,
-    })),
+  totals: list.items.map((r) => ({
+    responseId: r.responseId,
+    supplierId: r.supplierId,
+    company: r.company,
+    total: r.total,
+    currency: r.currency,
+    complianceStatus: r.complianceStatus,
+  })),
   };
 }
 

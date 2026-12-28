@@ -16,6 +16,8 @@ export interface BuyerResponseSummary {
     total: string | null;
     currency: string | null;
     submittedAt: number | null;
+    complianceStatus: string;
+    complianceNote: string | null;
   }>;
 }
 
@@ -51,7 +53,29 @@ export interface CompareMatrix {
     company: string;
     total: string | null;
     currency: string | null;
+    complianceStatus: string;
   }>;
+}
+
+export const RFQ_COMPLIANCE_CHECK_ITEMS = [
+  { key: "submitted_on_time", label: "报价已在截止时间前提交且处于有效状态" },
+  { key: "complete_items", label: "报价明细完整，数量、单位和必报项均响应" },
+  { key: "qualification", label: "供应商资格及要求的证明文件齐全" },
+  { key: "delivery", label: "交期和交付条件符合 RFQ 要求" },
+  { key: "payment_terms", label: "付款条件、币种和报价有效期符合要求" },
+] as const;
+
+export async function reviewResponseCompliance(
+  projectId: number,
+  responseId: number,
+  decision: "pass" | "fail",
+  checklist?: Record<string, boolean>,
+  note?: string,
+): Promise<{ ok: true; complianceStatus: "pass" | "fail" }> {
+  return api(`/api/procurement/responses/${responseId}/compliance`, {
+    method: "POST",
+    body: JSON.stringify({ projectId, decision, checklist, note }),
+  });
 }
 
 export async function fetchBuyerResponses(projectId: number): Promise<BuyerResponseSummary> {

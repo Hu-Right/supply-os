@@ -108,7 +108,10 @@ export async function awardResponse(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
-    if (String(response.status) !== RESPONSE_STATUS.SUBMITTED) {
+    if (
+      String(response.status) !== RESPONSE_STATUS.SUBMITTED
+      || String(response.compliance_status ?? "") !== "pass"
+    ) {
       await conn.rollback();
       return { ok: false, reason: "response_invalid" };
     }
@@ -128,6 +131,24 @@ export async function awardResponse(
     );
     const total = Number((sumRows as Array<{ total: number | string }>)[0]?.total ?? 0);
     const amount = Number.isFinite(total) ? total.toFixed(2) : null;
+
+    // RFQ v0.1：只允许选择“符合性通过”的报价中，含税总价最低者；总价相同按更早提交。
+    const [lowestRows] = await conn.query(
+      `SELECT r.id
+         FROM procurement_responses r
+         LEFT JOIN procurement_response_items ri ON ri.response_id = r.id
+        WHERE r.project_id = ? AND r.version_no = ?
+          AND r.status = 'submitted' AND r.compliance_status = 'pass'
+        GROUP BY r.id, r.submitted_ts
+       HAVING COALESCE(SUM(ri.unit_price * ri.quantity), 0) > 0
+        ORDER BY COALESCE(SUM(ri.unit_price * ri.quantity), 0) ASC, r.submitted_ts ASC, r.id ASC
+        LIMIT 1`,
+      [input.projectId, Number(project.version_no)],
+    );
+    if (Number((lowestRows as Array<{ id: number }>)[0]?.id ?? 0) !== input.responseId) {
+      await conn.rollback();
+      return { ok: false, reason: "not_lowest" };
+    }
 
     const [ins] = await conn.query<ResultSetHeader>(
       `INSERT INTO procurement_awards

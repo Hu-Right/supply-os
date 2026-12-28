@@ -17,6 +17,8 @@ import {
   fetchBuyerResponses,
   fetchCompareMatrix,
   submitAwardLots,
+  reviewResponseCompliance,
+  RFQ_COMPLIANCE_CHECK_ITEMS,
   type AwardLot,
   type BuyerResponseSummary,
   type CompareMatrix,
@@ -40,6 +42,8 @@ export default function BuyerResponsesPageClient() {
   const [awardReason, setAwardReason] = useState("");
   const [awarding, setAwarding] = useState(false);
   const [awardError, setAwardError] = useState("");
+  const [complianceBusy, setComplianceBusy] = useState<number | null>(null);
+  const [complianceError, setComplianceError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -112,6 +116,54 @@ export default function BuyerResponsesPageClient() {
       setAwarding(false);
     }
   };
+
+  const refreshAfterCompliance = async () => {
+    const nextSummary = await fetchBuyerResponses(projectId);
+    setSummary(nextSummary);
+    if (nextSummary.opened) {
+      const [nextMatrix, nextAwards] = await Promise.all([fetchCompareMatrix(projectId), fetchAwardLots(projectId)]);
+      setMatrix(nextMatrix);
+      setAwards(nextAwards.awards ?? []);
+    }
+  };
+
+  const markCompliant = async (r: BuyerResponseSummary["items"][number]) => {
+    const itemsText = RFQ_COMPLIANCE_CHECK_ITEMS.map((item) => `· ${item.label}`).join("\n");
+    if (!window.confirm(`确认已逐项核对以下内容，并通过 ${r.company} 的符合性审查？\n\n${itemsText}`)) return;
+    setComplianceBusy(r.responseId);
+    setComplianceError("");
+    try {
+      const checklist = Object.fromEntries(RFQ_COMPLIANCE_CHECK_ITEMS.map((item) => [item.key, true]));
+      await reviewResponseCompliance(projectId, r.responseId, "pass", checklist);
+      await refreshAfterCompliance();
+    } catch (err) {
+      setComplianceError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setComplianceBusy(null);
+    }
+  };
+
+  const markDisqualified = async (r: BuyerResponseSummary["items"][number]) => {
+    const note = window.prompt(`请填写 ${r.company} 的报价不符合要求的原因（至少 4 个字）`, "");
+    if (note === null) return;
+    if (note.trim().length < 4) {
+      setComplianceError("不通过必须填写不少于 4 个字的原因");
+      return;
+    }
+    setComplianceBusy(r.responseId);
+    setComplianceError("");
+    try {
+      await reviewResponseCompliance(projectId, r.responseId, "fail", undefined, note.trim());
+      await refreshAfterCompliance();
+    } catch (err) {
+      setComplianceError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setComplianceBusy(null);
+    }
+  };
+
+  const complianceLabel = (s: string) => s === "pass" ? "符合性通过" : s === "fail" ? "不合格" : "待审查";
+
   if (!authReady || loading) return <div className="py-16 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
   if (!authUser) {
     return (
@@ -146,12 +198,47 @@ export default function BuyerResponsesPageClient() {
         <div className="grid gap-4">
           <section className="rounded-xl border border-secondary-200 bg-white">
             <div className="border-b border-secondary-100 px-4 py-2.5 text-sm font-bold text-secondary-800">{t("quote_responses_totals")}</div>
+            {complianceError && <p className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-700">{complianceError}</p>}
             <div className="divide-y divide-secondary-100">
               {summary.items.map((r) => (
                 <div key={r.responseId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <span className="font-semibold text-secondary-800">{r.company}</span>
-                  <span className="text-xs text-secondary-500">{t("quote_responses_submitted")}: {fmtDate(r.submittedAt)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-secondary-800">{r.company}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        r.complianceStatus === "pass"
+                          ? "bg-teal-50 text-teal-700"
+                          : r.complianceStatus === "fail"
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {complianceLabel(r.complianceStatus)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-secondary-500">{t("quote_responses_submitted")}: {fmtDate(r.submittedAt)}</div>
+                    {r.complianceNote && <div className="mt-0.5 text-xs text-secondary-500">{r.complianceNote}</div>}
+                  </div>
                   <span className="font-bold text-teal-700">{r.total ?? "—"} {r.currency ?? ""}</span>
+                  {r.status === "submitted" && r.complianceStatus !== "pass" && (
+                    <button
+                      type="button"
+                      disabled={complianceBusy === r.responseId}
+                      onClick={() => void markCompliant(r)}
+                      className="rounded-lg border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-700 disabled:opacity-50"
+                    >
+                      符合性通过
+                    </button>
+                  )}
+                  {r.status === "submitted" && r.complianceStatus !== "fail" && (
+                    <button
+                      type="button"
+                      disabled={complianceBusy === r.responseId}
+                      onClick={() => void markDisqualified(r)}
+                      className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 disabled:opacity-50"
+                    >
+                      不合格
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -184,7 +271,7 @@ export default function BuyerResponsesPageClient() {
                       className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
                     >
                       <option value="">{t("quote_award_pick")}</option>
-                      {summary.items.map((r) => (
+                      {summary.items.filter((r) => r.status === "submitted" && r.complianceStatus === "pass").map((r) => (
                         <option key={r.responseId} value={r.responseId}>{r.company} · {r.total ?? "—"} {r.currency ?? ""}</option>
                       ))}
                     </select>
@@ -247,6 +334,3 @@ export default function BuyerResponsesPageClient() {
     </div>
   );
 }
-
-
-

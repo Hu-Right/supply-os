@@ -47,6 +47,7 @@ export type AwardLotsResult =
         | "incomplete_lots"
         | "duplicate_lot"
         | "response_invalid"
+        | "not_lowest"
         | "max_award_lots";
     };
 
@@ -135,14 +136,18 @@ export async function awardLots(
       let response = seenResponses.get(award.responseId);
       if (!response) {
         const [respRows] = await conn.query(
-          `SELECT r.id, r.supplier_id, r.currency, r.status, s.company
+          `SELECT r.id, r.supplier_id, r.currency, r.status, r.compliance_status, s.company
              FROM procurement_responses r
              JOIN supplier s ON s.id = r.supplier_id
             WHERE r.id = ? AND r.project_id = ? AND r.version_no = ? FOR UPDATE`,
           [award.responseId, input.projectId, Number(project.version_no)],
         );
         const r = (respRows as Array<Record<string, unknown>>)[0];
-        if (!r || String(r.status) !== RESPONSE_STATUS.SUBMITTED) {
+        if (
+          !r
+          || String(r.status) !== RESPONSE_STATUS.SUBMITTED
+          || String(r.compliance_status ?? "") !== "pass"
+        ) {
           await conn.rollback();
           return { ok: false, reason: "response_invalid" };
         }
@@ -170,6 +175,26 @@ export async function awardLots(
         amount: total.toFixed(2),
         currency: response.currency,
       });
+    }
+
+    // 每个标包都必须选择该包符合性通过报价中总价最低者。
+    for (const row of rows) {
+      const [lowestRows] = await conn.query(
+        `SELECT r.id
+           FROM procurement_responses r
+           JOIN procurement_response_items ri ON ri.response_id = r.id AND ri.lot_id = ?
+          WHERE r.project_id = ? AND r.version_no = ?
+            AND r.status = 'submitted' AND r.compliance_status = 'pass'
+          GROUP BY r.id, r.submitted_ts
+         HAVING COALESCE(SUM(ri.unit_price * ri.quantity), 0) > 0
+          ORDER BY COALESCE(SUM(ri.unit_price * ri.quantity), 0) ASC, r.submitted_ts ASC, r.id ASC
+          LIMIT 1`,
+        [row.lotId, input.projectId, Number(project.version_no)],
+      );
+      if (Number((lowestRows as Array<{ id: number }>)[0]?.id ?? 0) !== row.responseId) {
+        await conn.rollback();
+        return { ok: false, reason: "not_lowest" };
+      }
     }
 
     const max = project.max_award_lots == null ? null : Number(project.max_award_lots);
@@ -309,4 +334,3 @@ export async function listAwardLots(db: Pool, projectId: number): Promise<AwardL
     currency: r.currency == null ? null : String(r.currency),
   }));
 }
-

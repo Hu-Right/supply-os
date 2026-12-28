@@ -72,6 +72,9 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       case "response_invalid":
         routeError(409, EC_RFQ_STATE_INVALID, "所选供应商没有该标包的有效报价");
         break;
+      case "not_lowest":
+        routeError(409, EC_RFQ_STATE_INVALID, "每个标包只能授予符合性通过的最低合格报价");
+        break;
       default:
         routeError(409, EC_RFQ_STATE_INVALID, "当前状态不允许定标");
     }

@@ -12,3 +12,4 @@ export * from "./responses-types";
 export * from "./responses-shared";
 export * from "./responses-supplier";
 export * from "./responses-buyer";
+export * from "./responses-compliance";
