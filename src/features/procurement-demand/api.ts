@@ -39,6 +39,8 @@ export interface ProjectSummary {
   status: string;
   /** closed 细分原因：cancelled / withdrawn / expired（发布页关闭态展示用） */
   closeReason?: string;
+  /** 重复需求已关联到的已有需求 id；未关联为 null */
+  duplicateOfProjectId?: number | null;
   titleZh: string;
   titleEn: string;
   purpose: string;
@@ -113,6 +115,13 @@ export interface ProjectDetail extends ProjectSummary {
     contentHash: string;
   }>;
   isOwner: boolean;
+  /** 已关联的重复需求（owner 可见） */
+  duplicateOf?: {
+    id: number;
+    reference: string;
+    titleZh: string;
+    status: string;
+  } | null;
   /** 仅 owner 返回：预算是否可公开（编辑回填用，避免用"有金额"反推） */
   budgetPublic?: boolean;
   itemCount?: number;

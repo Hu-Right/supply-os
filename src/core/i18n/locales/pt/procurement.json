@@ -1382,5 +1382,10 @@
   "pc_addendum_submit": "Publicar adendo",
   "pc_addendum_success": "Adendo publicado, versão do anúncio v{version}",
   "pc_addendum_required": "Informe um título de 2 a 120 caracteres, um texto de 4 a 4000 caracteres e confirme que nenhuma condição substancial muda",
-  "pc_addendum_major_warning": "Alterações no escopo da compra, na qualificação dos fornecedores, no método de avaliação ou em cláusulas contratuais substanciais não podem ser publicadas como adendo; retire a necessidade e publique novamente."
+  "pc_addendum_major_warning": "Alterações no escopo da compra, na qualificação dos fornecedores, no método de avaliação ou em cláusulas contratuais substanciais não podem ser publicadas como adendo; retire a necessidade e publique novamente.",
+  "pc_duplicate_linked_title": "Necessidade duplicada detectada",
+  "pc_duplicate_linked_desc": "Já existe uma necessidade do mesmo comprador, mesma categoria principal e mesmo prazo de cotação. Esta necessidade está vinculada a {reference} e não será enviada nem publicada novamente.",
+  "pc_duplicate_linked_hint": "Para enviar esta necessidade, altere a categoria principal ou o prazo de cotação e envie novamente. Você também pode reenviar se a necessidade existente for retirada, encerrada ou devolvida para correções.",
+  "pc_duplicate_linked_view": "Ver necessidade vinculada",
+  "pc_duplicate_badge": "Duplicado vinculado"
 }

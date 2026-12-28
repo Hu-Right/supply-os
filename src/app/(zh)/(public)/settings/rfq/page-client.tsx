@@ -201,6 +201,11 @@ function PageClientInner() {
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PROJECT_STATUS_BADGE_CLASS[displayStatus]}`}>{t(`pc_wb_status_${displayStatus}`)}</span>
+                  {p.duplicateOfProjectId ? (
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                      {t("pc_duplicate_badge")}
+                    </span>
+                  ) : null}
                   {authBadge(p)}
                   {verifyBadges(p)}
                 </div>

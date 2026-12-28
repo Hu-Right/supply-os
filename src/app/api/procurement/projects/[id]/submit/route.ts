@@ -89,6 +89,20 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
               (result.fields ?? []).map((field) => SUBMIT_FIELD_LABELS[field] ?? field).join("、"),
           );
           break;
+        case "duplicate_linked": {
+          const duplicate = result.duplicate;
+          routeError(
+            409,
+            EC_RFQ_STATE_INVALID,
+            `该需求与已有需求 ${duplicate?.reference ?? ""} 属于同一采购主体、同一主品目、同一报价截止时间，已关联到该需求，不会重复提交或发布`,
+            {
+              reason: "duplicate_requirement",
+              duplicateProjectId: duplicate?.id ?? null,
+              duplicateReference: duplicate?.reference ?? null,
+            },
+          );
+          break;
+        }
         default:
           routeError(409, EC_RFQ_STATE_INVALID, "当前状态不可提交");
       }

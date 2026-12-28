@@ -26,6 +26,11 @@ export * from "./projects-items";
 export * from "./project-removal";
 import { carryMethodDecisionToVersion } from "./method-decision";
 import { carryTenderConfigToVersion } from "./tender-config";
+import {
+  findActiveDuplicate,
+  findActiveDuplicateById,
+  type DuplicateRequirement,
+} from "./duplicates";
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -158,8 +163,15 @@ export async function submitProject(
   | { ok: true; status: string; versionNo: number; reference: string }
   | {
       ok: false;
-      reason: "not_found" | "not_editable" | "empty_items" | "buyer_not_verified" | "missing_fields";
+      reason:
+        | "not_found"
+        | "not_editable"
+        | "empty_items"
+        | "buyer_not_verified"
+        | "missing_fields"
+        | "duplicate_linked";
       fields?: SubmitMissingField[];
+      duplicate?: DuplicateRequirement;
     }
 > {
   const at = input.at ?? Math.floor(Date.now() / 1000);
@@ -186,6 +198,8 @@ export async function submitProject(
       await conn.rollback();
       return { ok: false, reason: "empty_items" };
     }
+    // 主品类快照：第一条明细的 UGT 码（提交查重与匹配/检索/投影共用）
+    const firstUgt = String((itemList[0] as { ugt_code?: string | null })?.ugt_code ?? "") || null;
 
     // 页面 `*` 字段与 API 同口径：直接调接口也不能提交缺项需求
     const missingFields = missingSubmitFields(
@@ -218,6 +232,54 @@ export async function submitProject(
     if (!isBuyerPublishable({ status: buyerStatus })) {
       await conn.rollback();
       return { ok: false, reason: "buyer_not_verified" };
+    }
+    // 同一采购主体的提交串行化：否则两条相同需求可能同时查不到对方而都进入审核。
+    await conn.query("SELECT id FROM procurement_buyers WHERE id = ? FOR UPDATE", [row.buyer_id]);
+    const duplicateKey = {
+      buyerId: Number(row.buyer_id),
+      ugtCode: firstUgt ?? "",
+      quoteDeadlineAt: Number(row.quote_deadline_at ?? 0),
+    };
+    const linkedProjectId = Number(row.duplicate_of_project_id ?? 0);
+    const existingLink = linkedProjectId
+      ? await findActiveDuplicateById(conn, linkedProjectId, duplicateKey)
+      : null;
+    const duplicate = existingLink ?? await findActiveDuplicate(conn, duplicateKey, input.projectId);
+    if (duplicate) {
+      if (linkedProjectId !== duplicate.id) {
+        await conn.query(
+          "UPDATE procurement_projects SET duplicate_of_project_id = ?, updated_at = ? WHERE id = ?",
+          [duplicate.id, at, input.projectId],
+        );
+        await conn.query(
+          `INSERT INTO procurement_events
+             (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+           VALUES (?, ?, 'buyer', ?, 'duplicate_linked', ?, ?)`,
+          [
+            input.projectId,
+            Number(row.version_no),
+            input.confirmedBy,
+            JSON.stringify({
+              duplicateOfProjectId: duplicate.id,
+              duplicateOfReference: duplicate.reference,
+              matchedBy: ["buyer_id", "primary_ugt_code", "quote_deadline_at"],
+              buyerId: duplicateKey.buyerId,
+              ugtCode: duplicateKey.ugtCode,
+              quoteDeadlineAt: duplicateKey.quoteDeadlineAt,
+            }),
+            at,
+          ],
+        );
+      }
+      await conn.commit();
+      return { ok: false, reason: "duplicate_linked", duplicate };
+    }
+    if (linkedProjectId) {
+      // 原需求已经关闭/被退回，或本需求已改正品目/截止时间：旧的重复关联失效，允许重新提交。
+      await conn.query(
+        "UPDATE procurement_projects SET duplicate_of_project_id = NULL, updated_at = ? WHERE id = ?",
+        [at, input.projectId],
+      );
     }
     const [atts] = await conn.query(
       "SELECT filename, file_key, file_hash, kind, lot_no FROM procurement_attachments WHERE project_id = ? AND version_no = 0",
@@ -267,9 +329,6 @@ export async function submitProject(
     );
     // 采购规则配置随版本前滚（§4.5）：无记录则不合成（发布时按方式缺省派生）
     await carryTenderConfigToVersion(conn, input.projectId, versionNo, input.confirmedBy ?? null, at);
-
-    // 主品类快照：第一条明细的 UGT 码
-    const firstUgt = String((itemList[0] as { ugt_code?: string | null })?.ugt_code ?? "") || null;
 
     const transition = await transitionProjectWithin(conn as unknown as TxLike, {
       projectId: input.projectId,
@@ -387,6 +446,8 @@ export async function copyProjectAsDraft(
 
 /** 详情组装：主表+标包+明细+附件+核验记录（时间线）+授权状态 */export interface ProjectDetailBundle {
   project: ProjectRow;
+  /** 已关联的重复需求（同一采购主体/主品目/截止时间）；无重复为 null */
+  duplicateOf: { id: number; reference: string; titleZh: string; status: string } | null;
   buyerOrgName: string;
   /** 主体核验态（procurement_buyers.status），公开详情的「主体已核验」徽章数据源 */
   buyerStatus: string;
@@ -431,8 +492,26 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
     [projectId, project.version_no],
   );
   const authRec = (authRows as RowDataPacket[])[0];
+  const duplicateOfProjectId = Number(project.duplicate_of_project_id ?? 0);
+  let duplicateOf: ProjectDetailBundle["duplicateOf"] = null;
+  if (duplicateOfProjectId > 0) {
+    const [duplicateRows] = await db.query(
+      "SELECT id, reference, title_zh, status FROM procurement_projects WHERE id = ? LIMIT 1",
+      [duplicateOfProjectId],
+    );
+    const duplicate = (duplicateRows as RowDataPacket[])[0];
+    if (duplicate) {
+      duplicateOf = {
+        id: Number(duplicate.id),
+        reference: String(duplicate.reference ?? ""),
+        titleZh: String(duplicate.title_zh ?? ""),
+        status: String(duplicate.status ?? ""),
+      };
+    }
+  }
   return {
     project,
+    duplicateOf,
     buyerOrgName: String((buyerRows as Array<{ org_name: string }>)[0]?.org_name ?? ""),
     buyerStatus: String((buyerRows as Array<{ status?: string }>)[0]?.status ?? "pending"),
     lots: lots as RowDataPacket[],

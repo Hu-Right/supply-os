@@ -127,6 +127,7 @@ import { migration as noticePackOrdersMigration } from "./migrations/114-notice-
 import { migration as dropSupplierLegacyCertificationMigration } from "./migrations/115-drop-supplier-legacy-certification";
 import { migration as procurementResponseComplianceMigration } from "./migrations/116-procurement-response-compliance";
 import { migration as partnerProcurementAuthorizationsMigration } from "./migrations/117-partner-procurement-authorizations";
+import { migration as procurementDuplicateOfMigration } from "./migrations/118-procurement-duplicate-of";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -240,6 +241,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   dropSupplierLegacyCertificationMigration,
   procurementResponseComplianceMigration,
   partnerProcurementAuthorizationsMigration,
+  procurementDuplicateOfMigration,
 ];
 
 /**

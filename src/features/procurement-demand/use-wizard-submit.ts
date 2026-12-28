@@ -101,7 +101,10 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       if (onSubmitted) onSubmitted();
       else router.replace(`/rfq/${pid}/publish`);
     } catch (err) {
+      const detail = (err as { detail?: { reason?: string } }).detail;
       setError((err as Error).message || t("pc_err_generic"));
+      // 提交时被判定重复并已写入关联：刷新详情，让页面显示“已关联到已有需求”的说明。
+      if (detail?.reason === "duplicate_requirement") onSubmitted?.();
       setSubmitting(false);
     }
   };

@@ -236,6 +236,22 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
           {notice && <p className="mt-2 text-xs text-red-600">{notice}</p>}
         </div>
 
+        {detail.duplicateOf && (
+          <section className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+            <h2 className="text-base font-extrabold text-rose-900">{t("pc_duplicate_linked_title")}</h2>
+            <p className="mt-1 text-sm leading-6 text-rose-800">
+              {t("pc_duplicate_linked_desc", { reference: detail.duplicateOf.reference })}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-rose-700">{t("pc_duplicate_linked_hint")}</p>
+            <Link
+              href={`/rfq/${detail.duplicateOf.id}/publish`}
+              className="mt-3 inline-block rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100"
+            >
+              {t("pc_duplicate_linked_view")}
+            </Link>
+          </section>
+        )}
+
         {/* 第 2/3 步：可编辑表单（同一组件，提交后由本壳切换到只读视图） */}
         {editable && (
           <div className="print:hidden">

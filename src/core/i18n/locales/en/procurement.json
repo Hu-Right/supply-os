@@ -1382,5 +1382,10 @@
   "pc_addendum_submit": "Publish addendum",
   "pc_addendum_success": "Addendum published, notice version v{version}",
   "pc_addendum_required": "Enter a 2–120 character title and 4–4000 character body, and confirm that no substantive term changes",
-  "pc_addendum_major_warning": "Changes to procurement scope, supplier qualifications, evaluation method or substantive contract terms cannot be published as an addendum; withdraw the requirement and republish."
+  "pc_addendum_major_warning": "Changes to procurement scope, supplier qualifications, evaluation method or substantive contract terms cannot be published as an addendum; withdraw the requirement and republish.",
+  "pc_duplicate_linked_title": "Duplicate requirement detected",
+  "pc_duplicate_linked_desc": "A requirement for the same buyer, primary category and quote deadline already exists. This requirement is linked to {reference} and will not be submitted or published again.",
+  "pc_duplicate_linked_hint": "To submit this requirement, change its primary category or quote deadline and submit again. You can also submit again if the existing requirement is withdrawn, closed or returned for changes.",
+  "pc_duplicate_linked_view": "View linked requirement",
+  "pc_duplicate_badge": "Duplicate linked"
 }

@@ -57,6 +57,8 @@ export interface ProjectRow extends RowDataPacket {
   allow_partial_bid: number;
   max_award_lots: number | null;
   primary_ugt_code: string | null;
+  /** 同一采购主体/主品目/截止时间的已有需求；本需求不再重复审核投影 */
+  duplicate_of_project_id: number | null;
   requirement_verify: string;
   fund_verify: string;
   /** listPlaza LEFT JOIN 带出的主体核验态（仅广场/列表查询填充；单查 p.* 时无此列） */

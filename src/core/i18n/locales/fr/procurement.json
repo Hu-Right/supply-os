@@ -1382,5 +1382,10 @@
   "pc_addendum_submit": "Publier l'addendum",
   "pc_addendum_success": "Addendum publié, version de l'avis v{version}",
   "pc_addendum_required": "Saisissez un titre de 2 à 120 caractères, un texte de 4 à 4000 caractères et confirmez qu'aucune condition substantielle ne change",
-  "pc_addendum_major_warning": "Les modifications du périmètre d'achat, des qualifications des fournisseurs, de la méthode d'évaluation ou des clauses contractuelles substantielles ne peuvent pas être publiées en tant qu'addendum ; retirez le besoin et republiez-le."
+  "pc_addendum_major_warning": "Les modifications du périmètre d'achat, des qualifications des fournisseurs, de la méthode d'évaluation ou des clauses contractuelles substantielles ne peuvent pas être publiées en tant qu'addendum ; retirez le besoin et republiez-le.",
+  "pc_duplicate_linked_title": "Besoin en doublon détecté",
+  "pc_duplicate_linked_desc": "Un besoin avec le même acheteur, la même catégorie principale et la même date limite de devis existe déjà. Ce besoin est lié à {reference} et ne sera pas soumis ni publié à nouveau.",
+  "pc_duplicate_linked_hint": "Pour soumettre ce besoin, modifiez sa catégorie principale ou sa date limite de devis puis soumettez-le à nouveau. Vous pouvez aussi le soumettre de nouveau si le besoin existant est retiré, clôturé ou renvoyé pour modification.",
+  "pc_duplicate_linked_view": "Voir le besoin lié",
+  "pc_duplicate_badge": "Doublon lié"
 }

@@ -211,6 +211,26 @@ describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
     const r = await applyReviewDecision(pool, approve());
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
   });
+
+  it("复核发布前发现同主体/主品目/截止时间的已有需求 → 拦发布、关联并留审计，不生成投影", async () => {
+    const h = handlers();
+    h["FROM v_procurement_active_duplicate_keys"] = () => [[{
+      project_id: 9,
+      reference: "OSPR-2026-000009",
+      title_zh: "采购光伏组件 10MW",
+      status: "published",
+    }]];
+    const { pool, conn, calls } = fakeDb(h);
+
+    const r = await applyReviewDecision(pool, approve());
+
+    expect(r).toEqual({ ok: false, reason: "publish_blocked", blockedBy: "duplicate_requirement" });
+    expect(calls.some(([sql]) => sql.includes("SET duplicate_of_project_id = ?"))).toBe(true);
+    expect(calls.some(([sql]) => sql.includes("'duplicate_linked'"))).toBe(true);
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_tenders"))).toBe(false);
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_reviews"))).toBe(false);
+    expect(conn.commit).toHaveBeenCalled();
+  });
 });
 
 describe("applyReviewDecision — 回调幂等（迁移 018：callback_id 唯一键）", () => {

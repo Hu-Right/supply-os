@@ -238,6 +238,107 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(r).toEqual({ ok: false, reason: "empty_items" });
   });
 
+  it("同一采购主体/主品目/截止时间重复：自动关联已有需求，不生成新版本或重复提交", async () => {
+    const projectRow = {
+      id: 7,
+      reference: "OSPR-2026-000007",
+      buyer_id: 1,
+      version_no: 1,
+      status: "draft",
+      method: "rfq",
+      title_zh: "采购光伏组件 10MW",
+      purpose: "real",
+      object_types: "goods",
+      primary_ugt_code: "UGT-0301",
+      delivery_country: "肯尼亚",
+      delivery_city: "内罗毕",
+      quote_deadline_at: NOW + 86_400,
+      authorize_publish: 1,
+      background: "光伏项目需要",
+      budget_currency: "USD",
+      payment_terms: "30 天付款",
+      supplier_quals: "具备出口资质",
+      duplicate_of_project_id: null,
+    };
+    const existing = {
+      project_id: 9,
+      reference: "OSPR-2026-000009",
+      title_zh: "采购光伏组件 10MW",
+      status: "published",
+    };
+    const { pool, calls, conn } = fakeConn([
+      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      [
+        "FROM procurement_items",
+        () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件", spec: "单晶硅", quantity: 10, qty_unit: "MW" }]],
+      ],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["FROM v_procurement_active_duplicate_keys", () => [[existing]]],
+    ]);
+
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+
+    expect(r).toEqual({
+      ok: false,
+      reason: "duplicate_linked",
+      duplicate: {
+        id: 9,
+        reference: "OSPR-2026-000009",
+        titleZh: "采购光伏组件 10MW",
+        status: "published",
+      },
+    });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_revisions"))).toBe(false);
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_events") && sql.includes("'duplicate_linked'"))).toBe(true);
+    const link = calls.find(([sql]) => sql.includes("SET duplicate_of_project_id = ?"));
+    expect(link?.[1]?.slice(0, 3)).toEqual([9, NOW, 7]);
+    expect(conn.commit).toHaveBeenCalledOnce();
+  });
+
+  it("原关联需求已失效或本需求已改匹配键：解除旧关联并允许重新提交", async () => {
+    const projectRow = {
+      id: 7,
+      reference: "OSPR-2026-000007",
+      buyer_id: 1,
+      version_no: 1,
+      status: "draft",
+      method: "rfq",
+      title_zh: "采购光伏组件 10MW",
+      purpose: "real",
+      object_types: "goods",
+      primary_ugt_code: "UGT-0302",
+      delivery_country: "肯尼亚",
+      delivery_city: "内罗毕",
+      quote_deadline_at: NOW + 172_800,
+      authorize_publish: 1,
+      background: "光伏项目需要",
+      budget_currency: "USD",
+      payment_terms: "30 天付款",
+      supplier_quals: "具备出口资质",
+      duplicate_of_project_id: 99,
+    };
+    const { pool, calls } = fakeConn([
+      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      [
+        "SELECT id, status, version_no, buyer_id FROM procurement_projects",
+        () => [[{ id: 7, status: "draft", version_no: 1, buyer_id: 1 }]],
+      ],
+      [
+        "FROM procurement_items",
+        () => [[{ id: 1, ugt_code: "UGT-0302", line_no: 1, name_zh: "组件", spec: "单晶硅", quantity: 10, qty_unit: "MW" }]],
+      ],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["FROM v_procurement_active_duplicate_keys", () => [[]]],
+      ["FROM procurement_attachments", () => [[]]],
+      ["FROM procurement_lots", () => [[]]],
+    ]);
+
+    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, at: NOW });
+
+    expect(r.ok).toBe(true);
+    expect(calls.some(([sql]) => sql.includes("duplicate_of_project_id = NULL"))).toBe(true);
+  });
+
   it("主体未认证不可提交（资格前置，不再等审核通过才打回）", async () => {
     const projectRow = {
       id: 7,

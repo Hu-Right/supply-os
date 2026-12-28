@@ -1382,5 +1382,10 @@
   "pc_addendum_submit": "Publicar adenda",
   "pc_addendum_success": "Adenda publicada, versión del anuncio v{version}",
   "pc_addendum_required": "Introduzca un título de 2–120 caracteres, un texto de 4–4000 caracteres y confirme que no cambian las condiciones sustantivas",
-  "pc_addendum_major_warning": "Los cambios en el alcance de la compra, la calificación de proveedores, el método de evaluación o las cláusulas contractuales sustantivas no pueden publicarse como adenda; retire la necesidad y vuelva a publicarla."
+  "pc_addendum_major_warning": "Los cambios en el alcance de la compra, la calificación de proveedores, el método de evaluación o las cláusulas contractuales sustantivas no pueden publicarse como adenda; retire la necesidad y vuelva a publicarla.",
+  "pc_duplicate_linked_title": "Se detectó una necesidad duplicada",
+  "pc_duplicate_linked_desc": "Ya existe una necesidad del mismo comprador, misma categoría principal y mismo plazo de cotización. Esta necesidad está vinculada a {reference} y no se enviará ni publicará de nuevo.",
+  "pc_duplicate_linked_hint": "Para enviar esta necesidad, cambie su categoría principal o plazo de cotización y vuelva a enviarla. También puede reenviarla si la necesidad existente se retira, se cierra o se devuelve para correcciones.",
+  "pc_duplicate_linked_view": "Ver necesidad vinculada",
+  "pc_duplicate_badge": "Duplicado vinculado"
 }

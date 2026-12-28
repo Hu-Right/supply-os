@@ -36,6 +36,7 @@ import { consumeConfigForPublish } from "./tender-config";
 import { findMissingCoreDocuments, freezeTenderDocuments } from "./tender-documents";
 import { noticeTypeForMethod } from "./projection";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+import { findActiveDuplicate, findActiveDuplicateById } from "./duplicates";
 
 /**
  * 给采购方账号发站内通知（best-effort）：查收件人 → 写通知，任何失败只 warn。
@@ -85,6 +86,7 @@ interface ProjectLockRow extends RowDataPacket {
   delivery_address: string | null;
   quote_deadline_at: number | null;
   primary_ugt_code: string | null;
+  duplicate_of_project_id: number | null;
   notice_pk: number | null;
   contact_disclosure: string;
   /** F02 授权确认：1=允许云境OS发布给符合条件供应商（发布前置） */
@@ -275,6 +277,51 @@ export async function applyReviewDecision(
       if (blocked) {
         await conn.rollback();
         return { ok: false, reason: "publish_blocked", blockedBy: blocked };
+      }
+
+      // 发布前最后一道防重：历史数据若已绕过提交查重，也不能把同一主体/主品目/截止时间的
+      // 两条 RFQ 同时投影到公告面。此刻复核通过才会真正发布，因此只在 final 阶段拦。
+      if (input.stage === "final" && method === "rfq") {
+        const duplicateKey = {
+          buyerId: Number(row.buyer_id),
+          ugtCode: String(row.primary_ugt_code ?? ""),
+          quoteDeadlineAt: Number(row.quote_deadline_at ?? 0),
+        };
+        const linkedProjectId = Number(row.duplicate_of_project_id ?? 0);
+        const duplicate = (
+          linkedProjectId
+            ? await findActiveDuplicateById(conn, linkedProjectId, duplicateKey)
+            : null
+        ) ?? await findActiveDuplicate(conn, duplicateKey, input.projectId);
+        if (duplicate) {
+          if (linkedProjectId !== duplicate.id) {
+            await conn.query(
+              "UPDATE procurement_projects SET duplicate_of_project_id = ?, updated_at = ? WHERE id = ?",
+              [duplicate.id, at, input.projectId],
+            );
+            await conn.query(
+              `INSERT INTO procurement_events
+                 (project_id, version_no, actor_type, kind, payload, created_ts)
+               VALUES (?, ?, 'system', 'duplicate_linked', ?, ?)`,
+              [
+                input.projectId,
+                Number(row.version_no),
+                JSON.stringify({
+                  duplicateOfProjectId: duplicate.id,
+                  duplicateOfReference: duplicate.reference,
+                  matchedBy: ["buyer_id", "primary_ugt_code", "quote_deadline_at"],
+                  blockedAt: "final_review",
+                  buyerId: duplicateKey.buyerId,
+                  ugtCode: duplicateKey.ugtCode,
+                  quoteDeadlineAt: duplicateKey.quoteDeadlineAt,
+                }),
+                at,
+              ],
+            );
+          }
+          await conn.commit();
+          return { ok: false, reason: "publish_blocked", blockedBy: "duplicate_requirement" };
+        }
       }
     }
 
