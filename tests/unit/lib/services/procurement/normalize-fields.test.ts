@@ -30,13 +30,7 @@ describe("normalizeProjectFields 采购方式（method）", () => {
     expect(PROCUREMENT_METHOD_AVAILABLE).toContain(normalizeProjectFields({ method: "rfq" }).method);
   });
 
-  it("P1c 可用集 = rfq + eoi + rfp + itb（方式选择器与服务端校验的唯一口径）", () => {
-    expect(PROCUREMENT_METHOD_AVAILABLE).toEqual([
-      PROCUREMENT_METHOD.RFQ,
-      PROCUREMENT_METHOD.EOI,
-      PROCUREMENT_METHOD.RFP,
-      PROCUREMENT_METHOD.ITB,
-    ]);
+  it("当前只开放 RFQ；未完成的 ITB/RFP/EOI 不得进入方式选择器或服务端写入", () => {
+    expect(PROCUREMENT_METHOD_AVAILABLE).toEqual([PROCUREMENT_METHOD.RFQ]);
   });
 });
-

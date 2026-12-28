@@ -20,8 +20,8 @@ export const RFQ_STEPS: Array<{ name: string; text: string }> = [
   { name: "确认版本", text: "核对并确认需求文档版本。" },
   { name: "生成授权书", text: "系统自动生成发布授权书文本。" },
   { name: "盖章签署", text: "采购方对授权书盖章签署。" },
-  { name: "云境核验", text: "平台核验需求内容与授权文件。" },
-  { name: "发布匹配", text: "核验通过后需求正式发布并获得正式编号，供应商匹配随即启动。" },
+  { name: "平台审核", text: "平台对采购主体、需求完整性、预算与交付、品目与行业、合规风险进行审核，给出明确结论。" },
+  { name: "审核通过后发布", text: "审核通过后才发布采购需求并生成正式编号。平台发布不等于法定招标公告，也不代表已完成评审或中标。" },
 ];
 
 /** HowTo 结构化数据：只描述页面上已展示的七步（ADR-0023：不引入页面外事实） */
@@ -30,7 +30,7 @@ export function howToJsonLd(): Record<string, unknown> {
     "@context": "https://schema.org",
     "@type": "HowTo",
     name: "云境采购需求发布（RFQ）七步流程",
-    description: "采购方在云境平台发布采购需求并启动供应商匹配的完整流程。",
+    description: "采购方在云境平台提交采购需求，经平台形式审核后发布的完整流程。平台发布不等于法定招标公告，也不代表已完成评审或中标。",
     step: RFQ_STEPS.map((s, i) => ({
       "@type": "HowToStep",
       position: i + 1,
@@ -52,8 +52,8 @@ export function RfqProcessSection() {
           采购需求发布（RFQ）七步流程
         </h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          云境采购需求发布（RFQ）面向有真实采购需求的企业与机构：不需要懂招标知识，按提示填写需求，
-          系统自动生成编号并完成发布与供应商匹配。全流程共七步：
+          云境采购需求发布（RFQ）面向有真实采购需求的企业与机构：按提示填写采购需求，提交后由平台进行形式审核，
+          审核通过后才发布并生成正式编号。平台发布不等于法定招标公告，也不代表已完成评审或中标。全流程共七步：
         </p>
         <ol className="mt-4 space-y-2">
           {RFQ_STEPS.map((s, i) => (

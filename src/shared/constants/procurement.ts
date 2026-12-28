@@ -135,14 +135,11 @@ export type ProcurementMethod = (typeof PROCUREMENT_METHOD)[keyof typeof PROCURE
 
 /**
  * 当前开放可用的采购方式（发布向导选择器 + 服务端写入校验的唯一口径）。
- * P1c 放开 ITB（正式招标：文件包 F14 + 答疑期 + 四阶段评审 + 最低评审价）；
- * LTA 为合同模式，P2 随 F19 立项。
+ * 当前只完成 RFQ 的发布、审核与报价闭环；ITB/RFP/EOI 的文件包、评审、
+ * 授标流程未完成前不得开放申报。LTA 为合同模式，亦未开放。
  */
 export const PROCUREMENT_METHOD_AVAILABLE: readonly string[] = [
   PROCUREMENT_METHOD.RFQ,
-  PROCUREMENT_METHOD.EOI,
-  PROCUREMENT_METHOD.RFP,
-  PROCUREMENT_METHOD.ITB,
 ];
 
 // ── ITB 招标文件包（F10/F14：9 件套 + 答疑补遗；doc_kind 白名单 = tender_documents 值域）──
