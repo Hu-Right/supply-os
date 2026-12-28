@@ -55,6 +55,9 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
         case "reason_required":
           routeError(400, EC_INVALID_PARAMS, "取消合同必须填写不少于 4 个字的原因");
           break;
+        case "milestones_pending":
+          routeError(409, EC_RFQ_STATE_INVALID, "仍有未通过验收的履约节点，不能标记履约完成");
+          break;
         default:
           routeError(409, EC_RFQ_STATE_INVALID, "当前合同状态不允许该操作");
       }

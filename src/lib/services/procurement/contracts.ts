@@ -35,6 +35,34 @@ export interface ContractView {
   completedAt: number | null;
   cancelledAt: number | null;
   cancelReason: string;
+  milestones: ContractMilestoneView[];
+}
+
+export interface ContractMilestoneView {
+  id: number;
+  title: string;
+  description: string;
+  dueDate: string;
+  status: "pending" | "submitted" | "accepted" | "rejected";
+  submissionNote: string;
+  submittedAt: number | null;
+  reviewNote: string;
+  reviewedAt: number | null;
+  createdAt: number;
+}
+
+interface ContractMilestoneRow extends RowDataPacket {
+  id: number;
+  contract_id: number;
+  title: string;
+  description: string | null;
+  due_date: Date | string | null;
+  status: string;
+  submission_note: string | null;
+  submitted_at: number | null;
+  review_note: string | null;
+  reviewed_at: number | null;
+  created_at: number;
 }
 
 interface ContractRow extends RowDataPacket {
@@ -87,6 +115,25 @@ function contractViewOf(row: ContractRow): ContractView {
     completedAt: row.completed_at == null ? null : Number(row.completed_at),
     cancelledAt: row.cancelled_at == null ? null : Number(row.cancelled_at),
     cancelReason: String(row.cancel_reason ?? ""),
+    milestones: [],
+  };
+}
+
+function milestoneViewOf(row: ContractMilestoneRow): ContractMilestoneView {
+  const status = String(row.status);
+  return {
+    id: Number(row.id),
+    title: String(row.title ?? ""),
+    description: String(row.description ?? ""),
+    dueDate: dateStr(row.due_date),
+    status: status === "submitted" || status === "accepted" || status === "rejected"
+      ? status
+      : "pending",
+    submissionNote: String(row.submission_note ?? ""),
+    submittedAt: row.submitted_at == null ? null : Number(row.submitted_at),
+    reviewNote: String(row.review_note ?? ""),
+    reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
+    createdAt: Number(row.created_at ?? 0),
   };
 }
 
@@ -121,6 +168,27 @@ export async function listProjectContracts(
       ORDER BY c.id`,
     isOwner ? [input.projectId] : [input.projectId, supplierId],
   );
+  const contracts = (rows as ContractRow[]).map(contractViewOf);
+  const contractIds = contracts.map((contract) => contract.id);
+  if (contractIds.length > 0) {
+    const [milestoneRows] = await db.query(
+      `SELECT id, contract_id, title, description, due_date, status, submission_note,
+              submitted_at, review_note, reviewed_at, created_at
+         FROM procurement_contract_milestones
+        WHERE contract_id IN (${contractIds.map(() => "?").join(",")})
+        ORDER BY due_date IS NULL, due_date, id`,
+      contractIds,
+    );
+    const byContract = new Map<number, ContractMilestoneView[]>();
+    for (const milestone of (milestoneRows as ContractMilestoneRow[])) {
+      const list = byContract.get(Number(milestone.contract_id)) ?? [];
+      list.push(milestoneViewOf(milestone));
+      byContract.set(Number(milestone.contract_id), list);
+    }
+    for (const contract of contracts) {
+      contract.milestones = byContract.get(contract.id) ?? [];
+    }
+  }
   let missingAwards = 0;
   if (isOwner) {
     const [missingRows] = await db.query(
@@ -142,7 +210,7 @@ export async function listProjectContracts(
   }
   return {
     ok: true,
-    contracts: (rows as ContractRow[]).map(contractViewOf),
+    contracts,
     canGenerate: isOwner
       && String(project.status) === PROJECT_STATUS.CLOSED
       && String(project.close_reason ?? "") === PROJECT_CLOSE_REASON.AWARDED
@@ -281,7 +349,12 @@ export type TransitionContractResult =
   | { ok: true; id: number; status: string }
   | {
       ok: false;
-      reason: "not_found" | "forbidden" | "state_invalid" | "reason_required";
+      reason:
+        | "not_found"
+        | "forbidden"
+        | "state_invalid"
+        | "reason_required"
+        | "milestones_pending";
     };
 
 export async function transitionContract(
@@ -334,6 +407,16 @@ export async function transitionContract(
       await conn.rollback();
       return { ok: false, reason: isOwner || isSupplier ? "state_invalid" : "forbidden" };
     }
+    if (input.action === "complete") {
+      const [pendingRows] = await conn.query(
+        "SELECT COUNT(*) AS n FROM procurement_contract_milestones WHERE contract_id = ? AND status <> 'accepted'",
+        [input.contractId],
+      );
+      if (Number((pendingRows as Array<{ n: number }>)[0]?.n ?? 0) > 0) {
+        await conn.rollback();
+        return { ok: false, reason: "milestones_pending" };
+      }
+    }
     const nextStatus =
       input.action === "issue" ? CONTRACT_STATUS.ISSUED
         : input.action === "accept" ? CONTRACT_STATUS.ACCEPTED
@@ -378,6 +461,218 @@ export async function transitionContract(
           contractNo: String(row.contract_no),
           action: input.action,
           ...(input.action === "cancel" ? { reason: reason.slice(0, 255) } : {}),
+        }),
+        at,
+      ],
+    );
+    await conn.commit();
+    return { ok: true, id: Number(row.id), status: nextStatus };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export type CreateMilestoneResult =
+  | { ok: true; id: number }
+  | {
+      ok: false;
+      reason: "invalid_content" | "not_found" | "forbidden" | "state_invalid";
+    };
+
+/** 采购方在已接受的合同下创建履约节点（到期日/说明均可选）。 */
+export async function createContractMilestone(
+  db: Pool,
+  input: {
+    contractId: number;
+    buyerUserId: number;
+    title: string;
+    description?: string;
+    dueDate?: string | null;
+    at?: number;
+  },
+): Promise<CreateMilestoneResult> {
+  const at = input.at ?? Math.floor(Date.now() / 1000);
+  const title = String(input.title ?? "").trim();
+  const description = String(input.description ?? "").trim();
+  const dueDate = input.dueDate == null ? "" : String(input.dueDate).trim();
+  if (
+    title.length < 2
+    || title.length > 200
+    || description.length > 1000
+    || (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))
+  ) {
+    return { ok: false, reason: "invalid_content" };
+  }
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      `SELECT c.id, c.project_id, c.version_no, c.status, b.user_id AS buyer_user_id
+         FROM procurement_contracts c
+         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_buyers b ON b.id = p.buyer_id
+        WHERE c.id = ? FOR UPDATE`,
+      [input.contractId],
+    );
+    const contract = (rows as RowDataPacket[])[0];
+    if (!contract) {
+      await conn.rollback();
+      return { ok: false, reason: "not_found" };
+    }
+    if (Number(contract.buyer_user_id) !== input.buyerUserId) {
+      await conn.rollback();
+      return { ok: false, reason: "forbidden" };
+    }
+    if (String(contract.status) !== CONTRACT_STATUS.ACCEPTED) {
+      await conn.rollback();
+      return { ok: false, reason: "state_invalid" };
+    }
+    const [ins] = await conn.query(
+      `INSERT INTO procurement_contract_milestones
+         (contract_id, project_id, title, description, due_date, status,
+          created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+      [
+        input.contractId,
+        Number(contract.project_id),
+        title,
+        description || null,
+        dueDate || null,
+        input.buyerUserId,
+        at,
+        at,
+      ],
+    );
+    const id = Number((ins as { insertId?: number }).insertId ?? 0);
+    await conn.query(
+      `INSERT INTO procurement_events
+         (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, 'buyer', ?, 'contract_milestone_created', ?, ?)`,
+      [
+        Number(contract.project_id),
+        Number(contract.version_no),
+        input.buyerUserId,
+        JSON.stringify({ contractId: input.contractId, milestoneId: id, title }),
+        at,
+      ],
+    );
+    await conn.commit();
+    return { ok: true, id };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export type MilestoneAction = "submit" | "accept" | "reject";
+
+export type TransitionMilestoneResult =
+  | { ok: true; id: number; status: string }
+  | {
+      ok: false;
+      reason: "not_found" | "forbidden" | "state_invalid" | "note_required";
+    };
+
+export async function transitionContractMilestone(
+  db: Pool,
+  input: {
+    milestoneId: number;
+    userId: number;
+    action: MilestoneAction;
+    note?: string;
+    at?: number;
+  },
+): Promise<TransitionMilestoneResult> {
+  const at = input.at ?? Math.floor(Date.now() / 1000);
+  const note = String(input.note ?? "").trim();
+  if (
+    ((input.action === "submit" || input.action === "reject") && note.length < 4)
+    || note.length > 1000
+  ) {
+    return { ok: false, reason: "note_required" };
+  }
+  const actorSupplierId = input.action === "submit"
+    ? await resolveSupplierIdForUser(db, input.userId)
+    : null;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      `SELECT m.id, m.contract_id, m.project_id, m.status AS milestone_status,
+              c.status AS contract_status, c.supplier_id, c.version_no,
+              b.user_id AS buyer_user_id
+         FROM procurement_contract_milestones m
+         JOIN procurement_contracts c ON c.id = m.contract_id
+         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_buyers b ON b.id = p.buyer_id
+        WHERE m.id = ? FOR UPDATE`,
+      [input.milestoneId],
+    );
+    const row = (rows as RowDataPacket[])[0];
+    if (!row) {
+      await conn.rollback();
+      return { ok: false, reason: "not_found" };
+    }
+    const isOwner = Number(row.buyer_user_id) === input.userId;
+    const isSupplier = actorSupplierId != null && Number(row.supplier_id) === actorSupplierId;
+    const status = String(row.milestone_status);
+    const allowed =
+      (input.action === "submit" && isSupplier && (status === "pending" || status === "rejected"))
+      || (input.action === "accept" && isOwner && status === "submitted")
+      || (input.action === "reject" && isOwner && status === "submitted");
+    if (!allowed || String(row.contract_status) !== CONTRACT_STATUS.ACCEPTED) {
+      await conn.rollback();
+      return { ok: false, reason: isOwner || isSupplier ? "state_invalid" : "forbidden" };
+    }
+    const nextStatus =
+      input.action === "submit" ? "submitted" : input.action === "accept" ? "accepted" : "rejected";
+    if (input.action === "submit") {
+      await conn.query(
+        `UPDATE procurement_contract_milestones
+            SET status = 'submitted', submission_note = ?, submitted_by = ?, submitted_at = ?,
+                review_note = NULL, reviewed_by = NULL, reviewed_at = NULL, updated_at = ?
+          WHERE id = ? AND contract_id = ? AND status IN ('pending','rejected')`,
+        [note, input.userId, at, at, input.milestoneId, Number(row.contract_id)],
+      );
+    } else {
+      await conn.query(
+        `UPDATE procurement_contract_milestones
+            SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
+          WHERE id = ? AND contract_id = ? AND status = 'submitted'`,
+        [
+          nextStatus,
+          note || null,
+          input.userId,
+          at,
+          at,
+          input.milestoneId,
+          Number(row.contract_id),
+        ],
+      );
+    }
+    const eventKind =
+      input.action === "submit" ? "contract_milestone_submitted"
+        : input.action === "accept" ? "contract_milestone_accepted"
+          : "contract_milestone_rejected";
+    await conn.query(
+      `INSERT INTO procurement_events
+         (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        Number(row.project_id),
+        Number(row.version_no),
+        input.action === "submit" ? "supplier" : "buyer",
+        input.userId,
+        eventKind,
+        JSON.stringify({
+          contractId: Number(row.contract_id),
+          milestoneId: Number(row.id),
+          ...(note ? { note } : {}),
         }),
         at,
       ],

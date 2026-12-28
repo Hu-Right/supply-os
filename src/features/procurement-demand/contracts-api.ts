@@ -24,6 +24,20 @@ export interface ProcurementContract {
   completedAt: number | null;
   cancelledAt: number | null;
   cancelReason: string;
+  milestones: ContractMilestone[];
+}
+
+export interface ContractMilestone {
+  id: number;
+  title: string;
+  description: string;
+  dueDate: string;
+  status: "pending" | "submitted" | "accepted" | "rejected";
+  submissionNote: string;
+  submittedAt: number | null;
+  reviewNote: string;
+  reviewedAt: number | null;
+  createdAt: number;
 }
 
 export async function fetchProjectContracts(projectId: number): Promise<{
@@ -49,5 +63,26 @@ export async function transitionContract(
   return api(`/api/procurement/contracts/${contractId}/transition`, {
     method: "POST",
     body: { action, ...(reason ? { reason } : {}) },
+  });
+}
+
+export async function createContractMilestone(
+  contractId: number,
+  input: { title: string; description?: string; dueDate?: string | null },
+): Promise<{ id: number }> {
+  return api(`/api/procurement/contracts/${contractId}/milestones`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function transitionContractMilestone(
+  milestoneId: number,
+  action: "submit" | "accept" | "reject",
+  note?: string,
+): Promise<{ id: number; status: string }> {
+  return api(`/api/procurement/milestones/${milestoneId}/transition`, {
+    method: "POST",
+    body: { action, ...(note ? { note } : {}) },
   });
 }

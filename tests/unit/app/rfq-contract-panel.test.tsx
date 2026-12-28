@@ -44,6 +44,7 @@ const DRAFT: ProcurementContract = {
   completedAt: null,
   cancelledAt: null,
   cancelReason: "",
+  milestones: [],
 };
 
 describe("中标合同面板", () => {

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "mysql2/promise";
 import {
+  createContractMilestone,
   generateProjectContracts,
   listProjectContracts,
   transitionContract,
+  transitionContractMilestone,
 } from "@/lib/services/procurement/contracts";
 
 const NOW = 1_777_593_600;
@@ -158,10 +160,114 @@ describe("transitionContract", () => {
       .toEqual({ ok: false, reason: "forbidden" });
   });
 
+  it("存在未验收的履约节点时不能确认合同完成", async () => {
+    const accepted = { ...CONTRACT, status: "accepted" };
+    const { pool } = fakeDb({
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contracts c")) return [[accepted]];
+        if (sql.includes("FROM procurement_contract_milestones")) return [[{ n: 1 }]];
+        return [{ affectedRows: 1 }];
+      },
+    });
+    expect(await transitionContract(pool, { contractId: 3, userId: 42, action: "complete", at: NOW }))
+      .toEqual({ ok: false, reason: "milestones_pending" });
+  });
+
   it("取消合同必须填写原因", async () => {
     const pool = { getConnection: vi.fn() } as unknown as Pool;
     expect(await transitionContract(pool, { contractId: 3, userId: 42, action: "cancel", at: NOW }))
       .toEqual({ ok: false, reason: "reason_required" });
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe("contract milestones", () => {
+  const MILESTONE_ROW = {
+    id: 77,
+    contract_id: 3,
+    project_id: 7,
+    version_no: 2,
+    milestone_status: "pending",
+    contract_status: "accepted",
+    supplier_id: 5,
+    buyer_user_id: 42,
+  };
+
+  it("采购方在履约中合同下新增节点", async () => {
+    const { pool, connCalls } = fakeDb({
+      conn: (sql) => {
+        if (sql.includes("FROM procurement_contracts c") && sql.includes("b.user_id")) {
+          return [[{ id: 3, project_id: 7, version_no: 2, status: "accepted", buyer_user_id: 42 }]];
+        }
+        if (sql.includes("INSERT INTO procurement_contract_milestones")) return [{ insertId: 77 }];
+        return [{ affectedRows: 1 }];
+      },
+    });
+    const r = await createContractMilestone(pool, {
+      contractId: 3,
+      buyerUserId: 42,
+      title: "首批交付",
+      description: "全部货物到交付地点",
+      dueDate: "2027-01-15",
+      at: NOW,
+    });
+    expect(r).toEqual({ ok: true, id: 77 });
+    const insert = connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_contract_milestones"));
+    expect(insert?.[1]).toEqual([
+      3, 7, "首批交付", "全部货物到交付地点", "2027-01-15", 42, NOW, NOW,
+    ]);
+    expect(connCalls.some(([sql]) => sql.includes("contract_milestone_created"))).toBe(true);
+  });
+
+  it("供应商提交履约说明，采购方验收通过", async () => {
+    const submitDb = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contract_milestones m")
+          ? [[MILESTONE_ROW]]
+          : [{ affectedRows: 1 }]
+      ),
+      pool: (sql) => (sql.includes("FROM users") ? [[{ supplier_id: 5 }]] : [[]]),
+    });
+    const submitted = await transitionContractMilestone(submitDb.pool, {
+      milestoneId: 77,
+      userId: 9,
+      action: "submit",
+      note: "已完成首批交付并提供签收单。",
+      at: NOW,
+    });
+    expect(submitted).toEqual({ ok: true, id: 77, status: "submitted" });
+    const submitUpdate = submitDb.connCalls.find(([sql]) => sql.includes("UPDATE procurement_contract_milestones"));
+    expect(submitUpdate?.[0]).toContain("status = 'submitted'");
+    expect(submitUpdate?.[1]).toEqual([
+      "已完成首批交付并提供签收单。", 9, NOW, NOW, 77, 3,
+    ]);
+    const submittedEvent = submitDb.connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_events"));
+    expect(submittedEvent?.[1]?.[4]).toBe("contract_milestone_submitted");
+
+    const reviewDb = fakeDb({
+      conn: (sql) => (
+        sql.includes("FROM procurement_contract_milestones m")
+          ? [[{ ...MILESTONE_ROW, milestone_status: "submitted" }]]
+          : [{ affectedRows: 1 }]
+      ),
+    });
+    const accepted = await transitionContractMilestone(reviewDb.pool, {
+      milestoneId: 77,
+      userId: 42,
+      action: "accept",
+      note: "签收单齐全，验收通过。",
+      at: NOW,
+    });
+    expect(accepted).toEqual({ ok: true, id: 77, status: "accepted" });
+    const acceptedEvent = reviewDb.connCalls.find(([sql]) => sql.includes("INSERT INTO procurement_events"));
+    expect(acceptedEvent?.[1]?.[4]).toBe("contract_milestone_accepted");
+  });
+
+  it("退回整改必须填写原因", async () => {
+    const pool = { getConnection: vi.fn() } as unknown as Pool;
+    expect(await transitionContractMilestone(pool, {
+      milestoneId: 77, userId: 42, action: "reject", note: "不行", at: NOW,
+    })).toEqual({ ok: false, reason: "note_required" });
     expect(pool.getConnection).not.toHaveBeenCalled();
   });
 });
