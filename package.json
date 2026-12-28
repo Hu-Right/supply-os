@@ -83,7 +83,8 @@
     "search:baseline": "npx tsx --conditions=react-server --env-file=.env scripts/tools/search-baseline.ts docs/search/eval-queries.json docs/search/baseline-latest.json",
     "pre-push": "npm run check:encoding && npm run check-i18n && npm run check-i18n-ui:self-test && npm run typecheck && npm run lint && npm run test && npm run test:integration && npm run test:css-compat && npm run build",
     "check:api-e2e-coverage": "node scripts/gates/check-api-e2e-coverage.mjs",
-    "check:error-codes": "node scripts/gates/check-error-codes.mjs"
+    "check:error-codes": "node scripts/gates/check-error-codes.mjs",
+    "check:procurement-parity": "tsx scripts/gates/check-procurement-contract-parity.ts"
   },
   "dependencies": {
     "@alicloud/dypnsapi20170525": "^2.0.0",
