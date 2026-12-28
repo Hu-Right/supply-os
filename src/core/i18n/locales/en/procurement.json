@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "Contact phone: {phone} (from your account)",
   "noticePackPhoneEdit": "Wrong number? Edit it",
   "noticePackPhoneRequired": "Please bind and verify a phone number in your account settings before purchasing.",
-  "noticePackBindPhone": "Bind a phone number"
+  "noticePackBindPhone": "Bind a phone number",
+  "pc_wb_withdraw_reason_prompt": "Reason for withdrawal (at least 4 characters; kept on record)",
+  "pc_wb_withdraw_reason_required": "Withdrawal requires a reason of at least 4 characters",
+  "pc_extend_deadline_reason_prompt": "Reason for extending the quote deadline (at least 4 characters; kept on record)",
+  "pc_extend_deadline_reason_required": "Extending the deadline requires a reason of at least 4 characters"
 }

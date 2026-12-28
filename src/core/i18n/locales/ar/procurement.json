@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "هاتف التواصل: {phone} (من حسابك)",
   "noticePackPhoneEdit": "رقم غير صحيح؟ عدّه",
   "noticePackPhoneRequired": "يرجى ربط رقم هاتف والتحقق منه في إعدادات الحساب قبل الشراء.",
-  "noticePackBindPhone": "ربط رقم هاتف"
+  "noticePackBindPhone": "ربط رقم هاتف",
+  "pc_wb_withdraw_reason_prompt": "سبب السحب (4 أحرف على الأقل، يُحفظ في السجل)",
+  "pc_wb_withdraw_reason_required": "يتطلب السحب سببًا من 4 أحرف على الأقل",
+  "pc_extend_deadline_reason_prompt": "سبب تمديد موعد تقديم العروض (4 أحرف على الأقل، يُحفظ في السجل)",
+  "pc_extend_deadline_reason_required": "يتطلب التمديد سببًا من 4 أحرف على الأقل"
 }

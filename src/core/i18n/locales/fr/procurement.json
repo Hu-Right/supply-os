@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "Téléphone de contact : {phone} (lié à votre compte)",
   "noticePackPhoneEdit": "Numéro incorrect ? Modifier",
   "noticePackPhoneRequired": "Veuillez lier et vérifier un numéro de téléphone dans les paramètres de votre compte avant d'acheter.",
-  "noticePackBindPhone": "Lier un téléphone"
+  "noticePackBindPhone": "Lier un téléphone",
+  "pc_wb_withdraw_reason_prompt": "Motif du retrait (4 caractères minimum ; conservé au dossier)",
+  "pc_wb_withdraw_reason_required": "Le retrait nécessite un motif d’au moins 4 caractères",
+  "pc_extend_deadline_reason_prompt": "Motif de la prolongation du délai de remise des offres (4 caractères minimum ; conservé au dossier)",
+  "pc_extend_deadline_reason_required": "La prolongation du délai nécessite un motif d’au moins 4 caractères"
 }

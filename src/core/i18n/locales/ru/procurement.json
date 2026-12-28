@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "Контактный телефон: {phone} (из аккаунта)",
   "noticePackPhoneEdit": "Неверный номер? Изменить",
   "noticePackPhoneRequired": "Привяжите и подтвердите телефон в настройках аккаунта перед покупкой.",
-  "noticePackBindPhone": "Привязать телефон"
+  "noticePackBindPhone": "Привязать телефон",
+  "pc_wb_withdraw_reason_prompt": "Причина отзыва (не менее 4 символов, сохраняется в журнале)",
+  "pc_wb_withdraw_reason_required": "Для отзыва требуется причина не менее 4 символов",
+  "pc_extend_deadline_reason_prompt": "Причина продления срока подачи предложений (не менее 4 символов, сохраняется в журнале)",
+  "pc_extend_deadline_reason_required": "Для продления срока требуется причина не менее 4 символов"
 }

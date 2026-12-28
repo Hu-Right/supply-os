@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "联系手机号：{phone}（来自账号）",
   "noticePackPhoneEdit": "手机号有误？去修改",
   "noticePackPhoneRequired": "请先在账号设置绑定并验证手机号后再购买。",
-  "noticePackBindPhone": "去绑定手机号"
+  "noticePackBindPhone": "去绑定手机号",
+  "pc_wb_withdraw_reason_prompt": "撤回原因（至少 4 个字，将留档）",
+  "pc_wb_withdraw_reason_required": "撤回必须填写不少于 4 个字的原因",
+  "pc_extend_deadline_reason_prompt": "延长报价截止时间的原因（至少 4 个字，将留档）",
+  "pc_extend_deadline_reason_required": "延长截止时间必须填写不少于 4 个字的原因"
 }

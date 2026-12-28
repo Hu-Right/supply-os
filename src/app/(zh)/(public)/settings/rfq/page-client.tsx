@@ -97,10 +97,16 @@ function PageClientInner() {
 
   const doWithdraw = async () => {
     if (withdrawTarget == null) return;
+    const reason = window.prompt(t("pc_wb_withdraw_reason_prompt"), "");
+    if (reason === null) return;
+    if (reason.trim().length < 4) {
+      setNotice(t("pc_wb_withdraw_reason_required"));
+      return;
+    }
     setWithdrawBusy(true);
     setNotice("");
     try {
-      await withdrawProject(withdrawTarget);
+      await withdrawProject(withdrawTarget, reason.trim());
       setWithdrawTarget(null);
       await reloadAfterRowRemoved();
     } catch (err) {

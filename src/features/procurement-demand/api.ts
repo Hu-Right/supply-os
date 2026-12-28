@@ -311,8 +311,8 @@ export async function submitProject(id: number): Promise<{ status: string; versi
   return api(`/api/procurement/projects/${id}/submit`, { method: "POST", body: {} });
 }
 
-export async function withdrawProject(id: number): Promise<{ status: string }> {
-  return api(`/api/procurement/projects/${id}/withdraw`, { method: "POST", body: {} });
+export async function withdrawProject(id: number, reason: string): Promise<{ status: string }> {
+  return api(`/api/procurement/projects/${id}/withdraw`, { method: "POST", body: { reason } });
 }
 
 /**
@@ -327,8 +327,9 @@ export async function removeProject(id: number): Promise<{ outcome: "deleted" | 
 export async function extendDeadline(
   id: number,
   deadlineAt: number,
+  reason: string,
 ): Promise<{ status: string; tenderId: number; oldDeadlineAt: number; newDeadlineAt: number }> {
-  return api(`/api/procurement/projects/${id}/extend-deadline`, { method: "POST", body: { deadlineAt } });
+  return api(`/api/procurement/projects/${id}/extend-deadline`, { method: "POST", body: { deadlineAt, reason } });
 }
 
 export async function fetchAuthorization(id: number): Promise<{

@@ -1361,5 +1361,9 @@
   "noticePackPhoneWillContact": "Teléfono de contacto: {phone} (de tu cuenta)",
   "noticePackPhoneEdit": "¿Número incorrecto? Cámbialo",
   "noticePackPhoneRequired": "Vincula y verifica un teléfono en la configuración de tu cuenta antes de comprar.",
-  "noticePackBindPhone": "Vincular teléfono"
+  "noticePackBindPhone": "Vincular teléfono",
+  "pc_wb_withdraw_reason_prompt": "Motivo de retirada (mínimo 4 caracteres; quedará registrado)",
+  "pc_wb_withdraw_reason_required": "La retirada requiere un motivo de al menos 4 caracteres",
+  "pc_extend_deadline_reason_prompt": "Motivo de la ampliación del plazo de cotización (mínimo 4 caracteres; quedará registrado)",
+  "pc_extend_deadline_reason_required": "La ampliación del plazo requiere un motivo de al menos 4 caracteres"
 }

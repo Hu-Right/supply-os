@@ -105,9 +105,16 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
   }, [load]);
 
   const doWithdraw = async () => {
+    const reason = window.prompt(t("pc_wb_withdraw_reason_prompt"), "");
+    if (reason === null) return;
+    if (reason.trim().length < 4) {
+      setConfirmWithdraw(false);
+      setNotice(t("pc_wb_withdraw_reason_required"));
+      return;
+    }
     setBusy(true);
     try {
-      await withdrawProject(projectId);
+      await withdrawProject(projectId, reason.trim());
       setConfirmWithdraw(false);
       await load();
     } catch (err) {
@@ -120,9 +127,19 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
   /** 延长报价截止（rfq/eoi）：换算惯例与向导一致——日期取当日 23:59:59+08:00 的 epoch 秒 */
   const onExtend = async () => {
     if (!extendDate) return;
+    const reason = window.prompt(t("pc_extend_deadline_reason_prompt"), "");
+    if (reason === null) return;
+    if (reason.trim().length < 4) {
+      setNotice(t("pc_extend_deadline_reason_required"));
+      return;
+    }
     setBusy(true);
     try {
-      await extendDeadline(projectId, Math.floor(new Date(`${extendDate}T23:59:59+08:00`).getTime() / 1000));
+      await extendDeadline(
+        projectId,
+        Math.floor(new Date(`${extendDate}T23:59:59+08:00`).getTime() / 1000),
+        reason.trim(),
+      );
       await load();
       setNotice(t("pc_extend_deadline_ok"));
     } catch (err) {
