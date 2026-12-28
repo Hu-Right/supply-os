@@ -44,7 +44,10 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     : bundle;
 
   /** 项目详情视图（owner 全量 / 公开裁剪） */
-  const projectDetailPublicViewOf = (b: typeof viewBundle) => projectDetailViewOf(b, { isOwner });
+  const projectDetailPublicViewOf = (b: typeof viewBundle) => projectDetailViewOf(b, {
+    isOwner,
+    viewerUserId: userId,
+  });
   return NextResponse.json(projectDetailPublicViewOf(viewBundle));
 });
 

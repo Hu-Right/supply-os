@@ -61,6 +61,17 @@ export interface ProjectSummary {
   buyerStatus?: string;
 }
 
+export interface ProjectQuestion {
+  id: number;
+  question: string;
+  status: "pending" | "answered";
+  answer: string | null;
+  askedAt: number;
+  answeredAt: number | null;
+  mine: boolean;
+  nonSubstantiveAttestation: boolean;
+}
+
 export interface ProjectDetail extends ProjectSummary {
   background: string;
   internalProjectNo: string;
@@ -173,6 +184,7 @@ export interface ProjectDetail extends ProjectSummary {
     note: string;
     createdAt: number | null;
   }>;
+  questions: ProjectQuestion[];
 }
 
 export interface ItemDraft {
@@ -355,6 +367,20 @@ export async function publishAddendum(
   },
 ): Promise<{ amendmentNo: number; noticeVersion: number; contentHash: string }> {
   return api(`/api/procurement/projects/${id}/addenda`, { method: "POST", body: input });
+}
+
+export async function askProjectQuestion(
+  id: number,
+  question: string,
+): Promise<{ id: number; status: string; createdAt: number }> {
+  return api(`/api/procurement/projects/${id}/questions`, { method: "POST", body: { question } });
+}
+
+export async function answerProjectQuestion(
+  id: number,
+  input: { answer: string; nonSubstantiveAttestation: boolean },
+): Promise<{ id: number; status: string; answeredAt: number }> {
+  return api(`/api/procurement/questions/${id}/answer`, { method: "POST", body: input });
 }
 
 export async function fetchAuthorization(id: number): Promise<{

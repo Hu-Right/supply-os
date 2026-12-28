@@ -18,6 +18,7 @@ import { FileDropzone } from "@/features/procurement-demand/FileDropzone";
 import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
 import { resolveProjectDisplayStatus } from "@/features/procurement-demand/project-status";
+import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
 import {
   createQuoteDraft,
   patchQuoteDraft,
@@ -407,6 +408,16 @@ export default function RfqQuotePageClient() {
       </div>
 
       {error && <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+
+      <div className="mb-4">
+        <ProjectQuestionsPanel
+          projectId={detail.id}
+          mode="supplier"
+          questions={detail.questions ?? []}
+          projectStatus={detail.status}
+          deadlineAt={detail.quoteDeadlineAt}
+        />
+      </div>
 
       <section className="mb-4 rounded-xl border border-secondary-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

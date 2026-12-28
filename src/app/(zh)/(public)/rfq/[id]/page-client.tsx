@@ -15,6 +15,7 @@ import {
   PROJECT_STATUS_BADGE_CLASS,
   resolveProjectDisplayStatus,
 } from "@/features/procurement-demand/project-status";
+import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
 
 const VERIFY_BADGE: Record<string, string> = {
   pass: "bg-teal-100 text-teal-800",
@@ -267,6 +268,16 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
             </div>
           </div>
         )}
+
+        <div className="mt-6">
+          <ProjectQuestionsPanel
+            projectId={detail.id}
+            mode="public"
+            questions={detail.questions ?? []}
+            projectStatus={detail.status}
+            deadlineAt={detail.quoteDeadlineAt}
+          />
+        </div>
 
         {items.length > 0 && (
           <div className="mt-6">

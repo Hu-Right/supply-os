@@ -43,5 +43,8 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     previewBundle = (await getProjectRevisionBundle(pool, projectId)) ?? bundle;
   }
 
-  return NextResponse.json(projectDetailViewOf(previewBundle, { isOwner: false }));
+  return NextResponse.json(projectDetailViewOf(previewBundle, {
+    isOwner: false,
+    viewerUserId: auth.userId,
+  }));
 });

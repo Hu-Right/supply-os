@@ -12,6 +12,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/core/auth";
 import { useLocale } from "@/core/i18n";
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
+import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
 import {
   fetchAwardLots,
   fetchBuyerResponses,
@@ -259,6 +260,16 @@ export default function BuyerResponsesPageClient() {
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${summary.opened ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-800"}`}>
           {summary.opened ? t("quote_responses_opened") : t("quote_responses_sealed")}
         </span>
+      </div>
+
+      <div className="mb-4">
+        <ProjectQuestionsPanel
+          projectId={detail.id}
+          mode="buyer"
+          questions={detail.questions ?? []}
+          projectStatus={detail.status}
+          deadlineAt={detail.quoteDeadlineAt}
+        />
       </div>
 
       {!summary.opened ? (

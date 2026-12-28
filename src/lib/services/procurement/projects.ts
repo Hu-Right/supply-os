@@ -457,6 +457,8 @@ export async function copyProjectAsDraft(
   reviews: RowDataPacket[];
   /** 发布后的补遗/延期公告事件（公开可见，不含内部审核信息） */
   amendments: RowDataPacket[];
+  /** 供应商提问与采购方答复（版本绑定；公开面只展示已回答项） */
+  questions: RowDataPacket[];
   authorization: {
     status: "none" | "pending" | "verified" | "rejected";
     signerName: string | null;
@@ -486,6 +488,14 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
       WHERE project_id = ? AND kind IN ('deadline_extended','addendum_published')
       ORDER BY id`,
     [projectId],
+  );
+  const [questions] = await db.query(
+    `SELECT id, user_id, question, status, answer, answered_at, created_at,
+            non_substantive_attestation
+       FROM procurement_questions
+      WHERE project_id = ? AND version_no = ?
+      ORDER BY id DESC`,
+    [projectId, project.version_no],
   );
   const [authRows] = await db.query(
     "SELECT status, signer_name, signed_at FROM procurement_authorizations WHERE project_id = ? AND version_no = ? ORDER BY id DESC LIMIT 1",
@@ -519,6 +529,7 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
     attachments: attachments as RowDataPacket[],
     reviews: reviews as RowDataPacket[],
     amendments: amendments as RowDataPacket[],
+    questions: questions as RowDataPacket[],
     authorization: {
       status: authRec ? (String(authRec.status) as "pending" | "verified" | "rejected") : "none",
       signerName: authRec ? String(authRec.signer_name ?? "") : null,

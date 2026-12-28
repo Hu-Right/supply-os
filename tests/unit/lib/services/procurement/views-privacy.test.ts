@@ -61,6 +61,7 @@ describe("projectDetailViewOf — contact_disclosure 分级裁剪", () => {
       attachments: [],
       reviews: [],
       amendments: [],
+      questions: [],
       duplicateOf: null,
       authorization: { status: "verified" as const, signerName: "张三", signedAt: 2 },
     };
@@ -103,5 +104,40 @@ describe("projectDetailViewOf — contact_disclosure 分级裁剪", () => {
     expect(auth.status).toBe("verified");
     expect(auth.signerName).toBeNull();
     expect(auth.signedAt).toBeNull();
+  });
+
+  it("答疑：公开面只看已回答问题；提问人另可看自己的待答问题；owner 看全部", () => {
+    const bundle = bundleWith("org_only");
+    bundle.questions = [
+      {
+        id: 1, user_id: 42, question: "公开问题", status: "answered", answer: "公开答复",
+        answered_at: 3, created_at: 1, non_substantive_attestation: 1,
+      },
+      {
+        id: 2, user_id: 42, question: "我的待答问题", status: "pending", answer: null,
+        answered_at: null, created_at: 2, non_substantive_attestation: 0,
+      },
+      {
+        id: 3, user_id: 99, question: "别人的待答问题", status: "pending", answer: null,
+        answered_at: null, created_at: 3, non_substantive_attestation: 0,
+      },
+    ] as unknown as ProjectDetailBundle["questions"];
+
+    const guest = projectDetailViewOf(bundle, { isOwner: false }) as {
+      questions: Array<{ id: number; mine: boolean }>;
+    };
+    expect(guest.questions.map((q) => q.id)).toEqual([1]);
+
+    const author = projectDetailViewOf(bundle, { isOwner: false, viewerUserId: 42 }) as {
+      questions: Array<{ id: number; mine: boolean; answer: string | null }>;
+    };
+    expect(author.questions.map((q) => q.id)).toEqual([1, 2]);
+    expect(author.questions.find((q) => q.id === 2)?.mine).toBe(true);
+    expect(author.questions.find((q) => q.id === 1)?.answer).toBe("公开答复");
+
+    const owner = projectDetailViewOf(bundle, { isOwner: true, viewerUserId: 42 }) as {
+      questions: Array<{ id: number }>;
+    };
+    expect(owner.questions.map((q) => q.id)).toEqual([1, 2, 3]);
   });
 });

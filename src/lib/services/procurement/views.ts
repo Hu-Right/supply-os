@@ -111,9 +111,13 @@ export function projectSummaryViewOf(row: ProjectRow) {
  * 交付地址/物流条款属「需求信息」（供应商报价必需），任何等级都公开——该口径由
  * `publish-chain.test.ts` 的公开详情用例钉住。
  */
-export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner: boolean }) {
+export function projectDetailViewOf(
+  bundle: ProjectDetailBundle,
+  opts: { isOwner: boolean; viewerUserId?: number | null },
+) {
   const row = bundle.project;
   const isOwner = opts.isOwner;
+  const viewerUserId = opts.viewerUserId ?? null;
   const rawLevel = toStr(row.contact_disclosure);
   const level: "none" | "org_only" | "budget_all" =
     rawLevel === "none" || rawLevel === "budget_all" ? rawLevel : "org_only";
@@ -137,6 +141,18 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
       contentHash: toStr(payload.contentHash),
     };
   });
+  const questions = bundle.questions
+    .map((q) => ({
+      id: Number(q.id),
+      question: toStr(q.question),
+      status: toStr(q.status) === "answered" ? "answered" as const : "pending" as const,
+      answer: q.answer == null || q.answer === "" ? null : toStr(q.answer),
+      askedAt: Number(q.created_at ?? 0),
+      answeredAt: q.answered_at == null ? null : Number(q.answered_at),
+      mine: viewerUserId != null && Number(q.user_id) === viewerUserId,
+      nonSubstantiveAttestation: Number(q.non_substantive_attestation) === 1,
+    }))
+    .filter((q) => isOwner || q.status === "answered" || q.mine);
 
   const base = {
     id: Number(row.id),
@@ -196,6 +212,7 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
       ? bundle.authorization
       : { status: bundle.authorization.status, signerName: null, signedAt: null },
     amendments,
+    questions,
     isOwner,
   };
 
