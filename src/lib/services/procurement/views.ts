@@ -117,7 +117,7 @@ export function projectDetailViewOf(bundle: ProjectDetailBundle, opts: { isOwner
     rawLevel === "none" || rawLevel === "budget_all" ? rawLevel : "org_only";
   const showBudget = isOwner || Number(row.budget_public) === 1 || level === "budget_all";
   const showOrgName = isOwner || level !== "none";
-  const amendments = (bundle.amendments ?? []).map((ev) => {
+  const amendments = bundle.amendments.map((ev) => {
     const payload = (toJsonValue(ev.payload) ?? {}) as Record<string, unknown>;
     return {
       id: Number(ev.id),

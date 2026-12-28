@@ -3,6 +3,7 @@
  * @module tests/unit/lib/services/procurement/flow
  */
 import { describe, it, expect, vi } from "vitest";
+import { createHash } from "node:crypto";
 import type { Pool } from "mysql2/promise";
 // file-upload 拉起 server-only（pool 链），单测内 mock 掉上传落库
 vi.mock("@/lib/services/file-upload", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/lib/services/file-upload", () => ({
 import { signAuthorization } from "@/lib/services/procurement/authorization";
 import { applyReviewDecision } from "@/lib/services/procurement/tender";
 import { computeLetterHash } from "@/lib/services/procurement/authorization-letter";
+import { PROJECT_EDITABLE_COLUMNS } from "@/lib/services/procurement/projects-types";
 
 const NOW = 1_777_593_600;
 const PID = 7;
@@ -88,6 +90,18 @@ const PROJECT = {
   method: "rfq",
 };
 
+const HASH_ITEM = { name_zh: "组件", spec: "540W", quantity: "1000", qty_unit: "块" };
+const frozenEditable = Object.fromEntries(
+  PROJECT_EDITABLE_COLUMNS.map((col) => [col, (PROJECT as Record<string, unknown>)[col] ?? null]),
+);
+const FROZEN_HASH = createHash("sha256")
+  .update(JSON.stringify({ project: frozenEditable, lots: [], items: [HASH_ITEM], attachments: [] }), "utf8")
+  .digest("hex");
+const CHECKS = Object.fromEntries(
+  ["buyer_subject", "agent_authorization", "requirement_completeness", "category_scope", "budget_funding",
+    "supplier_qualification", "evaluation_rule", "compliance", "attachments"].map((key) => [key, true]),
+);
+
 describe("signAuthorization — 签署闸", () => {
   const scan = { buffer: Buffer.from("scan"), contentType: "image/png" };
 
@@ -139,7 +153,9 @@ describe("applyReviewDecision — 发布闸", () => {
       "SELECT status FROM procurement_authorizations": () => [[{ status: over.auth ?? "verified" }]],
       "SELECT status FROM procurement_buyers WHERE id": () => [[{ status: over.buyer ?? "verified" }]],
       "SELECT org_name, user_id FROM procurement_buyers": () => [[{ org_name: "西安某新能源有限公司", user_id: 42 }]],
-      "FROM procurement_items WHERE project_id": () => [[{ name_zh: "组件", spec: "540W", quantity: "1000", qty_unit: "块" }]],
+      "FROM procurement_items WHERE project_id": () => [[HASH_ITEM]],
+      "SELECT content_hash FROM procurement_revisions": () => [[{ content_hash: FROZEN_HASH }]],
+      "SELECT reviewer FROM procurement_reviews WHERE project_id": () => [[{ reviewer: "other-reviewer" }]],
       "INSERT INTO bid_notices": () => [{ insertId: 9001 }],
       "INSERT INTO platform_notice_guard": () => [{ affectedRows: 1 }],
       "INSERT INTO procurement_tenders": () => [{ insertId: 3 }],
@@ -151,7 +167,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("授权未核验 → authorization_required（工单不消耗）", async () => {
     const { pool, conn } = fakeDb(baseHandlers({ auth: "pending" }));
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", callbackId: "cb-1", at: NOW,
+      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-1", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "authorization_required" });
     expect(conn.rollback).toHaveBeenCalled();
@@ -160,7 +176,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("采购主体未认证 → buyer_not_verified（F01 发布前置）", async () => {
     const { pool } = fakeDb(baseHandlers({ buyer: "pending" }));
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", callbackId: "cb-2", at: NOW,
+      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-2", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
   });
@@ -168,7 +184,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("核验通过 → published + 投影 + 守护登记 + tender", async () => {
     const { pool, calls, conn } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", callbackId: "cb-3", reviewerRef: "RV-1", at: NOW,
+      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-3", reviewerRef: "RV-1", at: NOW,
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -182,7 +198,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("退回理由不足 10 字 → reason_required", async () => {
     const { pool } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "rejected", reason: "不行", callbackId: "cb-4", at: NOW,
+      projectId: PID, version: 2, decision: "rejected", stage: "final", checklist: CHECKS, reason: "不行", callbackId: "cb-4", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "reason_required" });
   });
@@ -190,7 +206,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("退回合规 → need_info（可补充后重提）", async () => {
     const { pool } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "rejected",
+      projectId: PID, version: 2, decision: "rejected", stage: "final", checklist: CHECKS,
       reason: "缺少技术规格与验收标准，请补充完整后再提交", callbackId: "cb-5", at: NOW,
     });
     expect(r.ok).toBe(true);

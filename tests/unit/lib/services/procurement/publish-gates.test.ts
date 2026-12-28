@@ -9,6 +9,7 @@
  *              ③ 公开详情按 `contact_disclosure` 真裁：none 隐机构名、签署人姓名只给 owner。
  */
 import { describe, it, expect, vi } from "vitest";
+import { createHash } from "node:crypto";
 import type { Pool } from "mysql2/promise";
 // file-upload 会拉起 server-only（pool 链），单测内 mock 掉上传落库（同 flow.test.ts）
 vi.mock("@/lib/services/file-upload", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/services/file-upload", () => ({
   })),
 }));
 import { applyReviewDecision } from "@/lib/services/procurement/tender";
+import { PROJECT_EDITABLE_COLUMNS } from "@/lib/services/procurement/projects-types";
 
 const NOW = 1_777_593_600;
 const PID = 7;
@@ -84,6 +86,16 @@ const PROJECT = {
   method: "rfq",
 };
 
+const HASH_ITEM = { name_zh: "组件", spec: "540W", quantity: "1000", qty_unit: "块" };
+function hashForProject(project: Record<string, unknown>): string {
+  const editable = Object.fromEntries(
+    PROJECT_EDITABLE_COLUMNS.map((col) => [col, project[col] ?? null]),
+  );
+  return createHash("sha256")
+    .update(JSON.stringify({ project: editable, lots: [], items: [HASH_ITEM], attachments: [] }), "utf8")
+    .digest("hex");
+}
+
 function handlers(over: {
   authorizePublish?: number;
   deadline?: number | null;
@@ -97,6 +109,7 @@ function handlers(over: {
     authorize_publish: over.authorizePublish ?? 1,
     quote_deadline_at: over.deadline === undefined ? PROJECT.quote_deadline_at : over.deadline,
   };
+  const scenarioHash = hashForProject(project as unknown as Record<string, unknown>);
   return {
     "SELECT * FROM procurement_projects": () => [[project]],
     "SELECT id, status, version_no, buyer_id FROM procurement_projects": () => [
@@ -105,7 +118,9 @@ function handlers(over: {
     "SELECT status FROM procurement_authorizations": () => [[{ status: over.auth ?? "verified" }]],
     "SELECT status FROM procurement_buyers WHERE id": () => [[{ status: over.buyer ?? "verified" }]],
     "SELECT org_name, user_id FROM procurement_buyers": () => [[{ org_name: "西安某新能源有限公司", user_id: 42 }]],
-    "FROM procurement_items WHERE project_id": () => [[{ name_zh: "组件", spec: "540W", quantity: "1000", qty_unit: "块" }]],
+    "FROM procurement_items WHERE project_id": () => [[HASH_ITEM]],
+    "SELECT content_hash FROM procurement_revisions": () => [[{ content_hash: scenarioHash }]],
+    "SELECT reviewer FROM procurement_reviews WHERE project_id": () => [[{ reviewer: "other-reviewer" }]],
     "INSERT INTO bid_notices": () => [{ insertId: 9001 }],
     "INSERT INTO platform_notice_guard": () => [{ affectedRows: 1 }],
     "INSERT INTO procurement_tenders": () => [{ insertId: 3 }],
@@ -121,6 +136,11 @@ const approve = (extra: Record<string, unknown> = {}) => ({
   version: 2,
   decision: "approved" as const,
   callbackId: "cb-1",
+  stage: "final" as const,
+  checklist: Object.fromEntries(
+    ["buyer_subject", "agent_authorization", "requirement_completeness", "category_scope", "budget_funding",
+      "supplier_qualification", "evaluation_rule", "compliance", "attachments"].map((key) => [key, true]),
+  ),
   at: NOW,
   ...extra,
 });

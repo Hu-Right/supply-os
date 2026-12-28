@@ -395,7 +395,7 @@ export async function copyProjectAsDraft(
   attachments: RowDataPacket[];
   reviews: RowDataPacket[];
   /** 发布后的补遗/延期公告事件（公开可见，不含内部审核信息） */
-  amendments?: RowDataPacket[];
+  amendments: RowDataPacket[];
   authorization: {
     status: "none" | "pending" | "verified" | "rejected";
     signerName: string | null;

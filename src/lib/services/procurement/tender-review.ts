@@ -166,7 +166,7 @@ export async function applyReviewDecision(
     }
 
     const approved = input.decision === "approved";
-    if (approved && input.stage) {
+    if (approved) {
       // 审核/发布只能针对提交时冻结的完整版本；没有 revision 供审计的版本不得发布。
       const [frozen] = await conn.query(
         "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
@@ -287,7 +287,7 @@ export async function applyReviewDecision(
       override: input.overrideAutoReview
         ? { reason: String(input.overrideReason ?? "").trim() }
         : null,
-      stage: input.stage ?? "legacy",
+      stage: input.stage,
       checklist: input.checklist ?? null,
     });
     let reviewStage = "requirement";

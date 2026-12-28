@@ -81,9 +81,9 @@ export const POST = withRoute(async (req: NextRequest) => {
   const decision = rawDecision as "approved" | "rejected";
   const reason = body.reason == null ? null : String(body.reason);
   const reviewerRef = body.reviewerRef == null ? null : String(body.reviewerRef);
-  const stageRaw = body.stage == null ? null : String(body.stage);
-  if (stageRaw != null && stageRaw !== "initial" && stageRaw !== "final") {
-    routeError(400, EC_INVALID_PARAMS, "stage 必须是 initial 或 final");
+  const stageRaw = String(body.stage ?? "");
+  if (stageRaw !== "initial" && stageRaw !== "final") {
+    routeError(400, EC_INVALID_PARAMS, "必须提供 stage：initial（初审）或 final（复核）");
   }
   const checklist = body.checklist && typeof body.checklist === "object"
     ? body.checklist as Record<string, unknown>
@@ -112,7 +112,7 @@ export const POST = withRoute(async (req: NextRequest) => {
       decision,
       reason,
       reviewerRef,
-      stage: stageRaw ?? undefined,
+      stage: stageRaw,
       checklist,
       callbackId,
       overrideAutoReview,
