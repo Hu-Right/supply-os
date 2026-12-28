@@ -86,7 +86,8 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
       <section className="grid gap-3 border-t border-secondary-100 pt-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-secondary-800">{t("pc_items")} <span className="text-rose-500">*</span></h3>
+            <h3 className="text-sm font-bold text-secondary-800">{t("pc_items_optional_title")}</h3>
+            <p className="mt-1 text-xs text-secondary-500">{t("pc_items_optional_hint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <a

@@ -80,11 +80,8 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
         case "not_found":
           routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
           break;
-        case "empty_items":
-          routeError(400, EC_INVALID_PARAMS, "至少需要一条采购明细才能提交");
-          break;
         case "consistency_required":
-          routeError(400, EC_INVALID_PARAMS, "请先确认采购清单附件与结构化报价明细一致");
+          routeError(400, EC_INVALID_PARAMS, "请先确认采购清单附件为最终版本");
           break;
         case "missing_purchase_list":
           routeError(400, EC_INVALID_PARAMS, "提交前必须至少上传一份“采购清单”附件");

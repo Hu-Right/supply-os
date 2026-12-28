@@ -141,7 +141,7 @@ export default function RfqQuotePageClient() {
 
   useEffect(() => {
     if (!authReady || !authUser || !detail || startedRef.current) return;
-    if (displayStatus !== "published") return;
+    if (displayStatus !== "published" || detail.items.length === 0) return;
     startedRef.current = true;
     createQuoteDraft(projectId)
       .then((d: QuoteDetail) => {
@@ -440,6 +440,18 @@ export default function RfqQuotePageClient() {
             </Link>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (detail.items.length === 0) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <h1 className="text-lg font-bold text-secondary-900">{t("quote_baseline_pending_title")}</h1>
+        <p className="mt-3 text-sm text-secondary-600">{t("quote_baseline_pending_body")}</p>
+        <Link href={`/rfq/${projectId}`} className="mt-5 inline-block text-sm font-semibold text-teal-700 underline">
+          {t("quote_back")}
+        </Link>
       </div>
     );
   }

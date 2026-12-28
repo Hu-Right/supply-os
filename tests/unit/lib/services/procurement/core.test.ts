@@ -253,14 +253,39 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(conn.commit).toHaveBeenCalledOnce();
   });
 
-  it("无明细不可提交（可招标性的最低要求）", async () => {
-    const projectRow = { id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft" };
-    const { pool } = fakeConn([
+  it("无结构化明细也可以提交，以采购清单附件为准", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft",
+      title_zh: "刚果农业机械设备采购（17 个包）", purpose: "real", object_types: "goods",
+      primary_ugt_code: null, delivery_country: "CD", delivery_city: "金沙萨",
+      quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+      method: "rfq", background: "多品类农业机械采购，详见采购清单附件",
+      budget_currency: "USD", payment_terms: "验收后 30 日内付款", supplier_quals: "无特殊要求",
+    };
+    const { pool, calls } = fakeConn([
       ["SELECT * FROM procurement_projects", () => [[projectRow]]],
       ["FROM procurement_items", () => [[]]],
+      ["FROM procurement_attachments", () => [[{
+        file_key: "purchase-list-presentation.pptx", kind: "purchase_list", file_hash: "hash", lot_no: null,
+      }]]],
+      ["FROM procurement_lots", () => [[]]],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["SELECT id, status, version_no, buyer_id FROM procurement_projects", () => [[{
+        id: 7, status: "draft", version_no: 0, buyer_id: 1,
+      }]]],
     ]);
-    const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });
-    expect(r).toEqual({ ok: false, reason: "empty_items" });
+    const r = await submitProject(pool, {
+      projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const rev = calls.find(([sql]) => sql.includes("INSERT INTO procurement_revisions"));
+    expect(rev).toBeDefined();
+    const snapshot = JSON.parse(String(rev![1]?.[2]));
+    expect(snapshot.items).toEqual([]);
+    expect(snapshot.attachments).toHaveLength(1);
+    const transition = calls.find(([sql]) => sql.includes("UPDATE procurement_projects") && sql.includes("status = ?"));
+    expect(transition![1]).toContain(null);
   });
 
   it("提交必须确认采购清单附件与结构化报价明细一致", async () => {

@@ -25,8 +25,7 @@ export function validateWizardStep(
 ): string {
   const { form, items } = state;
   if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
-  // 采购品类可选：多品类/成套采购不要求项目级单一品类；分类只用于匹配和检索。
-  if (index === 2 && items.filter((it) => it.nameZh.trim()).length === 0) return t("pc_err_items");
+  // 采购品类可选；采购明细不是发布必填——发布以采购清单附件为准，明细仅用于自动比价。
   if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
     return t("pc_err_budget");

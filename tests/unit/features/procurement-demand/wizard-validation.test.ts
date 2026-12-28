@@ -22,8 +22,8 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("");
   });
 
-  it("步骤 2：没有品目或资质名为空 → 拦住", () => {
-    expect(validateWizardStep(2, base, t)).toBe("pc_err_items");
+  it("步骤 2：没有品目可提交，但自填资质名不能为空", () => {
+    expect(validateWizardStep(2, base, t)).toBe("");
     const withItem = { ...base, items: [{ ...EMPTY_ITEM, nameZh: "服务器" }] };
     expect(validateWizardStep(2, withItem, t)).toBe("");
     const withBadCert = {

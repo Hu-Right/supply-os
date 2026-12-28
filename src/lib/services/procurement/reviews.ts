@@ -80,7 +80,7 @@ export async function runAutoReview(
   };
   const notes: string[] = [];
 
-  // 完整性：明细已由 submit 保证非空；交付地/截标时间缺失 → need_info
+  // 完整性：明细可省略（采购清单附件为准）；交付地/截标时间缺失 → need_info
   if (!project.delivery_country && !project.delivery_city) {
     checks.completeness = "fail";
     notes.push("缺少交付国家/城市");

@@ -130,7 +130,6 @@ export function missingSubmitFields(
   if (!String(row.delivery_city ?? "").trim()) missing.push("delivery_city");
   if (!row.quote_deadline_at) missing.push("quote_deadline");
   if (Number(row.authorize_publish) !== 1) missing.push("authorize_publish");
-  if (!items.some((it) => Boolean(String(it.name_zh ?? "").trim()))) missing.push("items");
   if (String(row.method ?? "") === "rfq") {
     if (!String(row.background ?? "").trim()) missing.push("background");
     const objectTypes = String(row.object_types ?? "").split(",").map((v) => v.trim()).filter(Boolean);

@@ -154,7 +154,7 @@ export async function updateProject(
  * `isBuyerPublishable`）。原实现只有发布闸在审核通过那一刻校验，于是未认证主体
  * 可以把需求一路填到第 6 步、签完授权书、等审核员点"通过"才被打回——整条流程白走。
  * 这里前移到提交动作：草稿依然随存随改，但"提交"这一步必须持证。
- * 放在明细校验之后：内容是否完备比资格更贴手边，两者都在写入之前，均无副作用。
+ * 放在公告字段校验之后：内容是否完备比资格更贴手边，两者都在写入之前，均无副作用。
  */
 export async function submitProject(
   db: Pool,
@@ -166,7 +166,6 @@ export async function submitProject(
       reason:
         | "not_found"
         | "not_editable"
-        | "empty_items"
         | "buyer_not_verified"
         | "missing_fields"
         | "duplicate_linked"
@@ -196,10 +195,6 @@ export async function submitProject(
       [input.projectId],
     );
     const itemList = items as RowDataPacket[];
-    if (itemList.length === 0) {
-      await conn.rollback();
-      return { ok: false, reason: "empty_items" };
-    }
     // 主品类快照：第一条明细的 UGT 码（提交查重与匹配/检索/投影共用）
     const firstUgt = String((itemList[0] as { ugt_code?: string | null })?.ugt_code ?? "") || null;
 
