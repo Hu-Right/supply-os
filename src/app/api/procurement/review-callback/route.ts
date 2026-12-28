@@ -40,6 +40,7 @@ const BLOCKED_MESSAGE: Record<PublishBlocker, string> = {
   tender_config_invalid: "采购规则配置不完整：方案征集（RFP）发布前必须冻结合法的评分模板（维度权重闭合、门槛线合法）",
   content_hash: "该版本缺少提交冻结快照或内容哈希，不能发布；请退回后重新提交",
   duplicate_requirement: "该需求与同一采购主体、同一主品目、同一报价截止时间的已有需求重复，不能重复投影为公告；请撤回或退回重复需求",
+  publish_mode_not_available: "RFQ 当前仅支持公开询价，定向发布不可用；请改回公开后重试",
 };
 
 

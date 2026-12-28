@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { derivePublishConfig } from "@/lib/services/procurement/tender-config";
+import { describe, it, expect, vi } from "vitest";
+import type { Pool } from "mysql2/promise";
+import {
+  derivePublishConfig,
+  saveTenderConfig,
+} from "@/lib/services/procurement/tender-config";
 import { EVAL_TEMPLATE_PRESET_70_30, isValidEvalTemplate } from "@/shared/constants/procurement";
 
 /**
@@ -60,6 +64,21 @@ describe("derivePublishConfig 发布配置派生", () => {
   it("未知方式兜底密封+最低价（发布闸会先行拒绝，此为纯函数防御）", () => {
     expect(derivePublishConfig("lta", null).sealed).toBe(true);
     expect(derivePublishConfig("lta", null).awardMethod).toBe("lowest_price");
+  });
+});
+
+describe("saveTenderConfig 发布范围", () => {
+  it("RFQ 只能保存公开询价；定向发布直接拒绝", async () => {
+    const pool = {
+      query: vi.fn(async () => [[{
+        id: 7, version_no: 2, status: "draft", method: "rfq",
+      }]]),
+    } as unknown as Pool;
+    const r = await saveTenderConfig(pool, {
+      projectId: 7, userId: 42, config: { publishMode: "targeted" },
+    });
+    expect(r).toEqual({ ok: false, reason: "invalid_publish_mode" });
+    expect(pool.query).toHaveBeenCalledTimes(1);
   });
 });
 

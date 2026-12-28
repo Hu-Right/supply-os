@@ -166,6 +166,9 @@ export async function saveTenderConfig(
   if (!Object.values(TENDER_PUBLISH_MODE).includes(publishMode as never)) {
     return { ok: false, reason: "invalid_publish_mode" };
   }
+  if (method === "rfq" && publishMode !== TENDER_PUBLISH_MODE.PUBLIC) {
+    return { ok: false, reason: "invalid_publish_mode" };
+  }
 
   let awardMethod: string | null = null;
   if (c.awardMethod != null && String(c.awardMethod).length > 0) {

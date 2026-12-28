@@ -231,6 +231,28 @@ describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
     expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_reviews"))).toBe(false);
     expect(conn.commit).toHaveBeenCalled();
   });
+
+  it("RFQ 历史定向发布配置在复核发布前被拦下", async () => {
+    const h = handlers();
+    h["SELECT * FROM procurement_tender_configs"] = () => [[{
+      id: 5,
+      publish_mode: "targeted",
+      award_method: "lowest_price",
+      envelope_policy: "none",
+      eval_template: null,
+      qa_deadline_at: null,
+    }]];
+    const { pool, calls } = fakeDb(h);
+
+    const r = await applyReviewDecision(pool, approve());
+
+    expect(r).toEqual({
+      ok: false,
+      reason: "publish_blocked",
+      blockedBy: "publish_mode_not_available",
+    });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_tenders"))).toBe(false);
+  });
 });
 
 describe("applyReviewDecision — 回调幂等（迁移 018：callback_id 唯一键）", () => {

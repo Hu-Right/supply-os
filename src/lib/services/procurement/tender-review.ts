@@ -22,6 +22,7 @@ import type { PublishBlocker, ReviewDecisionInput, ReviewDecisionResult } from "
 import {
   PROJECT_STATUS,
   PROCUREMENT_METHOD_AVAILABLE,
+  TENDER_PUBLISH_MODE,
   isValidEvalTemplate,
 } from "@/shared/constants/procurement";
 import { transitionProjectWithin, type TxLike } from "./lifecycle";
@@ -492,6 +493,10 @@ export async function applyReviewDecision(
         confirmedBy == null ? null : Number(confirmedBy),
         at,
       );
+      if (method === "rfq" && publishConfig.publishMode !== TENDER_PUBLISH_MODE.PUBLIC) {
+        await conn.rollback();
+        return { ok: false, reason: "publish_blocked", blockedBy: "publish_mode_not_available" };
+      }
       // 方式专属配置闸：RFP 发布前必须已冻结合法评分模板（权重闭合 technicalMax、门槛线半开区间）
       if (method === "rfp" && !isValidEvalTemplate(publishConfig.evalTemplate)) {
         await conn.rollback();

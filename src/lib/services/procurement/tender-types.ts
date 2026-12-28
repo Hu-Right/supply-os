@@ -18,7 +18,8 @@ export type PublishBlocker =
   | "method_not_available"
   | "tender_config_invalid"
   | "content_hash"
-  | "duplicate_requirement";
+  | "duplicate_requirement"
+  | "publish_mode_not_available";
 
 export interface ReviewDecisionInput {
   projectId: number;

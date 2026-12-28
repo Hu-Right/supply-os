@@ -216,7 +216,7 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <span className="text-secondary-600">{t("pc_rule_publish_mode")}</span>
-            {(["public", "targeted"] as const).map((p) => (
+            {(["public"] as const).map((p) => (
               <button
                 key={p}
                 type="button"
