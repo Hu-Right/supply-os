@@ -13,6 +13,8 @@ import {
 } from "@/shared/constants/procurement";
 import { formatContractNo } from "./reference";
 import { resolveSupplierIdForUser } from "./responses-shared";
+import { notifySupplier } from "./awards";
+import { pushNotificationSafe } from "@/lib/services/notifications";
 
 export interface ContractView {
   id: number;
@@ -379,7 +381,7 @@ export async function transitionContract(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT c.*, b.user_id AS buyer_user_id
+      `SELECT c.*, p.reference, b.user_id AS buyer_user_id
          FROM procurement_contracts c
          JOIN procurement_projects p ON p.id = c.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
@@ -466,6 +468,27 @@ export async function transitionContract(
       ],
     );
     await conn.commit();
+    const reference = String(row.reference ?? "");
+    if (input.action === "issue") {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: "procurement.contract_issued",
+        link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+        projectId: Number(row.project_id),
+        payload: { reference, contractNo: String(row.contract_no) },
+        dedupeKey: `procurement.contract_issued:${Number(row.id)}`,
+      });
+    } else if (input.action === "accept") {
+      await pushNotificationSafe(db, {
+        userId: Number(row.buyer_user_id),
+        type: "procurement.contract_accepted",
+        title: "",
+        link: `/rfq/${Number(row.project_id)}/responses#contracts`,
+        refId: Number(row.project_id),
+        payload: { reference, contractNo: String(row.contract_no) },
+        dedupeKey: `procurement.contract_accepted:${Number(row.id)}`,
+      });
+    }
     return { ok: true, id: Number(row.id), status: nextStatus };
   } catch (err) {
     await conn.rollback();
@@ -603,8 +626,9 @@ export async function transitionContractMilestone(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT m.id, m.contract_id, m.project_id, m.status AS milestone_status,
-              c.status AS contract_status, c.supplier_id, c.version_no,
+      `SELECT m.id, m.contract_id, m.project_id, m.title AS milestone_title,
+              m.status AS milestone_status, c.status AS contract_status, c.supplier_id, c.version_no,
+              p.reference,
               b.user_id AS buyer_user_id
          FROM procurement_contract_milestones m
          JOIN procurement_contracts c ON c.id = m.contract_id
@@ -678,6 +702,29 @@ export async function transitionContractMilestone(
       ],
     );
     await conn.commit();
+    const reference = String(row.reference ?? "");
+    if (input.action === "submit") {
+      await pushNotificationSafe(db, {
+        userId: Number(row.buyer_user_id),
+        type: "procurement.milestone_submitted",
+        title: "",
+        link: `/rfq/${Number(row.project_id)}/responses#contracts`,
+        refId: Number(row.project_id),
+        payload: { reference, milestoneTitle: String(row.milestone_title ?? "") },
+        dedupeKey: `procurement.milestone_submitted:${Number(row.id)}:${at}`,
+      });
+    } else {
+      await notifySupplier(db, {
+        supplierId: Number(row.supplier_id),
+        type: input.action === "accept"
+          ? "procurement.milestone_accepted"
+          : "procurement.milestone_rejected",
+        link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+        projectId: Number(row.project_id),
+        payload: { reference, milestoneTitle: String(row.milestone_title ?? "") },
+        dedupeKey: `procurement.milestone_${input.action}:${Number(row.id)}:${at}`,
+      });
+    }
     return { ok: true, id: Number(row.id), status: nextStatus };
   } catch (err) {
     await conn.rollback();

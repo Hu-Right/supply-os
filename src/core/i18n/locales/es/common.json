@@ -469,5 +469,19 @@
   "quote_no_award_hint": "Tras la apertura, si no hay oferta admisible o decide no adjudicar, puede cerrar el RFQ. Se notificará a todos los proveedores participantes.",
   "quote_no_award_submit": "Cerrar RFQ y notificar a proveedores",
   "quote_no_award_prompt": "Indique el motivo de la falta de oferta admisible o de no adjudicar (mínimo 4 caracteres)",
-  "quote_no_award_reason_required": "Se requiere un motivo de al menos 4 caracteres para cerrar sin adjudicación"
+  "quote_no_award_reason_required": "Se requiere un motivo de al menos 4 caracteres para cerrar sin adjudicación",
+  "notifTProcurementQuestionAnswered": "Tu pregunta de compra fue respondida",
+  "notifBProcurementQuestionAnswered": "El comprador ha respondido a tu pregunta sobre la necesidad {reference}. Consulta las preguntas y respuestas públicas.",
+  "notifTProcurementContractIssued": "Contrato de adjudicación emitido",
+  "notifBProcurementContractIssued": "El contrato {contractNo} de la necesidad {reference} fue emitido. Revísalo y acéptalo.",
+  "notifTProcurementContractAccepted": "El proveedor aceptó el contrato de adjudicación",
+  "notifBProcurementContractAccepted": "El proveedor aceptó el contrato {contractNo} de la necesidad {reference}; la ejecución está en curso.",
+  "notifTProcurementMilestoneSubmitted": "El proveedor presentó un hito de ejecución",
+  "notifBProcurementMilestoneSubmitted": "El hito «{milestoneTitle}» de la necesidad {reference} fue presentado. Revísalo.",
+  "notifTProcurementMilestoneAccepted": "Hito de ejecución aceptado",
+  "notifBProcurementMilestoneAccepted": "El hito «{milestoneTitle}» de la necesidad {reference} fue aceptado.",
+  "notifTProcurementMilestoneRejected": "Hito de ejecución devuelto para corrección",
+  "notifBProcurementMilestoneRejected": "El hito «{milestoneTitle}» de la necesidad {reference} fue devuelto para corrección. Revisa la nota y complétalo.",
+  "notifTProcurementMilestoneDue": "Hito de ejecución próximo a vencer",
+  "notifBProcurementMilestoneDue": "El hito «{milestoneTitle}» de la necesidad {reference} vence el {dueDate}. Presenta la ejecución a tiempo."
 }

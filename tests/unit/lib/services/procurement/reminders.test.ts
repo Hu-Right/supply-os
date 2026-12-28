@@ -11,7 +11,11 @@ vi.mock("@/lib/services/file-upload", () => ({
     filename: p.filename,
   })),
 }));
-import { remindDueDeadlines } from "@/lib/services/procurement/reminders";
+import {
+  remindDueContractMilestones,
+  remindDueDeadlines,
+} from "@/lib/services/procurement/reminders";
+import { formatShanghaiDate } from "@/lib/services/procurement/projection";
 import { extendProjectDeadline } from "@/lib/services/procurement/tender";
 import { renderNotification } from "@/shared/notifications/renderNotification";
 
@@ -103,6 +107,56 @@ describe("remindDueDeadlines 截止前提醒", () => {
     });
     const sent = await remindDueDeadlines(pool, NOW);
     expect(sent).toBe(0);
+  });
+});
+
+describe("remindDueContractMilestones 履约节点到期提醒", () => {
+  it("只提醒已接受合同下 T-3 天仍未验收的节点，幂等键含节点与到期日", async () => {
+    const dueDate = formatShanghaiDate(NOW + 3 * DAY);
+    if (!dueDate) throw new Error("expected due date");
+    const { pool, calls } = fakeDb({
+      "FROM procurement_contract_milestones m": () => [[{
+        milestone_id: 77,
+        milestone_title: "首批交付",
+        due_date: dueDate,
+        contract_no: "OSCT-2026-000003",
+        project_id: 7,
+        reference: "OSPR-2026-000007",
+        user_id: 9,
+      }]],
+      "INSERT INTO notifications": () => [{ insertId: 501 }],
+    });
+
+    const sent = await remindDueContractMilestones(pool, NOW);
+
+    expect(sent).toBe(1);
+    const scans = findCall(calls, "FROM procurement_contract_milestones m");
+    expect(scans[0][1]?.length).toBe(1);
+    expect(scans[0][1]?.[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const insert = findCall(calls, "INSERT INTO notifications")[0];
+    expect((insert[1] as unknown[])[1]).toBe("procurement.milestone_due");
+    expect((insert[1] as unknown[])[7]).toBe(`procurement.milestone_due:77:${dueDate}`);
+    expect(JSON.parse(String((insert[1] as unknown[])[6]))).toMatchObject({
+      reference: "OSPR-2026-000007",
+      contractNo: "OSCT-2026-000003",
+      milestoneTitle: "首批交付",
+      dueDate,
+    });
+  });
+
+  it("供应商没有已绑定账号时不发送", async () => {
+    const { pool } = fakeDb({
+      "FROM procurement_contract_milestones m": () => [[{
+        milestone_id: 77,
+        milestone_title: "首批交付",
+        due_date: "2026-12-31",
+        contract_no: "OSCT-2026-000003",
+        project_id: 7,
+        reference: "OSPR-2026-000007",
+        user_id: null,
+      }]],
+    });
+    expect(await remindDueContractMilestones(pool, NOW)).toBe(0);
   });
 });
 
@@ -262,5 +316,44 @@ describe("renderNotification 新类型登记", () => {
     });
     expect(r4.title).toBe("notifTDeadlineExtended");
     expect(r4.body).toContain("2026-12-15");
+
+    const r5 = renderNotification(t, {
+      type: "procurement.question_answered",
+      title: "",
+      body: "",
+      payload: { reference: "OSPR-2026-000007" },
+    });
+    expect(r5.title).toBe("notifTProcurementQuestionAnswered");
+
+    const r6 = renderNotification(t, {
+      type: "procurement.contract_issued",
+      title: "",
+      body: "",
+      payload: { reference: "OSPR-2026-000007", contractNo: "OSCT-2026-000003" },
+    });
+    expect(r6.title).toBe("notifTProcurementContractIssued");
+    expect(r6.body).toContain('"contractNo":"OSCT-2026-000003"');
+
+    const r7 = renderNotification(t, {
+      type: "procurement.milestone_rejected",
+      title: "",
+      body: "",
+      payload: { reference: "OSPR-2026-000007", milestoneTitle: "首批交付" },
+    });
+    expect(r7.title).toBe("notifTProcurementMilestoneRejected");
+    expect(r7.body).toContain("首批交付");
+
+    const r8 = renderNotification(t, {
+      type: "procurement.milestone_due",
+      title: "",
+      body: "",
+      payload: {
+        reference: "OSPR-2026-000007",
+        milestoneTitle: "首批交付",
+        dueDate: "2026-12-31",
+      },
+    });
+    expect(r8.title).toBe("notifTProcurementMilestoneDue");
+    expect(r8.body).toContain("2026-12-31");
   });
 });

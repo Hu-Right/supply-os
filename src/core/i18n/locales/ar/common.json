@@ -469,5 +469,19 @@
   "quote_no_award_hint": "بعد فتح العروض، إذا لم يوجد عرض مؤهل أو قررت عدم الترسية، يمكن إغلاق الطلب. سيتم إخطار جميع الموردين المشاركين.",
   "quote_no_award_submit": "إغلاق الطلب وإخطار الموردين",
   "quote_no_award_prompt": "اذكر سبب عدم وجود عرض مؤهل أو قرار عدم الترسية (4 أحرف على الأقل)",
-  "quote_no_award_reason_required": "يلزم سبب من 4 أحرف على الأقل للإغلاق دون ترسية"
+  "quote_no_award_reason_required": "يلزم سبب من 4 أحرف على الأقل للإغلاق دون ترسية",
+  "notifTProcurementQuestionAnswered": "تمت الإجابة على سؤالك حول الشراء",
+  "notifBProcurementQuestionAnswered": "رد المشتري على سؤالك حول الطلب {reference}. اطّلع على الأسئلة والأجوبة العامة.",
+  "notifTProcurementContractIssued": "أُصدر عقد الترسية",
+  "notifBProcurementContractIssued": "أُصدر العقد {contractNo} للطلب {reference}. يرجى مراجعته وقبوله.",
+  "notifTProcurementContractAccepted": "قبل المورد عقد الترسية",
+  "notifBProcurementContractAccepted": "قبل المورد العقد {contractNo} للطلب {reference}؛ التنفيذ جارٍ.",
+  "notifTProcurementMilestoneSubmitted": "قدّم المورد مرحلة تنفيذ",
+  "notifBProcurementMilestoneSubmitted": "تم تقديم المرحلة «{milestoneTitle}» للطلب {reference}. يرجى مراجعتها.",
+  "notifTProcurementMilestoneAccepted": "تم قبول مرحلة التنفيذ",
+  "notifBProcurementMilestoneAccepted": "تم قبول المرحلة «{milestoneTitle}» للطلب {reference}.",
+  "notifTProcurementMilestoneRejected": "أُعيدت مرحلة التنفيذ للتصحيح",
+  "notifBProcurementMilestoneRejected": "أُعيدت المرحلة «{milestoneTitle}» للطلب {reference} للتصحيح. راجع الملاحظة واستكملها.",
+  "notifTProcurementMilestoneDue": "موعد مرحلة التنفيذ يقترب",
+  "notifBProcurementMilestoneDue": "تنتهي مهلة المرحلة «{milestoneTitle}» للطلب {reference} في {dueDate}. يرجى تقديم التنفيذ في الوقت المناسب."
 }

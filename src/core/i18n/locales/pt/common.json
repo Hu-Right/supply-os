@@ -469,5 +469,19 @@
   "quote_no_award_hint": "Após a abertura, se não houver proposta elegível ou decidir não adjudicar, pode encerrar o RFQ. Todos os fornecedores participantes serão notificados.",
   "quote_no_award_submit": "Encerrar RFQ e notificar fornecedores",
   "quote_no_award_prompt": "Indique o motivo da ausência de proposta elegível ou da decisão de não adjudicar (mínimo 4 caracteres)",
-  "quote_no_award_reason_required": "É necessário indicar um motivo com pelo menos 4 caracteres para encerrar sem adjudicação"
+  "quote_no_award_reason_required": "É necessário indicar um motivo com pelo menos 4 caracteres para encerrar sem adjudicação",
+  "notifTProcurementQuestionAnswered": "Sua pergunta de compra foi respondida",
+  "notifBProcurementQuestionAnswered": "O comprador respondeu à sua pergunta sobre a necessidade {reference}. Veja as perguntas e respostas públicas.",
+  "notifTProcurementContractIssued": "Contrato de adjudicação emitido",
+  "notifBProcurementContractIssued": "O contrato {contractNo} da necessidade {reference} foi emitido. Revise e aceite.",
+  "notifTProcurementContractAccepted": "Fornecedor aceitou o contrato de adjudicação",
+  "notifBProcurementContractAccepted": "O fornecedor aceitou o contrato {contractNo} da necessidade {reference}; a execução está em andamento.",
+  "notifTProcurementMilestoneSubmitted": "Fornecedor enviou um marco de execução",
+  "notifBProcurementMilestoneSubmitted": "O marco “{milestoneTitle}” da necessidade {reference} foi enviado. Revise-o.",
+  "notifTProcurementMilestoneAccepted": "Marco de execução aceito",
+  "notifBProcurementMilestoneAccepted": "O marco “{milestoneTitle}” da necessidade {reference} foi aceito.",
+  "notifTProcurementMilestoneRejected": "Marco de execução devolvido para correção",
+  "notifBProcurementMilestoneRejected": "O marco “{milestoneTitle}” da necessidade {reference} foi devolvido para correção. Revise a nota e complemente.",
+  "notifTProcurementMilestoneDue": "Marco de execução próximo do vencimento",
+  "notifBProcurementMilestoneDue": "O marco “{milestoneTitle}” da necessidade {reference} vence em {dueDate}. Envie a execução a tempo."
 }

@@ -17,6 +17,7 @@
  */
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+import { formatShanghaiDate } from "./projection";
 
 /** 提醒档位：窗口提前量（秒）与文案用小时数；两档窗口互斥由查询下界保证 */
 const REMINDER_STAGES = [
@@ -101,6 +102,65 @@ export async function remindDueDeadlines(db: Pool, at = Math.floor(Date.now() / 
         dedupeKey: `procurement.deadline_reminder:${row.tender_id}:${stage.key}:${row.deadline_at}`,
       });
     }
+  }
+  return sent;
+}
+
+interface MilestoneReminderRow extends RowDataPacket {
+  milestone_id: number;
+  milestone_title: string;
+  due_date: string;
+  contract_no: string;
+  project_id: number;
+  reference: string;
+  user_id: number | null;
+}
+
+/**
+ * 履约节点 T-3 天提醒（供应商）。
+ * 只提醒已接受、仍在履约中的合同；提交验收或验收完成后不再提醒；同一节点同一到期日只发一次。
+ */
+export async function remindDueContractMilestones(
+  db: Pool,
+  at = Math.floor(Date.now() / 1000),
+): Promise<number> {
+  const dueDate = formatShanghaiDate(at + 3 * 86_400);
+  if (!dueDate) return 0;
+  const [rows] = await db.query(
+    `SELECT m.id AS milestone_id, m.title AS milestone_title,
+            DATE_FORMAT(m.due_date, '%Y-%m-%d') AS due_date,
+            c.contract_no, c.project_id, p.reference,
+            (SELECT u.id FROM users u
+              WHERE u.supplier_id = c.supplier_id AND u.supplier_link_status = 'verified'
+              ORDER BY u.id LIMIT 1) AS user_id
+       FROM procurement_contract_milestones m
+       JOIN procurement_contracts c ON c.id = m.contract_id
+       JOIN procurement_projects p ON p.id = c.project_id
+      WHERE c.status = 'accepted'
+        AND m.status IN ('pending','rejected')
+        AND m.due_date = ?
+      ORDER BY m.due_date, m.id
+      LIMIT 200`,
+    [dueDate],
+  );
+  let sent = 0;
+  for (const row of rows as MilestoneReminderRow[]) {
+    if (!row.user_id) continue;
+    const insertId = await pushNotificationSafe(db, {
+      userId: Number(row.user_id),
+      type: "procurement.milestone_due",
+      title: "",
+      link: `/rfq/${Number(row.project_id)}/quote#contracts`,
+      refId: Number(row.project_id),
+      payload: {
+        reference: String(row.reference ?? ""),
+        contractNo: String(row.contract_no ?? ""),
+        milestoneTitle: String(row.milestone_title ?? ""),
+        dueDate: String(row.due_date ?? ""),
+      },
+      dedupeKey: `procurement.milestone_due:${Number(row.milestone_id)}:${dueDate}`,
+    });
+    if (insertId > 0) sent++;
   }
   return sent;
 }

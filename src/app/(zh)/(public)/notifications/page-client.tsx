@@ -46,6 +46,13 @@ const CATEGORIES: Array<{ key: CategoryKey; labelKey: string; types: string[] | 
       "procurement.eoi_closed",
       "procurement.deadline_reminder",
       "procurement.deadline_extended",
+      "procurement.question_answered",
+      "procurement.contract_issued",
+      "procurement.contract_accepted",
+      "procurement.milestone_submitted",
+      "procurement.milestone_accepted",
+      "procurement.milestone_rejected",
+      "procurement.milestone_due",
       // 后台审核类（2026-11 统一收口进通知模块）
       "procurement.auto_review",
       "procurement.authorization_verified",

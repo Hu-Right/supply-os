@@ -469,5 +469,19 @@
   "quote_no_award_hint": "After opening, if no bid qualifies or you decide not to award, close the RFQ. All participating suppliers will be notified that they were not selected.",
   "quote_no_award_submit": "Close RFQ and notify suppliers",
   "quote_no_award_prompt": "State why there is no qualifying offer or no award (at least 4 characters)",
-  "quote_no_award_reason_required": "A reason of at least 4 characters is required to close without award"
+  "quote_no_award_reason_required": "A reason of at least 4 characters is required to close without award",
+  "notifTProcurementQuestionAnswered": "Your procurement question was answered",
+  "notifBProcurementQuestionAnswered": "The buyer has answered your question on requirement {reference}. View the public Q&A.",
+  "notifTProcurementContractIssued": "Award contract issued",
+  "notifBProcurementContractIssued": "Contract {contractNo} for requirement {reference} has been issued. Please review and accept it.",
+  "notifTProcurementContractAccepted": "Supplier accepted the award contract",
+  "notifBProcurementContractAccepted": "The supplier has accepted contract {contractNo} for requirement {reference}; performance is now in progress.",
+  "notifTProcurementMilestoneSubmitted": "Supplier submitted a performance milestone",
+  "notifBProcurementMilestoneSubmitted": "Milestone “{milestoneTitle}” for requirement {reference} has been submitted. Please review it.",
+  "notifTProcurementMilestoneAccepted": "Performance milestone accepted",
+  "notifBProcurementMilestoneAccepted": "Milestone “{milestoneTitle}” for requirement {reference} has been accepted.",
+  "notifTProcurementMilestoneRejected": "Performance milestone returned for correction",
+  "notifBProcurementMilestoneRejected": "Milestone “{milestoneTitle}” for requirement {reference} was returned for correction. Review the note and supplement it.",
+  "notifTProcurementMilestoneDue": "Performance milestone due soon",
+  "notifBProcurementMilestoneDue": "Milestone “{milestoneTitle}” for requirement {reference} is due on {dueDate}. Please submit performance promptly."
 }

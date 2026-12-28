@@ -10,7 +10,7 @@ import { refreshNoticeCountries } from "../services/notice-search/index";
 import { cleanupOldSearchLogs } from "../services/search-analytics";
 import { reconcilePlatformNoticeGuard } from "../services/rfq-guard";
 import { openDueTenders, expireUnawardedTenders } from "../services/procurement/opening";
-import { remindDueDeadlines } from "../services/procurement/reminders";
+import { remindDueContractMilestones, remindDueDeadlines } from "../services/procurement/reminders";
 import { BenefitWriteRepo } from "../repos/benefit-write.repo";
 import { releaseExpiredClaims } from "../services/supplier-claim";
 import { notifyAccountDeletionResults, processDueCoolingDeletions } from "../services/account-deletion";
@@ -253,6 +253,10 @@ export function startAllTimers(deps: TimersDeps): TimersHandle {
         if (reminded > 0) {
           console.log(`[procurement-lifecycle] 截止前提醒发出 ${reminded} 条`);
         }
+        const milestoneReminded = await remindDueContractMilestones(dbPool);
+        if (milestoneReminded > 0) {
+          console.log(`[procurement-lifecycle] 履约节点到期提醒发出 ${milestoneReminded} 条`);
+        }
       } catch (e) {
         console.error("[procurement-lifecycle] 流转失败（不影响下次扫描）:", (e as Error).message);
       }
@@ -296,6 +300,5 @@ export function startAllTimers(deps: TimersDeps): TimersHandle {
     },
   };
 }
-
 
 

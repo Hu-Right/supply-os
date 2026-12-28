@@ -469,5 +469,19 @@
   "quote_no_award_hint": "Après l’ouverture, en l’absence d’offre recevable ou en cas de décision de ne pas attribuer, vous pouvez clôturer le RFQ. Tous les fournisseurs participants seront notifiés.",
   "quote_no_award_submit": "Clôturer le RFQ et notifier les fournisseurs",
   "quote_no_award_prompt": "Indiquez le motif de l’absence d’offre recevable ou du refus d’attribution (4 caractères minimum)",
-  "quote_no_award_reason_required": "Un motif d’au moins 4 caractères est requis pour clôturer sans attribution"
+  "quote_no_award_reason_required": "Un motif d’au moins 4 caractères est requis pour clôturer sans attribution",
+  "notifTProcurementQuestionAnswered": "Votre question d'achat a reçu une réponse",
+  "notifBProcurementQuestionAnswered": "L'acheteur a répondu à votre question sur le besoin {reference}. Consultez les questions-réponses publiques.",
+  "notifTProcurementContractIssued": "Contrat d'attribution émis",
+  "notifBProcurementContractIssued": "Le contrat {contractNo} du besoin {reference} a été émis. Veuillez l'examiner et l'accepter.",
+  "notifTProcurementContractAccepted": "Le fournisseur a accepté le contrat d'attribution",
+  "notifBProcurementContractAccepted": "Le fournisseur a accepté le contrat {contractNo} du besoin {reference} ; l'exécution est en cours.",
+  "notifTProcurementMilestoneSubmitted": "Le fournisseur a soumis un jalon d'exécution",
+  "notifBProcurementMilestoneSubmitted": "Le jalon « {milestoneTitle} » du besoin {reference} a été soumis. Veuillez le réceptionner.",
+  "notifTProcurementMilestoneAccepted": "Jalon d'exécution accepté",
+  "notifBProcurementMilestoneAccepted": "Le jalon « {milestoneTitle} » du besoin {reference} a été accepté.",
+  "notifTProcurementMilestoneRejected": "Jalon d'exécution renvoyé pour correction",
+  "notifBProcurementMilestoneRejected": "Le jalon « {milestoneTitle} » du besoin {reference} a été renvoyé pour correction. Consultez la note et complétez-le.",
+  "notifTProcurementMilestoneDue": "Jalon d'exécution bientôt à échéance",
+  "notifBProcurementMilestoneDue": "Le jalon « {milestoneTitle} » du besoin {reference} arrive à échéance le {dueDate}. Soumettez l'exécution à temps."
 }

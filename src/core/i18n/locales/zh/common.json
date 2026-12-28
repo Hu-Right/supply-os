@@ -469,5 +469,19 @@
   "quote_no_award_hint": "开标后如果没有合格报价或决定不授标，可关闭 RFQ；所有参与供应商会收到未中标通知。",
   "quote_no_award_submit": "关闭 RFQ 并通知供应商",
   "quote_no_award_prompt": "请填写无合格报价或决定不授标的原因（至少 4 个字）",
-  "quote_no_award_reason_required": "流标/不授标必须填写不少于 4 个字的原因"
+  "quote_no_award_reason_required": "流标/不授标必须填写不少于 4 个字的原因",
+  "notifTProcurementQuestionAnswered": "采购提问已获答复",
+  "notifBProcurementQuestionAnswered": "采购需求 {reference} 的提问已获采购方答复，请查看公开答疑。",
+  "notifTProcurementContractIssued": "中标合同已发出",
+  "notifBProcurementContractIssued": "采购需求 {reference} 的合同 {contractNo} 已发出，请查看并接受。",
+  "notifTProcurementContractAccepted": "供应商已接受中标合同",
+  "notifBProcurementContractAccepted": "采购需求 {reference} 的合同 {contractNo} 已被供应商接受，进入履约中。",
+  "notifTProcurementMilestoneSubmitted": "供应商已提交履约节点",
+  "notifBProcurementMilestoneSubmitted": "采购需求 {reference} 的履约节点“{milestoneTitle}”已提交，请验收。",
+  "notifTProcurementMilestoneAccepted": "履约节点已验收通过",
+  "notifBProcurementMilestoneAccepted": "采购需求 {reference} 的履约节点“{milestoneTitle}”已验收通过。",
+  "notifTProcurementMilestoneRejected": "履约节点被退回整改",
+  "notifBProcurementMilestoneRejected": "采购需求 {reference} 的履约节点“{milestoneTitle}”被退回整改，请查看意见并补充。",
+  "notifTProcurementMilestoneDue": "履约节点即将到期",
+  "notifBProcurementMilestoneDue": "采购需求 {reference} 的履约节点“{milestoneTitle}”将于 {dueDate} 到期，请及时提交履约。"
 }

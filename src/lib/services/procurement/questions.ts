@@ -7,6 +7,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { PROJECT_STATUS } from "@/shared/constants/procurement";
 import { resolveSupplierIdForUser } from "./responses-shared";
+import { notifySupplier } from "./awards";
 
 const QUESTION_MIN = 4;
 const QUESTION_MAX = 1000;
@@ -120,7 +121,7 @@ export async function answerProjectQuestion(
     const [rows] = await conn.query(
       `SELECT q.id, q.project_id, q.version_no, q.supplier_id, q.status AS question_status,
               p.status AS project_status, p.method, p.quote_deadline_at,
-              b.user_id AS buyer_user_id,
+              p.reference, b.user_id AS buyer_user_id,
               (SELECT t.status FROM procurement_tenders t
                 WHERE t.project_id = p.id ORDER BY t.id DESC LIMIT 1) AS tender_status
          FROM procurement_questions q
@@ -169,6 +170,17 @@ export async function answerProjectQuestion(
       ],
     );
     await conn.commit();
+    await notifySupplier(db, {
+      supplierId: Number(row.supplier_id),
+      type: "procurement.question_answered",
+      link: `/rfq/${Number(row.project_id)}#qa`,
+      projectId: Number(row.project_id),
+      payload: {
+        reference: String(row.reference ?? ""),
+        questionId: input.questionId,
+      },
+      dedupeKey: `procurement.question_answered:${input.questionId}`,
+    });
     return { ok: true, id: input.questionId, status: "answered", answeredAt: at };
   } catch (err) {
     await conn.rollback();

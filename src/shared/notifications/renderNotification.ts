@@ -110,6 +110,60 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
         title: t("notifTProcurementMatched"),
         body: t("notifBProcurementMatched", { reference: p(n, "reference"), count: p(n, "count") }),
       };
+    case "procurement.question_answered":
+      return {
+        title: t("notifTProcurementQuestionAnswered"),
+        body: t("notifBProcurementQuestionAnswered", { reference: p(n, "reference") }),
+      };
+    case "procurement.contract_issued":
+      return {
+        title: t("notifTProcurementContractIssued"),
+        body: t("notifBProcurementContractIssued", {
+          reference: p(n, "reference"),
+          contractNo: p(n, "contractNo"),
+        }),
+      };
+    case "procurement.contract_accepted":
+      return {
+        title: t("notifTProcurementContractAccepted"),
+        body: t("notifBProcurementContractAccepted", {
+          reference: p(n, "reference"),
+          contractNo: p(n, "contractNo"),
+        }),
+      };
+    case "procurement.milestone_submitted":
+      return {
+        title: t("notifTProcurementMilestoneSubmitted"),
+        body: t("notifBProcurementMilestoneSubmitted", {
+          reference: p(n, "reference"),
+          milestoneTitle: p(n, "milestoneTitle"),
+        }),
+      };
+    case "procurement.milestone_accepted":
+      return {
+        title: t("notifTProcurementMilestoneAccepted"),
+        body: t("notifBProcurementMilestoneAccepted", {
+          reference: p(n, "reference"),
+          milestoneTitle: p(n, "milestoneTitle"),
+        }),
+      };
+    case "procurement.milestone_rejected":
+      return {
+        title: t("notifTProcurementMilestoneRejected"),
+        body: t("notifBProcurementMilestoneRejected", {
+          reference: p(n, "reference"),
+          milestoneTitle: p(n, "milestoneTitle"),
+        }),
+      };
+    case "procurement.milestone_due":
+      return {
+        title: t("notifTProcurementMilestoneDue"),
+        body: t("notifBProcurementMilestoneDue", {
+          reference: p(n, "reference"),
+          milestoneTitle: p(n, "milestoneTitle"),
+          dueDate: p(n, "dueDate"),
+        }),
+      };
     case "buyer.verified":
       return { title: t("notifTBuyerVerified"), body: t("notifBBuyerVerified") };
     case "buyer.need_info": {

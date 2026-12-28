@@ -469,5 +469,19 @@
   "quote_no_award_hint": "После вскрытия, если нет подходящего предложения или принято решение не присуждать, можно закрыть RFQ. Все участвовавшие поставщики получат уведомление.",
   "quote_no_award_submit": "Закрыть RFQ и уведомить поставщиков",
   "quote_no_award_prompt": "Укажите причину отсутствия подходящих предложений или отказа от присуждения (не менее 4 символов)",
-  "quote_no_award_reason_required": "Для закрытия без присуждения требуется причина не менее 4 символов"
+  "quote_no_award_reason_required": "Для закрытия без присуждения требуется причина не менее 4 символов",
+  "notifTProcurementQuestionAnswered": "Ваш вопрос по закупке получил ответ",
+  "notifBProcurementQuestionAnswered": "Заказчик ответил на ваш вопрос по потребности {reference}. Откройте публичные вопросы и ответы.",
+  "notifTProcurementContractIssued": "Контракт по итогам закупки направлен",
+  "notifBProcurementContractIssued": "Контракт {contractNo} по потребности {reference} направлен. Ознакомьтесь и примите его.",
+  "notifTProcurementContractAccepted": "Поставщик принял контракт",
+  "notifBProcurementContractAccepted": "Поставщик принял контракт {contractNo} по потребности {reference}; исполнение началось.",
+  "notifTProcurementMilestoneSubmitted": "Поставщик отправил этап исполнения",
+  "notifBProcurementMilestoneSubmitted": "Этап «{milestoneTitle}» по потребности {reference} отправлен. Проверьте его.",
+  "notifTProcurementMilestoneAccepted": "Этап исполнения принят",
+  "notifBProcurementMilestoneAccepted": "Этап «{milestoneTitle}» по потребности {reference} принят.",
+  "notifTProcurementMilestoneRejected": "Этап исполнения возвращён на исправление",
+  "notifBProcurementMilestoneRejected": "Этап «{milestoneTitle}» по потребности {reference} возвращён на исправление. Ознакомьтесь с замечанием и дополните его.",
+  "notifTProcurementMilestoneDue": "Срок этапа исполнения приближается",
+  "notifBProcurementMilestoneDue": "Срок этапа «{milestoneTitle}» по потребности {reference} истекает {dueDate}. Своевременно отправьте исполнение."
 }
