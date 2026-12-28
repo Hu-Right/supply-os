@@ -25,6 +25,10 @@ import {
   TENDER_STATUS,
 } from "@/shared/constants/procurement";
 import { parseCertRequirements } from "@/shared/constants/procurement-cert-requirements";
+import {
+  isSupplierTypeDeclaration,
+  supplierTypeSatisfies,
+} from "@/shared/constants/procurement-supplier-type";
 import type { ProjectRow } from "./projects";
 export * from "./responses-types";
 import type {
@@ -146,6 +150,10 @@ export async function updateDraft(
     }
 
     const p = input.patch;
+    if (p.supplierTypeDeclaration != null && !isSupplierTypeDeclaration(p.supplierTypeDeclaration)) {
+      await conn.rollback();
+      return { ok: false, reason: "state_invalid" };
+    }
     const reopening = row.status !== RESPONSE_STATUS.DRAFT;
     if (reopening) {
       // 截止前修改已提交/已撤回的报价：旧提交仍保留在 response_submitted 事件快照中，
@@ -181,6 +189,7 @@ export async function updateDraft(
               lead_time_days = ?,
               tax_included = COALESCE(?, tax_included),
               remark = ?,
+              supplier_type_declaration = ?,
               updated_ts = ?
         WHERE id = ?`,
       [
@@ -191,6 +200,7 @@ export async function updateDraft(
         p.leadTimeDays ?? null,
         p.taxIncluded == null ? null : p.taxIncluded ? 1 : 0,
         p.remark ?? null,
+        p.supplierTypeDeclaration ?? null,
         at,
         row.id,
       ],
@@ -358,6 +368,17 @@ export async function submitResponse(
       await conn.rollback();
       return { ok: false, reason: "closed" };
     }
+    const [projectRuleRows] = await conn.query(
+      "SELECT supplier_type FROM procurement_projects WHERE id = ? LIMIT 1",
+      [row.project_id],
+    );
+    const supplierTypeRule = String(
+      (projectRuleRows as Array<{ supplier_type?: unknown }>)[0]?.supplier_type ?? "any",
+    );
+    if (!supplierTypeSatisfies(supplierTypeRule, row.supplier_type_declaration)) {
+      await conn.rollback();
+      return { ok: false, reason: "supplier_type_required" };
+    }
     const required = await getMandatoryCertShortfall(
       conn,
       Number(row.project_id),
@@ -461,6 +482,7 @@ export async function submitResponse(
         leadTimeDays: row.lead_time_days,
         taxIncluded: Number(row.tax_included) === 1,
         remark: row.remark,
+        supplierTypeDeclaration: row.supplier_type_declaration,
         items,
         files,
       },
@@ -497,6 +519,7 @@ export async function submitResponse(
               leadTimeDays: row.lead_time_days,
               taxIncluded: Number(row.tax_included) === 1,
               remark: row.remark,
+              supplierTypeDeclaration: row.supplier_type_declaration,
             },
             items,
             files,

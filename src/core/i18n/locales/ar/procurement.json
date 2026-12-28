@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "إزالة ملف الدليل هذا؟",
   "pc_contract_milestone_file_delete_ok": "تمت إزالة ملف الدليل",
   "quote_cert_missing_warning": "قبل الإرسال، أضف أو حدّث هذه الشهادات الإلزامية في ملف الشركة: {names}",
-  "quote_cert_go_profile": "فتح ملف الشركة"
+  "quote_cert_go_profile": "فتح ملف الشركة",
+  "quote_supplier_type_declaration": "إقرار نوع المورد",
+  "quote_supplier_type_manufacturer": "مصنّع",
+  "quote_supplier_type_authorized_agent": "وكيل معتمد",
+  "quote_supplier_type_trader": "تاجر",
+  "quote_supplier_type_other": "أخرى",
+  "quote_supplier_type_undeclared": "غير مصرح",
+  "quote_supplier_type_required": "نوع المورد المطلوب: {type}",
+  "quote_supplier_type_select_ph": "اختر نوع المورد",
+  "quote_supplier_type_required_error": "يرجى اختيار نوع المورد قبل الإرسال."
 }

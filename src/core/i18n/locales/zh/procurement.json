@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "确认移除这个证据文件？",
   "pc_contract_milestone_file_delete_ok": "证据文件已移除",
   "quote_cert_missing_warning": "提交前请先在能力档案补充或更新以下强制认证：{names}",
-  "quote_cert_go_profile": "前往企业档案"
+  "quote_cert_go_profile": "前往企业档案",
+  "quote_supplier_type_declaration": "供应商类型声明",
+  "quote_supplier_type_manufacturer": "制造商",
+  "quote_supplier_type_authorized_agent": "授权代理商",
+  "quote_supplier_type_trader": "经销商",
+  "quote_supplier_type_other": "其他",
+  "quote_supplier_type_undeclared": "未声明",
+  "quote_supplier_type_required": "本项目供应商类型要求：{type}",
+  "quote_supplier_type_select_ph": "请选择您的供应商类型",
+  "quote_supplier_type_required_error": "请选择供应商类型后再提交"
 }

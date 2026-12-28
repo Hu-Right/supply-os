@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "Remove this evidence file?",
   "pc_contract_milestone_file_delete_ok": "Evidence file removed",
   "quote_cert_missing_warning": "Before submitting, add or update these mandatory certifications in your enterprise profile: {names}",
-  "quote_cert_go_profile": "Open enterprise profile"
+  "quote_cert_go_profile": "Open enterprise profile",
+  "quote_supplier_type_declaration": "Supplier type declaration",
+  "quote_supplier_type_manufacturer": "Manufacturer",
+  "quote_supplier_type_authorized_agent": "Authorized agent",
+  "quote_supplier_type_trader": "Trader",
+  "quote_supplier_type_other": "Other",
+  "quote_supplier_type_undeclared": "Not declared",
+  "quote_supplier_type_required": "Supplier type requirement: {type}",
+  "quote_supplier_type_select_ph": "Select your supplier type",
+  "quote_supplier_type_required_error": "Please select your supplier type before submitting"
 }

@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "Удалить этот файл доказательства?",
   "pc_contract_milestone_file_delete_ok": "Файл доказательства удалён",
   "quote_cert_missing_warning": "Перед отправкой добавьте или обновите следующие обязательные сертификаты в профиле предприятия: {names}",
-  "quote_cert_go_profile": "Открыть профиль предприятия"
+  "quote_cert_go_profile": "Открыть профиль предприятия",
+  "quote_supplier_type_declaration": "Заявление о типе поставщика",
+  "quote_supplier_type_manufacturer": "Производитель",
+  "quote_supplier_type_authorized_agent": "Авторизованный агент",
+  "quote_supplier_type_trader": "Торговый посредник",
+  "quote_supplier_type_other": "Другое",
+  "quote_supplier_type_undeclared": "Не указано",
+  "quote_supplier_type_required": "Требуемый тип поставщика: {type}",
+  "quote_supplier_type_select_ph": "Выберите тип поставщика",
+  "quote_supplier_type_required_error": "Выберите тип поставщика перед отправкой."
 }

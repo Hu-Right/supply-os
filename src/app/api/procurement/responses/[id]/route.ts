@@ -17,6 +17,7 @@ import {
   EC_RFQ_STATE_INVALID,
 } from "@/shared/constants/api";
 import { getResponseDetail, updateDraft, type ResponseItemInput } from "@/lib/services/procurement/responses";
+import { isSupplierTypeDeclaration } from "@/shared/constants/procurement-supplier-type";
 
 interface Ctx {
   params: Promise<{ id: string }>;
@@ -73,6 +74,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       leadTimeDays: result.response.lead_time_days,
       taxIncluded: Number(result.response.tax_included) === 1,
       remark: result.response.remark,
+      supplierTypeDeclaration: result.response.supplier_type_declaration,
       receiptNo: result.response.receipt_no,
       receiptHash: result.response.receipt_hash,
       sealedUntil: Number(result.response.sealed_until),
@@ -112,6 +114,17 @@ export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const items = Array.isArray(rawItems)
     ? rawItems.map(toItemInput).filter((v): v is ResponseItemInput => v !== null)
     : undefined;
+  const rawSupplierType = body.supplierTypeDeclaration ?? body.supplier_type_declaration;
+  let supplierTypeDeclaration: "manufacturer" | "authorized_agent" | "trader" | "other" | null | undefined;
+  if (rawSupplierType === undefined) {
+    supplierTypeDeclaration = undefined;
+  } else if (rawSupplierType === null || rawSupplierType === "") {
+    supplierTypeDeclaration = null;
+  } else if (isSupplierTypeDeclaration(rawSupplierType)) {
+    supplierTypeDeclaration = rawSupplierType;
+  } else {
+    routeError(400, EC_INVALID_PARAMS, "无效的供应商类型声明");
+  }
 
   const result = await updateDraft(getPool(), {
       responseId,
@@ -127,6 +140,7 @@ export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {
         leadTimeDays: body.leadTimeDays == null ? null : Number(body.leadTimeDays),
         taxIncluded: body.taxIncluded == null ? undefined : Boolean(body.taxIncluded),
         remark: body.remark == null ? null : String(body.remark).slice(0, 1000),
+        supplierTypeDeclaration,
         items,
       },
     });

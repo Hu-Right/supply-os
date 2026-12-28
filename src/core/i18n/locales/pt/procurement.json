@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "Remover este arquivo de evidência?",
   "pc_contract_milestone_file_delete_ok": "Arquivo de evidência removido",
   "quote_cert_missing_warning": "Antes de enviar, adicione ou atualize estas certificações obrigatórias no perfil da empresa: {names}",
-  "quote_cert_go_profile": "Abrir perfil da empresa"
+  "quote_cert_go_profile": "Abrir perfil da empresa",
+  "quote_supplier_type_declaration": "Declaração do tipo de fornecedor",
+  "quote_supplier_type_manufacturer": "Fabricante",
+  "quote_supplier_type_authorized_agent": "Agente autorizado",
+  "quote_supplier_type_trader": "Comerciante",
+  "quote_supplier_type_other": "Outro",
+  "quote_supplier_type_undeclared": "Não declarado",
+  "quote_supplier_type_required": "Tipo de fornecedor exigido: {type}",
+  "quote_supplier_type_select_ph": "Selecione seu tipo de fornecedor",
+  "quote_supplier_type_required_error": "Selecione o tipo de fornecedor antes de enviar."
 }

@@ -27,6 +27,7 @@ import type {
 } from "./responses-types";
 
 import { loadLatestTender } from "./responses-shared";
+import { isSupplierTypeDeclaration } from "@/shared/constants/procurement-supplier-type";
 
 export async function listResponsesForBuyer(
   db: Pool,
@@ -54,7 +55,8 @@ export async function listResponsesForBuyer(
   }
 
   const [rows] = await db.query(
-    `SELECT r.id, r.supplier_id, r.status, r.currency, r.submitted_ts, s.company,
+    `SELECT r.id, r.supplier_id, r.status, r.currency, r.submitted_ts,
+            r.supplier_type_declaration, s.company,
             r.compliance_status, r.compliance_note,
             (SELECT COALESCE(SUM(ri.unit_price * ri.quantity), 0)
                FROM procurement_response_items ri WHERE ri.response_id = r.id) AS total
@@ -89,6 +91,9 @@ export async function listResponsesForBuyer(
         total: priceVisible && r.total != null ? Number(r.total).toFixed(2) : null,
         currency: r.currency == null ? null : String(r.currency),
         submittedAt: r.submitted_ts == null ? null : Number(r.submitted_ts),
+        supplierTypeDeclaration: isSupplierTypeDeclaration(r.supplier_type_declaration)
+          ? r.supplier_type_declaration
+          : null,
         complianceStatus: String(r.compliance_status ?? "pending"),
         complianceNote: r.compliance_note == null ? null : String(r.compliance_note),
       };

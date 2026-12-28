@@ -208,6 +208,50 @@ describe("提交拦截", () => {
       missingCertNames: ["ISO 9001"],
     });
   });
+
+  it("采购方限定仅制造商时，未声明为制造商不能提交", async () => {
+    const { pool } = fakeDb({
+      "SELECT * FROM procurement_responses": () => [[{
+        ...RESPONSE,
+        supplier_type_declaration: "authorized_agent",
+      }]],
+      "FROM procurement_tenders": () => [[TENDER]],
+      "SELECT supplier_type FROM procurement_projects": () => [[{
+        supplier_type: "manufacturer_only",
+      }]],
+    });
+    expect(await submitResponse(pool, { responseId: 11, userId: 5, at: NOW })).toEqual({
+      ok: false,
+      reason: "supplier_type_required",
+    });
+  });
+
+  it("声明为制造商且满足强制认证后继续校验报价明细", async () => {
+    const { pool } = fakeDb({
+      "SELECT * FROM procurement_responses": () => [[{
+        ...RESPONSE,
+        supplier_type_declaration: "manufacturer",
+      }]],
+      "FROM procurement_tenders": () => [[TENDER]],
+      "SELECT supplier_type FROM procurement_projects": () => [[{
+        supplier_type: "manufacturer_only",
+      }]],
+      "SELECT cert_requirements FROM procurement_projects": () => [[{
+        cert_requirements: JSON.stringify([
+          { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
+        ]),
+      }]],
+      "SELECT certification_tags, certification_meta FROM supplier": () => [[{
+        certification_tags: JSON.stringify(["ISO9001"]),
+      }]],
+      "FROM procurement_response_items": () => [[]],
+      "FROM procurement_response_files": () => [[]],
+    });
+    expect(await submitResponse(pool, { responseId: 11, userId: 5, at: NOW })).toEqual({
+      ok: false,
+      reason: "no_items",
+    });
+  });
 });
 
 describe("采购方视角的密封", () => {

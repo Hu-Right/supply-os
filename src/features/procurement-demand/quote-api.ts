@@ -18,6 +18,7 @@ export interface QuoteResponse {
   leadTimeDays: number | null;
   taxIncluded: boolean;
   remark: string | null;
+  supplierTypeDeclaration: "manufacturer" | "authorized_agent" | "trader" | "other" | null;
   receiptNo: string | null;
   receiptHash: string | null;
   sealedUntil: number;
@@ -135,6 +136,7 @@ export async function patchQuoteDraft(
     leadTimeDays?: number | null;
     taxIncluded?: boolean;
     remark?: string | null;
+    supplierTypeDeclaration?: "manufacturer" | "authorized_agent" | "trader" | "other" | null;
     items?: QuoteDraftItemInput[];
   },
 ): Promise<{ ok: true; total: string; status: string }> {

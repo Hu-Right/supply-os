@@ -16,6 +16,7 @@ export interface BuyerResponseSummary {
     total: string | null;
     currency: string | null;
     submittedAt: number | null;
+    supplierTypeDeclaration: "manufacturer" | "authorized_agent" | "trader" | "other" | null;
     complianceStatus: string;
     complianceNote: string | null;
   }>;

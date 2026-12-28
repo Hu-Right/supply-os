@@ -306,6 +306,12 @@ export default function BuyerResponsesPageClient() {
                       </span>
                     </div>
                     <div className="mt-0.5 text-xs text-secondary-500">{t("quote_responses_submitted")}: {fmtDate(r.submittedAt)}</div>
+                    <div className="mt-0.5 text-xs text-secondary-500">
+                      {t("quote_supplier_type_declaration")}:{" "}
+                      {r.supplierTypeDeclaration
+                        ? t(`quote_supplier_type_${r.supplierTypeDeclaration}`)
+                        : t("quote_supplier_type_undeclared")}
+                    </div>
                     {r.complianceNote && <div className="mt-0.5 text-xs text-secondary-500">{r.complianceNote}</div>}
                   </div>
                   <span className="font-bold text-teal-700">{r.total ?? "—"} {r.currency ?? ""}</span>

@@ -16,6 +16,10 @@ import { useLocale } from "@/core/i18n";
 import { Button, Select } from "@/shared/ui";
 import { FileDropzone } from "@/features/procurement-demand/FileDropzone";
 import { PROCUREMENT_CURRENCIES } from "@/shared/constants/procurement-currencies";
+import {
+  isSupplierTypeDeclaration,
+  SUPPLIER_TYPE_DECLARATIONS,
+} from "@/shared/constants/procurement-supplier-type";
 import { fetchProject, type ProjectDetail } from "@/features/procurement-demand/api";
 import { resolveProjectDisplayStatus } from "@/features/procurement-demand/project-status";
 import { ProjectQuestionsPanel } from "@/features/procurement-demand/ProjectQuestionsPanel";
@@ -60,6 +64,7 @@ export default function RfqQuotePageClient() {
   const [leadTimeDays, setLeadTimeDays] = useState("");
   const [taxIncluded, setTaxIncluded] = useState(false);
   const [remark, setRemark] = useState("");
+  const [supplierTypeDeclaration, setSupplierTypeDeclaration] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -148,6 +153,7 @@ export default function RfqQuotePageClient() {
         setLeadTimeDays(d.response.leadTimeDays == null ? "" : String(d.response.leadTimeDays));
         setTaxIncluded(Boolean(d.response.taxIncluded));
         setRemark(d.response.remark ?? "");
+        setSupplierTypeDeclaration(d.response.supplierTypeDeclaration ?? "");
         const byItem: Record<number, ItemDraft> = {};
         for (const it of d.items) {
           if (it.itemId == null) continue;
@@ -229,6 +235,9 @@ export default function RfqQuotePageClient() {
         leadTimeDays: leadTimeDays ? Number(leadTimeDays) : null,
         taxIncluded,
         remark: remark.trim() || null,
+        supplierTypeDeclaration: isSupplierTypeDeclaration(supplierTypeDeclaration)
+          ? supplierTypeDeclaration
+          : null,
         items: payloadItems,
       });
       for (const file of files) {
@@ -247,12 +256,21 @@ export default function RfqQuotePageClient() {
   };
 
   const submit = async () => {
+    if (!detail) return;
     if (selectedLots.size === 0) {
       setError(t("quote_no_lots"));
       return;
     }
     if (rows.every((it) => !draft(it).unitPrice.trim())) {
       setError(t("quote_need_price"));
+      return;
+    }
+    if (
+      detail.supplierType
+      && detail.supplierType !== "any"
+      && !supplierTypeDeclaration
+    ) {
+      setError(t("quote_supplier_type_required_error"));
       return;
     }
     const saved = await save();
@@ -535,6 +553,23 @@ export default function RfqQuotePageClient() {
             <input type="checkbox" checked={taxIncluded} onChange={(e) => setTaxIncluded(e.target.checked)} /> {t("quote_tax_included")}
           </label>
         </div>
+        {detail.supplierType && detail.supplierType !== "any" && (
+          <label className="grid max-w-sm gap-1 text-xs font-semibold text-secondary-600">
+            {t("quote_supplier_type_required", {
+              type: t(`pc_supplier_type_${detail.supplierType}`),
+            })}
+            <Select
+              value={supplierTypeDeclaration}
+              onChange={(e) => setSupplierTypeDeclaration(e.target.value)}
+              className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+            >
+              <option value="">{t("quote_supplier_type_select_ph")}</option>
+              {SUPPLIER_TYPE_DECLARATIONS.map((code) => (
+                <option key={code} value={code}>{t(`quote_supplier_type_${code}`)}</option>
+              ))}
+            </Select>
+          </label>
+        )}
         <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("quote_note")}
           <textarea value={remark} onChange={(e) => setRemark(e.target.value)} rows={2} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
         </label>

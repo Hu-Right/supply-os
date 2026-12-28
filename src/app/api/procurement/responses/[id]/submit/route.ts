@@ -76,6 +76,9 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
         );
         break;
       }
+      case "supplier_type_required":
+        routeError(400, EC_INVALID_PARAMS, "请选择符合本项目要求的供应商类型声明后再提交报价");
+        break;
       default:
         routeError(409, EC_RFQ_STATE_INVALID, "当前状态不允许提交");
     }

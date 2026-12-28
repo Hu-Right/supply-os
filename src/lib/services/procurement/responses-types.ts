@@ -6,6 +6,7 @@
  *              采购方摘要与比价矩阵。纯类型，不含数据库访问。
  */
 import type { RowDataPacket } from "mysql2/promise";
+import type { SupplierTypeDeclaration } from "@/shared/constants/procurement-supplier-type";
 export interface SupplierTenderRow extends RowDataPacket {
   id: number;
   project_id: number;
@@ -36,6 +37,7 @@ export interface ResponseRow extends RowDataPacket {
   lead_time_days: number | null;
   tax_included: number;
   remark: string | null;
+  supplier_type_declaration: string | null;
   receipt_no: string | null;
   receipt_hash: string | null;
   sealed_until: number;
@@ -104,7 +106,8 @@ export type ResponseResult<T> =
         | "rfq_terms_required"
         | "rfq_items_incomplete"
         | "currency_mismatch"
-        | "certification_missing";
+        | "certification_missing"
+        | "supplier_type_required";
       /** certification_missing 时缺失的强制认证名称 */
       missingCertNames?: string[];
     };
@@ -125,6 +128,7 @@ export interface ResponsePatch {
   leadTimeDays?: number | null;
   taxIncluded?: boolean;
   remark?: string | null;
+  supplierTypeDeclaration?: SupplierTypeDeclaration | null;
   /** 传了就整组替换（P0 明细量小，避免行级 diff 的合并复杂度） */
   items?: ResponseItemInput[];
 }
@@ -149,6 +153,7 @@ export interface BuyerResponseSummary {
     total: string | null;
     currency: string | null;
     submittedAt: number | null;
+    supplierTypeDeclaration: SupplierTypeDeclaration | null;
     complianceStatus: string;
     complianceNote: string | null;
   }>;

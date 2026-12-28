@@ -1479,5 +1479,14 @@
   "pc_contract_milestone_file_delete_confirm": "Supprimer ce fichier de preuve ?",
   "pc_contract_milestone_file_delete_ok": "Fichier de preuve supprimé",
   "quote_cert_missing_warning": "Avant de soumettre, ajoutez ou mettez à jour ces certifications obligatoires dans votre profil d’entreprise : {names}",
-  "quote_cert_go_profile": "Ouvrir le profil d’entreprise"
+  "quote_cert_go_profile": "Ouvrir le profil d’entreprise",
+  "quote_supplier_type_declaration": "Déclaration du type de fournisseur",
+  "quote_supplier_type_manufacturer": "Fabricant",
+  "quote_supplier_type_authorized_agent": "Agent agréé",
+  "quote_supplier_type_trader": "Négociant",
+  "quote_supplier_type_other": "Autre",
+  "quote_supplier_type_undeclared": "Non déclaré",
+  "quote_supplier_type_required": "Type de fournisseur exigé : {type}",
+  "quote_supplier_type_select_ph": "Sélectionnez votre type de fournisseur",
+  "quote_supplier_type_required_error": "Veuillez sélectionner votre type de fournisseur avant de soumettre."
 }
