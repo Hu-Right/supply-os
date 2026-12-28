@@ -246,7 +246,7 @@ export async function updateDraft(
  * 强制认证自检：用供应商能力档案中的 certification_tags 与采购方的字典 code 求交集。
  * 采购方自输入的 custom 项无法机判，留给开标后的资格审查清单。
  */
-async function loadMandatoryCertShortfall(
+export async function getMandatoryCertShortfall(
   db: Pick<Pool, "query">,
   projectId: number,
   supplierId: number,
@@ -358,7 +358,7 @@ export async function submitResponse(
       await conn.rollback();
       return { ok: false, reason: "closed" };
     }
-    const required = await loadMandatoryCertShortfall(
+    const required = await getMandatoryCertShortfall(
       conn,
       Number(row.project_id),
       Number(row.supplier_id),

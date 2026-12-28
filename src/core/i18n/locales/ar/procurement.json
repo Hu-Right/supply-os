@@ -1477,5 +1477,7 @@
   "pc_contract_milestone_file_delete": "إزالة",
   "pc_contract_milestone_file_deleting": "جارٍ الإزالة…",
   "pc_contract_milestone_file_delete_confirm": "إزالة ملف الدليل هذا؟",
-  "pc_contract_milestone_file_delete_ok": "تمت إزالة ملف الدليل"
+  "pc_contract_milestone_file_delete_ok": "تمت إزالة ملف الدليل",
+  "quote_cert_missing_warning": "قبل الإرسال، أضف أو حدّث هذه الشهادات الإلزامية في ملف الشركة: {names}",
+  "quote_cert_go_profile": "فتح ملف الشركة"
 }

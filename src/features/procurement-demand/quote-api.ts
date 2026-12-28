@@ -174,3 +174,9 @@ export async function withdrawQuote(responseId: number, reason?: string): Promis
     body: JSON.stringify({ reason: reason ?? null }),
   });
 }
+
+export async function fetchQualificationCheck(
+  projectId: number,
+): Promise<{ ok: true; missingCertNames: string[] }> {
+  return api(`/api/procurement/projects/${projectId}/qualification-check`);
+}

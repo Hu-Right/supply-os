@@ -1477,5 +1477,7 @@
   "pc_contract_milestone_file_delete": "Remove",
   "pc_contract_milestone_file_deleting": "Removing…",
   "pc_contract_milestone_file_delete_confirm": "Remove this evidence file?",
-  "pc_contract_milestone_file_delete_ok": "Evidence file removed"
+  "pc_contract_milestone_file_delete_ok": "Evidence file removed",
+  "quote_cert_missing_warning": "Before submitting, add or update these mandatory certifications in your enterprise profile: {names}",
+  "quote_cert_go_profile": "Open enterprise profile"
 }

@@ -28,6 +28,7 @@ import {
   withdrawQuote,
   fetchMyQuoteForProject,
   fetchMyAwardResult,
+  fetchQualificationCheck,
   type QuoteDetail,
   type QuoteResponse,
   type MyAwardResult,
@@ -68,6 +69,7 @@ export default function RfqQuotePageClient() {
   const [closedAward, setClosedAward] = useState<MyAwardResult | null>(null);
   const [closedLoading, setClosedLoading] = useState(true);
   const [profileGate, setProfileGate] = useState(false);
+  const [missingCertNames, setMissingCertNames] = useState<string[]>([]);
   const startedRef = useRef(false);
   const displayStatus = detail ? resolveProjectDisplayStatus(detail) : null;
 
@@ -99,6 +101,19 @@ export default function RfqQuotePageClient() {
       .finally(() => { if (!cancelled) setClosedLoading(false); });
     return () => { cancelled = true; };
   }, [authReady, authUser, detail, displayStatus, projectId, t]);
+
+  useEffect(() => {
+    if (!authReady || !authUser || !detail || displayStatus !== "published") return;
+    let cancelled = false;
+    fetchQualificationCheck(projectId)
+      .then((result) => {
+        if (!cancelled) setMissingCertNames(result.missingCertNames);
+      })
+      .catch(() => {
+        // 自检提示失败不阻断报价页；正式提交仍由服务端强制校验。
+      });
+    return () => { cancelled = true; };
+  }, [authReady, authUser, detail, displayStatus, projectId]);
 
   const lotKeys = useMemo(() => {
     const keys = (detail?.lots ?? []).map((lot) => String(lot.id ?? lot.lotNo));
@@ -417,6 +432,14 @@ export default function RfqQuotePageClient() {
       </div>
 
       {error && <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+      {missingCertNames.length > 0 && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {t("quote_cert_missing_warning", { names: missingCertNames.join("、") })}{" "}
+          <Link href="/settings/enterprise" className="font-semibold underline">
+            {t("quote_cert_go_profile")}
+          </Link>
+        </div>
+      )}
 
       <div className="mb-4">
         <ProjectQuestionsPanel

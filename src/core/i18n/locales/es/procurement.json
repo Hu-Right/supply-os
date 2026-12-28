@@ -1477,5 +1477,7 @@
   "pc_contract_milestone_file_delete": "Eliminar",
   "pc_contract_milestone_file_deleting": "Eliminando…",
   "pc_contract_milestone_file_delete_confirm": "¿Eliminar este archivo de prueba?",
-  "pc_contract_milestone_file_delete_ok": "Archivo de prueba eliminado"
+  "pc_contract_milestone_file_delete_ok": "Archivo de prueba eliminado",
+  "quote_cert_missing_warning": "Antes de enviar, añade o actualiza estas certificaciones obligatorias en tu perfil empresarial: {names}",
+  "quote_cert_go_profile": "Ir al perfil empresarial"
 }
