@@ -5,7 +5,7 @@
  * 数据源（同一个 crm 库）：
  *  - demand_boards：scope_type='industry'；active = 已入驻行业代理，pending_review = 审核中
  *  - partner_accounts：代理机构 / 联系人（由门户入驻）
- *  - partner_demands：已发布采购需求数（当前需求审核未接，公开计数暂按 status='published'）
+ *  - procurement_projects：国家行业代理发布的需求也写入主站同一张需求主表（source_type='partner_agent'）
  *
  * 主站不做申请和审核，只展示并链接到子站申请。
  */
@@ -126,10 +126,10 @@ async function loadIndustryBoardRows(countryCode?: string): Promise<DirectoryRow
        FROM demand_boards b
        LEFT JOIN partner_accounts a ON a.id = b.created_by_account_id
        LEFT JOIN (
-         SELECT board_id, COUNT(*) AS n
-           FROM partner_demands
-          WHERE status = 'published'
-          GROUP BY board_id
+         SELECT partner_board_id AS board_id, COUNT(*) AS n
+           FROM procurement_projects
+          WHERE source_type = 'partner_agent' AND status = 'published'
+          GROUP BY partner_board_id
        ) d ON d.board_id = b.id
       WHERE b.scope_type = 'industry'
         AND b.status IN ('active', 'pending_review', 'rejected', 'paused', 'retired')${countryFilter}`,
@@ -202,13 +202,17 @@ export async function getCountryAgentDetail(code: string): Promise<CountryAgentD
       updated_at: string;
     })[]
   >(
-    `SELECT d.id, d.title, d.category, d.buyer_name,
-            DATE_FORMAT(d.deadline, '%Y-%m-%d') AS deadline,
-            DATE_FORMAT(d.updated_at, '%Y-%m-%d') AS updated_at
-       FROM partner_demands d
-       JOIN demand_boards b ON b.id = d.board_id
-      WHERE b.country_code = ? AND b.scope_type = 'industry' AND b.status = 'active' AND d.status = 'published'
-      ORDER BY d.updated_at DESC, d.id DESC
+    `SELECT p.id, p.title_zh AS title,
+            COALESCE(cb.name_zh, cb.name_en, p.primary_ugt_code, '') AS category,
+            COALESCE(p.buyer_name, '') AS buyer_name,
+            COALESCE(DATE_FORMAT(FROM_UNIXTIME(p.quote_deadline_at), '%Y-%m-%d'), '') AS deadline,
+            DATE_FORMAT(FROM_UNIXTIME(p.updated_at), '%Y-%m-%d') AS updated_at
+       FROM procurement_projects p
+       JOIN demand_boards b ON b.id = p.partner_board_id
+       LEFT JOIN commodity_backbone cb ON cb.code = p.primary_ugt_code
+      WHERE b.country_code = ? AND b.scope_type = 'industry' AND b.status = 'active'
+        AND p.source_type = 'partner_agent' AND p.status = 'published'
+      ORDER BY p.updated_at DESC, p.id DESC
       LIMIT 50`,
     [cc]
   );
