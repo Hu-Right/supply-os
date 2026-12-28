@@ -16,12 +16,15 @@ import {
   fetchAwardLots,
   fetchBuyerResponses,
   fetchCompareMatrix,
+  fetchSingleAward,
+  submitSingleAward,
   submitAwardLots,
   reviewResponseCompliance,
   RFQ_COMPLIANCE_CHECK_ITEMS,
   type AwardLot,
   type BuyerResponseSummary,
   type CompareMatrix,
+  type SingleAwardView,
 } from "@/features/procurement-demand/response-buyer-api";
 
 function fmtDate(epoch: number | null): string {
@@ -38,6 +41,8 @@ export default function BuyerResponsesPageClient() {
   const [summary, setSummary] = useState<BuyerResponseSummary | null>(null);
   const [matrix, setMatrix] = useState<CompareMatrix | null>(null);
   const [awards, setAwards] = useState<AwardLot[]>([]);
+  const [singleAward, setSingleAward] = useState<SingleAwardView | null>(null);
+  const [singlePick, setSinglePick] = useState("");
   const [awardPick, setAwardPick] = useState<Record<number, string>>({});
   const [awardReason, setAwardReason] = useState("");
   const [awarding, setAwarding] = useState(false);
@@ -56,10 +61,15 @@ export default function BuyerResponsesPageClient() {
         setDetail(d);
         setSummary(s);
         if (s.opened) {
-          return Promise.all([fetchCompareMatrix(projectId), fetchAwardLots(projectId)]).then(([m, a]) => {
+          return Promise.all([
+            fetchCompareMatrix(projectId),
+            fetchAwardLots(projectId),
+            fetchSingleAward(projectId),
+          ]).then(([m, a, single]) => {
             if (cancelled) return;
             setMatrix(m);
             setAwards(a.awards ?? []);
+            setSingleAward(single);
           });
         }
       })
@@ -91,6 +101,12 @@ export default function BuyerResponsesPageClient() {
 
   const projectLots = (detail?.lots ?? []).flatMap((lot) => (lot.id == null ? [] : [{ ...lot, id: lot.id }]));
   const canAward = Boolean(matrix && projectLots.length > 0 && awards.length === 0);
+  const canSingleAward = Boolean(
+    matrix
+    && projectLots.length === 0
+    && !singleAward
+    && summary?.items.some((r) => r.status === "submitted" && r.complianceStatus === "pass"),
+  );
 
   const submitAwards = async () => {
     if (awardReason.trim().length < 10) {
@@ -121,9 +137,37 @@ export default function BuyerResponsesPageClient() {
     const nextSummary = await fetchBuyerResponses(projectId);
     setSummary(nextSummary);
     if (nextSummary.opened) {
-      const [nextMatrix, nextAwards] = await Promise.all([fetchCompareMatrix(projectId), fetchAwardLots(projectId)]);
+      const [nextMatrix, nextAwards, nextSingle] = await Promise.all([
+        fetchCompareMatrix(projectId),
+        fetchAwardLots(projectId),
+        fetchSingleAward(projectId),
+      ]);
       setMatrix(nextMatrix);
       setAwards(nextAwards.awards ?? []);
+      setSingleAward(nextSingle);
+    }
+  };
+
+  const submitSingleAwardNow = async () => {
+    if (awardReason.trim().length < 10) {
+      setAwardError(t("quote_award_reason_required"));
+      return;
+    }
+    const responseId = Number(singlePick);
+    if (!responseId) {
+      setAwardError(t("quote_award_required"));
+      return;
+    }
+    setAwarding(true);
+    setAwardError("");
+    try {
+      await submitSingleAward(projectId, responseId, awardReason.trim());
+      setSinglePick("");
+      await refreshAfterCompliance();
+    } catch (err) {
+      setAwardError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setAwarding(false);
     }
   };
 
@@ -244,6 +288,53 @@ export default function BuyerResponsesPageClient() {
               ))}
             </div>
           </section>
+
+          {singleAward ? (
+            <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+              <h2 className="text-sm font-bold text-teal-900">{t("quote_award_result")}</h2>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-teal-900">
+                <span className="font-semibold">{singleAward.company}</span>
+                <span className="font-bold">{singleAward.amount ?? "—"} {singleAward.currency ?? ""}</span>
+              </div>
+              <p className="mt-2 text-xs text-teal-800">{singleAward.reason}</p>
+            </section>
+          ) : canSingleAward ? (
+            <section className="rounded-xl border border-secondary-200 bg-white p-4">
+              <h2 className="text-sm font-bold text-secondary-800">{t("quote_award_title")}</h2>
+              <p className="mt-0.5 text-xs text-secondary-500">{t("quote_award_hint")}</p>
+              <div className="mt-3 grid gap-2">
+                <select
+                  value={singlePick}
+                  onChange={(e) => setSinglePick(e.target.value)}
+                  className="rounded-lg border border-secondary-300 px-3 py-2 text-sm"
+                >
+                  <option value="">{t("quote_award_pick")}</option>
+                  {summary.items.filter((r) => r.status === "submitted" && r.complianceStatus === "pass").map((r) => (
+                    <option key={r.responseId} value={r.responseId}>{r.company} · {r.total ?? "—"} {r.currency ?? ""}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="mt-3 grid gap-1 text-xs font-semibold text-secondary-600">
+                {t("quote_award_reason")}
+                <textarea
+                  value={awardReason}
+                  onChange={(e) => setAwardReason(e.target.value)}
+                  rows={2}
+                  className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+                  placeholder={t("quote_award_reason_ph")}
+                />
+              </label>
+              {awardError && <p className="mt-2 text-xs text-red-600">{awardError}</p>}
+              <button
+                type="button"
+                disabled={awarding}
+                onClick={() => void submitSingleAwardNow()}
+                className="mt-3 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {awarding ? t("pc_submitting") : t("quote_award_submit")}
+              </button>
+            </section>
+          ) : null}
 
           {awards.length > 0 ? (
             <section className="rounded-xl border border-teal-200 bg-teal-50">

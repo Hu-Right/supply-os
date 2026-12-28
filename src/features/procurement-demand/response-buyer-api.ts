@@ -112,3 +112,34 @@ export async function submitAwardLots(
     body: JSON.stringify({ awards, reason }),
   });
 }
+
+export interface SingleAwardView {
+  projectId: number;
+  supplierId: number;
+  company: string;
+  amount: string | null;
+  currency: string | null;
+  reason: string;
+  decidedAt: number;
+  reference: string;
+}
+
+export async function fetchSingleAward(projectId: number): Promise<SingleAwardView | null> {
+  try {
+    const res = await api<{ award: SingleAwardView }>(`/api/procurement/projects/${projectId}/award`);
+    return res.award ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitSingleAward(
+  projectId: number,
+  responseId: number,
+  reason: string,
+): Promise<{ ok: true; awardId: number; supplierId: number; amount: string | null }> {
+  return api(`/api/procurement/projects/${projectId}/award`, {
+    method: "POST",
+    body: JSON.stringify({ responseId, reason }),
+  });
+}
