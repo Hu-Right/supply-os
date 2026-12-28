@@ -72,7 +72,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
         routeError(
           400,
           EC_INVALID_PARAMS,
-          `缺少强制认证：${names || "请先在能力档案补充认证资质"}。补齐后再提交报价`,
+          `缺少或已过期的强制认证：${names || "请先在能力档案补充认证资质"}。更新后再提交报价`,
         );
         break;
       }

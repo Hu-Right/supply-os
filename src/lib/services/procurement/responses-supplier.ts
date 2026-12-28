@@ -250,6 +250,7 @@ async function loadMandatoryCertShortfall(
   db: Pick<Pool, "query">,
   projectId: number,
   supplierId: number,
+  at: number,
 ): Promise<string[]> {
   const [projectRows] = await db.query(
     "SELECT cert_requirements FROM procurement_projects WHERE id = ? LIMIT 1",
@@ -261,10 +262,14 @@ async function loadMandatoryCertShortfall(
   if (required.length === 0) return [];
 
   const [supplierRows] = await db.query(
-    "SELECT certification_tags FROM supplier WHERE id = ? LIMIT 1",
+    "SELECT certification_tags, certification_meta FROM supplier WHERE id = ? LIMIT 1",
     [supplierId],
   );
-  let tags: unknown = (supplierRows as Array<{ certification_tags?: unknown }>)[0]?.certification_tags;
+  const supplier = (supplierRows as Array<{
+    certification_tags?: unknown;
+    certification_meta?: unknown;
+  }>)[0];
+  let tags: unknown = supplier?.certification_tags;
   if (typeof tags === "string") {
     try {
       tags = JSON.parse(tags) as unknown;
@@ -272,8 +277,32 @@ async function loadMandatoryCertShortfall(
       tags = [];
     }
   }
+  let meta: unknown = supplier?.certification_meta;
+  if (typeof meta === "string") {
+    try {
+      meta = JSON.parse(meta) as unknown;
+    } catch {
+      meta = {};
+    }
+  }
+  const metaByCode = new Map(
+    (meta && typeof meta === "object" && !Array.isArray(meta) ? Object.entries(meta) : [])
+      .map(([code, value]) => [code.toUpperCase(), value as {
+        noExpiry?: unknown;
+        validUntil?: unknown;
+      }]),
+  );
+  const today = new Date((at + 8 * 3600) * 1000).toISOString().slice(0, 10);
   const owned = new Set(
-    (Array.isArray(tags) ? tags : []).map((tag) => String(tag).trim().toUpperCase()),
+    (Array.isArray(tags) ? tags : [])
+      .map((tag) => String(tag).trim().toUpperCase())
+      .filter((code) => {
+        const expiry = metaByCode.get(code);
+        if (!expiry || expiry.noExpiry === true) return true;
+        const validUntil = typeof expiry.validUntil === "string" ? expiry.validUntil.trim().slice(0, 10) : "";
+        // validUntil 为空表示旧数据有效期未知，不因未知而拦截。
+        return !validUntil || validUntil >= today;
+      }),
   );
   return [
     ...new Set(
@@ -329,7 +358,12 @@ export async function submitResponse(
       await conn.rollback();
       return { ok: false, reason: "closed" };
     }
-    const required = await loadMandatoryCertShortfall(conn, Number(row.project_id), Number(row.supplier_id));
+    const required = await loadMandatoryCertShortfall(
+      conn,
+      Number(row.project_id),
+      Number(row.supplier_id),
+      at,
+    );
     if (required.length > 0) {
       await conn.rollback();
       return {

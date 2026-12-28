@@ -149,7 +149,7 @@ describe("提交拦截", () => {
           { code: "", name: "采购方自定义资质", custom: true, mandatory: true },
         ]),
       }]],
-      "SELECT certification_tags FROM supplier": () => [[{
+      "SELECT certification_tags, certification_meta FROM supplier": () => [[{
         certification_tags: JSON.stringify(["ISO14001"]),
       }]],
     });
@@ -172,7 +172,7 @@ describe("提交拦截", () => {
           { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
         ]),
       }]],
-      "SELECT certification_tags FROM supplier": () => [[{
+      "SELECT certification_tags, certification_meta FROM supplier": () => [[{
         certification_tags: JSON.stringify(["iso9001"]),
       }]],
       "FROM procurement_response_items": () => [[]],
@@ -182,6 +182,30 @@ describe("提交拦截", () => {
     expect(await submitResponse(pool, { responseId: 11, userId: 5, at: NOW })).toEqual({
       ok: false,
       reason: "no_items",
+    });
+  });
+
+  it("强制认证已过期且无长期有效声明时拦截提交", async () => {
+    const { pool } = fakeDb({
+      "SELECT * FROM procurement_responses": () => [[RESPONSE]],
+      "FROM procurement_tenders": () => [[TENDER]],
+      "SELECT cert_requirements FROM procurement_projects": () => [[{
+        cert_requirements: JSON.stringify([
+          { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
+        ]),
+      }]],
+      "SELECT certification_tags, certification_meta FROM supplier": () => [[{
+        certification_tags: JSON.stringify(["ISO9001"]),
+        certification_meta: JSON.stringify({
+          ISO9001: { noExpiry: false, validUntil: "2020-01-01" },
+        }),
+      }]],
+    });
+
+    expect(await submitResponse(pool, { responseId: 11, userId: 5, at: NOW })).toEqual({
+      ok: false,
+      reason: "certification_missing",
+      missingCertNames: ["ISO 9001"],
     });
   });
 });
