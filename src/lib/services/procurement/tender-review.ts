@@ -238,6 +238,69 @@ export async function applyReviewDecision(
       }
     }
 
+    const reviewerName = String(input.reviewerRef ?? "").trim() || "review-backstage";
+    const reviewEvidence = JSON.stringify({
+      fp: fingerprint,
+      callbackId,
+      decision: input.decision,
+      autoReview: autoVerdict || "missing",
+      override: input.overrideAutoReview
+        ? { reason: String(input.overrideReason ?? "").trim() }
+        : null,
+      stage: input.stage ?? "legacy",
+    });
+    let reviewStage = "requirement";
+
+    // 平台两级审核：初审只记录通过且保持核验中；复核必须由另一名审核员完成。
+    if (approved && input.stage === "initial") {
+      const [initialRows] = await conn.query(
+        "SELECT id FROM procurement_reviews WHERE project_id = ? AND version_no = ? AND stage = 'platform_initial' LIMIT 1",
+        [input.projectId, input.version],
+      );
+      if ((initialRows as RowDataPacket[]).length > 0) {
+        await conn.rollback();
+        return { ok: false, reason: "illegal_transition" };
+      }
+      await conn.execute(
+        `INSERT INTO procurement_reviews (project_id, version_no, stage, result, reviewer, evidence, note, callback_id, created_at)
+         VALUES (?, ?, 'platform_initial', 'pass', ?, ?, ?, ?, ?)`,
+        [input.projectId, input.version, reviewerName, reviewEvidence, input.reason ?? null, callbackId, at],
+      );
+      if (String(row.status) === PROJECT_STATUS.SUBMITTED) {
+        const moving = await transitionProjectWithin(conn as unknown as TxLike, {
+          projectId: input.projectId,
+          to: PROJECT_STATUS.UNDER_REVIEW,
+          actor: "system",
+          actorId: null,
+          expectVersion: input.version,
+          at,
+        });
+        if (!moving.ok) {
+          await conn.rollback();
+          if (moving.reason === "version_conflict") return { ok: false, reason: "version_conflict" };
+          return { ok: false, reason: "illegal_transition" };
+        }
+      }
+      await conn.commit();
+      return { ok: true, status: PROJECT_STATUS.UNDER_REVIEW, version: input.version };
+    }
+    if (approved && input.stage === "final") {
+      const [initialRows] = await conn.query(
+        "SELECT reviewer FROM procurement_reviews WHERE project_id = ? AND version_no = ? AND stage = 'platform_initial' ORDER BY id DESC LIMIT 1",
+        [input.projectId, input.version],
+      );
+      const initial = (initialRows as Array<{ reviewer?: string }>)[0];
+      if (!initial) {
+        await conn.rollback();
+        return { ok: false, reason: "initial_required" };
+      }
+      if (String(initial.reviewer ?? "") === reviewerName) {
+        await conn.rollback();
+        return { ok: false, reason: "same_reviewer" };
+      }
+      reviewStage = "platform_final";
+    }
+
     // 状态转移（同事务）
     const transition = await transitionProjectWithin(conn as unknown as TxLike, {
       projectId: input.projectId,
@@ -259,21 +322,14 @@ export async function applyReviewDecision(
     // 核验记录（含幂等键 + 自动初审结论 + 推翻说明）
     await conn.execute(
       `INSERT INTO procurement_reviews (project_id, version_no, stage, result, reviewer, evidence, note, callback_id, created_at)
-       VALUES (?, ?, 'requirement', ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.projectId,
         input.version,
+        reviewStage,
         approved ? "pass" : "need_info",
-        input.reviewerRef ?? "review-backstage",
-        JSON.stringify({
-          fp: fingerprint,
-          callbackId,
-          decision: input.decision,
-          autoReview: autoVerdict || "missing",
-          override: input.overrideAutoReview
-            ? { reason: String(input.overrideReason ?? "").trim() }
-            : null,
-        }),
+        reviewerName,
+        reviewEvidence,
         input.reason ?? null,
         callbackId,
         at,

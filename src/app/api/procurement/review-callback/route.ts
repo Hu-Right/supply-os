@@ -81,6 +81,10 @@ export const POST = withRoute(async (req: NextRequest) => {
   const decision = rawDecision as "approved" | "rejected";
   const reason = body.reason == null ? null : String(body.reason);
   const reviewerRef = body.reviewerRef == null ? null : String(body.reviewerRef);
+  const stageRaw = body.stage == null ? null : String(body.stage);
+  if (stageRaw != null && stageRaw !== "initial" && stageRaw !== "final") {
+    routeError(400, EC_INVALID_PARAMS, "stage 必须是 initial 或 final");
+  }
   const overrideAutoReview = body.overrideAutoReview === true;
   const overrideReason = body.overrideReason == null ? null : String(body.overrideReason);
   // 方式复核（F06 feasibility，设计稿 §4.4）：correctedMethod 非法值在服务层按无效载荷忽略
@@ -105,6 +109,7 @@ export const POST = withRoute(async (req: NextRequest) => {
       decision,
       reason,
       reviewerRef,
+      stage: stageRaw ?? undefined,
       callbackId,
       overrideAutoReview,
       overrideReason,
@@ -121,6 +126,12 @@ export const POST = withRoute(async (req: NextRequest) => {
           break;
         case "reason_required":
           routeError(400, EC_RFQ_REASON_REQUIRED, "退回必须填写不少于 10 字的理由");
+          break;
+        case "same_reviewer":
+          routeError(409, EC_RFQ_STATE_INVALID, "初审与复核不能为同一名审核员，请由另一名审核员复核");
+          break;
+        case "initial_required":
+          routeError(409, EC_RFQ_STATE_INVALID, "该版本尚未完成平台初审，不能直接复核发布");
           break;
         case "authorization_required":
           routeError(403, EC_RFQ_AUTHORIZATION_REQUIRED, BLOCKED_MESSAGE.authorization);
