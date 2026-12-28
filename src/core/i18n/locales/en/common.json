@@ -464,5 +464,10 @@
   "quote_compliance_fail": "Non-compliant",
   "quote_compliance_pending": "Pending review",
   "notifTProcurementAmended": "Procurement addendum / correction",
-  "notifBProcurementAmended": "Demand {reference} has a new addendum/correction: {title} (notice v{version}). Please review the updated requirements."
+  "notifBProcurementAmended": "Demand {reference} has a new addendum/correction: {title} (notice v{version}). Please review the updated requirements.",
+  "quote_no_award_title": "No qualifying offer / no award",
+  "quote_no_award_hint": "After opening, if no bid qualifies or you decide not to award, close the RFQ. All participating suppliers will be notified that they were not selected.",
+  "quote_no_award_submit": "Close RFQ and notify suppliers",
+  "quote_no_award_prompt": "State why there is no qualifying offer or no award (at least 4 characters)",
+  "quote_no_award_reason_required": "A reason of at least 4 characters is required to close without award"
 }

@@ -18,6 +18,7 @@ import {
   fetchCompareMatrix,
   fetchSingleAward,
   submitSingleAward,
+  closeProjectAsNoAward,
   submitAwardLots,
   reviewResponseCompliance,
   RFQ_COMPLIANCE_CHECK_ITEMS,
@@ -100,12 +101,16 @@ export default function BuyerResponsesPageClient() {
   }, [matrix, detail, t]);
 
   const projectLots = (detail?.lots ?? []).flatMap((lot) => (lot.id == null ? [] : [{ ...lot, id: lot.id }]));
-  const canAward = Boolean(matrix && projectLots.length > 0 && awards.length === 0);
+  const canAward = Boolean(matrix && detail?.status === "published" && projectLots.length > 0 && awards.length === 0);
   const canSingleAward = Boolean(
     matrix
+    && detail?.status === "published"
     && projectLots.length === 0
     && !singleAward
     && summary?.items.some((r) => r.status === "submitted" && r.complianceStatus === "pass"),
+  );
+  const canDeclareNoAward = Boolean(
+    matrix && detail?.status === "published" && !singleAward && awards.length === 0,
   );
 
   const submitAwards = async () => {
@@ -163,6 +168,28 @@ export default function BuyerResponsesPageClient() {
     try {
       await submitSingleAward(projectId, responseId, awardReason.trim());
       setSinglePick("");
+      await refreshAfterCompliance();
+    } catch (err) {
+      setAwardError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setAwarding(false);
+    }
+  };
+
+  const declareNoAward = async () => {
+    const reason = window.prompt(t("quote_no_award_prompt"), "");
+    if (reason === null) return;
+    if (reason.trim().length < 4) {
+      setAwardError(t("quote_no_award_reason_required"));
+      return;
+    }
+    setAwarding(true);
+    setAwardError("");
+    try {
+      await closeProjectAsNoAward(projectId, reason.trim());
+      setAwardReason("");
+      setSinglePick("");
+      setDetail(await fetchProject(projectId));
       await refreshAfterCompliance();
     } catch (err) {
       setAwardError((err as Error).message || t("pc_err_generic"));
@@ -391,6 +418,21 @@ export default function BuyerResponsesPageClient() {
               </button>
             </section>
           ) : null}
+          {canDeclareNoAward && (
+            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+              <h2 className="text-sm font-bold text-amber-900">{t("quote_no_award_title")}</h2>
+              <p className="mt-1 text-xs text-amber-800">{t("quote_no_award_hint")}</p>
+              {awardError && <p className="mt-2 text-xs text-red-600">{awardError}</p>}
+              <button
+                type="button"
+                disabled={awarding}
+                onClick={() => void declareNoAward()}
+                className="mt-3 rounded-lg border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-900 disabled:opacity-50"
+              >
+                {awarding ? t("pc_submitting") : t("quote_no_award_submit")}
+              </button>
+            </section>
+          )}
           {lots.map((lot) => (
             <section key={lot.lotId ?? "none"} className="rounded-xl border border-secondary-200 bg-white">
               <div className="border-b border-secondary-100 px-4 py-2.5 text-sm font-bold text-secondary-800">

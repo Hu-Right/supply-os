@@ -464,5 +464,10 @@
   "quote_compliance_fail": "Non conforme",
   "quote_compliance_pending": "En attente de vérification",
   "notifTProcurementAmended": "Avenant / correction de l’appel d’offres",
-  "notifBProcurementAmended": "La demande {reference} comporte un nouvel avenant/correction : {title} (avis v{version}). Veuillez revoir les exigences mises à jour."
+  "notifBProcurementAmended": "La demande {reference} comporte un nouvel avenant/correction : {title} (avis v{version}). Veuillez revoir les exigences mises à jour.",
+  "quote_no_award_title": "Aucune offre recevable / sans attribution",
+  "quote_no_award_hint": "Après l’ouverture, en l’absence d’offre recevable ou en cas de décision de ne pas attribuer, vous pouvez clôturer le RFQ. Tous les fournisseurs participants seront notifiés.",
+  "quote_no_award_submit": "Clôturer le RFQ et notifier les fournisseurs",
+  "quote_no_award_prompt": "Indiquez le motif de l’absence d’offre recevable ou du refus d’attribution (4 caractères minimum)",
+  "quote_no_award_reason_required": "Un motif d’au moins 4 caractères est requis pour clôturer sans attribution"
 }

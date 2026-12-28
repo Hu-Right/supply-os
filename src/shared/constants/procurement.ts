@@ -26,6 +26,7 @@ export const PROJECT_CLOSE_REASON = {
   WITHDRAWN: "withdrawn", // 采购方撤回（授权书第五条：书面要求停止发布）
   EXPIRED: "expired", // 截标/交期过期
   AWARDED: "awarded", // 已定标结案（P0 新增）
+  NO_AWARD: "no_award", // 开标后无合格报价或决定不授标结案
   SHORTLISTED: "shortlisted", // EOI 已形成短名单结案（P1a 新增；后续按 prequalified 另起正式采购）
 } as const;
 

@@ -143,3 +143,13 @@ export async function submitSingleAward(
     body: JSON.stringify({ responseId, reason }),
   });
 }
+
+export async function closeProjectAsNoAward(
+  projectId: number,
+  reason: string,
+): Promise<{ ok: true; status: string }> {
+  return api(`/api/procurement/projects/${projectId}/no-award`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}

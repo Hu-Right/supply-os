@@ -464,5 +464,10 @@
   "quote_compliance_fail": "不合格",
   "quote_compliance_pending": "待审查",
   "notifTProcurementAmended": "采购需求发布补遗 / 更正",
-  "notifBProcurementAmended": "需求 {reference} 已发布补遗/更正：{title}（公告 v{version}）。请重新查看需求。"
+  "notifBProcurementAmended": "需求 {reference} 已发布补遗/更正：{title}（公告 v{version}）。请重新查看需求。",
+  "quote_no_award_title": "无合格报价 / 不授标",
+  "quote_no_award_hint": "开标后如果没有合格报价或决定不授标，可关闭 RFQ；所有参与供应商会收到未中标通知。",
+  "quote_no_award_submit": "关闭 RFQ 并通知供应商",
+  "quote_no_award_prompt": "请填写无合格报价或决定不授标的原因（至少 4 个字）",
+  "quote_no_award_reason_required": "流标/不授标必须填写不少于 4 个字的原因"
 }

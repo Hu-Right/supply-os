@@ -464,5 +464,10 @@
   "quote_compliance_fail": "غير مطابق",
   "quote_compliance_pending": "بانتظار المراجعة",
   "notifTProcurementAmended": "ملحق / تصحيح طلب الشراء",
-  "notifBProcurementAmended": "تم نشر ملحق/تصحيح للطلب {reference}: {title} (الإشعار v{version}). يرجى مراجعة المتطلبات المحدثة."
+  "notifBProcurementAmended": "تم نشر ملحق/تصحيح للطلب {reference}: {title} (الإشعار v{version}). يرجى مراجعة المتطلبات المحدثة.",
+  "quote_no_award_title": "لا يوجد عرض مؤهل / عدم الترسية",
+  "quote_no_award_hint": "بعد فتح العروض، إذا لم يوجد عرض مؤهل أو قررت عدم الترسية، يمكن إغلاق الطلب. سيتم إخطار جميع الموردين المشاركين.",
+  "quote_no_award_submit": "إغلاق الطلب وإخطار الموردين",
+  "quote_no_award_prompt": "اذكر سبب عدم وجود عرض مؤهل أو قرار عدم الترسية (4 أحرف على الأقل)",
+  "quote_no_award_reason_required": "يلزم سبب من 4 أحرف على الأقل للإغلاق دون ترسية"
 }

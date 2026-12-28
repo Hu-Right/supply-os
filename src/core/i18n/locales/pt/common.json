@@ -464,5 +464,10 @@
   "quote_compliance_fail": "Não conforme",
   "quote_compliance_pending": "Pendente de análise",
   "notifTProcurementAmended": "Aditivo / correção da compra",
-  "notifBProcurementAmended": "A demanda {reference} tem um novo aditivo/correção: {title} (aviso v{version}). Revise os requisitos atualizados."
+  "notifBProcurementAmended": "A demanda {reference} tem um novo aditivo/correção: {title} (aviso v{version}). Revise os requisitos atualizados.",
+  "quote_no_award_title": "Sem proposta elegível / sem adjudicação",
+  "quote_no_award_hint": "Após a abertura, se não houver proposta elegível ou decidir não adjudicar, pode encerrar o RFQ. Todos os fornecedores participantes serão notificados.",
+  "quote_no_award_submit": "Encerrar RFQ e notificar fornecedores",
+  "quote_no_award_prompt": "Indique o motivo da ausência de proposta elegível ou da decisão de não adjudicar (mínimo 4 caracteres)",
+  "quote_no_award_reason_required": "É necessário indicar um motivo com pelo menos 4 caracteres para encerrar sem adjudicação"
 }
