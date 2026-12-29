@@ -6,6 +6,27 @@
  */
 import type { Pool } from "mysql2/promise";
 import type { ProjectRow } from "./projects-types";
+
+const NOTICE_LIST_COLS = `
+  n.title_zh AS notice_title_zh, n.title_en AS notice_title_en,
+  n.content_zh AS notice_content_zh, n.content_orig AS notice_content_orig,
+  n.deadline_at AS notice_deadline_at, n.incoterm AS notice_incoterm,
+  n.payment_terms AS notice_payment_terms`;
+
+function withNoticeListFields(row: unknown): ProjectRow {
+  const r = row as Record<string, unknown>;
+  const content = String(r.notice_content_zh ?? r.notice_content_orig ?? "").trim();
+  return {
+    ...r,
+    title_zh: String(r.notice_title_zh ?? "").trim() || r.title_zh,
+    title_en: r.notice_title_en ?? r.title_en,
+    background: content || r.background,
+    quote_deadline_at: r.notice_deadline_at ?? r.quote_deadline_at,
+    incoterm: r.notice_incoterm ?? r.incoterm,
+    payment_terms: r.notice_payment_terms ?? r.payment_terms,
+  } as ProjectRow;
+}
+
 export async function listMine(
   db: Pool,
   userId: number,
@@ -28,11 +49,14 @@ export async function listMine(
   );
   const total = Number((countRes as Array<{ total: number }>)[0]?.total ?? 0);
   const [rows] = await db.query(
-    `SELECT p.* FROM procurement_projects p JOIN procurement_buyers b ON b.id = p.buyer_id
+    `SELECT p.*, ${NOTICE_LIST_COLS}
+       FROM procurement_projects p
+       JOIN procurement_buyers b ON b.id = p.buyer_id
+       LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE ${where} ORDER BY p.id DESC LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize],
   );
-  return { items: rows as ProjectRow[], total };
+  return { items: (rows as unknown[]).map(withNoticeListFields), total };
 }
 
 /** 公开广场：仅 published，按发布时间倒序；UGT 一级前缀过滤可选 */
@@ -49,22 +73,28 @@ export async function listPlaza(
     params.push(`${opts.categoryL1}%`);
   }
   if (opts.keyword && String(opts.keyword).trim()) {
-    conds.push("(p.title_zh LIKE ? OR p.title_en LIKE ? OR p.background LIKE ?)");
+    conds.push(`(COALESCE(NULLIF(n.title_zh, ''), p.title_zh) LIKE ?
+      OR COALESCE(NULLIF(n.title_en, ''), p.title_en) LIKE ?
+      OR COALESCE(NULLIF(n.content_zh, ''), NULLIF(n.content_orig, ''), p.background) LIKE ?)`);
     const kw = `%${String(opts.keyword).trim()}%`;
     params.push(kw, kw, kw);
   }
   const where = conds.join(" AND ");
   const [countRes] = await db.query(
-    `SELECT COUNT(*) AS total FROM procurement_projects p WHERE ${where}`,
+    `SELECT COUNT(*) AS total FROM procurement_projects p
+       LEFT JOIN notice n ON n.id = p.notice_pk
+      WHERE ${where}`,
     params,
   );
   const total = Number((countRes as Array<{ total: number }>)[0]?.total ?? 0);
   const [rows] = await db.query(
-    `SELECT p.*, b.status AS buyer_status FROM procurement_projects p
+    `SELECT p.*, b.status AS buyer_status, ${NOTICE_LIST_COLS}
+       FROM procurement_projects p
       LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
+      LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE ${where}
       ORDER BY p.published_at DESC LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize],
   );
-  return { items: rows as ProjectRow[], total };
+  return { items: (rows as unknown[]).map(withNoticeListFields), total };
 }
