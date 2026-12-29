@@ -212,7 +212,7 @@ async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
 const PLATFORM_NOTICE_PROMPT = "platform-rfq-v1";
 
 const RFQ_EXTENSION_COLS = [
-  "purpose", "object_types", "method", "budget_amount", "budget_currency", "budget_public",
+  "purpose", "internal_project_no", "object_types", "method", "budget_amount", "budget_currency", "budget_public",
   "delivery_country", "delivery_city", "delivery_address", "deadline_date",
   "install_needs", "logistics_note", "guarantees", "supplier_quals",
   "supplier_confirm_date", "contract_date", "compliance", "authorize_publish",

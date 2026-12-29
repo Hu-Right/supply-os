@@ -140,6 +140,7 @@ import { migration as duplicateViewApprovedMigration } from "./migrations/127-du
 import { migration as backfillRfqNoticeDraftsMigration } from "./migrations/128-backfill-rfq-notice-drafts";
 import { migration as duplicateViewNoticeFieldsMigration } from "./migrations/129-duplicate-view-notice-fields";
 import { migration as noticeRfqExtensionMigration } from "./migrations/130-notice-rfq-extension";
+import { migration as procurementProjectEffectiveViewMigration } from "./migrations/131-procurement-project-effective-view";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -266,6 +267,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   backfillRfqNoticeDraftsMigration,
   duplicateViewNoticeFieldsMigration,
   noticeRfqExtensionMigration,
+  procurementProjectEffectiveViewMigration,
 ];
 
 /**
