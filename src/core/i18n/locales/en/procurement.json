@@ -1549,5 +1549,6 @@
   "pc_ann_contact": "Contact and Q&A: ask through the platform; the buyer’s answers are published to all suppliers.",
   "quote_max_price_info": "Maximum price: {amount} {currency}",
   "quote_max_price_exceeded": "The total quote exceeds the maximum price. Adjust it before submitting.",
-  "pc_err_max_price_over_budget": "Maximum price cannot exceed the budget amount"
+  "pc_err_max_price_over_budget": "Maximum price cannot exceed the budget amount",
+  "pc_import_from_selected_excel": "Generate pricing baseline from the selected Excel purchase list"
 }

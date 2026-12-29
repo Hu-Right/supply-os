@@ -1549,5 +1549,6 @@
   "pc_ann_contact": "联系与答疑：平台内提问，采购方答复后对所有供应商公开。",
   "quote_max_price_info": "最高限价：{amount} {currency}",
   "quote_max_price_exceeded": "报价总价已超过最高限价，请调整后再提交。",
-  "pc_err_max_price_over_budget": "最高限价不能高于预算金额"
+  "pc_err_max_price_over_budget": "最高限价不能高于预算金额",
+  "pc_import_from_selected_excel": "用已选的 Excel 采购清单生成报价底表"
 }

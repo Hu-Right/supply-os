@@ -1549,5 +1549,6 @@
   "pc_ann_contact": "التواصل والاستفسارات: اسأل عبر المنصة؛ تُنشر إجابات المشتري لجميع الموردين.",
   "quote_max_price_info": "السعر الأقصى: {amount} {currency}",
   "quote_max_price_exceeded": "إجمالي العرض يتجاوز السعر الأقصى. عدّل العرض قبل الإرسال.",
-  "pc_err_max_price_over_budget": "لا يمكن أن يتجاوز السعر الأقصى مبلغ الميزانية"
+  "pc_err_max_price_over_budget": "لا يمكن أن يتجاوز السعر الأقصى مبلغ الميزانية",
+  "pc_import_from_selected_excel": "إنشاء قاعدة الأسعار من قائمة الشراء Excel المحددة"
 }

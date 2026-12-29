@@ -25,6 +25,9 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
   const purchaseListReady =
     attachments.some((a) => a.kind === "purchase_list")
     || (files.length > 0 && attachKind === "purchase_list");
+  const pendingExcel = attachKind === "purchase_list"
+    ? files.find((file) => file.name.toLowerCase().endsWith(".xlsx"))
+    : undefined;
 
   return (
     <div className="grid gap-6">
@@ -90,6 +93,16 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             <p className="mt-1 text-xs text-secondary-500">{t("pc_items_optional_hint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
+            {pendingExcel && (
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => void onImportExcel(pendingExcel)}
+                className="rounded-lg border border-teal-300 px-3 py-1.5 font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+              >
+                {importing ? "…" : t("pc_import_from_selected_excel")}
+              </button>
+            )}
             <a
               href="/downloads/templates/procurement-items-import-template.xlsx"
               download

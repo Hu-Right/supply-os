@@ -1549,5 +1549,6 @@
   "pc_ann_contact": "Contacto y aclaraciones: consulte en la plataforma; las respuestas del comprador se publican para todos los proveedores.",
   "quote_max_price_info": "Precio máximo: {amount} {currency}",
   "quote_max_price_exceeded": "El total de la oferta supera el precio máximo. Ajuste la oferta antes de enviarla.",
-  "pc_err_max_price_over_budget": "El precio máximo no puede superar el importe del presupuesto"
+  "pc_err_max_price_over_budget": "El precio máximo no puede superar el importe del presupuesto",
+  "pc_import_from_selected_excel": "Generar tabla de precios desde la lista de compra Excel seleccionada"
 }
