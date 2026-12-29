@@ -156,7 +156,7 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number, published =
     deadline_precision: 0,
     deadline_state: deadline ? 1 : 0,
     deadline_type: 1,
-    country_code: countryIso(row.delivery_country),
+    country_code: countryIso(row.delivery_country_code) ?? countryIso(row.delivery_country),
     buyer_id: src.buyerUserId ?? null,
     buyer_name_raw: src.buyerOrgName,
     buyer_name_zh: src.buyerOrgName,
