@@ -232,6 +232,10 @@ export async function extendProjectDeadline(
         "UPDATE notice SET deadline_at = ?, deadline_state = 1, last_fetched_at = ? WHERE id = ? AND entry_source = 2",
         [newDeadlineAt, at, Number(row.notice_pk)],
       );
+      await conn.query(
+        "UPDATE notice_time_point SET at = ? WHERE notice_id = ? AND kind = 4",
+        [newDeadlineAt, Number(row.notice_pk)],
+      );
     }
     const [amendRows] = await conn.query(
       "SELECT COUNT(*) AS n FROM procurement_events WHERE project_id = ? AND kind IN ('deadline_extended','addendum_published')",

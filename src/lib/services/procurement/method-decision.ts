@@ -18,6 +18,7 @@ import {
   type MethodAdvisorInput,
   type MethodRecommendation,
 } from "@/shared/utils/procurement-method";
+import { syncProjectNoticeDraft } from "./projection";
 
 export interface MethodDecisionRow extends RowDataPacket {
   id: number;
@@ -193,6 +194,11 @@ export async function saveMethodDecision(
     at,
     input.projectId,
   ]);
+  try {
+    await syncProjectNoticeDraft(db, input.projectId, at);
+  } catch (err) {
+    console.warn("[procurement] 方式判定同步 notice 草稿失败:", (err as Error).message);
+  }
 
   const row = await loadRow(db, input.projectId);
   return { ok: true, decision: row ? viewOf(row) : ({} as MethodDecisionView) };
@@ -255,6 +261,7 @@ export async function applyMethodCorrection(
     at,
     projectId,
   ]);
+  await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at);
   await conn.query(
     `UPDATE method_decisions
         SET review_result = 'corrected', review_method = ?, reviewer = ?, updated_at = ?

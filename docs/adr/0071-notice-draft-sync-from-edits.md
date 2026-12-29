@@ -14,6 +14,8 @@
 2. `replaceDraftItems` 在提交事务前同步 notice 聚合，保证标包/明细与 notice 子表同事务。
 3. 草稿附件增删后也调用同步，保持 notice_doc 一致。
 4. 公开读取仍拒绝平台草稿。
+5. 采购方式判定/复核修正也触发 notice 草稿同步；报价截止延期时同步更新
+   `notice_time_point.kind=4`（报价开启）。
 
 ## 说明
 

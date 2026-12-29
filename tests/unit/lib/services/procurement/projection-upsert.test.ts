@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { buildPublicDescription, upsertProjection } from "@/lib/services/procurement/projection";
+import {
+  buildPublicDescription,
+  syncProjectNoticeDraft,
+  upsertProjection,
+} from "@/lib/services/procurement/projection";
 
 describe("upsertProjection — 平台采购公告投影口径", () => {
   it("公告正文只取用户背景，不再把品目清单拼回正文", () => {
@@ -124,5 +128,55 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
       [101, 1, 1, 1_799_000_000, "Asia/Shanghai", 0, 2, "答疑截止"],
       [101, 4, 1, 1_799_500_000, "Asia/Shanghai", 0, 2, "报价开启"],
     ]);
+  });
+
+  it("草稿编辑同步到同一 notice 但仍保持未发布", async () => {
+    const calls: Array<{ sql: string; params?: unknown[] }> = [];
+    const project = {
+      id: 7, notice_pk: 101, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0,
+      status: "draft", title_zh: "采购课桌椅", title_en: null, background: "学校教室采购",
+      object_types: "goods", method: "rfq", budget_public: 0, budget_amount: "100000",
+      budget_currency: "CNY", quote_deadline_at: 1_799_500_000,
+      delivery_country: "CN", supplier_quals: "须有同类业绩", usage_env: "学校教室",
+      payment_terms: "验收后付款", incoterm: "CIF", primary_ugt_code: "UGT-03",
+    };
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        calls.push({ sql, params });
+        if (sql.includes("SELECT * FROM procurement_projects")) return [[project], []];
+        if (sql.includes("SELECT org_name, user_id")) return [[{ org_name: "Test Buyer", user_id: 5 }], []];
+        if (sql.includes("FROM procurement_attachments")) return [[{
+          filename: "采购清单.xlsx", file_key: "attach_7_1.xlsx", file_hash: "h".repeat(64), size_bytes: 10,
+        }], []];
+        if (sql.includes("SELECT id FROM notice WHERE id")) return [[{ id: 101 }], []];
+        if (sql.includes("SELECT i.name_zh")) return [[{
+          name_zh: "学生课桌", spec: "双人钢木", quantity: "2000", qty_unit: "套",
+          ugt_code: "UGT-0301", attributes: null, lot_no: "LOT-01",
+        }], []];
+        if (sql.includes("SELECT lot_no, title, scope_note")) return [[{
+          lot_no: "LOT-01", title: "课桌椅",
+        }], []];
+        if (sql.includes("SELECT qa_deadline_at")) return [[{ qa_deadline_at: 1_799_000_000 }], []];
+        if (sql.includes("SELECT content_hash")) return [[], []];
+        if (sql.includes("SELECT id FROM notice_extract")) return [[], []];
+        if (sql.includes("INSERT INTO notice_extract")) return [{ insertId: 700 }, []];
+        return [[], []];
+      },
+    };
+    const noticeId = await syncProjectNoticeDraft(db as never, 7, 1_799_000_000);
+    expect(noticeId).toBe(101);
+    const update = calls.find((c) => c.sql.includes("UPDATE notice SET"));
+    expect(update).toBeDefined();
+    const cols = [...update!.sql.matchAll(/`([a-z_]+)` = \?/g)].map((m) => m[1]);
+    const valueOf = (name: string) => update!.params?.[cols.indexOf(name)];
+    expect(valueOf("lifecycle")).toBe(0);
+    expect(valueOf("rfq_status")).toBe(1);
+    expect(valueOf("published_at")).toBeNull();
+    expect(valueOf("title_zh")).toBe("采购课桌椅");
+    expect(valueOf("content_zh")).toBe("学校教室采购");
+    expect(valueOf("deadline_at")).toBe(1_799_500_000);
+    expect(calls.some((c) => c.sql.includes("INSERT INTO notice_item"))).toBe(true);
+    expect(calls.some((c) => c.sql.includes("INSERT INTO notice_requirement"))).toBe(true);
+    expect(calls.some((c) => c.sql.includes("INSERT INTO notice_doc"))).toBe(true);
   });
 });
