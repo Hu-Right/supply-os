@@ -163,6 +163,10 @@ export async function applyReviewDecision(
       await conn.rollback();
       return { ok: false, reason: "version_conflict" };
     }
+    if (input.stage !== "initial" && input.stage !== "final") {
+      await conn.rollback();
+      return { ok: false, reason: "illegal_transition" };
+    }
     if (row.status !== PROJECT_STATUS.SUBMITTED && row.status !== PROJECT_STATUS.UNDER_REVIEW) {
       await conn.rollback();
       return { ok: false, reason: "illegal_transition" };
