@@ -200,7 +200,6 @@ export async function awardResponse(
     const noticePk = project.notice_pk == null ? null : Number(project.notice_pk);
     await removeProjection(conn as unknown as Pool, noticePk);
     if (noticePk) {
-      await conn.query("UPDATE procurement_projects SET notice_pk = NULL WHERE id = ?", [input.projectId]);
       // 守护销账：结案后主行按设计删除，登记在册会变成对账误报
       await conn.query("DELETE FROM platform_notice_guard WHERE notice_id = ?", [noticePk]);
       await deleteNoticeDocuments([noticePk]).catch((err: Error) => {
@@ -409,7 +408,6 @@ export async function finalizeShortlist(
     const noticePk = project.notice_pk == null ? null : Number(project.notice_pk);
     await removeProjection(conn as unknown as Pool, noticePk);
     if (noticePk) {
-      await conn.query("UPDATE procurement_projects SET notice_pk = NULL WHERE id = ?", [input.projectId]);
       // 守护销账：结案后主行按设计删除，登记在册会变成对账误报
       await conn.query("DELETE FROM platform_notice_guard WHERE notice_id = ?", [noticePk]);
       await deleteNoticeDocuments([noticePk]).catch((err: Error) => {

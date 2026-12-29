@@ -101,7 +101,6 @@ export async function closeProjectAsNoAward(
     );
     await removeProjection(conn as unknown as Pool, noticePk);
     if (noticePk != null) {
-      await conn.query("UPDATE procurement_projects SET notice_pk = NULL WHERE id = ?", [input.projectId]);
       await conn.query("DELETE FROM platform_notice_guard WHERE notice_id = ?", [noticePk]);
     }
     await conn.commit();

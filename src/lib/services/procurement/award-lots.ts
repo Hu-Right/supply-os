@@ -285,7 +285,6 @@ export async function awardLots(
     const noticePk = project.notice_pk == null ? null : Number(project.notice_pk);
     await removeProjection(conn as unknown as Pool, noticePk);
     if (noticePk) {
-      await conn.query("UPDATE procurement_projects SET notice_pk = NULL WHERE id = ?", [input.projectId]);
       await conn.query("DELETE FROM platform_notice_guard WHERE notice_id = ?", [noticePk]);
       await deleteNoticeDocuments([noticePk]).catch((err: Error) => {
         console.warn("[procurement] 按包定标后删除搜索索引失败:", err.message);

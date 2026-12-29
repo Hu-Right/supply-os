@@ -322,20 +322,26 @@ export async function generateProjectContracts(
     const [awardRows] = await conn.query(
       `SELECT 'single' AS award_source, a.id AS award_id, a.version_no, NULL AS lot_id,
               a.supplier_id, a.amount, a.currency,
-              p.buyer_id, p.title_zh, p.background, p.deadline_date, p.payment_terms,
+              p.buyer_id, COALESCE(NULLIF(n.title_zh, ''), p.title_zh) AS title_zh,
+              COALESCE(NULLIF(n.content_zh, ''), NULLIF(n.content_orig, ''), p.background) AS background,
+              p.deadline_date, COALESCE(NULLIF(n.payment_terms, ''), p.payment_terms) AS payment_terms,
               NULL AS lot_no, NULL AS lot_title
          FROM procurement_awards a
          JOIN procurement_projects p ON p.id = a.project_id
+         LEFT JOIN notice n ON n.id = p.notice_pk
          LEFT JOIN procurement_contracts c
            ON c.award_source = 'single' AND c.award_id = a.id
         WHERE a.project_id = ? AND a.kind = 'award' AND c.id IS NULL
         UNION ALL
         SELECT 'lot' AS award_source, al.id AS award_id, al.version_no, al.lot_id,
                al.supplier_id, al.amount, al.currency,
-               p.buyer_id, p.title_zh, p.background, p.deadline_date, p.payment_terms,
+               p.buyer_id, COALESCE(NULLIF(n.title_zh, ''), p.title_zh) AS title_zh,
+               COALESCE(NULLIF(n.content_zh, ''), NULLIF(n.content_orig, ''), p.background) AS background,
+               p.deadline_date, COALESCE(NULLIF(n.payment_terms, ''), p.payment_terms) AS payment_terms,
                l.lot_no, l.title AS lot_title
           FROM procurement_award_lots al
           JOIN procurement_projects p ON p.id = al.project_id
+          LEFT JOIN notice n ON n.id = p.notice_pk
           JOIN procurement_lots l ON l.id = al.lot_id
           LEFT JOIN procurement_contracts c
             ON c.award_source = 'lot' AND c.award_id = al.id

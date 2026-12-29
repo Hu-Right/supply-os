@@ -185,7 +185,6 @@ export async function expireUnawardedTenders(
       await deleteNoticeDocuments([Number(row.notice_pk)]).catch((err: Error) => {
         console.warn("[procurement] 超期结案后删除搜索索引失败:", err.message);
       });
-      await db.query("UPDATE procurement_projects SET notice_pk = NULL WHERE id = ?", [row.project_id]);
     }
     await db.query("UPDATE procurement_tenders SET status = ? WHERE id = ?", [TENDER_STATUS.CANCELLED, row.tender_id]);
     await db.query(
