@@ -8,6 +8,7 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import { PROJECT_STATUS } from "@/shared/constants/procurement";
 import { resolveSupplierIdForUser } from "./responses-shared";
 import { notifySupplier } from "./awards";
+import { overlayProjectNotice, type ProjectRow } from "./projects";
 
 const QUESTION_MIN = 4;
 const QUESTION_MAX = 1000;
@@ -34,7 +35,7 @@ export async function askProjectQuestion(
   try {
     await conn.beginTransaction();
     const [projectRows] = await conn.query(
-      `SELECT p.id, p.version_no, p.status, p.method, p.quote_deadline_at,
+      `SELECT p.id, p.version_no, p.status, p.method, p.notice_pk, p.quote_deadline_at,
               (SELECT c.qa_deadline_at FROM procurement_tender_configs c
                 WHERE c.project_id = p.id AND c.version_no = p.version_no
                 ORDER BY c.id DESC LIMIT 1) AS qa_deadline_at,
@@ -48,6 +49,7 @@ export async function askProjectQuestion(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
+    await overlayProjectNotice(conn as unknown as Pool, project as unknown as ProjectRow);
     if (
       String(project.status) !== PROJECT_STATUS.PUBLISHED
       || String(project.method) !== "rfq"
@@ -124,7 +126,7 @@ export async function answerProjectQuestion(
     await conn.beginTransaction();
     const [rows] = await conn.query(
       `SELECT q.id, q.project_id, q.version_no, q.supplier_id, q.status AS question_status,
-              p.status AS project_status, p.method, p.quote_deadline_at,
+              p.status AS project_status, p.method, p.notice_pk, p.quote_deadline_at,
               p.reference, b.user_id AS buyer_user_id,
               (SELECT t.status FROM procurement_tenders t
                 WHERE t.project_id = p.id ORDER BY t.id DESC LIMIT 1) AS tender_status
@@ -139,6 +141,7 @@ export async function answerProjectQuestion(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
+    await overlayProjectNotice(conn as unknown as Pool, row as unknown as ProjectRow);
     if (Number(row.buyer_user_id) !== input.buyerUserId) {
       await conn.rollback();
       return { ok: false, reason: "forbidden" };
