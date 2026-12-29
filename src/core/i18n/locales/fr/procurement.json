@@ -1389,7 +1389,7 @@
   "pc_duplicate_linked_view": "Voir le besoin lié",
   "pc_duplicate_badge": "Doublon lié",
   "pc_qa_title": "Questions et réponses",
-  "pc_qa_hint": "Les fournisseurs peuvent poser des questions avant la date limite de devis. Les réponses sont publiées pour tous les fournisseurs et ne doivent pas modifier les conditions d'achat. Pour un changement de périmètre, de qualification ou d'évaluation, publiez un addendum.",
+  "pc_qa_hint": "Les fournisseurs peuvent poser des questions jusqu’au délai de questions ; à défaut, jusqu’au délai des offres. Les réponses de l’acheteur sont publiées à tous les fournisseurs ; elles ne modifient pas les conditions, et les changements de périmètre, de qualifications ou d’évaluation doivent être publiés par avenant.",
   "pc_qa_empty": "Aucune question publique pour le moment",
   "pc_qa_closed": "La date limite de devis est dépassée ; les questions et réponses sont fermées",
   "pc_qa_pending": "En attente de réponse de l'acheteur",

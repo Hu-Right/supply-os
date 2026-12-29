@@ -1389,7 +1389,7 @@
   "pc_duplicate_linked_view": "View linked requirement",
   "pc_duplicate_badge": "Duplicate linked",
   "pc_qa_title": "Questions and answers",
-  "pc_qa_hint": "Suppliers may ask questions before the quote deadline. Answers are published to all suppliers and must not change procurement conditions. Use an addendum for changes to scope, eligibility or evaluation.",
+  "pc_qa_hint": "Suppliers may ask questions until the question deadline; if none is set, until the quote deadline. The buyer’s answers are published to all suppliers; answers do not change procurement terms, and changes to scope, qualifications or evaluation must be issued by addendum.",
   "pc_qa_empty": "No public questions yet",
   "pc_qa_closed": "The quote deadline has passed; questions and answers are closed",
   "pc_qa_pending": "Awaiting buyer response",

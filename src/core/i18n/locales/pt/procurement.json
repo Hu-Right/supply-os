@@ -1389,7 +1389,7 @@
   "pc_duplicate_linked_view": "Ver necessidade vinculada",
   "pc_duplicate_badge": "Duplicado vinculado",
   "pc_qa_title": "Perguntas e respostas",
-  "pc_qa_hint": "Os fornecedores podem fazer perguntas antes do prazo de cotação. As respostas são publicadas para todos os fornecedores e não devem alterar as condições de compra. Para mudanças de escopo, qualificação ou avaliação, publique um adendo.",
+  "pc_qa_hint": "Os fornecedores podem fazer perguntas até o prazo de perguntas; se não definido, até o prazo de propostas. As respostas do comprador são publicadas para todos os fornecedores; não alteram as condições, e mudanças de escopo, qualificação ou avaliação devem ser publicadas por aditamento.",
   "pc_qa_empty": "Ainda não há perguntas públicas",
   "pc_qa_closed": "O prazo de cotação terminou; perguntas e respostas estão encerradas",
   "pc_qa_pending": "Aguardando resposta do comprador",

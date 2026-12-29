@@ -1389,7 +1389,7 @@
   "pc_duplicate_linked_view": "Ver necesidad vinculada",
   "pc_duplicate_badge": "Duplicado vinculado",
   "pc_qa_title": "Preguntas y respuestas",
-  "pc_qa_hint": "Los proveedores pueden formular preguntas antes del plazo de cotización. Las respuestas se publican para todos los proveedores y no deben modificar las condiciones de compra. Para cambios de alcance, requisitos o evaluación, publique una adenda.",
+  "pc_qa_hint": "Los proveedores pueden formular preguntas hasta el plazo de preguntas; si no se fija, hasta el plazo de ofertas. Las respuestas del comprador se publican para todos los proveedores; no modifican las condiciones, y los cambios de alcance, requisitos o evaluación deben publicarse mediante addendum.",
   "pc_qa_empty": "Aún no hay preguntas públicas",
   "pc_qa_closed": "El plazo de cotización ha vencido; ya no se aceptan preguntas ni respuestas",
   "pc_qa_pending": "Pendiente de respuesta del comprador",
