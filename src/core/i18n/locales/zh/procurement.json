@@ -1525,5 +1525,12 @@
   "pc_rule_open_online": "开启方式：报价截止后线上开启",
   "pc_advanced_supplier": "更多供应商与合规设置（可选）",
   "pc_advanced_delivery": "更多交付条件（可选）",
-  "pc_advanced_trade": "更多履约与担保要求（可选）"
+  "pc_advanced_trade": "更多履约与担保要求（可选）",
+  "pc_maxPrice": "最高限价",
+  "pc_maxPrice_hint": "选填。报价高于最高限价的将被否决；币种与预算币种一致。",
+  "pc_maxPrice_ph": "2000000",
+  "pc_err_max_price": "最高限价必须是有效金额",
+  "pc_otherNotes": "其他补充事宜",
+  "pc_otherNotes_hint": "选填。例如保证金、样品、现场踏勘、特殊报价要求；采购文件可补充详细说明。",
+  "pc_otherNotes_ph": "填写其他需要在公告中说明的事项"
 }

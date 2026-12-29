@@ -1525,5 +1525,12 @@
   "pc_rule_open_online": "Apertura: en línea tras el plazo de ofertas",
   "pc_advanced_supplier": "Más configuración de proveedor y cumplimiento (opcional)",
   "pc_advanced_delivery": "Más opciones de entrega (opcional)",
-  "pc_advanced_trade": "Más requisitos de ejecución y garantía (opcional)"
+  "pc_advanced_trade": "Más requisitos de ejecución y garantía (opcional)",
+  "pc_maxPrice": "Precio máximo",
+  "pc_maxPrice_hint": "Opcional. Las ofertas superiores a este límite serán rechazadas; use la moneda del presupuesto.",
+  "pc_maxPrice_ph": "2000000",
+  "pc_err_max_price": "El precio máximo debe ser un importe válido",
+  "pc_otherNotes": "Otras cuestiones complementarias",
+  "pc_otherNotes_hint": "Opcional. Por ejemplo garantía, muestras, visitas o requisitos especiales de oferta. El detalle puede incluirse en los documentos de compra.",
+  "pc_otherNotes_ph": "Indique otras cuestiones que deban aparecer en el anuncio"
 }

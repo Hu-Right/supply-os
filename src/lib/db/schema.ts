@@ -135,6 +135,7 @@ import { migration as procurementContractMilestonesMigration } from "./migration
 import { migration as contractMilestonePaymentMigration } from "./migrations/123-contract-milestone-payment";
 import { migration as contractMilestoneFilesMigration } from "./migrations/124-contract-milestone-files";
 import { migration as responseSupplierTypeMigration } from "./migrations/125-response-supplier-type-declaration";
+import { migration as procurementAnnouncementFieldsMigration } from "./migrations/126-procurement-announcement-fields";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -256,6 +257,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   contractMilestonePaymentMigration,
   contractMilestoneFilesMigration,
   responseSupplierTypeMigration,
+  procurementAnnouncementFieldsMigration,
 ];
 
 /**

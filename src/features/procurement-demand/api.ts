@@ -50,6 +50,7 @@ export interface ProjectSummary {
   primaryUgtCode: string;
   budgetAmount: number | null;
   budgetCurrency: string | null;
+  maxPriceAmount: number | null;
   deliveryCountry: string;
   deliveryCountryCode: string;
   deliveryCity: string;
@@ -74,6 +75,7 @@ export interface ProjectQuestion {
 
 export interface ProjectDetail extends ProjectSummary {
   background: string;
+  otherNotes: string;
   internalProjectNo: string;
   usageEnv: string;
   certRequirements: CertRequirement[];

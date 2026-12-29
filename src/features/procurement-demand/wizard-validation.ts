@@ -31,6 +31,9 @@ export function validateWizardStep(
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
     return t("pc_err_budget");
   }
+  if (index === 3 && form.maxPriceAmount.trim() && parseBudgetAmount(form.maxPriceAmount) === null) {
+    return t("pc_err_max_price");
+  }
   // 多标包时，不允许一部分品目有标包、另一部分未分配；否则发布后供应商无法按包响应
   if (index === 3) {
     const filled = items.filter((it) => it.nameZh.trim());

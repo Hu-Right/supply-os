@@ -35,6 +35,8 @@ export interface ProjectRow extends RowDataPacket {
   budget_amount: string | number | null;
   budget_currency: string;
   budget_public: number;
+  max_price_amount: string | number | null;
+  other_notes: string | null;
   delivery_country: string | null;
   delivery_country_code: string | null;
   delivery_city: string | null;
@@ -171,6 +173,8 @@ export const PROJECT_EDITABLE_COLUMNS = [
   "budget_amount",
   "budget_currency",
   "budget_public",
+  "max_price_amount",
+  "other_notes",
   "delivery_country",
   "delivery_country_code",
   "delivery_city",

@@ -11,6 +11,7 @@ export interface FormState {
   titleZh: string;
   titleEn: string;
   background: string;
+  otherNotes: string;
   purpose: string;
   internalProjectNo: string;
   objectTypes: string[];
@@ -23,6 +24,7 @@ export interface FormState {
   categoryL3: string;
   budgetAmount: string;
   budgetCurrency: string;
+  maxPriceAmount: string;
   budgetPublic: boolean;
   deliveryCountry: string;
   deliveryCity: string;
@@ -59,6 +61,7 @@ export const DEFAULT_FORM: FormState = {
   titleZh: "",
   titleEn: "",
   background: "",
+  otherNotes: "",
   purpose: "real",
   internalProjectNo: "",
   objectTypes: ["goods"],
@@ -70,6 +73,7 @@ export const DEFAULT_FORM: FormState = {
   categoryL3: "",
   budgetAmount: "",
   budgetCurrency: "CNY",
+  maxPriceAmount: "",
   budgetPublic: false,
   deliveryCountry: "",
   deliveryCity: "",

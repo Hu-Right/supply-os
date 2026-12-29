@@ -209,7 +209,7 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
 
       <section className="grid gap-3 border-t border-secondary-100 pt-5">
         <h3 className="text-sm font-bold text-secondary-800">{t("pc_budget")}</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className={labelCls}>
             <span className="flex items-center gap-1.5">
               {t("pc_budget")}
@@ -220,6 +220,19 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
               onChange={(e) => field("budgetAmount", e.target.value)}
               inputMode="decimal"
               placeholder="1000000"
+              className={inputCls}
+            />
+          </label>
+          <label className={labelCls}>
+            <span className="flex items-center gap-1.5">
+              {t("pc_maxPrice")}
+              <FieldHintTooltip label={t("pc_maxPrice")} content={t("pc_maxPrice_hint")} />
+            </span>
+            <input
+              value={form.maxPriceAmount}
+              onChange={(e) => field("maxPriceAmount", e.target.value)}
+              inputMode="decimal"
+              placeholder={t("pc_maxPrice_ph")}
               className={inputCls}
             />
           </label>
@@ -248,4 +261,3 @@ export function Step3Budget({ scope }: { scope: WizardScope }) {
     </div>
   );
 }
-

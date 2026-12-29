@@ -197,6 +197,9 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
           {detail.budgetAmount != null && (
             <div>{t2("预算", "Budget")}: {detail.budgetAmount} {detail.budgetCurrency}</div>
           )}
+          {detail.maxPriceAmount != null && (
+            <div>{t2("最高限价", "Maximum price")}: {detail.maxPriceAmount} {detail.budgetCurrency}</div>
+          )}
           {detail.quoteDeadlineAt && (
             <div>{t2("报价截止", "Quote deadline")}: {new Date(detail.quoteDeadlineAt * 1000).toISOString().slice(0, 10)}</div>
           )}
@@ -229,6 +232,9 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
           {detail.supplierQuals && <div>{t2("资质/业绩要求", "Qualification")}: {detail.supplierQuals}</div>}
           {detail.supplierConfirmDate && <div>{t2("预计确定供应商", "Expected award")}: {detail.supplierConfirmDate}</div>}
           {detail.contractDate && <div>{t2("预计签约", "Expected contract")}: {detail.contractDate}</div>}
+          {detail.otherNotes && (
+            <div className="whitespace-pre-line sm:col-span-2">{t2("其他补充事宜", "Other supplementary matters")}: {detail.otherNotes}</div>
+          )}
         </div>
 
         {detail.background && (

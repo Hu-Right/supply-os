@@ -28,6 +28,16 @@ describe("buildProjectPatch", () => {
     expect(patch.deliveryCity).toBe("上海");
   });
 
+  it("最高限价与预算一样解析；其他补充事宜去空白后为空则落 null", () => {
+    const patch = buildProjectPatch(
+      { ...DEFAULT_FORM, maxPriceAmount: "2,000", otherNotes: "  需提供样品  " },
+      "zh",
+    );
+    expect(patch.maxPriceAmount).toBe(2000);
+    expect(patch.otherNotes).toBe("需提供样品");
+    expect(buildProjectPatch({ ...DEFAULT_FORM, otherNotes: "  " }, "zh").otherNotes).toBeNull();
+  });
+
   it("Incoterm 未填时不落版本与地点", () => {
     const patch = buildProjectPatch(
       { ...DEFAULT_FORM, incoterm: "", incotermPlace: "上海港", incotermVersion: "2020" },

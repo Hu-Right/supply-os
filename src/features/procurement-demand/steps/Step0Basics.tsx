@@ -112,6 +112,20 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
             ))}
           </div>
         </div>
+
+        <label className={labelCls}>
+          <span className="flex items-center gap-1.5">
+            {t("pc_otherNotes")}
+            <FieldHintTooltip label={t("pc_otherNotes")} content={t("pc_otherNotes_hint")} />
+          </span>
+          <textarea
+            value={form.otherNotes}
+            onChange={(e) => field("otherNotes", e.target.value)}
+            rows={2}
+            placeholder={t("pc_otherNotes_ph")}
+            className={inputCls}
+          />
+        </label>
       </section>
 
       <details className="rounded-xl border border-secondary-200 bg-white">
