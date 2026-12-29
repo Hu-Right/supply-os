@@ -118,6 +118,19 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
           <h3 className="text-sm font-bold text-secondary-800">{t("pc_supplierReqs")}</h3>
         </div>
 
+        <label className={labelCls}>
+          <span className="flex items-center gap-1.5">
+            {t("pc_supplierQuals")} <span className="text-rose-500">*</span>
+            <FieldHintTooltip label={t("pc_supplierQuals")} content={t("pc_supplierQuals_hint")} />
+          </span>
+          <textarea
+            value={form.supplierQuals}
+            onChange={(e) => field("supplierQuals", e.target.value)}
+            rows={3}
+            className={inputCls}
+          />
+        </label>
+
         <div className="grid gap-3">
           <div className="text-xs font-bold text-secondary-600">{t("pc_award_rules")}</div>
           <label className="flex items-center gap-2 text-sm text-secondary-700">
@@ -144,7 +157,11 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
           <p className="text-[11px] text-secondary-400">{t("pc_max_award_lots_hint")}</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <details className="rounded-lg border border-secondary-200 bg-secondary-50/30">
+          <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-secondary-600">
+            {t("pc_advanced_supplier")}
+          </summary>
+          <div className="grid gap-4 border-t border-secondary-100 p-3 sm:grid-cols-2">
           <label className={labelCls}>
             {t("pc_supplierType")}
             <Select value={form.supplierType} onChange={(e) => field("supplierType", e.target.value)} className={inputCls}>
@@ -233,7 +250,9 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
               className="mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
             />
           </label>
-        </div>
+          </div>
+
+        </details>
 
         <label className="flex items-center gap-2 text-sm text-secondary-700">
           <input type="checkbox" checked={form.authorizePublish} onChange={(e) => field("authorizePublish", e.target.checked)} />
@@ -249,4 +268,3 @@ export function Step5Confirm({ scope }: { scope: WizardScope }) {
     </div>
   );
 }
-

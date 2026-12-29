@@ -1522,5 +1522,8 @@
   "pc_rule_eval_lowest": "Évaluation : prix le plus bas parmi les offres conformes",
   "pc_rule_doc_access": "Documents d’achat : disponibles en ligne",
   "pc_rule_submit_online": "Dépôt des offres : en ligne",
-  "pc_rule_open_online": "Ouverture : en ligne après le délai des offres"
+  "pc_rule_open_online": "Ouverture : en ligne après le délai des offres",
+  "pc_advanced_supplier": "Plus de paramètres fournisseur et conformité (facultatif)",
+  "pc_advanced_delivery": "Plus d’options de livraison (facultatif)",
+  "pc_advanced_trade": "Plus d’exigences d’exécution et de garantie (facultatif)"
 }

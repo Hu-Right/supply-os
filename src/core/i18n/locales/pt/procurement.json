@@ -1522,5 +1522,8 @@
   "pc_rule_eval_lowest": "Avaliação: menor preço entre propostas conformes",
   "pc_rule_doc_access": "Documentos da compra: disponíveis online",
   "pc_rule_submit_online": "Envio de propostas: online",
-  "pc_rule_open_online": "Abertura: online após o prazo de propostas"
+  "pc_rule_open_online": "Abertura: online após o prazo de propostas",
+  "pc_advanced_supplier": "Mais configurações de fornecedor e conformidade (opcional)",
+  "pc_advanced_delivery": "Mais opções de entrega (opcional)",
+  "pc_advanced_trade": "Mais requisitos de execução e garantia (opcional)"
 }

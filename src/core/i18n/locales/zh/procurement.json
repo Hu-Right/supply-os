@@ -1522,5 +1522,8 @@
   "pc_rule_eval_lowest": "评审办法：符合性审查合格后最低价",
   "pc_rule_doc_access": "采购文件：平台在线获取",
   "pc_rule_submit_online": "报价提交：平台在线提交",
-  "pc_rule_open_online": "开启方式：报价截止后线上开启"
+  "pc_rule_open_online": "开启方式：报价截止后线上开启",
+  "pc_advanced_supplier": "更多供应商与合规设置（可选）",
+  "pc_advanced_delivery": "更多交付条件（可选）",
+  "pc_advanced_trade": "更多履约与担保要求（可选）"
 }

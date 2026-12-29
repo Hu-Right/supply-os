@@ -114,14 +114,11 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
         </div>
       </section>
 
-      <section className="grid gap-4 border-t border-secondary-100 pt-5">
-        <div>
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-secondary-800">
-            {t("pc_section_method")}
-            <FieldHintTooltip label={t("pc_method")} content={t("pc_method_hint")} />
-          </h3>
-          <p className="mt-0.5 text-xs text-secondary-400">{t("pc_section_method_hint")}</p>
-        </div>
+      <details className="rounded-xl border border-secondary-200 bg-white">
+        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-secondary-600">
+          {t("pc_section_method")}
+        </summary>
+        <section className="grid gap-4 border-t border-secondary-100 px-4 py-4">
 
         <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -325,7 +322,8 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
             </div>
           )}
         </div>
-      </section>
+        </section>
+      </details>
     </div>
   );
 }

@@ -124,24 +124,31 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               <input type="date" value={form.deadlineDate} onChange={(e) => field("deadlineDate", e.target.value)} className={inputCls} />
             </label>
           </div>
-          <label className={labelCls}>
-            {t("pc_deliveryAddress")}
-            <input value={form.deliveryAddress} onChange={(e) => field("deliveryAddress", e.target.value)} className={inputCls} />
-          </label>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-secondary-700">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={form.batchDelivery} onChange={(e) => field("batchDelivery", e.target.checked)} />
-              {t("pc_batchDelivery")}
-            </label>
-            <input value={form.batchNote} onChange={(e) => field("batchNote", e.target.value)} placeholder={t("pc_batchNote")} className="min-w-64 flex-1 rounded-lg border border-secondary-300 px-3 py-2 text-sm" />
-          </div>
-          <label className={labelCls}>
-            <span className="flex items-center gap-1.5">
-              {t("pc_qty_tolerance")}
-              <FieldHintTooltip label={t("pc_qty_tolerance")} content={t("pc_qty_tolerance_hint")} />
-            </span>
-            <input value={form.qtyTolerance} onChange={(e) => field("qtyTolerance", e.target.value)} placeholder={t("pc_qty_tolerance_ph")} className={inputCls} />
-          </label>
+          <details className="rounded-lg border border-secondary-200 bg-secondary-50/30">
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-secondary-600">
+              {t("pc_advanced_delivery")}
+            </summary>
+            <div className="grid gap-3 border-t border-secondary-100 p-3">
+              <label className={labelCls}>
+                {t("pc_deliveryAddress")}
+                <input value={form.deliveryAddress} onChange={(e) => field("deliveryAddress", e.target.value)} className={inputCls} />
+              </label>
+              <div className="flex flex-wrap items-center gap-3 text-sm text-secondary-700">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={form.batchDelivery} onChange={(e) => field("batchDelivery", e.target.checked)} />
+                  {t("pc_batchDelivery")}
+                </label>
+                <input value={form.batchNote} onChange={(e) => field("batchNote", e.target.value)} placeholder={t("pc_batchNote")} className="min-w-64 flex-1 rounded-lg border border-secondary-300 px-3 py-2 text-sm" />
+              </div>
+              <label className={labelCls}>
+                <span className="flex items-center gap-1.5">
+                  {t("pc_qty_tolerance")}
+                  <FieldHintTooltip label={t("pc_qty_tolerance")} content={t("pc_qty_tolerance_hint")} />
+                </span>
+                <input value={form.qtyTolerance} onChange={(e) => field("qtyTolerance", e.target.value)} placeholder={t("pc_qty_tolerance_ph")} className={inputCls} />
+              </label>
+            </div>
+          </details>
           </section>
           <section className="grid gap-3 border-t border-secondary-100 pt-5">
             <div>
@@ -220,6 +227,11 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               className={inputCls}
             />
           </label>
+          <details className="rounded-lg border border-secondary-200 bg-secondary-50/30">
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-secondary-600">
+              {t("pc_advanced_trade")}
+            </summary>
+            <div className="grid gap-3 border-t border-secondary-100 p-3">
           <label className={labelCls}>
             <span className="flex items-center gap-1.5">
               {t("pc_logisticsNote")}
@@ -257,8 +269,9 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
               </div>
             </div>
           </div>
+            </div>
+          </details>
           </section>
         </div>
   );
 }
-

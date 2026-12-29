@@ -1522,5 +1522,8 @@
   "pc_rule_eval_lowest": "Evaluation: lowest price among compliant quotes",
   "pc_rule_doc_access": "Procurement documents: available online",
   "pc_rule_submit_online": "Quote submission: online",
-  "pc_rule_open_online": "Opening: online after the quote deadline"
+  "pc_rule_open_online": "Opening: online after the quote deadline",
+  "pc_advanced_supplier": "More supplier and compliance settings (optional)",
+  "pc_advanced_delivery": "More delivery options (optional)",
+  "pc_advanced_trade": "More performance and guarantee requirements (optional)"
 }
