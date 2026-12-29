@@ -11,16 +11,13 @@ import { useRouter } from "next/navigation";
 import { api } from "@/core/http";
 import { validateWizardStep } from "./wizard-validation";
 import { createProject, submitProject, type ProjectDetail } from "./api";
-import type { FormState, ItemRow, LotMeta } from "./wizard-model";
+import type { FormState } from "./wizard-model";
 
 export interface WizardSubmitParams {
   form: FormState;
-  items: ItemRow[];
-  lotMeta: Record<string, LotMeta>;
   derivedUgt: string;
   files: File[];
   attachKind: string;
-  attachLotNo: string;
   listConsistencyConfirmed: boolean;
   qaDeadlineDate: string;
   projectId: number | null;
@@ -45,13 +42,13 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, listConsistencyConfirmed, qaDeadlineDate,
+    form, derivedUgt, files, attachKind, listConsistencyConfirmed, qaDeadlineDate,
     projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
   } = p;
   const validateStep = (index: number): string =>
-    validateWizardStep(index, { form, items, derivedUgt, lotMeta, qaDeadlineDate }, t);
+    validateWizardStep(index, { form, derivedUgt, qaDeadlineDate }, t);
 
   const saveDraft = async (): Promise<number | null> => {
     let pid = projectId;
@@ -66,7 +63,6 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       const fd = new FormData();
       fd.append("file", f);
       fd.append("kind", attachKind);
-      if (attachLotNo.trim()) fd.append("lotNo", attachLotNo.trim());
       const uploaded = await api<{ id: number; fileUrl: string }>(`/api/procurement/projects/${pid}/attachments`, {
         method: "POST",
         body: fd,
@@ -82,7 +78,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
           fileHash: "",
           sizeBytes: f.size,
           uploadedAt: Math.floor(Date.now() / 1000),
-          lotNo: attachLotNo.trim(),
+          lotNo: "",
         },
       ]);
     }

@@ -31,7 +31,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
   const {
     step, setStep, t, error, setError, submitting, loadFailed, setReloadKey,
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
-    STEPS, form, items, lotMeta, projectId, qaDeadlineDate,
+    STEPS, form, projectId, qaDeadlineDate,
   } = scope;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewChecked, setPreviewChecked] = useState(false);
@@ -80,8 +80,6 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
     );
   }
 
-  const itemCount = items.filter((it) => it.nameZh.trim()).length;
-  const lotCount = Object.keys(lotMeta).filter((no) => no.trim()).length;
   const sections = [
     { id: SECTION_IDS[0], title: STEPS[0], Body: Step0Basics },
     { id: SECTION_IDS[1], title: STEPS[1], Body: Step1Category },
@@ -100,8 +98,6 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               <span className="rounded bg-secondary-100 px-1.5 py-0.5 text-[10px] font-bold text-secondary-500">
                 {t("pc_doc_draft")}
               </span>
-              <span className="text-[11px] text-secondary-400">{t("pc_doc_items", { count: itemCount })}</span>
-              <span className="text-[11px] text-secondary-400">{t("pc_doc_lots", { count: lotCount })}</span>
             </div>
             <h2 className="mt-1 truncate text-lg font-extrabold text-secondary-900">
               {form.titleZh.trim() || t("pc_doc_untitled")}

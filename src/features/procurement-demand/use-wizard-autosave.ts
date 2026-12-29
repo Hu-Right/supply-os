@@ -4,7 +4,7 @@
  * 向导自动保存（持久化副作用层）
  *
  * @module features/procurement-demand/use-wizard-autosave
- * @description 从 ProcurementWizard 拆出：表单 → 项目 PATCH 映射、主表/明细落库、
+ * @description 从 ProcurementWizard 拆出：表单 → 项目 PATCH 映射、主表落库、
  *              URL 绑定与 1.5s 防抖自动保存（首次保存顺带建单）。
  */
 import { useCallback, useEffect, useRef } from "react";
@@ -12,17 +12,12 @@ import type { MutableRefObject } from "react";
 import { api } from "@/core/http";
 import { EVAL_TEMPLATE_PRESET_70_30 } from "@/shared/constants/procurement";
 import { buildProjectPatch } from "./wizard-patch";
-import { createProject, patchProject, replaceItems, type ItemDraft } from "./api";
-import { certRequirementsText } from "./lot-cert-text";
-import type { FormState, ItemRow, LotMeta } from "./wizard-model";
+import { createProject, patchProject } from "./api";
+import type { FormState } from "./wizard-model";
 
 export interface WizardAutosaveParams {
   form: FormState;
-  items: ItemRow[];
-  /** 标包元信息：key = lotNo；没有则回退 title=lotNo */
-  lotMeta: Record<string, LotMeta>;
   locale: string;
-  derivedUgt: string;
   recommendedMethod: string;
   decisionNote: string;
   advisorInputs: unknown;
@@ -41,7 +36,7 @@ export interface WizardAutosaveParams {
 
 export function useWizardAutosave(p: WizardAutosaveParams) {
   const {
-    form, items, lotMeta, locale, derivedUgt, recommendedMethod, decisionNote, advisorInputs,
+    form, locale, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
     setProjectId, setSaveState, setSaveError, setLastSavedAt,
   } = p;
@@ -74,35 +69,7 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
           : {}),
       },
     }).catch(() => undefined);
-    const filled = items.filter((it) => it.nameZh.trim());
-    const lotNos = [...new Set(filled.map((it) => it.lotNo.trim()).filter(Boolean))];
-    await replaceItems(
-      pid,
-      lotNos.map((no) => ({
-        lotNo: no,
-        title: lotMeta[no]?.title?.trim() || no,
-        scopeNote: lotMeta[no]?.scopeNote?.trim() || undefined,
-        qualificationRequirements: certRequirementsText(lotMeta[no]?.qualificationRequirementsJson) || undefined,
-        qualificationRequirementsJson: lotMeta[no]?.qualificationRequirementsJson ?? [],
-        technicalRequirements: lotMeta[no]?.technicalRequirements?.trim() || undefined,
-        acceptanceMethod: lotMeta[no]?.acceptanceMethod?.trim() || undefined,
-        warrantyTerms: lotMeta[no]?.warrantyTerms?.trim() || undefined,
-        deliveryDays: lotMeta[no]?.deliveryDays?.trim() ? Number(lotMeta[no].deliveryDays) : undefined,
-        deliveryNote: lotMeta[no]?.deliveryNote?.trim() || undefined,
-        awardMethod: lotMeta[no]?.awardMethod?.trim() || undefined,
-        awardNote: lotMeta[no]?.awardNote?.trim() || undefined,
-      })),
-      filled.map<ItemDraft>((it) => ({
-        lotNo: it.lotNo.trim() || undefined,
-        nameZh: it.nameZh.trim(),
-        spec: it.spec.trim() || undefined,
-        quantity: it.quantity === "" ? undefined : Number(it.quantity),
-        qtyUnit: it.qtyUnit || "件",
-        ugtCode: derivedUgt || undefined,
-        alternativesAllowed: it.alternativesAllowed,
-      })),
-    );
-  }, [buildPatch, items, lotMeta, derivedUgt, form.method, recommendedMethod, decisionNote, advisorInputs, publishMode, qaDeadlineDate]);
+  }, [buildPatch, form.method, recommendedMethod, decisionNote, advisorInputs, publishMode, qaDeadlineDate]);
 
   /**
    * 把"新建草稿的 id"写进 URL（/rfq/{id}/publish），让刷新 / 换设备能续填。
@@ -119,7 +86,7 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
   useEffect(() => {
     if (loading || submitting) return;
     if (!hydratedRef.current) return;
-    const hasContent = form.titleZh.trim().length > 0 || items.some((it) => it.nameZh.trim());
+    const hasContent = form.titleZh.trim().length > 0 || form.background.trim().length > 0;
     if (!hasContent) return;
     if (autoTimer.current) clearTimeout(autoTimer.current);
     autoTimer.current = setTimeout(() => {
@@ -153,6 +120,6 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
     return () => {
       if (autoTimer.current) clearTimeout(autoTimer.current);
     };
-  }, [form, items, loading, submitting, persist, syncUrl, t, hydratedRef, projectIdRef, setLastSavedAt, setProjectId, setSaveError, setSaveState]);
+  }, [form, loading, submitting, persist, syncUrl, t, hydratedRef, projectIdRef, setLastSavedAt, setProjectId, setSaveError, setSaveState]);
   return { buildPatch, persist, syncUrl };
 }

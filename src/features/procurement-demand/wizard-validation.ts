@@ -10,17 +10,14 @@ import {
   PROCUREMENT_BACKGROUND_MAX_LENGTH,
   PROCUREMENT_USAGE_ENV_MAX_LENGTH,
 } from "@/shared/constants/procurement-text-limits";
-import type { FormState, ItemRow, LotMeta } from "./wizard-model";
+import type { FormState } from "./wizard-model";
 
 export interface WizardValidationState {
   form: FormState;
-  items: ItemRow[];
   /** 品目三级节点的推导码；空表示未选类目 */
   derivedUgt: string;
   /** 提问/答疑截止日期（YYYY-MM-DD）；可选 */
   qaDeadlineDate?: string;
-  /** 标包元信息：key = lotNo；用于提交前标包完整性校验 */
-  lotMeta?: Record<string, LotMeta>;
 }
 
 /** 步骤索引的语义：0 基本信息 / 1 类目 / 2 品目与资质 / 3 预算 / 4 交付 / 5 确认 */

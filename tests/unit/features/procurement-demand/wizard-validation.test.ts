@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_FORM, EMPTY_ITEM } from "@/features/procurement-demand/wizard-model";
+import { DEFAULT_FORM } from "@/features/procurement-demand/wizard-model";
 import { validateWizardStep } from "@/features/procurement-demand/wizard-validation";
 import {
   PROCUREMENT_BACKGROUND_MAX_LENGTH,
@@ -11,10 +11,7 @@ import {
 } from "@/shared/constants/procurement-text-limits";
 
 const t = (key: string) => key;
-const base = { form: { ...DEFAULT_FORM }, items: [{ ...EMPTY_ITEM }], derivedUgt: "UGT-05" };
-
-/** 资质行最小形状（与 CertRequirement 对齐） */
-const CERT_ROW = { code: "", name: "", custom: true, mandatory: true };
+const base = { form: { ...DEFAULT_FORM }, derivedUgt: "UGT-05" };
 
 describe("validateWizardStep", () => {
   it("步骤 0：标题和项目背景必填（空白不算）", () => {
@@ -50,15 +47,6 @@ describe("validateWizardStep", () => {
   it("步骤 1：采购品类必填，至少选到 L1", () => {
     expect(validateWizardStep(1, { ...base, derivedUgt: "" }, t)).toBe("pc_err_category");
     expect(validateWizardStep(1, { ...base, derivedUgt: "UGT-05" }, t)).toBe("");
-  });
-
-  it("步骤 2：不再校验已隐藏的证书编辑内容", () => {
-    expect(validateWizardStep(2, base, t)).toBe("");
-    const withLegacyCert = {
-      ...base,
-      form: { ...base.form, certRequirements: [{ ...CERT_ROW, name: " " }] },
-    };
-    expect(validateWizardStep(2, withLegacyCert, t)).toBe("");
   });
 
   it("步骤 3：预算填了但不是合法金额 → 拦住", () => {

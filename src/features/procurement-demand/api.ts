@@ -3,7 +3,6 @@
  * @module features/procurement-demand/api
  */
 import { api } from "@/core/http";
-import type { CertRequirement } from "@/shared/constants/procurement-cert-requirements";
 
 export interface BuyerInfo {
   id: number;
@@ -79,13 +78,10 @@ export interface ProjectDetail extends ProjectSummary {
   qaDeadlineAt: number | null;
   internalProjectNo: string;
   usageEnv: string;
-  certRequirements: CertRequirement[];
   incotermVersion: string;
   batchDelivery: boolean;
   batchNote: string;
   fundingSource: string;
-  contractingMode: string;
-  qtyTolerance: string;
   deliveryAddress: string;
   deadlineDate: string;
   installNeeds: string[];
@@ -96,11 +92,8 @@ export interface ProjectDetail extends ProjectSummary {
   guarantees: string[];
   guaranteeConfig: import("@/shared/constants/guarantees").GuaranteeRequirement[];
   supplierType: string;
-  supplierQuals: string;
   supplierConfirmDate: string;
   contractDate: string;
-  allowPartialBid: boolean;
-  maxAwardLots: number | null;
   contactDisclosure: string;
   compliance: Record<string, unknown> | null;
   buyerOrgName: string;
@@ -190,17 +183,6 @@ export interface ProjectDetail extends ProjectSummary {
   questions: ProjectQuestion[];
 }
 
-export interface ItemDraft {
-  lotNo?: string;
-  nameZh: string;
-  nameEn?: string;
-  spec?: string;
-  quantity?: number | string;
-  qtyUnit?: string;
-  ugtCode?: string;
-  alternativesAllowed?: boolean;
-}
-
 export interface BuyerVerification {
   id: number;
   kind: string;
@@ -235,34 +217,6 @@ export async function fetchMyBuyerWithVerifications(): Promise<{
     duplicates: r.duplicates ?? [],
     riskFlags: r.riskFlags ?? [],
   };
-}
-
-export interface ImportedItem {
-  lotNo: string;
-  lotTitle: string;
-  lotScopeNote: string;
-  lotQualification: string;
-  lotTechnical: string;
-  lotAcceptance: string;
-  lotWarranty: string;
-  lotDeliveryDays: number | null;
-  lotDeliveryNote: string;
-  lotAwardMethod: string;
-  lotAwardNote: string;
-  nameZh: string;
-  spec: string;
-  quantity: number | null;
-  qtyUnit: string;
-}
-
-/** 上传 Excel 产品清单 → 解析为明细（不落库） */
-export async function parseProductListFile(file: File): Promise<{ items: ImportedItem[]; skipped: number }> {
-  const fd = new FormData();
-  fd.append("file", file);
-  return api<{ items: ImportedItem[]; skipped: number }>("/api/procurement/items/parse", {
-    method: "POST",
-    body: fd,
-  });
 }
 
 /** 复制历史采购单为新草稿 */
@@ -305,30 +259,6 @@ export async function fetchProjectPreview(id: number, version?: "submitted"): Pr
 
 export async function patchProject(id: number, fields: Record<string, unknown>): Promise<{ changed: number }> {
   return api(`/api/procurement/projects/${id}`, { method: "PATCH", body: fields });
-}
-
-export async function replaceItems(
-  id: number,
-  lots: Array<{
-    lotNo: string;
-    title: string;
-    scopeNote?: string;
-    qualificationRequirements?: string;
-    qualificationRequirementsJson?: import("@/shared/constants/procurement-cert-requirements").CertRequirement[];
-    technicalRequirements?: string;
-    acceptanceMethod?: string;
-    warrantyTerms?: string;
-    deliveryDays?: number;
-    deliveryNote?: string;
-    awardMethod?: string;
-    awardNote?: string;
-  }>,
-  items: ItemDraft[],
-): Promise<{ itemCount: number }> {
-  return api(`/api/procurement/projects/${id}/items`, {
-    method: "PUT",
-    body: { lots, items },
-  });
 }
 
 export async function submitProject(
@@ -417,16 +347,4 @@ export async function fetchPlaza(opts: { categoryL1?: string; keyword?: string; 
   if (opts.keyword) q.set("keyword", opts.keyword);
   if (opts.page) q.set("page", String(opts.page));
   return api(`/api/procurement/plaza${q.toString() ? `?${q.toString()}` : ""}`);
-}
-
-/** 认证字典项（/api/certifications，四键契约） */
-export interface CertificationOption {
-  id: number;
-  code: string;
-  name: string;
-  category: string;
-}
-
-export async function fetchCertificationOptions(): Promise<CertificationOption[]> {
-  return api<CertificationOption[]>("/api/certifications");
 }
