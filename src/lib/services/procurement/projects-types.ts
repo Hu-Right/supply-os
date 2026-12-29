@@ -9,6 +9,10 @@ import type { RowDataPacket } from "mysql2/promise";
 import { serializeCertRequirements } from "@/shared/constants/procurement-cert-requirements";
 import { serializeGuarantees } from "@/shared/constants/guarantees";
 import { backboneNodeLevel } from "@/shared/constants/commodity-code";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 export interface ProjectRow extends RowDataPacket {
   id: number;
   reference: string;
@@ -78,7 +82,6 @@ export type SubmitMissingField =
   | "object_types"
   | "category"
   | "delivery_country"
-  | "delivery_city"
   | "quote_deadline"
   | "authorize_publish"
   | "items"
@@ -86,13 +89,29 @@ export type SubmitMissingField =
   | "rfq_scope"
   | "deadline_passed"
   | "currency"
-  | "payment_terms"
-  | "supplier_quals"
-  | "item_spec"
-  | "item_quantity"
-  | "item_unit"
-  | "lots"
   | "max_price_over_budget";
+
+export type ProcurementNarrativeField = "background" | "usage_env";
+
+/** 只校验平台表单负责的两段长文本；其他 notice 文本不受此上限影响。 */
+export function overlongProcurementNarrativeFields(
+  fields: Partial<Record<ProcurementNarrativeField, unknown>>,
+): ProcurementNarrativeField[] {
+  const overlong: ProcurementNarrativeField[] = [];
+  if (
+    fields.background != null
+    && String(fields.background).length > PROCUREMENT_BACKGROUND_MAX_LENGTH
+  ) {
+    overlong.push("background");
+  }
+  if (
+    fields.usage_env != null
+    && String(fields.usage_env).length > PROCUREMENT_USAGE_ENV_MAX_LENGTH
+  ) {
+    overlong.push("usage_env");
+  }
+  return overlong;
+}
 
 /**
  * 提交前必填校验（与 F02 页面 `*` 同口径）
@@ -108,13 +127,10 @@ export function missingSubmitFields(
     | "object_types"
     | "primary_ugt_code"
     | "delivery_country"
-    | "delivery_city"
     | "quote_deadline_at"
     | "authorize_publish"
     | "method"
     | "background"
-    | "payment_terms"
-    | "supplier_quals"
     | "budget_currency"
     | "budget_amount"
     | "max_price_amount"
@@ -130,6 +146,7 @@ export function missingSubmitFields(
 ): SubmitMissingField[] {
   const missing: SubmitMissingField[] = [];
   if (!String(row.title_zh ?? "").trim()) missing.push("title");
+  if (!String(row.background ?? "").trim()) missing.push("background");
   if (!String(row.purpose ?? "").trim()) missing.push("purpose");
   if (!String(row.object_types ?? "").trim()) missing.push("object_types");
   const selectedUgt = String(row.primary_ugt_code ?? "").trim()
@@ -146,20 +163,13 @@ export function missingSubmitFields(
     missing.push("max_price_over_budget");
   }
   if (!String(row.delivery_country ?? "").trim()) missing.push("delivery_country");
-  if (!String(row.delivery_city ?? "").trim()) missing.push("delivery_city");
   if (!row.quote_deadline_at) missing.push("quote_deadline");
   if (Number(row.authorize_publish) !== 1) missing.push("authorize_publish");
   if (String(row.method ?? "") === "rfq") {
-    if (!String(row.background ?? "").trim()) missing.push("background");
     const objectTypes = String(row.object_types ?? "").split(",").map((v) => v.trim()).filter(Boolean);
     if (objectTypes.some((v) => !["goods", "service"].includes(v))) missing.push("rfq_scope");
     if (row.quote_deadline_at && Number(row.quote_deadline_at) <= now) missing.push("deadline_passed");
     if (!/^[A-Z]{3}$/.test(String(row.budget_currency ?? ""))) missing.push("currency");
-    if (!String(row.payment_terms ?? "").trim()) missing.push("payment_terms");
-    if (!String(row.supplier_quals ?? "").trim()) missing.push("supplier_quals");
-    if (items.some((it) => !String(it.spec ?? "").trim())) missing.push("item_spec");
-    if (items.some((it) => !(Number(it.quantity) > 0))) missing.push("item_quantity");
-    if (items.some((it) => !String(it.qty_unit ?? "").trim())) missing.push("item_unit");
   }
   return missing;
 }

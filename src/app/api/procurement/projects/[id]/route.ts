@@ -13,6 +13,10 @@ import { withRoute, routeError, RouteError } from "@/lib/middleware/route-handle
 import { EC_FORBIDDEN, EC_INTERNAL_ERROR, EC_INVALID_PARAMS, EC_RFQ_NOT_FOUND, EC_RFQ_STATE_INVALID } from "@/shared/constants/api";
 import { getProjectBundle, getProjectRevisionBundle, isProjectOwnedBy, removeProject, updateProject } from "@/lib/services/procurement/projects";
 import { projectDetailViewOf } from "@/lib/services/procurement/views";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 
 interface Ctx {
   params: Promise<{ id: string }>;
@@ -75,6 +79,14 @@ export const PATCH = withRoute<Ctx>(async (req: NextRequest, { params }) => {
     if (!result.ok) {
       if (result.reason === "not_found") routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
       if (result.reason === "invalid_method") routeError(400, EC_INVALID_PARAMS, "采购方式暂仅支持询价（RFQ）");
+      if (result.reason === "text_too_long") {
+        const message = (result.fields ?? []).map((field) => (
+          field === "background"
+            ? `项目背景/采购目的最多 ${PROCUREMENT_BACKGROUND_MAX_LENGTH} 字`
+            : `使用环境/工况最多 ${PROCUREMENT_USAGE_ENV_MAX_LENGTH} 字`
+        )).join("；");
+        routeError(400, EC_INVALID_PARAMS, `保存失败：${message}`);
+      }
       routeError(409, EC_RFQ_STATE_INVALID, "仅草稿或待补充状态可编辑");
     }
     // 一个字段都没命中 → 视为客户端契约错误（防止再次出现"静默丢字段"）

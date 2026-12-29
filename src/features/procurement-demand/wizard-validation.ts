@@ -6,6 +6,10 @@
  *              返回错误文案 key（调用方翻译），空串表示通过。
  */
 import { parseBudgetAmount } from "@/shared/constants/procurement-currencies";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 import type { FormState, ItemRow, LotMeta } from "./wizard-model";
 
 export interface WizardValidationState {
@@ -25,11 +29,17 @@ export function validateWizardStep(
   state: WizardValidationState,
   t: (key: string) => string,
 ): string {
-  const { form, items, derivedUgt } = state;
+  const { form, derivedUgt } = state;
   if (index === 0 && !form.titleZh.trim()) return t("pc_err_title");
+  if (index === 0 && !form.background.trim()) return t("pc_err_background");
+  if (index === 0 && form.background.length > PROCUREMENT_BACKGROUND_MAX_LENGTH) {
+    return t("pc_err_background_max");
+  }
+  if (index === 0 && form.usageEnv.length > PROCUREMENT_USAGE_ENV_MAX_LENGTH) {
+    return t("pc_err_usage_env_max");
+  }
   // 品类必填，最低 L1、最高 L3；采购明细不是发布必填。
   if (index === 1 && !derivedUgt) return t("pc_err_category");
-  if (index === 2 && form.certRequirements.some((r) => !r.name.trim())) return t("pc_err_cert_custom");
   if (index === 3 && form.budgetAmount.trim() && parseBudgetAmount(form.budgetAmount) === null) {
     return t("pc_err_budget");
   }
@@ -43,28 +53,11 @@ export function validateWizardStep(
       return t("pc_err_max_price_over_budget");
     }
   }
-  // 多标包时，不允许一部分品目有标包、另一部分未分配；否则发布后供应商无法按包响应
-  if (index === 3) {
-    const filled = items.filter((it) => it.nameZh.trim());
-    const lotNos = new Set(filled.map((it) => it.lotNo.trim()).filter(Boolean));
-    if (lotNos.size > 0 && filled.some((it) => !it.lotNo.trim())) {
-      return t("pc_err_lot_unassigned");
-    }
-  }
   if (index === 4) {
-    if (!form.deliveryCountry.trim() || !form.deliveryCity.trim()) return t("pc_err_delivery");
+    if (!form.deliveryCountry.trim()) return t("pc_err_delivery");
     if (!form.quoteDeadlineDate) return t("pc_err_deadline");
     if (state.qaDeadlineDate && form.quoteDeadlineDate && state.qaDeadlineDate > form.quoteDeadlineDate) {
       return t("pc_err_qa_deadline");
-    }
-    if (form.incoterm && !form.incotermVersion) return t("pc_err_incoterm_version");
-    if (form.incoterm && !form.incotermPlace.trim()) return t("pc_err_incoterm_place");
-    for (const guarantee of form.guarantees) {
-      if (guarantee.type === "other" && !guarantee.otherName.trim()) return t("pc_err_guarantee_other");
-      if (guarantee.value != null) {
-        if (guarantee.value <= 0) return t("pc_err_guarantee_value");
-        if (guarantee.basis === "percent" && guarantee.value > 100) return t("pc_err_guarantee_value");
-      }
     }
   }
   if (index === 5 && !form.authorizePublish) return t("pc_err_authorize");

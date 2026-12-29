@@ -8,6 +8,10 @@ import { createProject, getProjectById, submitProject } from "@/lib/services/pro
 import { formatProjectReference, formatTenderNo, isProjectReference } from "@/lib/services/procurement/reference";
 import { isBuyerPublishable, upsertBuyer } from "@/lib/services/procurement/buyers";
 import { missingSubmitFields } from "@/lib/services/procurement/projects-types";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 
 const NOW = 1_777_593_600;
 
@@ -56,6 +60,12 @@ describe("采购品类必填（L1-L3）", () => {
     expect(missingSubmitFields({
       ...categoryFields, primary_ugt_code: "UGT-05",
     }, categoryItems, NOW)).toEqual([]);
+  });
+
+  it("供应商资格说明改由附件承载，不再要求填写文本字段", () => {
+    const fields = { ...categoryFields, primary_ugt_code: "UGT-05" };
+    delete (fields as Record<string, unknown>).supplier_quals;
+    expect(missingSubmitFields(fields, categoryItems, NOW)).toEqual([]);
   });
 
   it("最高限价不能高于预算金额", () => {
@@ -226,20 +236,43 @@ describe("projects — 创建与提交（确认最终版本）", () => {
         }
         if (sql.includes("FROM notice WHERE id")) {
           return [[{
-            title_zh: "公告标题", title_en: "Notice EN", content_zh: "公告背景",
-            content_orig: "公告背景", deadline_at: 222, incoterm: "CIF", payment_terms: "新付款条件",
+            title_orig: "公告原标题", title_zh: "公告中文标题", title_en: "Notice EN", content_orig: "公告原始背景",
+            content_zh: "公告中文背景", deadline_at: 222, incoterm: "CIF", payment_terms: "新付款条件",
           }], []];
         }
         return [[], []];
       },
     };
     const row = await getProjectById(db as never, 7);
-    expect(row?.title_zh).toBe("公告标题");
+    expect(row?.title_zh).toBe("公告中文标题");
     expect(row?.title_en).toBe("Notice EN");
-    expect(row?.background).toBe("公告背景");
+    expect(row?.background).toBe("公告中文背景");
     expect(row?.quote_deadline_at).toBe(222);
     expect(row?.incoterm).toBe("CIF");
     expect(row?.payment_terms).toBe("新付款条件");
+  });
+
+  it("公告当前语言内容为空时，标题和背景回退到原文列", async () => {
+    const db = {
+      query: async (sql: string) => {
+        if (sql.includes("SELECT * FROM procurement_projects_effective")) {
+          return [[{
+            id: 7, notice_pk: 101, title_zh: "旧标题", title_en: null, background: "旧背景",
+            quote_deadline_at: 1, incoterm: "EXW", payment_terms: "旧付款条件",
+          }], []];
+        }
+        if (sql.includes("FROM notice WHERE id")) {
+          return [[{
+            title_orig: "公告原标题", title_zh: null, title_en: null, content_orig: "公告原始背景",
+            content_zh: null, deadline_at: 222, incoterm: "CIF", payment_terms: "新付款条件",
+          }], []];
+        }
+        return [[], []];
+      },
+    };
+    const row = await getProjectById(db as never, 7);
+    expect(row?.title_zh).toBe("公告原标题");
+    expect(row?.background).toBe("公告原始背景");
   });
 
   it("创建：PENDING 占位 → OSPR 编号同事务回填", async () => {
@@ -282,6 +315,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       delivery_city: "内罗毕",
       quote_deadline_at: NOW + 86_400,
       authorize_publish: 1,
+      background: "采购光伏组件用于园区供电",
       created_at: NOW,
     };
     const { pool, calls, conn } = fakeConn([
@@ -321,14 +355,14 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(conn.commit).toHaveBeenCalledOnce();
   });
 
-  it("无结构化明细也可以提交，以采购清单附件为准", async () => {
+  it("明细及附件中的交付、付款等细节不再作为结构化必填项", async () => {
     const projectRow = {
       id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft",
       title_zh: "刚果农业机械设备采购（17 个包）", purpose: "real", object_types: "goods",
-      primary_ugt_code: "UGT-05", delivery_country: "CD", delivery_city: "金沙萨",
+      primary_ugt_code: "UGT-05", delivery_country: "CD",
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
       method: "rfq", background: "多品类农业机械采购，详见采购清单附件",
-      budget_currency: "USD", payment_terms: "验收后 30 日内付款", supplier_quals: "无特殊要求",
+      budget_currency: "USD",
     };
     const { pool, calls } = fakeConn([
       ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
@@ -362,6 +396,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
       primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚", delivery_city: "内罗毕",
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+      background: "采购光伏组件用于园区供电",
     };
     const { pool } = fakeConn([
       ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
@@ -379,6 +414,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
       primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚", delivery_city: "内罗毕",
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+      background: "采购光伏组件用于园区供电",
     };
     const { pool } = fakeConn([
       ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
@@ -512,6 +548,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       delivery_city: "内罗毕",
       quote_deadline_at: NOW + 86_400,
       authorize_publish: 1,
+      background: "采购光伏组件用于园区供电",
     };
     const { pool, calls, conn } = fakeConn([
       ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
@@ -541,6 +578,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       delivery_city: "内罗毕",
       quote_deadline_at: NOW + 86_400,
       authorize_publish: 1,
+      background: "采购光伏组件用于园区供电",
     };
     const { pool } = fakeConn([
       ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
@@ -575,9 +613,24 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(r).toEqual({
       ok: false,
       reason: "missing_fields",
-      fields: ["delivery_country", "delivery_city", "quote_deadline", "authorize_publish"],
+      fields: ["background", "delivery_country", "quote_deadline", "authorize_publish"],
     });
     expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_revisions"))).toBe(false);
     expect(conn.commit).not.toHaveBeenCalled();
+  });
+
+  it("项目背景或使用环境超长时不允许提交", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 1, status: "draft",
+      background: "字".repeat(PROCUREMENT_BACKGROUND_MAX_LENGTH + 1),
+      usage_env: "字".repeat(PROCUREMENT_USAGE_ENV_MAX_LENGTH + 1),
+    };
+    const { pool, calls } = fakeConn([
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
+    ]);
+    expect(await submitProject(pool, {
+      projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW,
+    })).toEqual({ ok: false, reason: "text_too_long", fields: ["background", "usage_env"] });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_revisions"))).toBe(false);
   });
 });

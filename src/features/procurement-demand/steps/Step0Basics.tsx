@@ -5,15 +5,20 @@
  *
  * @module features/procurement-demand/steps/Step0Basics
  * @description 第一屏只放两件事：需求是什么、按什么方式采购。
- *              标题双列、背景独立、采购方式用卡片而不是一排同名按钮；
+ *              项目名称单列、背景独立、采购方式用卡片而不是一排同名按钮；
  *              判定问卷收进「高级判定」，默认只给推荐结论。
  */
+import { useLayoutEffect, useRef, type ChangeEvent } from "react";
 import { FieldHintTooltip, Select } from "@/shared/ui";
 import {
   AWARD_METHOD_BY_METHOD,
   PROCUREMENT_METHOD_AVAILABLE,
   SEALED_BY_METHOD,
 } from "@/shared/constants/procurement";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 import {
   METHOD_OPTIONS,
   OBJECT_OPTIONS,
@@ -34,41 +39,34 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
   return (
     <div className="grid gap-6">
       <section className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelCls}>
-            <span className="flex items-center gap-1">
-              {t("pc_titleZh")} <span className="text-rose-500">*</span>
-            </span>
-            <input
-              value={form.titleZh}
-              onChange={(e) => field("titleZh", e.target.value)}
-              placeholder={t("pc_titleZh_ph")}
-              className={inputCls}
-            />
-          </label>
-          <label className={labelCls}>
-            {t("pc_titleEn")}
-            <input
-              value={form.titleEn}
-              onChange={(e) => field("titleEn", e.target.value)}
-              placeholder={t("pc_titleEn_ph")}
-              className={inputCls}
-            />
-          </label>
-        </div>
+        <label className={labelCls}>
+          <span className="flex items-center gap-1">
+            {t("pc_titleZh")} <span className="text-rose-500">*</span>
+          </span>
+          <input
+            value={form.titleZh}
+            onChange={(e) => field("titleZh", e.target.value)}
+            placeholder={t("pc_titleZh_ph")}
+            className={inputCls}
+          />
+        </label>
 
         <label className={labelCls}>
           <span className="flex items-center gap-1.5">
             {t("pc_background")}
+            <span className="text-rose-500">*</span>
             <FieldHintTooltip label={t("pc_background")} content={t("pc_background_hint")} />
           </span>
-          <textarea
+          <AutoGrowTextarea
             value={form.background}
             onChange={(e) => field("background", e.target.value)}
             rows={3}
+            maxLength={PROCUREMENT_BACKGROUND_MAX_LENGTH}
             placeholder={t("pc_background_ph")}
-            className={inputCls}
           />
+          <span className="justify-self-end text-[11px] font-normal text-secondary-400">
+            {form.background.length}/{PROCUREMENT_BACKGROUND_MAX_LENGTH}
+          </span>
         </label>
 
         <label className={labelCls}>
@@ -76,13 +74,16 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
             {t("pc_usageEnv")}
             <FieldHintTooltip label={t("pc_usageEnv")} content={t("pc_usageEnv_hint")} />
           </span>
-          <textarea
+          <AutoGrowTextarea
             value={form.usageEnv}
             onChange={(e) => field("usageEnv", e.target.value)}
             rows={2}
+            maxLength={PROCUREMENT_USAGE_ENV_MAX_LENGTH}
             placeholder={t("pc_usageEnv_ph")}
-            className={inputCls}
           />
+          <span className="justify-self-end text-[11px] font-normal text-secondary-400">
+            {form.usageEnv.length}/{PROCUREMENT_USAGE_ENV_MAX_LENGTH}
+          </span>
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -347,3 +348,44 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
 
 const labelCls = "grid gap-1 text-xs font-semibold text-secondary-600";
 const inputCls = "w-full rounded-lg border border-secondary-300 bg-white px-3 py-2 text-sm font-normal text-secondary-800 outline-none transition-colors focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
+
+/** 多行输入随内容自动增高；去掉拖拽伸缩手柄和内部滚动条。 */
+function AutoGrowTextarea({
+  value,
+  onChange,
+  rows,
+  maxLength,
+  placeholder,
+}: {
+  value: string;
+  onChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
+  rows: number;
+  maxLength: number;
+  placeholder: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const grow = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    grow();
+    window.addEventListener("resize", grow);
+    return () => window.removeEventListener("resize", grow);
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={onChange}
+      rows={rows}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      className={`${inputCls} resize-none overflow-hidden`}
+    />
+  );
+}

@@ -13,6 +13,10 @@ import type { Pool } from "mysql2/promise";
 import { createProject, normalizeProjectFields, updateProject } from "@/lib/services/procurement/projects";
 import { projectDetailViewOf } from "@/lib/services/procurement/views";
 import type { ProjectDetailBundle } from "@/lib/services/procurement/projects";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 
 const NOW = 1_777_593_600;
 
@@ -130,6 +134,19 @@ describe("updateProject — camelCase 入参不再静默丢字段", () => {
     } as unknown as Pool;
     const r = await updateProject(db, { projectId: 7, fields: { titleZh: "x" } });
     expect(r).toEqual({ ok: false, reason: "not_editable" });
+  });
+
+  it("项目背景和使用环境超过 1000 字时拒绝保存", async () => {
+    const db = { query: vi.fn() } as unknown as Pool;
+    expect(await updateProject(db, {
+      projectId: 7,
+      fields: { background: "字".repeat(PROCUREMENT_BACKGROUND_MAX_LENGTH + 1) },
+    })).toEqual({ ok: false, reason: "text_too_long", fields: ["background"] });
+    expect(await updateProject(db, {
+      projectId: 7,
+      fields: { usageEnv: "字".repeat(PROCUREMENT_USAGE_ENV_MAX_LENGTH + 1) },
+    })).toEqual({ ok: false, reason: "text_too_long", fields: ["usage_env"] });
+    expect(db.query).not.toHaveBeenCalled();
   });
 });
 

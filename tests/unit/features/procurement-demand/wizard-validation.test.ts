@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_FORM, EMPTY_ITEM } from "@/features/procurement-demand/wizard-model";
 import { validateWizardStep } from "@/features/procurement-demand/wizard-validation";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 
 const t = (key: string) => key;
 const base = { form: { ...DEFAULT_FORM }, items: [{ ...EMPTY_ITEM }], derivedUgt: "UGT-05" };
@@ -13,9 +17,34 @@ const base = { form: { ...DEFAULT_FORM }, items: [{ ...EMPTY_ITEM }], derivedUgt
 const CERT_ROW = { code: "", name: "", custom: true, mandatory: true };
 
 describe("validateWizardStep", () => {
-  it("步骤 0：标题必填（空白不算）", () => {
+  it("步骤 0：标题和项目背景必填（空白不算）", () => {
     expect(validateWizardStep(0, base, t)).toBe("pc_err_title");
-    expect(validateWizardStep(0, { ...base, form: { ...base.form, titleZh: "  采购  " } }, t)).toBe("");
+    expect(validateWizardStep(0, { ...base, form: { ...base.form, titleZh: "  采购  " } }, t))
+      .toBe("pc_err_background");
+    expect(validateWizardStep(0, {
+      ...base,
+      form: { ...base.form, titleZh: "  采购  ", background: "  说明采购背景  " },
+    }, t)).toBe("");
+  });
+
+  it("步骤 0：项目背景和使用环境各限 1000 字", () => {
+    const form = { ...base.form, titleZh: "采购", background: "背景" };
+    expect(validateWizardStep(0, {
+      ...base,
+      form: { ...form, background: "字".repeat(PROCUREMENT_BACKGROUND_MAX_LENGTH + 1) },
+    }, t)).toBe("pc_err_background_max");
+    expect(validateWizardStep(0, {
+      ...base,
+      form: { ...form, usageEnv: "字".repeat(PROCUREMENT_USAGE_ENV_MAX_LENGTH + 1) },
+    }, t)).toBe("pc_err_usage_env_max");
+    expect(validateWizardStep(0, {
+      ...base,
+      form: {
+        ...form,
+        background: "字".repeat(PROCUREMENT_BACKGROUND_MAX_LENGTH),
+        usageEnv: "字".repeat(PROCUREMENT_USAGE_ENV_MAX_LENGTH),
+      },
+    }, t)).toBe("");
   });
 
   it("步骤 1：采购品类必填，至少选到 L1", () => {
@@ -23,15 +52,13 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(1, { ...base, derivedUgt: "UGT-05" }, t)).toBe("");
   });
 
-  it("步骤 2：没有品目可提交，但自填资质名不能为空", () => {
+  it("步骤 2：不再校验已隐藏的证书编辑内容", () => {
     expect(validateWizardStep(2, base, t)).toBe("");
-    const withItem = { ...base, items: [{ ...EMPTY_ITEM, nameZh: "服务器" }] };
-    expect(validateWizardStep(2, withItem, t)).toBe("");
-    const withBadCert = {
-      ...withItem,
+    const withLegacyCert = {
+      ...base,
       form: { ...base.form, certRequirements: [{ ...CERT_ROW, name: " " }] },
     };
-    expect(validateWizardStep(2, withBadCert, t)).toBe("pc_err_cert_custom");
+    expect(validateWizardStep(2, withLegacyCert, t)).toBe("");
   });
 
   it("步骤 3：预算填了但不是合法金额 → 拦住", () => {
@@ -45,24 +72,14 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(3, overBudget, t)).toBe("pc_err_max_price_over_budget");
   });
 
-  it("步骤 3：多标包时不允许部分明细未分配标包", () => {
-    const items = [
-      { ...EMPTY_ITEM, nameZh: "锄头", lotNo: "LOT-01" },
-      { ...EMPTY_ITEM, nameZh: "砍刀", lotNo: "" },
-    ];
-    expect(validateWizardStep(3, { ...base, items }, t)).toBe("pc_err_lot_unassigned");
-    const allAssigned = items.map((it) => ({ ...it, lotNo: it.lotNo || "LOT-02" }));
-    expect(validateWizardStep(3, { ...base, items: allAssigned }, t)).toBe("");
-  });
-
   it("步骤 4：交付地点/报价截止必填", () => {
     const noDelivery = { ...base, form: { ...base.form, quoteDeadlineDate: "2026-12-31" } };
     expect(validateWizardStep(4, noDelivery, t)).toBe("pc_err_delivery");
-    const noDeadline = { ...base, form: { ...base.form, deliveryCountry: "CN", deliveryCity: "上海" } };
+    const noDeadline = { ...base, form: { ...base.form, deliveryCountry: "CN" } };
     expect(validateWizardStep(4, noDeadline, t)).toBe("pc_err_deadline");
     const ok = {
       ...base,
-      form: { ...base.form, deliveryCountry: "CN", deliveryCity: "上海", quoteDeadlineDate: "2026-12-31" },
+      form: { ...base.form, deliveryCountry: "CN", quoteDeadlineDate: "2026-12-31" },
     };
     expect(validateWizardStep(4, ok, t)).toBe("");
   });
@@ -71,7 +88,7 @@ describe("validateWizardStep", () => {
     const ok = {
       ...base,
       qaDeadlineDate: "2026-12-30",
-      form: { ...base.form, deliveryCountry: "CN", deliveryCity: "上海", quoteDeadlineDate: "2026-12-31" },
+      form: { ...base.form, deliveryCountry: "CN", quoteDeadlineDate: "2026-12-31" },
     };
     expect(validateWizardStep(4, ok, t)).toBe("");
     expect(validateWizardStep(4, { ...ok, qaDeadlineDate: "2027-01-01" }, t)).toBe("pc_err_qa_deadline");

@@ -17,6 +17,8 @@ import {
   PROJECT_EDITABLE_COLUMNS,
   missingSubmitFields,
   normalizeProjectFields,
+  overlongProcurementNarrativeFields,
+  type ProcurementNarrativeField,
   type ProjectRow,
   type SubmitMissingField,
 } from "./projects-types";
@@ -123,13 +125,19 @@ export async function updateProject(
 ): Promise<{
   ok: true;
   changed: number;
-} | { ok: false; reason: "not_found" | "not_editable" | "invalid_method" }> {
+} | {
+  ok: false;
+  reason: "not_found" | "not_editable" | "invalid_method" | "text_too_long";
+  fields?: ProcurementNarrativeField[];
+}> {
   const at = input.at ?? Math.floor(Date.now() / 1000);
   const fields = normalizeProjectFields(input.fields);
   // 采购方式显式校验：未开放/非法值直接拒绝而非静默丢弃（防止「静默丢字段」回归）
   if (fields.method !== undefined && !PROCUREMENT_METHOD_AVAILABLE.includes(String(fields.method))) {
     return { ok: false, reason: "invalid_method" };
   }
+  const overlong = overlongProcurementNarrativeFields(fields);
+  if (overlong.length > 0) return { ok: false, reason: "text_too_long", fields: overlong };
   const row = await getProjectById(db, input.projectId);
   if (!row) return { ok: false, reason: "not_found" };
   if (row.status !== PROJECT_STATUS.DRAFT && row.status !== PROJECT_STATUS.NEED_INFO) {
@@ -200,10 +208,11 @@ export async function submitProject(
         | "not_editable"
         | "buyer_not_verified"
         | "missing_fields"
+        | "text_too_long"
         | "duplicate_linked"
         | "missing_purchase_list"
         | "consistency_required";
-      fields?: SubmitMissingField[];
+      fields?: Array<SubmitMissingField | ProcurementNarrativeField>;
       duplicate?: DuplicateRequirement;
     }
 > {
@@ -221,6 +230,12 @@ export async function submitProject(
     if (row.status !== PROJECT_STATUS.DRAFT && row.status !== PROJECT_STATUS.NEED_INFO) {
       await conn.rollback();
       return { ok: false, reason: "not_editable" };
+    }
+
+    const overlong = overlongProcurementNarrativeFields(row);
+    if (overlong.length > 0) {
+      await conn.rollback();
+      return { ok: false, reason: "text_too_long", fields: overlong };
     }
 
     const [items] = await conn.query(
@@ -246,11 +261,6 @@ export async function submitProject(
       }>,
       at,
     );
-    if (String(row.method ?? "") === "rfq") {
-      const hasLot = itemList.some((it) => (it as { lot_id?: number | null }).lot_id != null);
-      const hasUnassignedLot = itemList.some((it) => (it as { lot_id?: number | null }).lot_id == null);
-      if (hasLot && hasUnassignedLot) missingFields.push("lots");
-    }
     if (missingFields.length > 0) {
       await conn.rollback();
       return { ok: false, reason: "missing_fields", fields: missingFields };

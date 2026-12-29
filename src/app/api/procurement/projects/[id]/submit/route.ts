@@ -21,6 +21,10 @@ import {
 } from "@/shared/constants/api";
 import { isProjectOwnedBy, submitProject } from "@/lib/services/procurement/projects";
 import { runAutoReview } from "@/lib/services/procurement/reviews";
+import {
+  PROCUREMENT_BACKGROUND_MAX_LENGTH,
+  PROCUREMENT_USAGE_ENV_MAX_LENGTH,
+} from "@/shared/constants/procurement-text-limits";
 
 interface Ctx {
   params: Promise<{ id: string }>;
@@ -38,6 +42,7 @@ const SUBMIT_FIELD_LABELS: Record<string, string> = {
   authorize_publish: "发布授权",
   items: "采购明细",
   background: "项目背景 / 采购目的",
+  usage_env: "使用环境 / 工况",
   rfq_scope: "RFQ 仅适用于货物或标准服务",
   deadline_passed: "报价截止时间必须晚于当前时间",
   currency: "预算币种",
@@ -102,6 +107,18 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
             EC_INVALID_PARAMS,
             "提交前请补全：" +
               (result.fields ?? []).map((field) => SUBMIT_FIELD_LABELS[field] ?? field).join("、"),
+          );
+          break;
+        case "text_too_long":
+          routeError(
+            400,
+            EC_INVALID_PARAMS,
+            "提交前请精简：" +
+              (result.fields ?? []).map((field) => (
+                field === "background"
+                  ? `项目背景/采购目的最多 ${PROCUREMENT_BACKGROUND_MAX_LENGTH} 字`
+                  : `使用环境/工况最多 ${PROCUREMENT_USAGE_ENV_MAX_LENGTH} 字`
+              )).join("；"),
           );
           break;
         case "duplicate_linked": {
