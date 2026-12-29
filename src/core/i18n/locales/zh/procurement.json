@@ -1532,5 +1532,6 @@
   "pc_err_max_price": "最高限价必须是有效金额",
   "pc_otherNotes": "其他补充事宜",
   "pc_otherNotes_hint": "选填。例如保证金、样品、现场踏勘、特殊报价要求；采购文件可补充详细说明。",
-  "pc_otherNotes_ph": "填写其他需要在公告中说明的事项"
+  "pc_otherNotes_ph": "填写其他需要在公告中说明的事项",
+  "pc_err_qa_deadline": "答疑截止日期不能晚于报价截止日期"
 }

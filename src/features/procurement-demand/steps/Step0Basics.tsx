@@ -27,7 +27,7 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
     advisorEval, setAdvisorEval, advisorCycle, setAdvisorCycle,
     advisorAdvanced, setAdvisorAdvanced, advisorSpec, setAdvisorSpec,
     advisorPre, setAdvisorPre, advisorRule, setAdvisorRule,
-    publishMode, setPublishMode, qaDeadlineDate, setQaDeadlineDate,
+    publishMode, setPublishMode,
     recommendation, recommendedMethod,
   } = scope;
 
@@ -241,17 +241,6 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
                 {t(`pc_publish_${p}`)}
               </button>
             ))}
-            {form.method === "itb" && (
-              <label className="flex flex-wrap items-center gap-2">
-                <span className="text-secondary-600">{t("pc_rule_qa_deadline")}</span>
-                <input
-                  type="date"
-                  value={qaDeadlineDate}
-                  onChange={(e) => setQaDeadlineDate(e.target.value)}
-                  className="rounded-lg border border-secondary-300 px-2 py-1"
-                />
-              </label>
-            )}
           </div>
         </div>
 

@@ -54,6 +54,17 @@ describe("askProjectQuestion", () => {
     expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_questions"))).toBe(false);
   });
 
+  it("答疑截止后即使未到报价截止也不再接受提问", async () => {
+    const { pool, calls } = fakeConn((sql) => (
+      sql.includes("FROM procurement_projects p WHERE p.id")
+        ? [[{ ...ASK_PROJECT, qa_deadline_at: NOW }]]
+        : [[]]
+    ));
+    const r = await askProjectQuestion(pool, { projectId: 7, userId: 9, question: "还能提问吗？", at: NOW });
+    expect(r).toEqual({ ok: false, reason: "state_invalid" });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_questions"))).toBe(false);
+  });
+
   it("报价中提交问题：保存待答复问题并写 question_submitted 审计事件", async () => {
     const { pool, conn, calls } = fakeConn((sql) => {
       if (sql.includes("FROM procurement_projects p WHERE p.id")) return [[ASK_PROJECT]];

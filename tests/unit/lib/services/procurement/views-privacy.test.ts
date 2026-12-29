@@ -62,6 +62,7 @@ describe("projectDetailViewOf — contact_disclosure 分级裁剪", () => {
       reviews: [],
       amendments: [],
       questions: [],
+      qaDeadlineAt: null,
       duplicateOf: null,
       authorization: { status: "verified" as const, signerName: "张三", signedAt: 2 },
     };

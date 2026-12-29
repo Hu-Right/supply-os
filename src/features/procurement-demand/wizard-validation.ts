@@ -13,6 +13,8 @@ export interface WizardValidationState {
   items: ItemRow[];
   /** 品目三级节点的推导码；空表示未选类目 */
   derivedUgt: string;
+  /** 提问/答疑截止日期（YYYY-MM-DD）；可选 */
+  qaDeadlineDate?: string;
   /** 标包元信息：key = lotNo；用于提交前标包完整性校验 */
   lotMeta?: Record<string, LotMeta>;
 }
@@ -45,6 +47,9 @@ export function validateWizardStep(
   if (index === 4) {
     if (!form.deliveryCountry.trim() || !form.deliveryCity.trim()) return t("pc_err_delivery");
     if (!form.quoteDeadlineDate) return t("pc_err_deadline");
+    if (state.qaDeadlineDate && form.quoteDeadlineDate && state.qaDeadlineDate > form.quoteDeadlineDate) {
+      return t("pc_err_qa_deadline");
+    }
     if (form.incoterm && !form.incotermVersion) return t("pc_err_incoterm_version");
     if (form.incoterm && !form.incotermPlace.trim()) return t("pc_err_incoterm_place");
     for (const guarantee of form.guarantees) {

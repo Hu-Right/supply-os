@@ -65,8 +65,12 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
       body: {
         publishMode,
         ...(form.method === "rfp" ? { evalTemplate: EVAL_TEMPLATE_PRESET_70_30 } : {}),
-        ...(form.method === "itb" && qaDeadlineDate
-          ? { qaDeadlineAt: Math.floor(new Date(`${qaDeadlineDate}T23:59:59+08:00`).getTime() / 1000) }
+        ...((form.method === "itb" || form.method === "rfq")
+          ? {
+              qaDeadlineAt: qaDeadlineDate
+                ? Math.floor(new Date(`${qaDeadlineDate}T23:59:59+08:00`).getTime() / 1000)
+                : null,
+            }
           : {}),
       },
     }).catch(() => undefined);

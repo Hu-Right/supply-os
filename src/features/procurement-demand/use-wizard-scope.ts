@@ -237,6 +237,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
           categoryL2,
           categoryL3,
         }));
+        setQaDeadlineDate(d.qaDeadlineAt ? new Date(d.qaDeadlineAt * 1000).toISOString().slice(0, 10) : "");
         // 标包回填：用 lots 的 id ↔ items.lotId 还原 lotNo。
         // 旧实现写死 lotNo:""，把"编辑一次"变成"把整张标包表删空"（persist 以 lotNo 反推 lots）。
         const lotNoById = new Map<number, string>(
@@ -338,7 +339,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
     form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, projectId, loadFailed,
-    listConsistencyConfirmed, t,
+    listConsistencyConfirmed, qaDeadlineDate, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,
   });

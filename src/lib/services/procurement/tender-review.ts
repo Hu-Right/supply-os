@@ -514,6 +514,8 @@ export async function applyReviewDecision(
           await conn.rollback();
           return { ok: false, reason: "publish_blocked", blockedBy: "tender_config_invalid" };
         }
+      }
+      if (method === "itb" || method === "rfq") {
         const qaDeadline = Number((publishConfig as { qaDeadlineAt?: number | null }).qaDeadlineAt ?? 0);
         if (qaDeadline > 0 && row.quote_deadline_at != null && qaDeadline >= Number(row.quote_deadline_at)) {
           await conn.rollback();

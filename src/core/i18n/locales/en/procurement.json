@@ -1532,5 +1532,6 @@
   "pc_err_max_price": "Maximum price must be a valid amount",
   "pc_otherNotes": "Other supplementary matters",
   "pc_otherNotes_hint": "Optional, e.g. bid security, samples, site visits or special quoting requirements. Details may also be placed in the procurement documents.",
-  "pc_otherNotes_ph": "Add any other matters that should be stated in the announcement"
+  "pc_otherNotes_ph": "Add any other matters that should be stated in the announcement",
+  "pc_err_qa_deadline": "The question deadline cannot be later than the quote deadline"
 }

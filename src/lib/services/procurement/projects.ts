@@ -476,6 +476,8 @@ export async function copyProjectAsDraft(
   amendments: RowDataPacket[];
   /** 供应商提问与采购方答复（版本绑定；公开面只展示已回答项） */
   questions: RowDataPacket[];
+  /** 当前版本配置里的提问截止时间（未配置为 null） */
+  qaDeadlineAt: number | null;
   authorization: {
     status: "none" | "pending" | "verified" | "rejected";
     signerName: string | null;
@@ -514,6 +516,14 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
       ORDER BY id DESC`,
     [projectId, project.version_no],
   );
+  const [qaRows] = await db.query(
+    `SELECT qa_deadline_at
+       FROM procurement_tender_configs
+      WHERE project_id = ? AND version_no = ?
+      ORDER BY id DESC LIMIT 1`,
+    [projectId, project.version_no],
+  );
+  const qaDeadlineAt = Number((qaRows as Array<{ qa_deadline_at?: unknown }>)[0]?.qa_deadline_at ?? 0) || null;
   const [authRows] = await db.query(
     "SELECT status, signer_name, signed_at FROM procurement_authorizations WHERE project_id = ? AND version_no = ? ORDER BY id DESC LIMIT 1",
     [projectId, project.version_no],
@@ -547,6 +557,7 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
     reviews: reviews as RowDataPacket[],
     amendments: amendments as RowDataPacket[],
     questions: questions as RowDataPacket[],
+    qaDeadlineAt,
     authorization: {
       status: authRec ? (String(authRec.status) as "pending" | "verified" | "rejected") : "none",
       signerName: authRec ? String(authRec.signer_name ?? "") : null,

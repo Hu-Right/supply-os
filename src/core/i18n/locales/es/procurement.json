@@ -1532,5 +1532,6 @@
   "pc_err_max_price": "El precio máximo debe ser un importe válido",
   "pc_otherNotes": "Otras cuestiones complementarias",
   "pc_otherNotes_hint": "Opcional. Por ejemplo garantía, muestras, visitas o requisitos especiales de oferta. El detalle puede incluirse en los documentos de compra.",
-  "pc_otherNotes_ph": "Indique otras cuestiones que deban aparecer en el anuncio"
+  "pc_otherNotes_ph": "Indique otras cuestiones que deban aparecer en el anuncio",
+  "pc_err_qa_deadline": "La fecha límite de preguntas no puede ser posterior a la del envío de ofertas"
 }

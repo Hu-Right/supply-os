@@ -154,7 +154,7 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
             <div>
               <h3 className="text-sm font-bold text-secondary-800">{t("pc_trade_section")}</h3>
             </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <label className={labelCls}>
               <span className="flex items-center gap-1.5">
                 {t("pc_incoterm")}
@@ -200,6 +200,10 @@ export function Step4Delivery({ scope }: { scope: WizardScope }) {
                 {form.method === "eoi" ? t("pc_deadline_eoi") : t("pc_quoteDeadline")} <span className="text-rose-500">*</span>
               </span>
               <input type="date" value={form.quoteDeadlineDate} onChange={(e) => field("quoteDeadlineDate", e.target.value)} className={inputCls} />
+            </label>
+            <label className={labelCls}>
+              {t("pc_rule_qa_deadline")}
+              <input type="date" value={qaDeadlineDate} onChange={(e) => setQaDeadlineDate(e.target.value)} className={inputCls} />
             </label>
           </div>
           <label className={labelCls}>

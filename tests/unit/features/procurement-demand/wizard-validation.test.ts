@@ -65,6 +65,16 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(4, ok, t)).toBe("");
   });
 
+  it("步骤 4：答疑截止不能晚于报价截止", () => {
+    const ok = {
+      ...base,
+      qaDeadlineDate: "2026-12-30",
+      form: { ...base.form, deliveryCountry: "CN", deliveryCity: "上海", quoteDeadlineDate: "2026-12-31" },
+    };
+    expect(validateWizardStep(4, ok, t)).toBe("");
+    expect(validateWizardStep(4, { ...ok, qaDeadlineDate: "2027-01-01" }, t)).toBe("pc_err_qa_deadline");
+  });
+
   it("步骤 5：必须勾选发布授权；合规选 other 必须填说明", () => {
     expect(validateWizardStep(5, { ...base, form: { ...base.form, authorizePublish: false } }, t)).toBe(
       "pc_err_authorize",

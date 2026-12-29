@@ -1532,5 +1532,6 @@
   "pc_err_max_price": "Le prix maximum doit être un montant valide",
   "pc_otherNotes": "Autres informations complémentaires",
   "pc_otherNotes_hint": "Facultatif : garantie, échantillons, visite sur site ou exigences particulières. Le détail peut figurer dans les documents d’achat.",
-  "pc_otherNotes_ph": "Ajoutez toute autre information à publier dans l’annonce"
+  "pc_otherNotes_ph": "Ajoutez toute autre information à publier dans l’annonce",
+  "pc_err_qa_deadline": "La date limite des questions ne peut pas être postérieure à celle des offres"
 }

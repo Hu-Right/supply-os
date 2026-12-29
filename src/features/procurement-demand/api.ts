@@ -76,6 +76,7 @@ export interface ProjectQuestion {
 export interface ProjectDetail extends ProjectSummary {
   background: string;
   otherNotes: string;
+  qaDeadlineAt: number | null;
   internalProjectNo: string;
   usageEnv: string;
   certRequirements: CertRequirement[];

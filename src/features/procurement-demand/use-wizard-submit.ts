@@ -22,6 +22,7 @@ export interface WizardSubmitParams {
   attachKind: string;
   attachLotNo: string;
   listConsistencyConfirmed: boolean;
+  qaDeadlineDate: string;
   projectId: number | null;
   loadFailed: string;
   t: (key: string) => string;
@@ -44,12 +45,13 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, listConsistencyConfirmed,
+    form, items, lotMeta, derivedUgt, files, attachKind, attachLotNo, listConsistencyConfirmed, qaDeadlineDate,
     projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
   } = p;
-  const validateStep = (index: number): string => validateWizardStep(index, { form, items, derivedUgt, lotMeta }, t);
+  const validateStep = (index: number): string =>
+    validateWizardStep(index, { form, items, derivedUgt, lotMeta, qaDeadlineDate }, t);
 
   const saveDraft = async (): Promise<number | null> => {
     let pid = projectId;

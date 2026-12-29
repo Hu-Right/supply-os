@@ -108,12 +108,15 @@ export function ProjectQuestionsPanel({
   questions,
   projectStatus,
   deadlineAt,
+  askDeadlineAt,
 }: {
   projectId: number;
   mode: "public" | "supplier" | "buyer";
   questions: ProjectQuestion[];
   projectStatus: string;
   deadlineAt: number | null;
+  /** 供应商新提问截止；不传时沿用 deadlineAt */
+  askDeadlineAt?: number | null;
 }) {
   const { t } = useLocale();
   const [items, setItems] = useState(questions);
@@ -124,6 +127,10 @@ export function ProjectQuestionsPanel({
   const canInteract = projectStatus === "published"
     && deadlineAt != null
     && deadlineAt > Math.floor(Date.now() / 1000);
+  const askDeadline = askDeadlineAt === undefined ? deadlineAt : askDeadlineAt;
+  const canAsk = projectStatus === "published"
+    && askDeadline != null
+    && askDeadline > Math.floor(Date.now() / 1000);
 
   useEffect(() => {
     setItems(questions);
@@ -200,7 +207,7 @@ export function ProjectQuestionsPanel({
         </div>
       )}
 
-      {mode === "supplier" && canInteract && (
+      {mode === "supplier" && canAsk && (
         <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
           <label className="grid gap-1 text-xs font-semibold text-secondary-700">
             {t("pc_qa_ask_label")}
@@ -225,7 +232,8 @@ export function ProjectQuestionsPanel({
         </div>
       )}
 
-      {mode !== "public" && !canInteract && (mode === "supplier" || items.some((q) => q.status === "pending")) && (
+      {mode !== "public" && (mode === "supplier" ? !canAsk : !canInteract)
+        && (mode === "supplier" || items.some((q) => q.status === "pending")) && (
         <p className="mt-3 text-xs font-semibold text-amber-700">{t("pc_qa_closed")}</p>
       )}
       {notice && <p className="mt-3 text-xs font-semibold text-teal-700">{notice}</p>}

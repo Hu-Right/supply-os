@@ -488,6 +488,7 @@ export default function RfqQuotePageClient() {
           questions={detail.questions ?? []}
           projectStatus={detail.status}
           deadlineAt={detail.quoteDeadlineAt}
+          askDeadlineAt={detail.qaDeadlineAt ?? detail.quoteDeadlineAt}
         />
       </div>
 

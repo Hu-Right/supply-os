@@ -201,6 +201,7 @@ export function projectDetailViewOf(
     maxAwardLots: toNum(row.max_award_lots),
     contactDisclosure: level,
     quoteDeadlineAt: toNum(row.quote_deadline_at),
+    qaDeadlineAt: toNum(bundle.qaDeadlineAt),
     compliance: toJsonValue(row.compliance),
     buyerOrgName: showOrgName ? bundle.buyerOrgName : "",
     buyerStatus: toStr(bundle.buyerStatus),

@@ -35,6 +35,9 @@ export async function askProjectQuestion(
     await conn.beginTransaction();
     const [projectRows] = await conn.query(
       `SELECT p.id, p.version_no, p.status, p.method, p.quote_deadline_at,
+              (SELECT c.qa_deadline_at FROM procurement_tender_configs c
+                WHERE c.project_id = p.id AND c.version_no = p.version_no
+                ORDER BY c.id DESC LIMIT 1) AS qa_deadline_at,
               (SELECT t.status FROM procurement_tenders t
                 WHERE t.project_id = p.id ORDER BY t.id DESC LIMIT 1) AS tender_status
          FROM procurement_projects p WHERE p.id = ? FOR UPDATE`,
@@ -51,6 +54,7 @@ export async function askProjectQuestion(
       || String(project.tender_status ?? "") !== "published"
       || !project.quote_deadline_at
       || Number(project.quote_deadline_at) <= at
+      || (project.qa_deadline_at != null && Number(project.qa_deadline_at) <= at)
     ) {
       await conn.rollback();
       return { ok: false, reason: "state_invalid" };

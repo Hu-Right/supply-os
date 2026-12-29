@@ -203,6 +203,9 @@ export function RfqDetailContent({ preview = false }: { preview?: boolean }) {
           {detail.quoteDeadlineAt && (
             <div>{t2("报价截止", "Quote deadline")}: {new Date(detail.quoteDeadlineAt * 1000).toISOString().slice(0, 10)}</div>
           )}
+          {detail.qaDeadlineAt && (
+            <div>{t2("答疑截止", "Question deadline")}: {new Date(detail.qaDeadlineAt * 1000).toISOString().slice(0, 10)}</div>
+          )}
           {detail.deadlineDate && <div>{t2("最晚交付", "Latest delivery")}: {detail.deadlineDate}</div>}
           {detail.incoterm && <div>Incoterms: {detail.incoterm} {detail.incotermVersion}{detail.incotermPlace ? ` · ${detail.incotermPlace}` : ""}</div>}
           {detail.logisticsNote && <div className="sm:col-span-2">{t2("运输/包装/清关", "Logistics")}: {detail.logisticsNote}</div>}
