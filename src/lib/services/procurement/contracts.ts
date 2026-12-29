@@ -177,7 +177,7 @@ export async function listProjectContracts(
 > {
   const [projectRows] = await db.query(
     `SELECT p.id, p.status, p.close_reason, b.user_id AS buyer_user_id
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN procurement_buyers b ON b.id = p.buyer_id
       WHERE p.id = ? LIMIT 1`,
     [input.projectId],
@@ -302,7 +302,7 @@ export async function generateProjectContracts(
     await conn.beginTransaction();
     const [projectRows] = await conn.query(
       `SELECT p.id, p.status, p.close_reason
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],
@@ -327,7 +327,7 @@ export async function generateProjectContracts(
               p.deadline_date, COALESCE(NULLIF(n.payment_terms, ''), p.payment_terms) AS payment_terms,
               NULL AS lot_no, NULL AS lot_title
          FROM procurement_awards a
-         JOIN procurement_projects p ON p.id = a.project_id
+         JOIN procurement_projects_effective p ON p.id = a.project_id
          LEFT JOIN notice n ON n.id = p.notice_pk
          LEFT JOIN procurement_contracts c
            ON c.award_source = 'single' AND c.award_id = a.id
@@ -340,7 +340,7 @@ export async function generateProjectContracts(
                p.deadline_date, COALESCE(NULLIF(n.payment_terms, ''), p.payment_terms) AS payment_terms,
                l.lot_no, l.title AS lot_title
           FROM procurement_award_lots al
-          JOIN procurement_projects p ON p.id = al.project_id
+          JOIN procurement_projects_effective p ON p.id = al.project_id
           LEFT JOIN notice n ON n.id = p.notice_pk
           JOIN procurement_lots l ON l.id = al.lot_id
           LEFT JOIN procurement_contracts c
@@ -455,7 +455,7 @@ export async function transitionContract(
     const [rows] = await conn.query(
       `SELECT c.*, p.reference, b.user_id AS buyer_user_id
          FROM procurement_contracts c
-         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_projects_effective p ON p.id = c.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE c.id = ? FOR UPDATE`,
       [input.contractId],
@@ -639,7 +639,7 @@ export async function createContractMilestone(
     const [rows] = await conn.query(
       `SELECT c.id, c.project_id, c.version_no, c.status, c.amount, b.user_id AS buyer_user_id
          FROM procurement_contracts c
-         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_projects_effective p ON p.id = c.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE c.id = ? FOR UPDATE`,
       [input.contractId],
@@ -756,7 +756,7 @@ export async function transitionContractMilestone(
               b.user_id AS buyer_user_id
          FROM procurement_contract_milestones m
          JOIN procurement_contracts c ON c.id = m.contract_id
-         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_projects_effective p ON p.id = c.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE m.id = ? FOR UPDATE`,
       [input.milestoneId],
@@ -939,7 +939,7 @@ export async function addContractMilestoneFile(
               c.status AS contract_status, c.supplier_id, c.version_no, p.reference
          FROM procurement_contract_milestones m
          JOIN procurement_contracts c ON c.id = m.contract_id
-         JOIN procurement_projects p ON p.id = c.project_id
+         JOIN procurement_projects_effective p ON p.id = c.project_id
         WHERE m.id = ? FOR UPDATE`,
       [input.milestoneId],
     );

@@ -28,7 +28,7 @@ function makeDb(over: { status?: string; qaDeadlineAt?: number | null; docKinds?
   const db = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
       const s = String(sql);
-      if (s.includes("FROM procurement_projects p") && s.includes("b.user_id = ?")) {
+      if (s.includes("FROM procurement_projects_effective p") && s.includes("b.user_id = ?")) {
         const status = over.status ?? "draft";
         return status === "x" ? [[]] : [[{ id: 7, version_no: 1, status, method: "itb" }]];
       }

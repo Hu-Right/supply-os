@@ -54,7 +54,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   let allowed = isSubmitter || sameSupplier;
   if (!allowed) {
     const [buyerRows] = await pool.query(
-      `SELECT p.id FROM procurement_projects p
+      `SELECT p.id FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
       [row.project_id, auth.userId],

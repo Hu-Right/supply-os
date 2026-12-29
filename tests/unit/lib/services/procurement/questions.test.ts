@@ -45,7 +45,7 @@ describe("askProjectQuestion", () => {
 
   it("报价截止后不再接受提问", async () => {
     const { pool, calls } = fakeConn((sql) => (
-      sql.includes("FROM procurement_projects p WHERE p.id")
+      sql.includes("FROM procurement_projects_effective p WHERE p.id")
         ? [[{ ...ASK_PROJECT, quote_deadline_at: NOW }]]
         : [[]]
     ));
@@ -56,7 +56,7 @@ describe("askProjectQuestion", () => {
 
   it("答疑截止后即使未到报价截止也不再接受提问", async () => {
     const { pool, calls } = fakeConn((sql) => (
-      sql.includes("FROM procurement_projects p WHERE p.id")
+      sql.includes("FROM procurement_projects_effective p WHERE p.id")
         ? [[{ ...ASK_PROJECT, qa_deadline_at: NOW }]]
         : [[]]
     ));
@@ -67,7 +67,7 @@ describe("askProjectQuestion", () => {
 
   it("报价中提交问题：保存待答复问题并写 question_submitted 审计事件", async () => {
     const { pool, conn, calls } = fakeConn((sql) => {
-      if (sql.includes("FROM procurement_projects p WHERE p.id")) return [[ASK_PROJECT]];
+      if (sql.includes("FROM procurement_projects_effective p WHERE p.id")) return [[ASK_PROJECT]];
       if (sql.includes("INSERT INTO procurement_questions")) return [{ insertId: 55 }];
       return [{ affectedRows: 1 }];
     });

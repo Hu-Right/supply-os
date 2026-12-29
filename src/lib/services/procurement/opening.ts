@@ -40,7 +40,7 @@ async function notifyBuyer(
 ): Promise<void> {
   try {
     const [rows] = await db.query(
-      `SELECT b.user_id, p.reference FROM procurement_projects p
+      `SELECT b.user_id, p.reference FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? LIMIT 1`,
       [projectId],
@@ -68,7 +68,7 @@ async function notifyBuyer(
 export async function openDueTenders(db: Pool, at = Math.floor(Date.now() / 1000)): Promise<number> {
   const [rows] = await db.query(
     `SELECT p.id AS project_id, p.method, p.notice_pk, t.id AS tender_id, t.version_no, t.deadline_at
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN procurement_tenders t ON t.id = (
          SELECT MAX(t2.id) FROM procurement_tenders t2 WHERE t2.project_id = p.id
        )
@@ -151,7 +151,7 @@ export async function expireUnawardedTenders(
   const [rows] = await db.query(
     `SELECT p.id AS project_id, p.method, p.notice_pk, t.id AS tender_id, t.version_no,
             COALESCE(t.opened_ts, t.deadline_at) AS deadline_at
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN procurement_tenders t ON t.id = (
          SELECT MAX(t2.id) FROM procurement_tenders t2 WHERE t2.project_id = p.id
        )

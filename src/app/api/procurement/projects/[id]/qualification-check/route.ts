@@ -22,7 +22,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   }
   const pool = getPool();
   const [projects] = await pool.query(
-    "SELECT id FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT id FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [projectId],
   );
   if ((projects as unknown[]).length === 0) {

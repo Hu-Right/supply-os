@@ -60,7 +60,7 @@ export async function transitionProjectWithin(
 ): Promise<TransitionProjectResult> {
   const at = input.at ?? Math.floor(Date.now() / 1000);
   const [rows] = await conn.query(
-    "SELECT id, status, version_no, buyer_id FROM procurement_projects WHERE id = ? FOR UPDATE",
+    "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective WHERE id = ? FOR UPDATE",
     [input.projectId],
   );
   const row = (rows as ProjectLockRow[])[0];

@@ -55,7 +55,7 @@ export async function listSupplierResponses(
                FROM procurement_response_items ri
               WHERE ri.response_id = r.id) AS total
        FROM procurement_responses r
-       JOIN procurement_projects p ON p.id = r.project_id
+       JOIN procurement_projects_effective p ON p.id = r.project_id
        LEFT JOIN notice n ON n.id = p.notice_pk
        LEFT JOIN procurement_tenders t
          ON t.project_id = r.project_id AND t.version_no = r.version_no

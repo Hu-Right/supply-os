@@ -24,7 +24,7 @@ export const GET = withRoute<Ctx>(async (_req: NextRequest, { params }) => {
   }
   const pool = getPool();
   const [projects] = await pool.query(
-    "SELECT id, reference, status, close_reason FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT id, reference, status, close_reason FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [projectId],
   );
   const project = (projects as Array<{

@@ -64,14 +64,14 @@ export async function overlayProjectNotice(db: Pool, row: ProjectRow | null): Pr
 }
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
+  const [rows] = await db.query("SELECT * FROM procurement_projects_effective WHERE id = ? LIMIT 1", [projectId]);
   return overlayProjectNotice(db, ((rows as ProjectRow[])[0] ?? null) || null);
 }
 
 /** 归属校验：项目必须属于该账号的采购主体 */
 export async function isProjectOwnedBy(db: Pool, projectId: number, userId: number): Promise<boolean> {
   const [rows] = await db.query(
-    `SELECT p.id FROM procurement_projects p
+    `SELECT p.id FROM procurement_projects_effective p
       JOIN procurement_buyers b ON b.id = p.buyer_id
       WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
     [projectId, userId],
@@ -219,7 +219,7 @@ export async function submitProject(
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.query("SELECT * FROM procurement_projects WHERE id = ? FOR UPDATE", [input.projectId]);
+    const [rows] = await conn.query("SELECT * FROM procurement_projects_effective WHERE id = ? FOR UPDATE", [input.projectId]);
     const row = (rows as ProjectRow[])[0];
     if (!row) {
       await conn.rollback();
@@ -433,7 +433,7 @@ export async function copyProjectAsDraft(
   try {
     await conn.beginTransaction();
     const [srcRows] = await conn.query(
-      "SELECT * FROM procurement_projects WHERE id = ? AND buyer_id = ? LIMIT 1",
+      "SELECT * FROM procurement_projects_effective WHERE id = ? AND buyer_id = ? LIMIT 1",
       [input.sourceProjectId, input.buyerId],
     );
     const src = (srcRows as ProjectRow[])[0];
@@ -582,7 +582,7 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
     const [duplicateRows] = await db.query(
       `SELECT p.id, p.reference,
               COALESCE(NULLIF(n.title_zh, ''), p.title_zh) AS title_zh, p.status
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          LEFT JOIN notice n ON n.id = p.notice_pk
         WHERE p.id = ? LIMIT 1`,
       [duplicateOfProjectId],

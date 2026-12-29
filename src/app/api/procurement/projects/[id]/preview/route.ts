@@ -30,7 +30,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   if (!bundle) routeError(404, EC_RFQ_NOT_FOUND, "采购需求不存在");
 
   const [rows] = await pool.query(
-    "SELECT p.id FROM procurement_projects p JOIN procurement_buyers b ON b.id = p.buyer_id WHERE p.id = ? AND b.user_id = ? LIMIT 1",
+    "SELECT p.id FROM procurement_projects_effective p JOIN procurement_buyers b ON b.id = p.buyer_id WHERE p.id = ? AND b.user_id = ? LIMIT 1",
     [projectId, auth.userId],
   );
   if ((rows as unknown[]).length === 0) routeError(403, EC_FORBIDDEN, "无权预览该需求");

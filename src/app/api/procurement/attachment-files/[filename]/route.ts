@@ -32,7 +32,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const pool = getPool();
   const [rows] = await pool.query(
     `SELECT p.status, b.user_id, a.id AS attachment_id
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN procurement_buyers b ON b.id = p.buyer_id
        LEFT JOIN procurement_attachments a ON a.project_id = p.id AND a.file_key = ?
       WHERE p.id = ? LIMIT 1`,

@@ -65,7 +65,7 @@ export async function awardResponse(
     await conn.beginTransaction();
 
     const [projRows] = await conn.query(
-      `SELECT p.* FROM procurement_projects p
+      `SELECT p.* FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],
@@ -268,7 +268,7 @@ export async function getAward(db: Pool, projectId: number): Promise<AwardView |
             s.company, p.reference
        FROM procurement_awards a
        JOIN supplier s ON s.id = a.supplier_id
-       JOIN procurement_projects p ON p.id = a.project_id
+       JOIN procurement_projects_effective p ON p.id = a.project_id
       WHERE a.project_id = ? AND a.kind = 'award'
       ORDER BY a.id DESC LIMIT 1`,
     [projectId],
@@ -318,7 +318,7 @@ export async function finalizeShortlist(
     await conn.beginTransaction();
 
     const [projRows] = await conn.query(
-      `SELECT p.* FROM procurement_projects p
+      `SELECT p.* FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],

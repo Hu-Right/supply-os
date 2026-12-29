@@ -129,15 +129,15 @@ describe("提交拦截", () => {
         ...RESPONSE, validity_days: 10, lead_time_days: 7, tax_included: 1,
       }]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT supplier_type FROM procurement_projects": () => [[{ supplier_type: "any" }]],
-      "SELECT cert_requirements FROM procurement_projects": () => [[{ cert_requirements: "[]" }]],
+      "SELECT supplier_type FROM procurement_projects_effective": () => [[{ supplier_type: "any" }]],
+      "SELECT cert_requirements FROM procurement_projects_effective": () => [[{ cert_requirements: "[]" }]],
       "SELECT certification_tags": () => [[{ certification_tags: "[]" }]],
       "FROM procurement_response_items": () => [[{
         id: 1, response_id: 11, item_id: 20, lot_id: null, seq: 0,
         unit_price: "10", quantity: "10", uom: "件", lead_time_days: 1,
       }]],
       "FROM procurement_response_files": () => [[]],
-      "SELECT budget_currency, max_price_amount FROM procurement_projects": () => [[{
+      "SELECT budget_currency, max_price_amount FROM procurement_projects_effective": () => [[{
         budget_currency: "CNY", max_price_amount: "50",
       }]],
     });
@@ -165,7 +165,7 @@ describe("提交拦截", () => {
     const { pool } = fakeDb({
       "SELECT * FROM procurement_responses": () => [[RESPONSE]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT cert_requirements FROM procurement_projects": () => [[{
+      "SELECT cert_requirements FROM procurement_projects_effective": () => [[{
         cert_requirements: JSON.stringify([
           { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
           { code: "ISO14001", name: "ISO14001", custom: false, mandatory: false },
@@ -190,7 +190,7 @@ describe("提交拦截", () => {
     const { pool } = fakeDb({
       "SELECT * FROM procurement_responses": () => [[RESPONSE]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT cert_requirements FROM procurement_projects": () => [[{
+      "SELECT cert_requirements FROM procurement_projects_effective": () => [[{
         cert_requirements: JSON.stringify([
           { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
         ]),
@@ -212,7 +212,7 @@ describe("提交拦截", () => {
     const { pool } = fakeDb({
       "SELECT * FROM procurement_responses": () => [[RESPONSE]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT cert_requirements FROM procurement_projects": () => [[{
+      "SELECT cert_requirements FROM procurement_projects_effective": () => [[{
         cert_requirements: JSON.stringify([
           { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
         ]),
@@ -239,7 +239,7 @@ describe("提交拦截", () => {
         supplier_type_declaration: "authorized_agent",
       }]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT supplier_type FROM procurement_projects": () => [[{
+      "SELECT supplier_type FROM procurement_projects_effective": () => [[{
         supplier_type: "manufacturer_only",
       }]],
     });
@@ -256,10 +256,10 @@ describe("提交拦截", () => {
         supplier_type_declaration: "manufacturer",
       }]],
       "FROM procurement_tenders": () => [[TENDER]],
-      "SELECT supplier_type FROM procurement_projects": () => [[{
+      "SELECT supplier_type FROM procurement_projects_effective": () => [[{
         supplier_type: "manufacturer_only",
       }]],
-      "SELECT cert_requirements FROM procurement_projects": () => [[{
+      "SELECT cert_requirements FROM procurement_projects_effective": () => [[{
         cert_requirements: JSON.stringify([
           { code: "ISO9001", name: "ISO 9001", custom: false, mandatory: true },
         ]),
@@ -282,7 +282,7 @@ describe("采购方视角的密封", () => {
 
   it("未开标只回份数，不回供应商与金额", async () => {
     const { pool } = fakeDb({
-      "FROM procurement_projects p": ownership,
+      "FROM procurement_projects_effective p": ownership,
       "FROM procurement_tenders": () => [[TENDER]],
       "SELECT COUNT(*) AS c FROM procurement_responses": () => [[{ c: 3 }]],
     });
@@ -294,7 +294,7 @@ describe("采购方视角的密封", () => {
 
   it("开标后回明细摘要", async () => {
     const { pool } = fakeDb({
-      "FROM procurement_projects p": ownership,
+      "FROM procurement_projects_effective p": ownership,
       "FROM procurement_tenders": () => [[{ ...TENDER, status: "closed", opened_ts: NOW }]],
       "JOIN supplier s ON s.id = r.supplier_id": () => [
         [
@@ -314,7 +314,7 @@ describe("采购方视角的密封", () => {
 
   it("未开标时比价直接拒绝", async () => {
     const { pool } = fakeDb({
-      "FROM procurement_projects p": ownership,
+      "FROM procurement_projects_effective p": ownership,
       "FROM procurement_tenders": () => [[TENDER]],
       "SELECT COUNT(*) AS c FROM procurement_responses": () => [[{ c: 1 }]],
     });

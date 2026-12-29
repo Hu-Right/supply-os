@@ -72,7 +72,7 @@ export const POST = withRoute(async (req: NextRequest) => {
       // 避免“门户已领取成功、响应丢失后重试 409”的不一致。
       if (result.reason === "illegal_transition" && callbackId) {
         const [curRows] = await getPool().query(
-          `SELECT status, version_no FROM procurement_projects WHERE id = ? LIMIT 1`,
+          `SELECT status, version_no FROM procurement_projects_effective WHERE id = ? LIMIT 1`,
           [projectId],
         );
         const cur = (curRows as Array<{ status: string; version_no: number }>)[0];

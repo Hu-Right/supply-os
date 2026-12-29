@@ -40,7 +40,7 @@ async function notifyBuyer(
 ): Promise<number> {
   try {
     const [rows] = await db.query(
-      `SELECT b.user_id, p.reference FROM procurement_projects p
+      `SELECT b.user_id, p.reference FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? LIMIT 1`,
       [projectId],
@@ -72,7 +72,7 @@ export async function remindDueDeadlines(db: Pool, at = Math.floor(Date.now() / 
   for (const stage of REMINDER_STAGES) {
     const [rows] = await db.query(
       `SELECT p.id AS project_id, t.id AS tender_id, t.version_no, t.deadline_at
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          JOIN procurement_tenders t ON t.id = (
            SELECT MAX(t2.id) FROM procurement_tenders t2 WHERE t2.project_id = p.id
          )
@@ -135,7 +135,7 @@ export async function remindDueContractMilestones(
               ORDER BY u.id LIMIT 1) AS user_id
        FROM procurement_contract_milestones m
        JOIN procurement_contracts c ON c.id = m.contract_id
-       JOIN procurement_projects p ON p.id = c.project_id
+       JOIN procurement_projects_effective p ON p.id = c.project_id
       WHERE c.status = 'accepted'
         AND m.status IN ('pending','rejected')
         AND m.due_date = ?

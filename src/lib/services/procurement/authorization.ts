@@ -268,7 +268,7 @@ export async function applyAuthorizationVerification(
     try {
       const [info] = await db.query(
         `SELECT p.reference, b.user_id
-           FROM procurement_projects p
+           FROM procurement_projects_effective p
            LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
           WHERE p.id = ? LIMIT 1`,
         [input.projectId],

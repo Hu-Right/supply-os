@@ -41,7 +41,7 @@ export async function askProjectQuestion(
                 ORDER BY c.id DESC LIMIT 1) AS qa_deadline_at,
               (SELECT t.status FROM procurement_tenders t
                 WHERE t.project_id = p.id ORDER BY t.id DESC LIMIT 1) AS tender_status
-         FROM procurement_projects p WHERE p.id = ? FOR UPDATE`,
+         FROM procurement_projects_effective p WHERE p.id = ? FOR UPDATE`,
       [input.projectId],
     );
     const project = (projectRows as RowDataPacket[])[0];
@@ -131,7 +131,7 @@ export async function answerProjectQuestion(
               (SELECT t.status FROM procurement_tenders t
                 WHERE t.project_id = p.id ORDER BY t.id DESC LIMIT 1) AS tender_status
          FROM procurement_questions q
-         JOIN procurement_projects p ON p.id = q.project_id
+         JOIN procurement_projects_effective p ON p.id = q.project_id
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE q.id = ? FOR UPDATE`,
       [input.questionId],

@@ -99,7 +99,7 @@ describe("updateProject — camelCase 入参不再静默丢字段", () => {
     const db = {
       query: vi.fn(async (sql: string, params?: unknown[]) => {
         queries.push([sql, params]);
-        if (sql.includes("SELECT * FROM procurement_projects")) return [[row]];
+        if (sql.includes("SELECT * FROM procurement_projects_effective")) return [[row]];
         return [{ affectedRows: 1 }];
       }),
     } as unknown as Pool;
@@ -122,7 +122,7 @@ describe("updateProject — camelCase 入参不再静默丢字段", () => {
   it("非草稿态拒绝编辑", async () => {
     const db = {
       query: vi.fn(async (sql: string) => {
-        if (sql.includes("SELECT * FROM procurement_projects")) {
+        if (sql.includes("SELECT * FROM procurement_projects_effective")) {
           return [[{ id: 7, status: "published", version_no: 2 }]];
         }
         return [{ affectedRows: 1 }];

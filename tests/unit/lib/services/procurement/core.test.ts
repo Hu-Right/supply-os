@@ -218,7 +218,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
   it("公告字段读取优先取 notice，项目表只作历史兜底", async () => {
     const db = {
       query: async (sql: string) => {
-        if (sql.includes("SELECT * FROM procurement_projects")) {
+        if (sql.includes("SELECT * FROM procurement_projects_effective")) {
           return [[{
             id: 7, notice_pk: 101, title_zh: "旧标题", title_en: null, background: "旧背景",
             quote_deadline_at: 1, incoterm: "EXW", payment_terms: "旧付款条件",
@@ -285,9 +285,9 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       created_at: NOW,
     };
     const { pool, calls, conn } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       [
-        "SELECT id, status, version_no, buyer_id FROM procurement_projects",
+        "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective",
         () => [[{ id: 7, status: "draft", version_no: 1, buyer_id: 1 }]],
       ],
       [
@@ -331,14 +331,14 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       budget_currency: "USD", payment_terms: "验收后 30 日内付款", supplier_quals: "无特殊要求",
     };
     const { pool, calls } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[]]],
       ["FROM procurement_attachments", () => [[{
         file_key: "purchase-list-presentation.pptx", kind: "purchase_list", file_hash: "hash", lot_no: null,
       }]]],
       ["FROM procurement_lots", () => [[]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
-      ["SELECT id, status, version_no, buyer_id FROM procurement_projects", () => [[{
+      ["SELECT id, status, version_no, buyer_id FROM procurement_projects_effective", () => [[{
         id: 7, status: "draft", version_no: 0, buyer_id: 1,
       }]]],
     ]);
@@ -364,7 +364,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
     };
     const { pool } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
     ]);
@@ -381,7 +381,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
     };
     const { pool } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
       ["FROM procurement_attachments", () => [[]]],
@@ -420,7 +420,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       status: "published",
     };
     const { pool, calls, conn } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       [
         "FROM procurement_items",
         () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件", spec: "单晶硅", quantity: 10, qty_unit: "MW" }]],
@@ -474,9 +474,9 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       duplicate_of_project_id: 99,
     };
     const { pool, calls } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       [
-        "SELECT id, status, version_no, buyer_id FROM procurement_projects",
+        "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective",
         () => [[{ id: 7, status: "draft", version_no: 1, buyer_id: 1 }]],
       ],
       [
@@ -514,7 +514,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       authorize_publish: 1,
     };
     const { pool, calls, conn } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "pending" }]]],
     ]);
@@ -543,7 +543,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       authorize_publish: 1,
     };
     const { pool } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
       ["SELECT status FROM procurement_buyers", () => [[{ status: "restricted" }]]],
     ]);
@@ -568,7 +568,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       authorize_publish: 0,
     };
     const { pool, calls, conn } = fakeConn([
-      ["SELECT * FROM procurement_projects", () => [[projectRow]]],
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
       ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
     ]);
     const r = await submitProject(pool, { projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW });

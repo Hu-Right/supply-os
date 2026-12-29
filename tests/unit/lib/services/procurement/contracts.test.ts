@@ -70,7 +70,7 @@ describe("generateProjectContracts", () => {
     };
     const { pool, conn, connCalls } = fakeDb({
       conn: (sql) => {
-        if (sql.includes("FROM procurement_projects p") && sql.includes("b.user_id = ?")) {
+        if (sql.includes("FROM procurement_projects_effective p") && sql.includes("b.user_id = ?")) {
           return [[{ id: 7, status: "closed", close_reason: "awarded" }]];
         }
         if (sql.includes("FROM procurement_awards a") && sql.includes("c.id IS NULL")) {
@@ -99,7 +99,7 @@ describe("generateProjectContracts", () => {
   it("未授标结案不能生成合同", async () => {
     const { pool, conn } = fakeDb({
       conn: (sql) => (
-        sql.includes("FROM procurement_projects p") ? [[{ id: 7, status: "published", close_reason: null }]] : [[]]
+        sql.includes("FROM procurement_projects_effective p") ? [[{ id: 7, status: "published", close_reason: null }]] : [[]]
       ),
     });
     const r = await generateProjectContracts(pool, { projectId: 7, buyerUserId: 42, at: NOW });

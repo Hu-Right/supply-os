@@ -131,7 +131,7 @@ export async function applyReviewDecision(
     await conn.beginTransaction();
 
     // 行锁先于幂等判定：同一项目的并发回调在这里串行化（唯一键是第二道兜底）
-    const [rows] = await conn.query("SELECT * FROM procurement_projects WHERE id = ? FOR UPDATE", [input.projectId]);
+    const [rows] = await conn.query("SELECT * FROM procurement_projects_effective WHERE id = ? FOR UPDATE", [input.projectId]);
     const row = (rows as ProjectLockRow[])[0];
     if (!row) {
       await conn.rollback();
@@ -667,7 +667,7 @@ export async function confirmPublishRfqProject(
   try {
     await conn.beginTransaction();
     const [pRows] = await conn.query(
-      "SELECT * FROM procurement_projects WHERE id = ? FOR UPDATE",
+      "SELECT * FROM procurement_projects_effective WHERE id = ? FOR UPDATE",
       [input.projectId],
     );
     const row = (pRows as ProjectLockRow[])[0];

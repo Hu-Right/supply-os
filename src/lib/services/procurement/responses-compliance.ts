@@ -50,7 +50,7 @@ export async function reviewResponseCompliance(
     await conn.beginTransaction();
     const [projRows] = await conn.query(
       `SELECT p.id, p.version_no, p.method, p.status
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],

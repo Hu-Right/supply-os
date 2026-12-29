@@ -41,7 +41,7 @@ export async function removeProject(db: Pool, input: RemoveProjectInput): Promis
     await conn.beginTransaction();
 
     const [rows] = await conn.query(
-      `SELECT p.id, p.status, b.user_id FROM procurement_projects p
+      `SELECT p.id, p.status, b.user_id FROM procurement_projects_effective p
         JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? FOR UPDATE`,
       [input.projectId],

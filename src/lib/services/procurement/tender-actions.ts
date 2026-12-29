@@ -46,7 +46,7 @@ export async function withdrawProject(
   try {
     await conn.beginTransaction();
     const [rows] = await conn.query(
-      `SELECT p.id, p.status, p.version_no, p.notice_pk FROM procurement_projects p
+      `SELECT p.id, p.status, p.version_no, p.notice_pk FROM procurement_projects_effective p
         JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],
@@ -157,7 +157,7 @@ export async function extendProjectDeadline(
     const [rows] = await conn.query(
       `SELECT p.id, p.status, p.version_no, p.method, p.notice_pk, p.reference, b.user_id AS buyer_user_id,
               t.id AS tender_id, t.deadline_at AS tender_deadline
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
          JOIN procurement_tenders t ON t.id = (
            SELECT MAX(t2.id) FROM procurement_tenders t2 WHERE t2.project_id = p.id

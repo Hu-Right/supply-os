@@ -127,7 +127,7 @@ async function loadIndustryBoardRows(countryCode?: string): Promise<DirectoryRow
        LEFT JOIN partner_accounts a ON a.id = b.created_by_account_id
        LEFT JOIN (
          SELECT partner_board_id AS board_id, COUNT(*) AS n
-           FROM procurement_projects
+           FROM procurement_projects_effective
           WHERE source_type = 'partner_agent' AND status = 'published'
           GROUP BY partner_board_id
        ) d ON d.board_id = b.id
@@ -207,7 +207,7 @@ export async function getCountryAgentDetail(code: string): Promise<CountryAgentD
             COALESCE(p.buyer_name, '') AS buyer_name,
             COALESCE(DATE_FORMAT(FROM_UNIXTIME(p.quote_deadline_at), '%Y-%m-%d'), '') AS deadline,
             DATE_FORMAT(FROM_UNIXTIME(p.updated_at), '%Y-%m-%d') AS updated_at
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN demand_boards b ON b.id = p.partner_board_id
        LEFT JOIN commodity_backbone cb ON cb.code = p.primary_ugt_code
       WHERE b.country_code = ? AND b.scope_type = 'industry' AND b.status = 'active'

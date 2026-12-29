@@ -30,7 +30,7 @@ export async function closeProjectAsNoAward(
     await conn.beginTransaction();
     const [rows] = await conn.query(
       `SELECT p.id, p.version_no, p.status, p.notice_pk, p.reference
-         FROM procurement_projects p
+         FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id AND b.user_id = ?
         WHERE p.id = ? FOR UPDATE`,
       [input.buyerUserId, input.projectId],

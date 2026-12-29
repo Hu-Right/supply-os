@@ -30,7 +30,7 @@ function makeDb() {
   const db = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
       const s = String(sql);
-      if (s.includes("FROM procurement_projects p") && s.includes("b.user_id = ?")) {
+      if (s.includes("FROM procurement_projects_effective p") && s.includes("b.user_id = ?")) {
         return state.project.method === "rfp" && params[1] === state.buyerUser ? [[state.project]] : [[]];
       }
       if (s.includes("FROM procurement_tender_configs WHERE project_id")) {

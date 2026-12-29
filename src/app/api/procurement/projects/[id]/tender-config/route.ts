@@ -39,7 +39,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
 
   const config = await getTenderConfig(pool, projectId);
   // 生效配置预览（草稿覆盖优先，无草稿按方式缺省）
-  const methodRows = await pool.query("SELECT method, version_no FROM procurement_projects WHERE id = ? LIMIT 1", [
+  const methodRows = await pool.query("SELECT method, version_no FROM procurement_projects_effective WHERE id = ? LIMIT 1", [
     projectId,
   ]);
   const method = String((methodRows[0] as Array<{ method: string }>)[0]?.method ?? "rfq");

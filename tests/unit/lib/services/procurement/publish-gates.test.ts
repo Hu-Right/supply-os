@@ -111,8 +111,8 @@ function handlers(over: {
   };
   const scenarioHash = hashForProject(project as unknown as Record<string, unknown>);
   return {
-    "SELECT * FROM procurement_projects": () => [[project]],
-    "SELECT id, status, version_no, buyer_id FROM procurement_projects": () => [
+    "SELECT * FROM procurement_projects_effective": () => [[project]],
+    "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective": () => [
       [{ id: PID, status: project.status, version_no: 2, buyer_id: 1 }],
     ],
     "SELECT status FROM procurement_authorizations": () => [[{ status: over.auth ?? "verified" }]],

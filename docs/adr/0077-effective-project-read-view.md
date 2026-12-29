@@ -15,3 +15,8 @@
 3. 后续查询逐步改为该视图；视图中公告字段不再来自采购项目表缓存。
 4. 当前视图仍保留流程字段来自 procurement_projects，且项目表本身仍写入重复字段，
    直到读路径切换完成再停写、删列。
+5. 已将 procurement 服务与 API 中 `FROM/JOIN procurement_projects` 的读取
+   全部切换为 `procurement_projects_effective`（67 处），测试 SQL 夹具同步更新。
+   草稿同步仍读采购源表，用于把最新表单值写入 notice/notice_rfq。
+6. 实际库中验证 `SELECT ... FROM procurement_projects_effective ... FOR UPDATE` 可用，
+   并验证 updateProject 后通过有效视图读取到最新数据。

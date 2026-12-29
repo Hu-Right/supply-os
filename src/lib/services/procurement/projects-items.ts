@@ -45,7 +45,7 @@ export async function replaceDraftItems(
 ): Promise<{ ok: true; itemCount: number } | { ok: false; reason: "not_found" | "not_editable" }> {
   const at = Math.floor(Date.now() / 1000);
   const [statusRows] = await db.query(
-    "SELECT status FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT status FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [input.projectId],
   );
   const status = (statusRows as Array<{ status: string }>)[0]?.status;

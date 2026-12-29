@@ -61,7 +61,7 @@ export async function createOrGetDraft(
 
   // 先判需求存在与状态，再判供应商绑定：未知项目一律 404，不因账号是否绑定而变
   const [pRows] = await db.query(
-    "SELECT id, status, method, version_no FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT id, status, method, version_no FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [input.projectId],
   );
   const project = (pRows as Array<{ id: number; status: string; method: string; version_no: number }>)[0];
@@ -263,7 +263,7 @@ export async function getMandatoryCertShortfall(
   at: number,
 ): Promise<string[]> {
   const [projectRows] = await db.query(
-    "SELECT cert_requirements FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT cert_requirements FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [projectId],
   );
   const required = parseCertRequirements(
@@ -369,7 +369,7 @@ export async function submitResponse(
       return { ok: false, reason: "closed" };
     }
     const [projectRuleRows] = await conn.query(
-      "SELECT supplier_type FROM procurement_projects WHERE id = ? LIMIT 1",
+      "SELECT supplier_type FROM procurement_projects_effective WHERE id = ? LIMIT 1",
       [row.project_id],
     );
     const supplierTypeRule = String(
@@ -450,7 +450,7 @@ export async function submitResponse(
         return { ok: false, reason: "rfq_items_incomplete" };
       }
       const [projectRows] = await conn.query(
-        "SELECT budget_currency, max_price_amount FROM procurement_projects WHERE id = ? LIMIT 1",
+        "SELECT budget_currency, max_price_amount FROM procurement_projects_effective WHERE id = ? LIMIT 1",
         [row.project_id],
       );
       const projectRule = (projectRows as Array<{ budget_currency?: string; max_price_amount?: unknown }>)[0];
@@ -540,7 +540,7 @@ export async function submitResponse(
     try {
       const [buyerRows] = await db.query(
         `SELECT b.user_id, p.reference
-           FROM procurement_projects p JOIN procurement_buyers b ON b.id = p.buyer_id
+           FROM procurement_projects_effective p JOIN procurement_buyers b ON b.id = p.buyer_id
           WHERE p.id = ? LIMIT 1`,
         [row.project_id],
       );
@@ -739,6 +739,6 @@ export async function isTenderOpened(db: Pool, projectId: number): Promise<boole
 
 /** 供定标/到期任务复用：项目行（含 method） */
 export async function loadProjectRow(db: Pool, projectId: number): Promise<ProjectRow | null> {
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
+  const [rows] = await db.query("SELECT * FROM procurement_projects_effective WHERE id = ? LIMIT 1", [projectId]);
   return overlayProjectNotice(db, ((rows as ProjectRow[])[0] ?? null) || null);
 }

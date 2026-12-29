@@ -66,7 +66,7 @@ export async function runAutoReview(
   versionNo: number,
   at = Math.floor(Date.now() / 1000),
 ): Promise<AutoReviewOutcome> {
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
+  const [rows] = await db.query("SELECT * FROM procurement_projects_effective WHERE id = ? LIMIT 1", [projectId]);
   const project = (rows as Array<RowDataPacket>)[0];
   await overlayProjectNotice(db, (project ?? null) as unknown as ProjectRow | null);
   const checks: AutoReviewChecks = {
@@ -110,7 +110,7 @@ export async function runAutoReview(
   }
   // 重复性粗查：同主体、同标题的历史项目
   const [dup] = await db.query(
-    `SELECT p.id, p.reference FROM procurement_projects p
+    `SELECT p.id, p.reference FROM procurement_projects_effective p
        LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE p.buyer_id = ? AND p.id <> ?
         AND COALESCE(NULLIF(n.title_zh, ''), p.title_zh) = ?
@@ -167,7 +167,7 @@ export async function runAutoReview(
     try {
       const [info] = await db.query(
         `SELECT p.reference, b.user_id
-           FROM procurement_projects p
+           FROM procurement_projects_effective p
            LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
           WHERE p.id = ? LIMIT 1`,
         [projectId],

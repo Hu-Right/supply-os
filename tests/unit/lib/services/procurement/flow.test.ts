@@ -107,7 +107,7 @@ describe("signAuthorization — 签署闸", () => {
 
   it("版本不匹配 → version_conflict（改稿后旧签署拒绝）", async () => {
     const { pool } = fakeDb({
-      "SELECT * FROM procurement_projects": () => [[PROJECT]],
+      "SELECT * FROM procurement_projects_effective": () => [[PROJECT]],
       "SELECT org_name FROM procurement_buyers": () => [[{ org_name: "西安某新能源有限公司" }]],
     });
     const r = await signAuthorization(pool, {
@@ -118,7 +118,7 @@ describe("signAuthorization — 签署闸", () => {
 
   it("letterHash 与当前版本授权书不符 → letter_mismatch", async () => {
     const { pool } = fakeDb({
-      "SELECT * FROM procurement_projects": () => [[PROJECT]],
+      "SELECT * FROM procurement_projects_effective": () => [[PROJECT]],
       "SELECT org_name FROM procurement_buyers": () => [[{ org_name: "西安某新能源有限公司" }]],
     });
     const r = await signAuthorization(pool, {
@@ -129,7 +129,7 @@ describe("signAuthorization — 签署闸", () => {
 
   it("合法签署 → pending 落库", async () => {
     const { pool, calls } = fakeDb({
-      "SELECT * FROM procurement_projects": () => [[PROJECT]],
+      "SELECT * FROM procurement_projects_effective": () => [[PROJECT]],
       "SELECT org_name FROM procurement_buyers": () => [[{ org_name: "西安某新能源有限公司" }]],
     });
     const r = await signAuthorization(pool, {
@@ -146,8 +146,8 @@ describe("applyReviewDecision — 发布闸", () => {
   function baseHandlers(over: { auth?: string; buyer?: string; projectStatus?: string } = {}): Handlers {
     const project = { ...PROJECT, status: over.projectStatus ?? "submitted" };
     return {
-      "SELECT * FROM procurement_projects": () => [[project]],
-      "SELECT id, status, version_no, buyer_id FROM procurement_projects": () => [
+      "SELECT * FROM procurement_projects_effective": () => [[project]],
+      "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective": () => [
         [{ id: PID, status: project.status, version_no: 2, buyer_id: 1 }],
       ],
       "SELECT status FROM procurement_authorizations": () => [[{ status: over.auth ?? "verified" }]],
@@ -219,8 +219,8 @@ describe("confirmPublishRfqProject — 待发布确认", () => {
   it("approved 项目经采购方确认后 published、建 tender 并写投影", async () => {
     const project = { ...PROJECT, status: "approved" };
     const { pool, calls } = fakeDb({
-      "SELECT * FROM procurement_projects": () => [[project]],
-      "SELECT id, status, version_no, buyer_id FROM procurement_projects": () => [
+      "SELECT * FROM procurement_projects_effective": () => [[project]],
+      "SELECT id, status, version_no, buyer_id FROM procurement_projects_effective": () => [
         [{ id: PID, status: "approved", version_no: 2, buyer_id: 1 }],
       ],
       "SELECT org_name, user_id, status FROM procurement_buyers": () => [
@@ -241,7 +241,7 @@ describe("confirmPublishRfqProject — 待发布确认", () => {
 
   it("只有 approved 的采购项目可以由采购方确认发布", async () => {
     const { pool } = fakeDb({
-      "SELECT * FROM procurement_projects": () => [[{ ...PROJECT, status: "under_review" }]],
+      "SELECT * FROM procurement_projects_effective": () => [[{ ...PROJECT, status: "under_review" }]],
       "SELECT org_name, user_id, status FROM procurement_buyers": () => [
         [{ org_name: "西安某新能源有限公司", user_id: 42, status: "verified" }],
       ],

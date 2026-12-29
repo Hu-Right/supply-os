@@ -136,7 +136,7 @@ async function loadOwnedProject(
   buyerUserId: number,
 ): Promise<OwnerProjectRow | null> {
   const [rows] = await db.query(
-    `SELECT p.id, p.version_no, p.status, p.method FROM procurement_projects p
+    `SELECT p.id, p.version_no, p.status, p.method FROM procurement_projects_effective p
        JOIN procurement_buyers b ON b.id = p.buyer_id
       WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
     [projectId, buyerUserId],

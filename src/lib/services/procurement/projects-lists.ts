@@ -44,13 +44,13 @@ export async function listMine(
   }
   const where = conds.join(" AND ");
   const [countRes] = await db.query(
-    `SELECT COUNT(*) AS total FROM procurement_projects p JOIN procurement_buyers b ON b.id = p.buyer_id WHERE ${where}`,
+    `SELECT COUNT(*) AS total FROM procurement_projects_effective p JOIN procurement_buyers b ON b.id = p.buyer_id WHERE ${where}`,
     params,
   );
   const total = Number((countRes as Array<{ total: number }>)[0]?.total ?? 0);
   const [rows] = await db.query(
     `SELECT p.*, ${NOTICE_LIST_COLS}
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
        JOIN procurement_buyers b ON b.id = p.buyer_id
        LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE ${where} ORDER BY p.id DESC LIMIT ? OFFSET ?`,
@@ -81,7 +81,7 @@ export async function listPlaza(
   }
   const where = conds.join(" AND ");
   const [countRes] = await db.query(
-    `SELECT COUNT(*) AS total FROM procurement_projects p
+    `SELECT COUNT(*) AS total FROM procurement_projects_effective p
        LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE ${where}`,
     params,
@@ -89,7 +89,7 @@ export async function listPlaza(
   const total = Number((countRes as Array<{ total: number }>)[0]?.total ?? 0);
   const [rows] = await db.query(
     `SELECT p.*, b.status AS buyer_status, ${NOTICE_LIST_COLS}
-       FROM procurement_projects p
+       FROM procurement_projects_effective p
       LEFT JOIN procurement_buyers b ON b.id = p.buyer_id
       LEFT JOIN notice n ON n.id = p.notice_pk
       WHERE ${where}

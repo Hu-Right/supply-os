@@ -35,7 +35,7 @@ export const GET = withRoute<Ctx>(async (req: NextRequest, { params }) => {
 
   // ① 归属人全量
   const [ownerRows] = await pool.query(
-    `SELECT p.id FROM procurement_projects p
+    `SELECT p.id FROM procurement_projects_effective p
       JOIN procurement_buyers b ON b.id = p.buyer_id
       WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
     [projectId, auth.userId],

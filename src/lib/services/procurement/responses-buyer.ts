@@ -34,7 +34,7 @@ export async function listResponsesForBuyer(
   input: { projectId: number; buyerUserId: number; at?: number },
 ): Promise<ResponseResult<BuyerResponseSummary>> {
   const [ownRows] = await db.query(
-    `SELECT p.id, p.version_no FROM procurement_projects p
+    `SELECT p.id, p.version_no FROM procurement_projects_effective p
        JOIN procurement_buyers b ON b.id = p.buyer_id
       WHERE p.id = ? AND b.user_id = ? LIMIT 1`,
     [input.projectId, input.buyerUserId],
