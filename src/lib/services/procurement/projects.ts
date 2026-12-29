@@ -31,6 +31,7 @@ import {
   findActiveDuplicateById,
   type DuplicateRequirement,
 } from "./duplicates";
+import { createPlatformNoticeDraft } from "./notice-drafts";
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -72,6 +73,10 @@ export async function createProject(db: Pool, input: CreateProjectInput): Promis
     const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
     const reference = formatProjectReference(projectId, at);
     await conn.query("UPDATE procurement_projects SET reference = ? WHERE id = ?", [reference, projectId]);
+    const noticeId = await createPlatformNoticeDraft(conn as unknown as Pool, { reference, at });
+    if (noticeId > 0) {
+      await conn.query("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticeId, projectId]);
+    }
     await conn.commit();
     return { projectId, reference };
   } catch (err) {

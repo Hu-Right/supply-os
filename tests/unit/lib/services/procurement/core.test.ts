@@ -223,6 +223,23 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(calls.some(([sql]) => sql.includes("UPDATE procurement_projects SET reference"))).toBe(true);
   });
 
+  it("创建草稿即生成 notice 身份，草稿不可公开", async () => {
+    const { pool, calls } = fakeConn([
+      ["INSERT INTO notice\n", () => [{ insertId: 99 }]],
+      ["INSERT INTO notice ", () => [{ insertId: 99 }]],
+    ]);
+    const r = await createProject(pool, { buyerId: 1, at: NOW });
+    expect(r.reference).toBe("OSPR-2026-000007");
+    const noticeInsert = calls.find(([sql]) => sql.includes("INSERT INTO notice"));
+    expect(noticeInsert).toBeDefined();
+    expect(noticeInsert![0]).toContain("rfq_status");
+    expect(noticeInsert![0]).toContain("entry_source");
+    expect(noticeInsert![1]).toEqual(["OSPR-2026-000007", "OSPR-2026-000007", NOW, NOW]);
+    expect(calls.some(([sql, params]) =>
+      sql.includes("UPDATE procurement_projects SET notice_pk") && params?.[0] === 99,
+    )).toBe(true);
+  });
+
   it("提交：冻结快照 + version_no+1 + 附件挂版本 + 主品类快照", async () => {
     const projectRow = {
       id: 7,

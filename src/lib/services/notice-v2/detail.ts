@@ -60,6 +60,8 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
               n.industry_code AS industryCode,
               n.is_opportunity AS isOpportunity,
               n.active_extract_id AS activeExtractId,
+              n.entry_source AS entrySource,
+              n.rfq_status AS rfqStatus,
               e.summary_zh AS summaryZh,
               e.summary_en AS summaryEn
          FROM notice n
@@ -99,6 +101,8 @@ export async function getNoticeDetailDto(pool: Pool, id: number): Promise<Notice
   const rows = mainResult[0] as RowDataPacket[];
   const row = rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
+  // 平台 RFQ 草稿在 notice 聚合里有独立 lifecycle；公开公告接口不能读取草稿。
+  if (Number(row.entrySource) === 2 && Number(row.rfqStatus) === 1) return null;
 
   // 跨平台去重:从行访问解析到主行(响应体为主行数据,mergedFromNoticeId 记录原始请求 id)。
   // 只跟一层——主行不可能再是从行(回填/对账保证指向主行)。

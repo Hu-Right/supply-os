@@ -12,6 +12,7 @@ export async function findPublicDetail(pool: Pool, noticeId: number): Promise<Ro
   const [rows] = (await pool.query(
     `SELECT n.id AS notice_pk,
             n.source_notice_id AS notice_id,
+            n.entry_source, n.rfq_status,
             n.source_url,
             n.buyer_reference AS reference,
             n.title_orig AS title,
@@ -85,6 +86,7 @@ export async function findPublicDetail(pool: Pool, noticeId: number): Promise<Ro
 
   const row = rows[0];
   if (!row) return null;
+  if (Number(row.entry_source) === 2 && Number(row.rfq_status) === 1) return null;
   const r = row as Record<string, unknown>;
   r.attachments = parseJsonArray(r.attachments);
   r.external_links = parseJsonArray(r.external_links);
