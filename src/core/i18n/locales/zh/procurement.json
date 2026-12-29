@@ -1538,5 +1538,13 @@
   "pc_approved_title": "平台审核已通过，等待你确认发布",
   "pc_approved_hint": "确认后才会正式发布并接受供应商报价。",
   "pc_confirm_publish": "确认发布",
-  "pc_confirm_publish_error": "确认发布失败，请稍后重试"
+  "pc_confirm_publish_error": "确认发布失败，请稍后重试",
+  "pc_step7": "公告与联系",
+  "pc_ann_scope": "发布范围：公开",
+  "pc_ann_period": "公告期限：自确认发布之日起至报价截止",
+  "pc_ann_doc_access": "采购文件获取：平台在线获取",
+  "pc_ann_submission": "报价提交：平台在线密封提交",
+  "pc_ann_opening": "开启方式：报价截止后平台线上开启",
+  "pc_ann_qa_deadline": "提问方式：平台内提问，截止 {date}",
+  "pc_ann_contact": "联系与答疑：平台内提问，采购方答复后对所有供应商公开。"
 }

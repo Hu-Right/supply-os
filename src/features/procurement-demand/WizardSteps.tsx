@@ -24,13 +24,14 @@ const SECTION_IDS = [
   "rfq-form-section-3",
   "rfq-form-section-4",
   "rfq-form-section-5",
+  "rfq-form-section-6",
 ] as const;
 
 export function WizardSteps({ scope }: { scope: WizardScope }) {
   const {
     step, setStep, t, error, setError, submitting, loadFailed, setReloadKey,
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
-    STEPS, form, items, lotMeta, projectId,
+    STEPS, form, items, lotMeta, projectId, qaDeadlineDate,
   } = scope;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewChecked, setPreviewChecked] = useState(false);
@@ -177,6 +178,22 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
                 <Body scope={scope} />
               </section>
             ))}
+
+            <section id={SECTION_IDS[6]} className="scroll-mt-24">
+              <div className="mb-4 flex items-center gap-2 border-b border-secondary-100 pb-2">
+                <span className="text-[11px] font-black text-teal-600">07</span>
+                <h3 className="text-base font-extrabold text-secondary-900">{STEPS[6]}</h3>
+              </div>
+              <div className="grid gap-2 rounded-xl border border-secondary-200 bg-secondary-50/40 p-4 text-xs leading-6 text-secondary-600">
+                <div>{t("pc_ann_scope")}</div>
+                <div>{t("pc_ann_period")}</div>
+                <div>{t("pc_ann_doc_access")}</div>
+                <div>{t("pc_ann_submission")}</div>
+                <div>{t("pc_ann_opening")}</div>
+                <div>{t("pc_ann_qa_deadline", { date: qaDeadlineDate || form.quoteDeadlineDate || "—" })}</div>
+                <div>{t("pc_ann_contact")}</div>
+              </div>
+            </section>
 
             {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
             {saveState === "error" && saveError && (

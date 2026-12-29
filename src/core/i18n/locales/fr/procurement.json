@@ -1538,5 +1538,13 @@
   "pc_approved_title": "Examen de la plateforme approuvé — prêt pour votre confirmation de publication",
   "pc_approved_hint": "Les fournisseurs pourront voir l’avis et déposer des offres seulement après votre confirmation.",
   "pc_confirm_publish": "Confirmer la publication",
-  "pc_confirm_publish_error": "Impossible de confirmer la publication. Veuillez réessayer plus tard."
+  "pc_confirm_publish_error": "Impossible de confirmer la publication. Veuillez réessayer plus tard.",
+  "pc_step7": "Annonce et contact",
+  "pc_ann_scope": "Portée de publication : publique",
+  "pc_ann_period": "Période de publication : de la publication confirmée au délai des offres",
+  "pc_ann_doc_access": "Documents d’achat : disponibles en ligne",
+  "pc_ann_submission": "Dépôt des offres : dépôt électronique scellé",
+  "pc_ann_opening": "Ouverture : en ligne après le délai des offres",
+  "pc_ann_qa_deadline": "Questions : via la plateforme, jusqu’au {date}",
+  "pc_ann_contact": "Contact et clarifications : posez vos questions sur la plateforme ; les réponses de l’acheteur sont publiées à tous les fournisseurs."
 }

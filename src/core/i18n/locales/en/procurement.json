@@ -1538,5 +1538,13 @@
   "pc_approved_title": "Platform review passed — ready for your release confirmation",
   "pc_approved_hint": "Suppliers can see the notice and submit quotes only after you confirm release.",
   "pc_confirm_publish": "Confirm publication",
-  "pc_confirm_publish_error": "Could not confirm publication. Please try again later."
+  "pc_confirm_publish_error": "Could not confirm publication. Please try again later.",
+  "pc_step7": "Announcement and contact",
+  "pc_ann_scope": "Publication scope: public",
+  "pc_ann_period": "Announcement period: from confirmed publication to the quote deadline",
+  "pc_ann_doc_access": "Procurement documents: available online",
+  "pc_ann_submission": "Quote submission: sealed online submission",
+  "pc_ann_opening": "Opening: online after the quote deadline",
+  "pc_ann_qa_deadline": "Questions: through the platform, until {date}",
+  "pc_ann_contact": "Contact and Q&A: ask through the platform; the buyer’s answers are published to all suppliers."
 }

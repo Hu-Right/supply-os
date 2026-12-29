@@ -403,7 +403,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   };
 
 
-  const STEPS = [t("pc_step1"), t("pc_step2"), t("pc_step3"), t("pc_step4"), t("pc_step5"), t("pc_step6")];
+  const STEPS = [t("pc_step1"), t("pc_step2"), t("pc_step3"), t("pc_step4"), t("pc_step5"), t("pc_step6"), t("pc_step7")];
   const inputCls = "mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm";
   const labelCls = "text-sm font-semibold text-secondary-700";
 
