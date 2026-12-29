@@ -181,6 +181,7 @@ export function projectDetailViewOf(
     qtyTolerance: toStr(row.qty_tolerance),
     budgetAmount: showBudget ? toNum(row.budget_amount) : null,
     budgetCurrency: showBudget ? toStr(row.budget_currency) : null,
+    maxPriceAmount: toNum(row.max_price_amount),
     deliveryCountry: toStr(row.delivery_country),
     deliveryCountryCode: toStr(row.delivery_country_code),
     deliveryCity: toStr(row.delivery_city),

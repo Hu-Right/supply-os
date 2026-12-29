@@ -450,13 +450,19 @@ export async function submitResponse(
         return { ok: false, reason: "rfq_items_incomplete" };
       }
       const [projectRows] = await conn.query(
-        "SELECT budget_currency FROM procurement_projects WHERE id = ? LIMIT 1",
+        "SELECT budget_currency, max_price_amount FROM procurement_projects WHERE id = ? LIMIT 1",
         [row.project_id],
       );
-      const budgetCurrency = String((projectRows as Array<{ budget_currency?: string }>)[0]?.budget_currency ?? "").trim();
+      const projectRule = (projectRows as Array<{ budget_currency?: string; max_price_amount?: unknown }>)[0];
+      const budgetCurrency = String(projectRule?.budget_currency ?? "").trim();
       if (budgetCurrency && String(row.currency).trim().toUpperCase() !== budgetCurrency.toUpperCase()) {
         await conn.rollback();
         return { ok: false, reason: "currency_mismatch" };
+      }
+      const maxPrice = projectRule?.max_price_amount == null ? null : Number(projectRule.max_price_amount);
+      if (maxPrice != null && Number.isFinite(maxPrice) && maxPrice > 0 && Number(sumTotal(items)) > maxPrice) {
+        await conn.rollback();
+        return { ok: false, reason: "above_max_price" };
       }
     }
     const [countRows] = await conn.query(

@@ -123,6 +123,29 @@ describe("提交拦截", () => {
     expect(conn.query).not.toHaveBeenCalledWith(expect.stringContaining("UPDATE procurement_responses"), expect.anything());
   });
 
+  it("报价总价高于最高限价 → above_max_price", async () => {
+    const { pool, conn } = fakeDb({
+      "SELECT * FROM procurement_responses": () => [[{
+        ...RESPONSE, validity_days: 10, lead_time_days: 7, tax_included: 1,
+      }]],
+      "FROM procurement_tenders": () => [[TENDER]],
+      "SELECT supplier_type FROM procurement_projects": () => [[{ supplier_type: "any" }]],
+      "SELECT cert_requirements FROM procurement_projects": () => [[{ cert_requirements: "[]" }]],
+      "SELECT certification_tags": () => [[{ certification_tags: "[]" }]],
+      "FROM procurement_response_items": () => [[{
+        id: 1, response_id: 11, item_id: 20, lot_id: null, seq: 0,
+        unit_price: "10", quantity: "10", uom: "件", lead_time_days: 1,
+      }]],
+      "FROM procurement_response_files": () => [[]],
+      "SELECT budget_currency, max_price_amount FROM procurement_projects": () => [[{
+        budget_currency: "CNY", max_price_amount: "50",
+      }]],
+    });
+    const result = await submitResponse(pool, { responseId: 11, userId: 5, at: NOW });
+    expect(result).toEqual({ ok: false, reason: "above_max_price" });
+    expect(conn.commit).not.toHaveBeenCalled();
+  });
+
   it("没有含单价的明细 → no_items", async () => {
     const { pool } = fakeDb({
       "SELECT * FROM procurement_responses": () => [[RESPONSE]],

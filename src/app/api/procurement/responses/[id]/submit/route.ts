@@ -67,6 +67,9 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
       case "currency_mismatch":
         routeError(400, EC_INVALID_PARAMS, "报价币种必须与 RFQ 预算币种一致");
         break;
+      case "above_max_price":
+        routeError(400, EC_INVALID_PARAMS, "报价总价超过最高限价，请调整后重新提交");
+        break;
       case "certification_missing": {
         const names = (result.missingCertNames ?? []).join("、");
         routeError(

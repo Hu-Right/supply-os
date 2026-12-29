@@ -30,6 +30,7 @@ describe("projectDetailViewOf — contact_disclosure 分级裁剪", () => {
         object_types: "goods",
         budget_amount: "120000.00",
         budget_currency: "USD",
+        max_price_amount: "125000.00",
         budget_public: 0,
         budget_approved: "approved",
         delivery_country: "肯尼亚",
@@ -72,6 +73,7 @@ describe("projectDetailViewOf — contact_disclosure 分级裁剪", () => {
     const v = projectDetailViewOf(bundleWith("none"), { isOwner: false }) as Record<string, unknown>;
     expect(v.buyerOrgName).toBe("");
     expect(v.budgetAmount).toBeNull();
+    expect(v.maxPriceAmount).toBe(125000);
     expect(v.deliveryAddress).toBe("某学校");
     expect(v.contactDisclosure).toBe("none");
     // 主体核验态不属身份信息，匿名化档位仍下发（可信度信号）

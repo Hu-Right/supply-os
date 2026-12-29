@@ -105,6 +105,7 @@ export type ResponseResult<T> =
         | "rfp_envelope_required"
         | "rfq_terms_required"
         | "rfq_items_incomplete"
+        | "above_max_price"
         | "currency_mismatch"
         | "certification_missing"
         | "supplier_type_required";
