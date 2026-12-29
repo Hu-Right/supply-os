@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * 采购单编辑壳（国内单据式）
+ * 采购公告单页表单
  *
  * @module features/procurement-demand/WizardSteps
- * @description 一张采购单：单据头 + 左侧章节 + 右侧正文 + 底部保存/发布条。
- *              提交前强制确认供应商视角预览，确认后走原有提交/审核链路。
+ * @description 对齐公告章节：顶部固定发布规则，左侧章节锚点，右侧所有字段同页展示。
+ *              不再用上一步/下一步。提交前仍强制确认供应商视角预览。
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/shared/ui";
 import type { WizardScope } from "./use-wizard-scope";
 import { Step0Basics } from "./steps/Step0Basics";
@@ -17,15 +17,29 @@ import { Step3Budget } from "./steps/Step3Budget";
 import { Step4Delivery } from "./steps/Step4Delivery";
 import { Step5Confirm } from "./steps/Step5Confirm";
 
+const SECTION_IDS = [
+  "rfq-form-section-0",
+  "rfq-form-section-1",
+  "rfq-form-section-2",
+  "rfq-form-section-3",
+  "rfq-form-section-4",
+  "rfq-form-section-5",
+] as const;
+
 export function WizardSteps({ scope }: { scope: WizardScope }) {
   const {
     step, setStep, t, error, setError, submitting, loadFailed, setReloadKey,
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
-    validateStep, STEPS, form, items, lotMeta, projectId,
+    STEPS, form, items, lotMeta, projectId,
   } = scope;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewChecked, setPreviewChecked] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
+
+  useEffect(() => {
+    if (!error) return;
+    document.getElementById(SECTION_IDS[step])?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [error, step]);
 
   const openPreview = async () => {
     // 先同步开空白页，避免 await 之后被浏览器弹窗拦截
@@ -65,18 +79,16 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
     );
   }
 
-  const goStep = (next: number) => {
-    const msg = validateStep(step);
-    if (msg && next > step) {
-      setError(msg);
-      return;
-    }
-    setError("");
-    setStep(next);
-  };
-
   const itemCount = items.filter((it) => it.nameZh.trim()).length;
   const lotCount = Object.keys(lotMeta).filter((no) => no.trim()).length;
+  const sections = [
+    { id: SECTION_IDS[0], title: STEPS[0], Body: Step0Basics },
+    { id: SECTION_IDS[1], title: STEPS[1], Body: Step1Category },
+    { id: SECTION_IDS[2], title: STEPS[2], Body: Step2Items },
+    { id: SECTION_IDS[3], title: STEPS[3], Body: Step3Budget },
+    { id: SECTION_IDS[4], title: STEPS[4], Body: Step4Delivery },
+    { id: SECTION_IDS[5], title: STEPS[5], Body: Step5Confirm },
+  ];
 
   return (
     <div className="overflow-hidden rounded-xl border border-secondary-200 bg-white shadow-sm">
@@ -110,13 +122,34 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
         </div>
       </header>
 
+      <div className="border-b border-secondary-100 bg-teal-50/40 px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-xs font-bold text-secondary-700">{t("pc_publish_rules_title")}</span>
+          <span className="text-[11px] text-secondary-500">{t("pc_form_one_page_hint")}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[
+            t(`pc_method_${form.method}`),
+            t("pc_rule_public_scope"),
+            t("pc_rule_eval_lowest"),
+            t("pc_rule_doc_access"),
+            t("pc_rule_submit_online"),
+            t("pc_rule_open_online"),
+          ].map((rule) => (
+            <span key={rule} className="rounded-full border border-teal-100 bg-white px-2.5 py-1 text-[11px] text-secondary-600">
+              {rule}
+            </span>
+          ))}
+        </div>
+      </div>
+
       <div className="grid lg:grid-cols-[190px_minmax(0,1fr)]">
-        <nav className="flex gap-1 overflow-x-auto border-b border-secondary-100 bg-secondary-50/40 p-2 lg:block lg:border-b-0 lg:border-r lg:p-3">
+        <nav className="flex gap-1 overflow-x-auto border-b border-secondary-100 bg-secondary-50/40 p-2 lg:sticky lg:top-4 lg:block lg:h-fit lg:border-b-0 lg:border-r lg:p-3">
           {STEPS.map((label, i) => (
-            <button
+            <a
               key={label}
-              type="button"
-              onClick={() => goStep(i)}
+              href={`#${SECTION_IDS[i]}`}
+              onClick={() => { setStep(i); setError(""); }}
               className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors lg:mb-1 lg:block lg:w-full ${
                 step === i
                   ? "bg-white text-teal-700 shadow-xs ring-1 ring-secondary-200"
@@ -124,29 +157,32 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               }`}
             >
               <span className={`mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${
-                step === i ? "bg-teal-600 text-white" : i < step ? "bg-teal-100 text-teal-700" : "bg-secondary-200 text-secondary-500"
+                step === i ? "bg-teal-600 text-white" : "bg-secondary-200 text-secondary-500"
               }`}>
-                {i < step ? "✓" : i + 1}
+                {i + 1}
               </span>
               {label}
-            </button>
+            </a>
           ))}
         </nav>
 
         <div className="min-w-0">
-          <div className="px-4 py-5 sm:px-6">
-            {step === 0 && <Step0Basics scope={scope} />}
-            {step === 1 && <Step1Category scope={scope} />}
-            {step === 2 && <Step2Items scope={scope} />}
-            {step === 3 && <Step3Budget scope={scope} />}
-            {step === 4 && <Step4Delivery scope={scope} />}
-            {step === 5 && <Step5Confirm scope={scope} />}
+          <div className="space-y-10 px-4 py-5 sm:px-6">
+            {sections.map(({ id, title, Body }, index) => (
+              <section key={id} id={id} className="scroll-mt-24">
+                <div className="mb-4 flex items-center gap-2 border-b border-secondary-100 pb-2">
+                  <span className="text-[11px] font-black text-teal-600">{String(index + 1).padStart(2, "0")}</span>
+                  <h3 className="text-base font-extrabold text-secondary-900">{title}</h3>
+                </div>
+                <Body scope={scope} />
+              </section>
+            ))}
 
-            {error && <div className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+            {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
             {saveState === "error" && saveError && (
-              <div className="mt-2 truncate text-xs text-red-600" title={saveError}>{saveError}</div>
+              <div className="truncate text-xs text-red-600" title={saveError}>{saveError}</div>
             )}
-            {notice && <div className="mt-2 text-xs text-teal-700">{notice}</div>}
+            {notice && <div className="text-xs text-teal-700">{notice}</div>}
           </div>
 
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-secondary-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
@@ -159,7 +195,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               >
                 {t("pc_save_draft")}
               </button>
-              {step === STEPS.length - 1 && projectId && (
+              {projectId && (
                 <button
                   type="button"
                   disabled={previewBusy || submitting}
@@ -170,35 +206,14 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              {step > 0 && (
-                <button
-                  type="button"
-                  onClick={() => { setError(""); setStep((s) => s - 1); }}
-                  className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-semibold text-secondary-600 hover:bg-secondary-50"
-                >
-                  {t("pc_prev")}
-                </button>
-              )}
-              {step < STEPS.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => goStep(step + 1)}
-                  className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700"
-                >
-                  {t("pc_next")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={submitting || !!loadFailed}
-                  onClick={() => { setPreviewChecked(false); setConfirmOpen(true); }}
-                  className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-                >
-                  {submitting ? t("pc_submitting") : t("pc_submit_confirm")}
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              disabled={submitting || !!loadFailed}
+              onClick={() => { setPreviewChecked(false); setConfirmOpen(true); }}
+              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            >
+              {submitting ? t("pc_submitting") : t("pc_submit_confirm")}
+            </button>
           </div>
         </div>
       </div>
