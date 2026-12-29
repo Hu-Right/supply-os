@@ -20,3 +20,5 @@
    草稿同步仍读采购源表，用于把最新表单值写入 notice/notice_rfq。
 6. 实际库中验证 `SELECT ... FROM procurement_projects_effective ... FOR UPDATE` 可用，
    并验证 updateProject 后通过有效视图读取到最新数据。
+7. ADR-0078 已移除 notice_rfq；当前视图的其余采购配置字段改回从
+   procurement_projects 读取，公开公告字段仍来自 notice。
