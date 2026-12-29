@@ -1,13 +1,17 @@
 /**
- * 采购需求 → 公告主表的搜索投影（新发布域）
+ * 采购需求 → 公告聚合成文（新发布域）
  * @module lib/services/procurement/projection
  *
  * @description 平台 RFQ 投影：只写新主表 `notice`，不再写 `bid_notices` / `notice_public`。
- *              平台单的标题/正文按中文整理写 title_zh/content_zh；检索面与外部标讯同一套 `notice`。
+ *              平台单的标题/正文按中文整理写 title_zh/content_zh；标包、品目、
+ *              资格要求和答疑时间直接写入对应 notice 子表，让平台公告与采集公告
+ *              使用同一套阅读、检索和匹配结构。
  */
 import type { Pool } from "mysql2/promise";
+import { createHash } from "node:crypto";
 import type { ProjectRow } from "./projects";
 import { purgeNoticeSearch } from "@/lib/services/search-visibility/purge";
+import { backboneNodeLevel } from "@/lib/services/commodity/backbone-path";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
 
@@ -86,6 +90,53 @@ function countryIso(raw: unknown): string | null {
   return null;
 }
 
+function textOf(raw: unknown): string {
+  return raw == null ? "" : String(raw).trim();
+}
+
+function objectCategory(raw: unknown): number | null {
+  const value = textOf(raw).toLowerCase();
+  if (!value) return null;
+  if (value.includes("goods") || value.includes("货物")) return 1;
+  if (value.includes("works") || value.includes("工程")) return 2;
+  if (value.includes("service") || value.includes("服务")) return 3;
+  return 4;
+}
+
+function jsonObject(raw: unknown): Record<string, unknown> {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function certificationTexts(raw: unknown): string[] {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (!item || typeof item !== "object") return "";
+      const record = item as Record<string, unknown>;
+      return textOf(record.name) || textOf(record.title) || textOf(record.label);
+    })
+    .filter(Boolean);
+}
+
 /** 平台投影行 → notice 字段（平台单没有外部原文，标题/正文都按中文整理写） */
 function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<string, unknown> {
   const row = src.row;
@@ -113,10 +164,23 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     buyer_id: src.buyerUserId ?? null,
     buyer_name_raw: src.buyerOrgName,
     buyer_name_zh: src.buyerOrgName,
+    buyer_reference: textOf(row.internal_project_no) || src.reference,
+    title_en: textOf(row.title_en) || null,
+    language: "zh",
+    notice_kind: 2,
     procurement_type: NOTICE_TYPE_TO_NUM[noticeTypeForMethod(row.method)] ?? 0,
+    procurement_category: objectCategory(row.object_types),
     platform_id: 0,
     amount_value: budgetPublic ? String(row.budget_amount) : null,
     amount_currency: budgetPublic ? row.budget_currency : null,
+    amount_type: budgetPublic ? 1 : 0,
+    amount_state: budgetPublic ? 1 : 0,
+    amount_source: budgetPublic ? 1 : 0,
+    timezone: "Asia/Shanghai",
+    deadline_timezone: "Asia/Shanghai",
+    timezone_source: 1,
+    incoterm: textOf(row.incoterm) || null,
+    payment_terms: textOf(row.payment_terms) || null,
     lifecycle: 1,
     visibility: 1,
     entry_source: 2,
@@ -134,7 +198,9 @@ const NOTICE_COLS = [
   "deadline_state", "deadline_type", "country_code", "buyer_id",
   "buyer_name_raw", "buyer_name_zh", "procurement_type", "platform_id",
   "amount_value", "amount_currency", "lifecycle", "visibility", "entry_source",
-  "rfq_status",
+  "buyer_reference", "title_en", "language", "notice_kind", "procurement_category",
+  "amount_type", "amount_state", "amount_source", "timezone", "deadline_timezone",
+  "timezone_source", "incoterm", "payment_terms", "rfq_status",
   "first_fetched_at", "last_fetched_at",
 ] as const;
 
@@ -147,6 +213,193 @@ async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
   if (!pk) return 0;
   const [byId] = (await db.query("SELECT id FROM notice WHERE id = ?", [pk])) as unknown as [Array<{ id: number }>, unknown];
   return Number(byId[0]?.id ?? 0);
+}
+
+const PLATFORM_NOTICE_PROMPT = "platform-rfq-v1";
+
+interface PlatformNoticeItem {
+  lot_no?: string | null;
+  name_zh?: string | null;
+  name_en?: string | null;
+  spec?: string | null;
+  quantity?: string | number | null;
+  qty_unit?: string | null;
+  ugt_code?: string | null;
+  attributes?: unknown;
+}
+
+interface PlatformNoticeLot {
+  lot_no?: string | null;
+  title?: string | null;
+}
+
+/**
+ * 平台公告的结构化批次。
+ *
+ * 采集公告依靠 notice_extract 批次区分「当前生效版本」；平台公告沿用它承载
+ * 当前版本，extract 不表示 AI 抽取，而只是公告子表的结构化快照批次。
+ */
+async function syncNoticeChildren(
+  db: Pool,
+  noticeId: number,
+  src: ProjectionSource,
+  publishedAtSec: number,
+): Promise<void> {
+  const row = src.row;
+  const versionNo = Number(row.version_no ?? 0);
+  const [itemResult, lotResult, configResult, revisionResult] = await Promise.all([
+    db.query(
+      `SELECT i.name_zh, i.name_en, i.spec, i.quantity, i.qty_unit, i.ugt_code, i.attributes,
+              l.lot_no
+         FROM procurement_items i
+         LEFT JOIN procurement_lots l ON l.id = i.lot_id
+        WHERE i.project_id = ?
+        ORDER BY l.lot_no, i.line_no`, [src.projectId],
+    ),
+    db.query(
+      "SELECT lot_no, title FROM procurement_lots WHERE project_id = ? ORDER BY lot_no",
+      [src.projectId],
+    ),
+    db.query(
+      "SELECT qa_deadline_at FROM procurement_tender_configs WHERE project_id = ? AND version_no = ? LIMIT 1",
+      [src.projectId, versionNo],
+    ),
+    db.query(
+      "SELECT content_hash FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+      [src.projectId, versionNo],
+    ),
+  ]);
+  const items = (itemResult[0] ?? []) as PlatformNoticeItem[];
+  const lots = (lotResult[0] ?? []) as PlatformNoticeLot[];
+  const qaDeadlineAt = Number((configResult[0] as Array<{ qa_deadline_at?: number | null }> | undefined)?.[0]?.qa_deadline_at ?? 0);
+  const revisionHash = textOf((revisionResult[0] as Array<{ content_hash?: string }> | undefined)?.[0]?.content_hash);
+  const inputHash = revisionHash || createHash("sha256").update(JSON.stringify({
+    reference: src.reference,
+    versionNo,
+    description: src.description,
+    items,
+    lots,
+    attachments: (src.attachments ?? []).map((a) => a.file_hash),
+  }), "utf8").digest("hex");
+
+  const [existingResult] = await db.query(
+    `SELECT id FROM notice_extract
+      WHERE notice_id = ? AND prompt_version = ? AND input_hash = ? LIMIT 1`,
+    [noticeId, PLATFORM_NOTICE_PROMPT, inputHash],
+  );
+  let extractId = Number((existingResult as Array<{ id?: number }> | undefined)?.[0]?.id ?? 0);
+  if (!extractId) {
+    const [insertResult] = await db.query(
+      `INSERT INTO notice_extract
+         (notice_id, prompt_version, input_hash, status, operator, model, created_at, confirmed_at,
+          incoterm, payment_terms, source_chars, attachments_used)
+       VALUES (?, ?, ?, 2, 'platform', 'platform', ?, ?, ?, ?, ?, ?)`,
+      [
+        noticeId, PLATFORM_NOTICE_PROMPT, inputHash, publishedAtSec, publishedAtSec,
+        textOf(row.incoterm) || null,
+        textOf(row.payment_terms) || null,
+        src.description.length,
+        JSON.stringify((src.attachments ?? []).map((a) => a.filename)),
+      ],
+    );
+    extractId = Number((insertResult as { insertId?: number } | undefined)?.insertId ?? 0);
+  }
+  if (!extractId) return;
+
+  await db.query("UPDATE notice SET active_extract_id = ? WHERE id = ?", [extractId, noticeId]);
+  await db.query("DELETE FROM notice_item WHERE extract_id = ?", [extractId]);
+  await db.query("DELETE FROM notice_requirement WHERE extract_id = ?", [extractId]);
+
+  const itemRows = items
+    .filter((item) => textOf(item.name_zh))
+    .map((item, index) => {
+      const specs = jsonObject(item.attributes);
+      const spec = textOf(item.spec);
+      if (spec && !specs["规格"]) specs["规格"] = spec;
+      return [
+        extractId,
+        noticeId,
+        textOf(item.lot_no) || null,
+        index + 1,
+        textOf(item.name_zh).slice(0, 255),
+        textOf(item.name_en).slice(0, 255) || null,
+        item.quantity == null || item.quantity === "" ? null : item.quantity,
+        textOf(item.qty_unit).slice(0, 30) || null,
+        Object.keys(specs).length ? JSON.stringify(specs) : null,
+        textOf(item.ugt_code).slice(0, 32) || null,
+        1,
+        2,
+        null,
+      ];
+    });
+  if (itemRows.length) {
+    await db.query(
+      `INSERT INTO notice_item
+         (extract_id, notice_id, lot_no, seq, name_zh, name_en, quantity, unit, specs,
+          ugt_code, confidence, source, raw_text)
+       VALUES ?`,
+      [itemRows],
+    );
+  }
+
+  const requirements: Array<[number, number, number, string, string, number, number]> = [];
+  const addRequirement = (type: number, title: string, raw: string) => {
+    const body = raw.trim();
+    if (!body) return;
+    requirements.push([type, 1, 1, title.slice(0, 255), body, 1, 2]);
+  };
+  addRequirement(14, "供应商资格要求", textOf(row.supplier_quals));
+  addRequirement(7, "使用环境/工况", textOf(row.usage_env));
+  addRequirement(8, "付款条件", textOf(row.payment_terms));
+  addRequirement(8, "贸易术语", textOf(row.incoterm));
+  for (const cert of certificationTexts(row.cert_requirements)) {
+    addRequirement(1, `资质要求：${cert}`, cert);
+  }
+  if (requirements.length) {
+    await db.query(
+      `INSERT INTO notice_requirement
+         (extract_id, notice_id, seq, type, importance, is_gate, title, raw_text, confidence, source)
+       VALUES ?`,
+      [requirements.map((req, index) => [extractId, noticeId, index + 1, ...req])],
+    );
+  }
+
+  await db.query("DELETE FROM notice_lot WHERE notice_id = ?", [noticeId]);
+  const lotRows = lots
+    .filter((lot) => textOf(lot.lot_no))
+    .map((lot) => [noticeId, textOf(lot.lot_no).slice(0, 50), textOf(lot.title).slice(0, 500) || null]);
+  if (lotRows.length) {
+    await db.query("INSERT INTO notice_lot (notice_id, lot_no, lot_name) VALUES ?", [lotRows]);
+  }
+
+  await db.query("DELETE FROM notice_ugt_label WHERE notice_id = ?", [noticeId]);
+  const ugtLabels = new Map<string, boolean>();
+  const primaryUgt = textOf(row.primary_ugt_code);
+  if (primaryUgt) ugtLabels.set(primaryUgt, true);
+  for (const item of items) {
+    const code = textOf(item.ugt_code);
+    if (code && !ugtLabels.has(code)) ugtLabels.set(code, false);
+  }
+  if (ugtLabels.size) {
+    await db.query(
+      `INSERT INTO notice_ugt_label
+         (notice_id, code, level, confidence, method, is_primary, title_source)
+       VALUES ?`,
+      [[...ugtLabels.entries()].map(([code, primary]) => [
+        noticeId, code.slice(0, 16), backboneNodeLevel(code), 1, "platform", primary ? 1 : 0, "zh",
+      ])],
+    );
+  }
+
+  await db.query("DELETE FROM notice_time_point WHERE notice_id = ?", [noticeId]);
+  if (qaDeadlineAt > 0) {
+    await db.query(
+      `INSERT INTO notice_time_point
+         (notice_id, kind, seq, at, timezone, \`precision\`, source, label)
+       VALUES (?, 1, 1, ?, 'Asia/Shanghai', 0, 2, ?)`,
+      [noticeId, qaDeadlineAt, "答疑截止"],
+    );
+  }
 }
 
 /** 写入/更新平台投影，返回 notice.id。调用方回写 procurement_projects.notice_pk。 */
@@ -195,6 +448,7 @@ export async function upsertProjection(
       ])],
     );
   }
+  await syncNoticeChildren(db, noticeId, src, publishedAtSec);
   return noticeId;
 }
 

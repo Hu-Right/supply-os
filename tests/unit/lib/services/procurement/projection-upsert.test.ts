@@ -47,4 +47,64 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     expect(valueOf("entry_source")).toBe(2);
     expect(valueOf("rfq_status")).toBe(2);
   });
+
+  it("发布时直接写入 notice 子表：标包、品目、要求、UGT 和答疑时间点", async () => {
+    const calls: Array<{ sql: string; params?: unknown[] }> = [];
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        calls.push({ sql, params });
+        if (sql.includes("SELECT id FROM notice WHERE id")) return [[{ id: 101 }], []];
+        if (sql.includes("SELECT i.name_zh")) return [[{
+          name_zh: "学生课桌", name_en: "Student desk", spec: "双人钢木", quantity: "2000",
+          qty_unit: "套", ugt_code: "UGT-0301", attributes: { "材质": "钢木" },
+          lot_no: "LOT-01",
+        }], []];
+        if (sql.includes("SELECT lot_no, title FROM procurement_lots")) {
+          return [[{ lot_no: "LOT-01", title: "课桌椅" }], []];
+        }
+        if (sql.includes("SELECT qa_deadline_at FROM procurement_tender_configs")) {
+          return [[{ qa_deadline_at: 1_799_000_000 }], []];
+        }
+        if (sql.includes("SELECT content_hash FROM procurement_revisions")) {
+          return [[{ content_hash: "b".repeat(64) }], []];
+        }
+        if (sql.includes("SELECT id FROM notice_extract")) return [[], []];
+        if (sql.includes("INSERT INTO notice_extract")) return [{ insertId: 501 }, []];
+        return [[], []];
+      },
+    };
+    const src = {
+      projectId: 1, noticePk: 101, reference: "OSPR-2026-000001",
+      buyerOrgName: "Test Buyer", buyerUserId: null, description: "采购课桌椅",
+      row: {
+        version_no: 2, title_zh: "Test notice", title_en: "Test notice EN",
+        internal_project_no: "INT-001", object_types: "goods", method: "rfq",
+        budget_public: 1, budget_amount: "100000", budget_currency: "CNY",
+        quote_deadline_at: 1_799_500_000, delivery_country: "CN",
+        supplier_quals: "须有同类业绩", usage_env: "学校教室",
+        payment_terms: "验收后付款", incoterm: "CIF", primary_ugt_code: "UGT-03",
+        cert_requirements: JSON.stringify([{ name: "ISO 9001", mandatory: true }]),
+      },
+    };
+
+    await upsertProjection(db as never, src as never, 1_799_000_000);
+
+    const call = (sqlFragment: string) => calls.find((c) => c.sql.includes(sqlFragment));
+    expect(call("INSERT INTO notice_extract")?.params?.[1]).toBe("platform-rfq-v1");
+    expect(call("UPDATE notice SET active_extract_id")).toBeTruthy();
+    expect(call("INSERT INTO notice_lot")?.params?.[0]).toEqual([[101, "LOT-01", "课桌椅"]]);
+    const itemInsert = call("INSERT INTO notice_item");
+    expect(itemInsert?.params?.[0]).toEqual([[
+      501, 101, "LOT-01", 1, "学生课桌", "Student desk", "2000", "套",
+      JSON.stringify({ "材质": "钢木", "规格": "双人钢木" }), "UGT-0301", 1, 2, null,
+    ]]);
+    const requirementInsert = call("INSERT INTO notice_requirement");
+    const requirements = requirementInsert?.params?.[0] as unknown[][];
+    expect(requirements.map((r) => r[6])).toEqual(["供应商资格要求", "使用环境/工况", "付款条件", "贸易术语", "资质要求：ISO 9001"]);
+    expect(call("INSERT INTO notice_ugt_label")?.params?.[0]).toEqual([
+      [101, "UGT-03", 1, 1, "platform", 1, "zh"],
+      [101, "UGT-0301", 2, 1, "platform", 0, "zh"],
+    ]);
+    expect(call("INSERT INTO notice_time_point")?.params).toEqual([101, 1_799_000_000, "答疑截止"]);
+  });
 });
