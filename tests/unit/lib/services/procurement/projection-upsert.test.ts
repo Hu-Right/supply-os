@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { upsertProjection } from "@/lib/services/procurement/projection";
+import { buildPublicDescription, upsertProjection } from "@/lib/services/procurement/projection";
 
 describe("upsertProjection — 平台采购公告投影口径", () => {
+  it("公告正文只取用户背景，不再把品目清单拼回正文", () => {
+    expect(buildPublicDescription(
+      { background: "学校教室采购学生课桌椅", title_zh: "Test notice" } as never,
+      [{ name_zh: "学生课桌", spec: "钢木", quantity: 2000, qty_unit: "套" }],
+    )).toBe("学校教室采购学生课桌椅");
+  });
+
   it("审核通过后的平台公告写 entry_source=2 且 rfq_status=2（与后台有效公告门控一致）", async () => {
     const calls: Array<{ sql: string; params?: unknown[] }> = [];
     const db = {

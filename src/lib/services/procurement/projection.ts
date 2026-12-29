@@ -60,21 +60,15 @@ export function noticeTypeForMethod(method: string | null | undefined): string {
   return code;
 }
 
-/** 组装公开描述：项目背景 + 明细清单文本化 */
+/**
+ * 公告正文：只采用用户填写的采购背景。
+ * 品目清单属于 notice_item，不再拼回正文，避免公告与子表重复。
+ */
 export function buildPublicDescription(
   row: ProjectRow,
-  items: Array<{ name_zh: string; spec: string | null; quantity: string | number | null; qty_unit: string }>,
+  _items: Array<{ name_zh: string; spec: string | null; quantity: string | number | null; qty_unit: string }>,
 ): string {
-  const lines: string[] = [];
-  if (row.background) lines.push(String(row.background));
-  if (items.length > 0) {
-    lines.push("采购明细 / Item list:");
-    items.forEach((it, idx) => {
-      const spec = it.spec ? `（${it.spec}）` : "";
-      lines.push(`${idx + 1}. ${it.name_zh}${spec} × ${it.quantity ?? "-"} ${it.qty_unit}`);
-    });
-  }
-  return lines.join("\n\n") || row.title_zh;
+  return String(row.background ?? "").trim() || String(row.title_zh ?? "");
 }
 
 const NOTICE_TYPE_TO_NUM: Record<string, number> = {
