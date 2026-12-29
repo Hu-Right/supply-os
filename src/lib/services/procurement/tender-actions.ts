@@ -214,8 +214,7 @@ export async function extendProjectDeadline(
       await conn.rollback();
       return { ok: false, reason: "not_published" };
     }
-    await conn.query("UPDATE procurement_projects SET quote_deadline_at = ?, updated_at = ? WHERE id = ?", [
-      newDeadlineAt,
+    await conn.query("UPDATE procurement_projects SET updated_at = ? WHERE id = ?", [
       at,
       input.projectId,
     ]);

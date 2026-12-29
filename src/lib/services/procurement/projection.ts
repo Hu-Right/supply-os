@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import type { ProjectRow } from "./projects";
 import { purgeNoticeSearch } from "@/lib/services/search-visibility/purge";
 import { backboneNodeLevel } from "@/lib/services/commodity/backbone-path";
+import { overlayProjectNotice } from "./notice-overlay";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
 
@@ -508,14 +509,17 @@ export async function syncProjectNoticeDraft(
   db: Pool,
   projectId: number,
   at: number,
+  overrides?: Record<string, unknown>,
 ): Promise<number | null> {
   const [projectResult] = await db.query(
     "SELECT * FROM procurement_projects WHERE id = ? LIMIT 1",
     [projectId],
   );
-  const row = (projectResult as ProjectRow[] | undefined)?.[0];
-  const noticePk = Number(row?.notice_pk ?? 0);
-  if (!row || !noticePk) return null;
+  const baseRow = (projectResult as ProjectRow[] | undefined)?.[0];
+  const noticePk = Number(baseRow?.notice_pk ?? 0);
+  if (!baseRow || !noticePk) return null;
+  const overlaid = (await overlayProjectNotice(db, baseRow)) ?? baseRow;
+  const row = (overrides ? { ...overlaid, ...overrides } : overlaid) as unknown as ProjectRow;
   const [buyerResult] = await db.query(
     "SELECT org_name, user_id FROM procurement_buyers WHERE id = ? LIMIT 1",
     [row.buyer_id],

@@ -33,35 +33,14 @@ import {
 } from "./duplicates";
 import { createPlatformNoticeDraft } from "./notice-drafts";
 import { syncProjectNoticeDraft } from "./projection";
+import { overlayProjectNotice } from "./notice-overlay";
+export { overlayProjectNotice } from "./notice-overlay";
 
+/** 这些字段的唯一事实源是 notice 主表，不再写入 procurement_projects。 */
+const NOTICE_MAIN_FIELDS = new Set([
+  "title_zh", "title_en", "background", "incoterm", "payment_terms", "quote_deadline_at",
+]);
 
-/**
- * 公告内容读取覆盖：任何已取得的项目行，只要还有 notice_pk，就以 notice 为准。
- * 供直接 SQL 取到项目行的审批/答复等链路复用，逐步替代对项目表公告列的直读。
- */
-export async function overlayProjectNotice(db: Pool, row: ProjectRow | null): Promise<ProjectRow | null> {
-  if (!row?.notice_pk) return row;
-  // 公告内容读取以 notice 为准；采购项目表只兜底历史/尚未同步的草稿。
-  try {
-    const [noticeRows] = await db.query(
-      `SELECT title_zh, title_en, content_zh, content_orig, deadline_at, incoterm, payment_terms
-         FROM notice WHERE id = ? LIMIT 1`,
-      [Number(row.notice_pk)],
-    );
-    const notice = (noticeRows as Array<Record<string, unknown>> | undefined)?.[0];
-    if (!notice) return row;
-    if (String(notice.title_zh ?? "").trim()) row.title_zh = String(notice.title_zh);
-    if (notice.title_en != null) row.title_en = String(notice.title_en);
-    const content = String(notice.content_zh ?? notice.content_orig ?? "").trim();
-    if (content) row.background = content;
-    if (notice.deadline_at != null) row.quote_deadline_at = Number(notice.deadline_at);
-    if (notice.incoterm != null) row.incoterm = String(notice.incoterm);
-    if (notice.payment_terms != null) row.payment_terms = String(notice.payment_terms);
-  } catch (err) {
-    console.warn("[procurement] notice 内容读取失败，回退项目字段:", (err as Error).message);
-  }
-  return row;
-}
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
   const [rows] = await db.query("SELECT * FROM procurement_projects_effective WHERE id = ? LIMIT 1", [projectId]);
@@ -92,11 +71,9 @@ export async function createProject(db: Pool, input: CreateProjectInput): Promis
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    // title_zh 是 NOT NULL 且无默认值：严格 sql_mode 下必须显式给空串，
-    // 否则 INSERT 直接 1364（草稿标题由后续 PATCH 补齐）。
     const [ins] = await conn.query(
-      `INSERT INTO procurement_projects (buyer_id, reference, status, title_zh, purpose, created_at, updated_at)
-       VALUES (?, 'PENDING', 'draft', '', 'real', ?, ?)`,
+      `INSERT INTO procurement_projects (buyer_id, reference, status, purpose, created_at, updated_at)
+       VALUES (?, 'PENDING', 'draft', 'real', ?, ?)`,
       [input.buyerId, at, at],
     );
     const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
@@ -159,6 +136,10 @@ export async function updateProject(
   let changed = 0;
   for (const col of PROJECT_EDITABLE_COLUMNS) {
     if (fields[col] === undefined) continue;
+    if (NOTICE_MAIN_FIELDS.has(col)) {
+      changed++;
+      continue;
+    }
     const raw = fields[col];
     sets.push(`\`${col}\` = ?`);
     // JSON 列：对象/数组先序列化（MySQL 不接受对象绑定）
@@ -178,7 +159,7 @@ export async function updateProject(
   await db.query(`UPDATE procurement_projects SET ${sets.join(", ")} WHERE id = ?`, params);
   // 迁移期：表单改动同时落到同一 notice 草稿；发布仍以 notice 聚合为准。
   try {
-    await syncProjectNoticeDraft(db, input.projectId, at);
+    await syncProjectNoticeDraft(db, input.projectId, at, fields);
   } catch (err) {
     console.warn("[procurement] notice 草稿同步失败:", (err as Error).message);
   }
@@ -443,14 +424,14 @@ export async function copyProjectAsDraft(
     }
 
     const [ins] = await conn.query(
-      `INSERT INTO procurement_projects (buyer_id, reference, status, title_zh, created_at, updated_at)
-       VALUES (?, 'PENDING', 'draft', '', ?, ?)`,
+      `INSERT INTO procurement_projects (buyer_id, reference, status, created_at, updated_at)
+       VALUES (?, 'PENDING', 'draft', ?, ?)`,
       [input.buyerId, at, at],
     );
     const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
     const reference = formatProjectReference(projectId, at);
 
-    const copyCols = ["title_zh", ...PROJECT_EDITABLE_COLUMNS.filter((c) => c !== "title_zh")];
+    const copyCols = [...PROJECT_EDITABLE_COLUMNS].filter((c) => !NOTICE_MAIN_FIELDS.has(c));
     const sets = copyCols.map((c) => `\`${c}\` = ?`).join(", ");
     // 驱动把 DATE 列读成 Date 对象、JSON 列读成对象：分别转 YYYY-MM-DD 与 JSON 文本后绑定
     const params = copyCols.map((c) => {
@@ -495,7 +476,14 @@ export async function copyProjectAsDraft(
     const noticeId = await createPlatformNoticeDraft(conn as unknown as Pool, { reference, at });
     if (noticeId > 0) {
       await conn.query("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticeId, projectId]);
-      await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at);
+      await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at, {
+        title_zh: src.title_zh,
+        title_en: src.title_en,
+        background: src.background,
+        incoterm: src.incoterm,
+        payment_terms: src.payment_terms,
+        quote_deadline_at: src.quote_deadline_at,
+      });
     }
 
     await conn.commit();

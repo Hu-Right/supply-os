@@ -2,7 +2,7 @@
  * F01/F02 主链修复单测（mock 连接池，不连库）
  *
  * 覆盖三类回归：
- *  - 创建草稿必须显式写 title_zh（严格 sql_mode 下 NOT NULL 无默认值会 1364）
+ *  - 创建草稿不再重复写已迁移到 notice 的公告列
  *  - 项目 PATCH 的 camelCase 入参必须归一到列名（否则静默 changed:0）
  *  - 公开详情必须给非 owner 返回脱敏明细（供应商只能看"买什么"，看不到附件/核验记录）
  *
@@ -32,8 +32,8 @@ function fakeConn() {
   return { conn, calls };
 }
 
-describe("createProject — 严格 sql_mode 下的草稿创建", () => {
-  it("INSERT 显式写 title_zh（NOT NULL 无默认值），不再依赖库的宽松模式", async () => {
+describe("createProject — 公告字段单一来源", () => {
+  it("采购项目 INSERT 不再写 notice 主表承载的 title_zh", async () => {
     const { conn, calls } = fakeConn();
     const pool = { getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
 
@@ -43,7 +43,7 @@ describe("createProject — 严格 sql_mode 下的草稿创建", () => {
 
     const insert = calls.find(([sql]) => sql.includes("INSERT INTO procurement_projects"));
     expect(insert).toBeDefined();
-    expect(insert![0]).toContain("title_zh");
+    expect(insert![0]).not.toContain("title_zh");
     expect(insert![1]).toEqual([1, NOW, NOW]);
   });
 });
@@ -113,10 +113,10 @@ describe("updateProject — camelCase 入参不再静默丢字段", () => {
     expect(r).toEqual({ ok: true, changed: 3 });
     const update = queries.find(([sql]) => sql.includes("UPDATE procurement_projects SET"));
     expect(update).toBeDefined();
-    expect(update![0]).toContain("`title_zh` = ?");
+    expect(update![0]).not.toContain("`title_zh` = ?");
     expect(update![0]).toContain("`budget_amount` = ?");
     expect(update![0]).toContain("`budget_public` = ?");
-    expect(update![1]).toContain("采购光伏组件 10MW");
+    expect(update![1]).not.toContain("采购光伏组件 10MW");
   });
 
   it("非草稿态拒绝编辑", async () => {

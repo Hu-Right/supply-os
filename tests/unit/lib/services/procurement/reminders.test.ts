@@ -191,8 +191,8 @@ describe("extendProjectDeadline 延长截止", () => {
 
     const tenderUpd = findCall(calls, "UPDATE procurement_tenders")[0];
     expect(tenderUpd[1]).toEqual([newDeadline, 5]);
-    const projUpd = findCall(calls, "UPDATE procurement_projects SET quote_deadline_at")[0];
-    expect(projUpd[1]).toEqual([newDeadline, NOW, 9]);
+    const projUpd = findCall(calls, "UPDATE procurement_projects SET updated_at")[0];
+    expect(projUpd[1]).toEqual([NOW, 9]);
     const noticeUpd = findCall(calls, "UPDATE notice")[0];
     expect(noticeUpd[1]).toEqual([newDeadline, NOW, 12]);
     const event = findCall(calls, "INSERT INTO procurement_events")[0];
