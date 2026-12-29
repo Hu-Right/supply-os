@@ -357,6 +357,18 @@ async function syncNoticeChildren(
   addRequirement(7, "使用环境/工况", textOf(row.usage_env));
   addRequirement(8, "付款条件", textOf(row.payment_terms));
   addRequirement(8, "贸易术语", textOf(row.incoterm));
+  const maxPrice = textOf(row.max_price_amount);
+  if (maxPrice) addRequirement(8, "最高限价", `${textOf(row.budget_currency)} ${maxPrice}`.trim());
+  addRequirement(9, "交付地点", [
+    textOf(row.delivery_country), textOf(row.delivery_city), textOf(row.delivery_address),
+  ].filter(Boolean).join(" / "));
+  addRequirement(9, "安装/培训要求", textOf(row.install_needs));
+  addRequirement(9, "物流与清关要求", textOf(row.logistics_note));
+  addRequirement(9, "分批交付说明", textOf(row.batch_note));
+  addRequirement(11, "保证金要求", textOf(row.guarantees));
+  addRequirement(8, "资金来源", textOf(row.funding_source));
+  addRequirement(8, "质量公差", textOf(row.qty_tolerance));
+  addRequirement(14, "其他补充事宜", textOf(row.other_notes));
   for (const lot of lots) {
     const lotNo = textOf(lot.lot_no);
     const prefix = lotNo ? `标包 ${lotNo}：` : "";

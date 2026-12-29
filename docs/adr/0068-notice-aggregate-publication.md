@@ -17,6 +17,8 @@
    交付和评审要求；`notice_time_point` 同时写入答疑截止和报价开启时间。
 7. `notice.content_orig/content_zh` 只使用采购方填写的采购背景；
    品目与规格必须从 `notice_item` 读取，不再拼回公告正文。
+8. 其余公告字段写入 `notice_requirement`：最高限价、交付地点、安装培训、
+   物流清关、分批交付、保证金、资金来源、质量公差、其他补充事宜。
 2. 平台公告使用一个已确认的 `notice_extract` 批次作为当前结构化快照，
    通过 `notice.active_extract_id` 关联子表；它不是 AI 抽取，而是公告版本批次。
 3. 批次 hash 优先取冻结版本的 `procurement_revisions.content_hash`，

@@ -91,6 +91,7 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
         internal_project_no: "INT-001", object_types: "goods", method: "rfq",
         budget_public: 1, budget_amount: "100000", budget_currency: "CNY",
         quote_deadline_at: 1_799_500_000, delivery_country: "CN",
+        delivery_city: "内罗毕", max_price_amount: "120000", other_notes: "样品随货",
         supplier_quals: "须有同类业绩", usage_env: "学校教室",
         payment_terms: "验收后付款", incoterm: "CIF", primary_ugt_code: "UGT-03",
         cert_requirements: JSON.stringify([{ name: "ISO 9001", mandatory: true }]),
@@ -112,6 +113,7 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     const requirements = requirementInsert?.params?.[0] as unknown[][];
     expect(requirements.map((r) => r[6])).toEqual([
       "供应商资格要求", "使用环境/工况", "付款条件", "贸易术语",
+      "最高限价", "交付地点", "其他补充事宜",
       "标包 LOT-01：技术要求", "资质要求：ISO 9001",
     ]);
     expect(call("INSERT INTO notice_ugt_label")?.params?.[0]).toEqual([
