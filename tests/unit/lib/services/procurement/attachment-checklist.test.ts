@@ -7,11 +7,11 @@ import {
 } from "@/shared/constants/procurement-attachment-checklist";
 
 describe("采购文件附件编写提醒", () => {
-  it("页面提示与 Word 共用 8 项清单，且 7 种语言文案齐全", () => {
-    expect(PROCUREMENT_ATTACHMENT_CHECKLIST).toHaveLength(8);
-    expect(new Set(PROCUREMENT_ATTACHMENT_CHECKLIST.map((item) => item.id)).size).toBe(8);
-    expect(PROCUREMENT_BIDDING_GLOSSARY).toHaveLength(10);
-    expect(new Set(PROCUREMENT_BIDDING_GLOSSARY.map((item) => item.id)).size).toBe(10);
+  it("页面提示与 Word 共用 9 项清单，且 7 种语言文案齐全", () => {
+    expect(PROCUREMENT_ATTACHMENT_CHECKLIST).toHaveLength(9);
+    expect(new Set(PROCUREMENT_ATTACHMENT_CHECKLIST.map((item) => item.id)).size).toBe(9);
+    expect(PROCUREMENT_BIDDING_GLOSSARY).toHaveLength(15);
+    expect(new Set(PROCUREMENT_BIDDING_GLOSSARY.map((item) => item.id)).size).toBe(15);
 
     for (const locale of SUPPORTED_LOCALE_CODES) {
       const dictionary = SERVER_BUNDLES[locale].translation;

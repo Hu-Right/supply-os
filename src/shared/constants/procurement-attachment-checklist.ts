@@ -11,6 +11,7 @@ export const PROCUREMENT_ATTACHMENT_CHECKLIST = [
   { id: "acceptance", titleKey: "pc_attach_checklist_acceptance_title", detailKey: "pc_attach_checklist_acceptance_desc" },
   { id: "qualification", titleKey: "pc_attach_checklist_qualification_title", detailKey: "pc_attach_checklist_qualification_desc" },
   { id: "commercial", titleKey: "pc_attach_checklist_commercial_title", detailKey: "pc_attach_checklist_commercial_desc" },
+  { id: "contract", titleKey: "pc_attach_checklist_contract_title", detailKey: "pc_attach_checklist_contract_desc" },
   { id: "restrictions", titleKey: "pc_attach_checklist_restrictions_title", detailKey: "pc_attach_checklist_restrictions_desc" },
 ] as const;
 
@@ -26,4 +27,9 @@ export const PROCUREMENT_BIDDING_GLOSSARY = [
   { id: "tradeTerms", titleKey: "pc_attach_glossary_trade_terms_title", descKey: "pc_attach_glossary_trade_terms_desc" },
   { id: "authorization", titleKey: "pc_attach_glossary_authorization_title", descKey: "pc_attach_glossary_authorization_desc" },
   { id: "quoteScope", titleKey: "pc_attach_glossary_quote_scope_title", descKey: "pc_attach_glossary_quote_scope_desc" },
+  { id: "tolerance", titleKey: "pc_attach_glossary_tolerance_title", descKey: "pc_attach_glossary_tolerance_desc" },
+  { id: "installation", titleKey: "pc_attach_glossary_installation_title", descKey: "pc_attach_glossary_installation_desc" },
+  { id: "contracting", titleKey: "pc_attach_glossary_contracting_title", descKey: "pc_attach_glossary_contracting_desc" },
+  { id: "milestones", titleKey: "pc_attach_glossary_milestones_title", descKey: "pc_attach_glossary_milestones_desc" },
+  { id: "itemized", titleKey: "pc_attach_glossary_itemized_title", descKey: "pc_attach_glossary_itemized_desc" },
 ] as const;
