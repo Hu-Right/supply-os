@@ -43,6 +43,11 @@ export function renderNotification(t: TFn, n: NotificationLike): Rendered {
           : t("notifBProcurementPublishedNoTender", { reference }),
       };
     }
+    case "procurement.approved":
+      return {
+        title: t("notifTProcurementApproved"),
+        body: t("notifBProcurementApproved", { reference: p(n, "reference") }),
+      };
     case "procurement.need_info":
       return {
         title: t("notifTProcurementNeedInfo"),

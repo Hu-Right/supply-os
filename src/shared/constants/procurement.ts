@@ -14,6 +14,7 @@ export const PROJECT_STATUS = {
   SUBMITTED: "submitted", // 已提交=确认最终版本（流程第3步完成），待核验
   NEED_INFO: "need_info", // 待补充材料（云境核验后要求补充）
   UNDER_REVIEW: "under_review", // 核验中
+  APPROVED: "approved", // 平台审核通过，待采购方确认发布
   PUBLISHED: "published", // 已发布（流程第7步），启动供应商匹配
   CLOSED: "closed", // 终态：关闭/撤回/到期
 } as const;
@@ -43,6 +44,7 @@ export const CONTRACT_STATUS = {
 export const PUBLISHABLE_STATUSES: readonly string[] = [
   PROJECT_STATUS.SUBMITTED,
   PROJECT_STATUS.UNDER_REVIEW,
+  PROJECT_STATUS.APPROVED,
 ];
 
 // ── 采购方主体 ────────────────────────────────────────────────────────────────
@@ -324,6 +326,7 @@ export const PROJECT_TRANSITIONS: Record<string, readonly string[]> = {
   [PROJECT_STATUS.SUBMITTED]: [
     PROJECT_STATUS.UNDER_REVIEW, // 云境领取核验
     PROJECT_STATUS.NEED_INFO, // 需补充材料
+    PROJECT_STATUS.APPROVED, // 快核通过（保留给无初审记录的兼容路径）
     PROJECT_STATUS.PUBLISHED, // 核验直接通过（快核）
     PROJECT_STATUS.DRAFT, // 撤回提交（仅未被领取时）
     PROJECT_STATUS.CLOSED,
@@ -333,9 +336,14 @@ export const PROJECT_TRANSITIONS: Record<string, readonly string[]> = {
     PROJECT_STATUS.CLOSED,
   ],
   [PROJECT_STATUS.UNDER_REVIEW]: [
+    PROJECT_STATUS.APPROVED, // 平台复核通过，待采购方确认发布
     PROJECT_STATUS.PUBLISHED, // 核验通过
     PROJECT_STATUS.NEED_INFO,
     PROJECT_STATUS.CLOSED,
+  ],
+  [PROJECT_STATUS.APPROVED]: [
+    PROJECT_STATUS.PUBLISHED, // 采购方确认发布
+    PROJECT_STATUS.CLOSED, // 采购方取消
   ],
   [PROJECT_STATUS.PUBLISHED]: [
     PROJECT_STATUS.CLOSED, // 撤回/到期/取消

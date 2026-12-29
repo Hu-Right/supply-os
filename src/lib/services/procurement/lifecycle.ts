@@ -75,12 +75,13 @@ export async function transitionProjectWithin(
     return { ok: false, reason: "illegal_transition" };
   }
 
-  // 角色裁决：进入 under_review/published 的核验推进是 system 动作；buyer 不得直达
-  const systemOnlyTargets = new Set<string>([
-    PROJECT_STATUS.UNDER_REVIEW,
-    PROJECT_STATUS.PUBLISHED,
-  ]);
-  if (input.actor === "buyer" && systemOnlyTargets.has(input.to)) {
+  // 角色裁决：进入 under_review 的核验推进是 system 动作；
+  // published 仅允许由 approved（采购方确认发布）进入，避免 buyer 绕过审核直达发布。
+  if (
+    input.actor === "buyer"
+    && (input.to === PROJECT_STATUS.UNDER_REVIEW
+      || (input.to === PROJECT_STATUS.PUBLISHED && row.status !== PROJECT_STATUS.APPROVED))
+  ) {
     return { ok: false, reason: "actor_not_allowed" };
   }
 

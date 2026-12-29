@@ -13,7 +13,7 @@ vi.mock("@/lib/services/file-upload", () => ({
   })),
 }));
 import { signAuthorization } from "@/lib/services/procurement/authorization";
-import { applyReviewDecision } from "@/lib/services/procurement/tender";
+import { applyReviewDecision, confirmPublishRfqProject } from "@/lib/services/procurement/tender";
 import { computeLetterHash } from "@/lib/services/procurement/authorization-letter";
 import { PROJECT_EDITABLE_COLUMNS } from "@/lib/services/procurement/projects-types";
 
@@ -181,17 +181,17 @@ describe("applyReviewDecision — 发布闸", () => {
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
   });
 
-  it("核验通过 → published + 投影 + 守护登记 + tender", async () => {
+  it("RFQ 复核通过 → approved（待确认发布），不直接投影或建 tender", async () => {
     const { pool, calls, conn } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
       projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-3", reviewerRef: "RV-1", at: NOW,
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.status).toBe("published");
-    expect(r.tenderNo).toBe("OSPT-2026-000003");
-    expect(calls.find(([sql]) => sql.includes("INSERT INTO notice"))).toBeDefined();
-    expect(calls.find(([sql]) => sql.includes("INSERT INTO platform_notice_guard"))).toBeDefined();
+    expect(r.status).toBe("approved");
+    expect(r.tenderNo).toBeUndefined();
+    expect(calls.find(([sql]) => sql.includes("INSERT INTO notice"))).toBeUndefined();
+    expect(calls.find(([sql]) => sql.includes("INSERT INTO procurement_tenders"))).toBeUndefined();
     expect(conn.commit).toHaveBeenCalledOnce();
   });
 
@@ -212,5 +212,41 @@ describe("applyReviewDecision — 发布闸", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.status).toBe("need_info");
+  });
+});
+
+describe("confirmPublishRfqProject — 待发布确认", () => {
+  it("approved 项目经采购方确认后 published、建 tender 并写投影", async () => {
+    const project = { ...PROJECT, status: "approved" };
+    const { pool, calls } = fakeDb({
+      "SELECT * FROM procurement_projects": () => [[project]],
+      "SELECT id, status, version_no, buyer_id FROM procurement_projects": () => [
+        [{ id: PID, status: "approved", version_no: 2, buyer_id: 1 }],
+      ],
+      "SELECT org_name, user_id, status FROM procurement_buyers": () => [
+        [{ org_name: "西安某新能源有限公司", user_id: 42, status: "verified" }],
+      ],
+      "SELECT status FROM procurement_authorizations": () => [[{ status: "verified" }]],
+      "FROM procurement_items WHERE project_id": () => [[HASH_ITEM]],
+      "SELECT confirmed_by FROM procurement_revisions": () => [[{ confirmed_by: 42 }]],
+      "INSERT INTO bid_notices": () => [{ insertId: 9001 }],
+      "INSERT INTO procurement_tenders": () => [{ insertId: 3 }],
+    });
+    const r = await confirmPublishRfqProject(pool, { projectId: PID, buyerUserId: 42, at: NOW });
+    expect(r).toMatchObject({ ok: true, status: "published", tenderNo: "OSPT-2026-000003" });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_tenders"))).toBe(true);
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO notice"))).toBe(true);
+    expect(calls.some(([sql]) => sql.includes("publish_confirmed"))).toBe(true);
+  });
+
+  it("只有 approved 的采购项目可以由采购方确认发布", async () => {
+    const { pool } = fakeDb({
+      "SELECT * FROM procurement_projects": () => [[{ ...PROJECT, status: "under_review" }]],
+      "SELECT org_name, user_id, status FROM procurement_buyers": () => [
+        [{ org_name: "西安某新能源有限公司", user_id: 42, status: "verified" }],
+      ],
+    });
+    const r = await confirmPublishRfqProject(pool, { projectId: PID, buyerUserId: 42, at: NOW });
+    expect(r).toEqual({ ok: false, reason: "state_invalid" });
   });
 });

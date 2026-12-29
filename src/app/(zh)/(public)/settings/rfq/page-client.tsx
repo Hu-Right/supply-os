@@ -192,7 +192,7 @@ function PageClientInner() {
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <Link
-                    href={p.status === "draft" || p.status === "need_info" ? `/rfq/${p.id}/publish` : `/rfq/${p.id}`}
+                    href={p.status === "draft" || p.status === "need_info" || p.status === "approved" ? `/rfq/${p.id}/publish` : `/rfq/${p.id}`}
                     className="text-sm font-bold text-secondary-900 hover:text-teal-700"
                   >
                     {p.titleZh}
@@ -219,6 +219,11 @@ function PageClientInner() {
                 {(p.status === "submitted" || p.status === "under_review" || p.status === "published") && (
                   <Link className="rounded-lg border border-teal-500 px-3 py-1.5 font-semibold text-teal-700" href={`/rfq/${p.id}/publish`}>
                     {t("pc_wb_letter")}
+                  </Link>
+                )}
+                {p.status === "approved" && (
+                  <Link className="rounded-lg border border-violet-300 px-3 py-1.5 font-semibold text-violet-700" href={`/rfq/${p.id}/publish`}>
+                    {t("pc_confirm_publish")}
                   </Link>
                 )}
                 {p.status !== "closed" && p.status !== "draft" && (

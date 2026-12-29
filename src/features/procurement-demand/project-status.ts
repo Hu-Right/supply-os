@@ -13,6 +13,7 @@ export type DisplayProjectStatus =
   | "submitted"
   | "need_info"
   | "under_review"
+  | "approved"
   | "published"
   | "withdrawn"
   | "expired"
@@ -25,6 +26,7 @@ export const PROJECT_STATUS_BADGE_CLASS: Record<DisplayProjectStatus, string> = 
   submitted: "bg-sky-100 text-sky-800",
   need_info: "bg-amber-100 text-amber-800",
   under_review: "bg-sky-100 text-sky-800",
+  approved: "bg-violet-100 text-violet-800",
   published: "bg-teal-100 text-teal-800",
   withdrawn: "bg-rose-100 text-rose-700",
   expired: "bg-amber-100 text-amber-800",

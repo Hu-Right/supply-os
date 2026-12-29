@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "Ejecución del contrato completada",
   "notifBProcurementContractCompleted": "El contrato {contractNo} de la necesidad {reference} se ha cumplido en su totalidad.",
   "notifTProcurementContractCancelled": "Contrato cancelado",
-  "notifBProcurementContractCancelled": "El contrato {contractNo} de la necesidad {reference} fue cancelado: {reason}."
+  "notifBProcurementContractCancelled": "El contrato {contractNo} de la necesidad {reference} fue cancelado: {reason}.",
+  "notifTProcurementApproved": "Solicitud de compra aprobada — pendiente de confirmar publicación",
+  "notifBProcurementApproved": "La solicitud {reference} superó la revisión de la plataforma. Confirme la publicación para que el anuncio sea público y se puedan enviar ofertas."
 }

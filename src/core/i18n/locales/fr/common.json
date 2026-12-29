@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "Exécution du contrat terminée",
   "notifBProcurementContractCompleted": "Le contrat {contractNo} du besoin {reference} a été entièrement exécuté.",
   "notifTProcurementContractCancelled": "Contrat annulé",
-  "notifBProcurementContractCancelled": "Le contrat {contractNo} du besoin {reference} a été annulé : {reason}."
+  "notifBProcurementContractCancelled": "Le contrat {contractNo} du besoin {reference} a été annulé : {reason}.",
+  "notifTProcurementApproved": "Demande d’achat approuvée — en attente de confirmation de publication",
+  "notifBProcurementApproved": "La demande {reference} a passé l’examen de la plateforme. Confirmez la publication pour que l’avis soit public et que les offres soient acceptées."
 }

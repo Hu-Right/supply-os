@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "اكتمل تنفيذ العقد",
   "notifBProcurementContractCompleted": "تم تنفيذ العقد {contractNo} للطلب {reference} بالكامل.",
   "notifTProcurementContractCancelled": "تم إلغاء العقد",
-  "notifBProcurementContractCancelled": "تم إلغاء العقد {contractNo} للطلب {reference}: {reason}."
+  "notifBProcurementContractCancelled": "تم إلغاء العقد {contractNo} للطلب {reference}: {reason}.",
+  "notifTProcurementApproved": "تمت الموافقة على طلب الشراء — بانتظار تأكيد النشر",
+  "notifBProcurementApproved": "اجتاز الطلب {reference} مراجعة المنصة. أكّد النشر ليصبح الإشعار متاحًا ويمكن تقديم العروض."
 }

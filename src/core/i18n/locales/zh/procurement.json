@@ -1533,5 +1533,10 @@
   "pc_otherNotes": "其他补充事宜",
   "pc_otherNotes_hint": "选填。例如保证金、样品、现场踏勘、特殊报价要求；采购文件可补充详细说明。",
   "pc_otherNotes_ph": "填写其他需要在公告中说明的事项",
-  "pc_err_qa_deadline": "答疑截止日期不能晚于报价截止日期"
+  "pc_err_qa_deadline": "答疑截止日期不能晚于报价截止日期",
+  "pc_wb_status_approved": "待发布",
+  "pc_approved_title": "平台审核已通过，等待你确认发布",
+  "pc_approved_hint": "确认后才会正式发布并接受供应商报价。",
+  "pc_confirm_publish": "确认发布",
+  "pc_confirm_publish_error": "确认发布失败，请稍后重试"
 }

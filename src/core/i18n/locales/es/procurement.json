@@ -1533,5 +1533,10 @@
   "pc_otherNotes": "Otras cuestiones complementarias",
   "pc_otherNotes_hint": "Opcional. Por ejemplo garantía, muestras, visitas o requisitos especiales de oferta. El detalle puede incluirse en los documentos de compra.",
   "pc_otherNotes_ph": "Indique otras cuestiones que deban aparecer en el anuncio",
-  "pc_err_qa_deadline": "La fecha límite de preguntas no puede ser posterior a la del envío de ofertas"
+  "pc_err_qa_deadline": "La fecha límite de preguntas no puede ser posterior a la del envío de ofertas",
+  "pc_wb_status_approved": "Pendiente de publicación",
+  "pc_approved_title": "Revisión de la plataforma aprobada — listo para que confirmes la publicación",
+  "pc_approved_hint": "Los proveedores podrán ver el anuncio y enviar ofertas solo después de que confirmes la publicación.",
+  "pc_confirm_publish": "Confirmar publicación",
+  "pc_confirm_publish_error": "No se pudo confirmar la publicación. Inténtelo más tarde."
 }

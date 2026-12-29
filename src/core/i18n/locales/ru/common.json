@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "Исполнение контракта завершено",
   "notifBProcurementContractCompleted": "Контракт {contractNo} по потребности {reference} полностью исполнен.",
   "notifTProcurementContractCancelled": "Контракт отменён",
-  "notifBProcurementContractCancelled": "Контракт {contractNo} по потребности {reference} отменён: {reason}."
+  "notifBProcurementContractCancelled": "Контракт {contractNo} по потребности {reference} отменён: {reason}.",
+  "notifTProcurementApproved": "Запрос на закупку одобрен — ожидает подтверждения публикации",
+  "notifBProcurementApproved": "Запрос {reference} прошёл проверку платформы. Подтвердите публикацию, чтобы извещение стало доступно и можно было подавать предложения."
 }

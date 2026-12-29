@@ -1533,5 +1533,10 @@
   "pc_otherNotes": "Autres informations complémentaires",
   "pc_otherNotes_hint": "Facultatif : garantie, échantillons, visite sur site ou exigences particulières. Le détail peut figurer dans les documents d’achat.",
   "pc_otherNotes_ph": "Ajoutez toute autre information à publier dans l’annonce",
-  "pc_err_qa_deadline": "La date limite des questions ne peut pas être postérieure à celle des offres"
+  "pc_err_qa_deadline": "La date limite des questions ne peut pas être postérieure à celle des offres",
+  "pc_wb_status_approved": "En attente de publication",
+  "pc_approved_title": "Examen de la plateforme approuvé — prêt pour votre confirmation de publication",
+  "pc_approved_hint": "Les fournisseurs pourront voir l’avis et déposer des offres seulement après votre confirmation.",
+  "pc_confirm_publish": "Confirmer la publication",
+  "pc_confirm_publish_error": "Impossible de confirmer la publication. Veuillez réessayer plus tard."
 }

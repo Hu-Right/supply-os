@@ -40,6 +40,7 @@ const CATEGORIES: Array<{ key: CategoryKey; labelKey: string; types: string[] | 
     labelKey: "notifFilterProcurement",
     types: [
       "procurement.published",
+      "procurement.approved",
       "procurement.need_info",
       "procurement.expired",
       "procurement.opened",

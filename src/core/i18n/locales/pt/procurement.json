@@ -1533,5 +1533,10 @@
   "pc_otherNotes": "Outras informações complementares",
   "pc_otherNotes_hint": "Opcional, como garantia, amostras, visita ao local ou requisitos especiais de proposta. Os detalhes também podem constar dos documentos da compra.",
   "pc_otherNotes_ph": "Indique outras informações que devam constar do anúncio",
-  "pc_err_qa_deadline": "O prazo para perguntas não pode ser posterior ao prazo de propostas"
+  "pc_err_qa_deadline": "O prazo para perguntas não pode ser posterior ao prazo de propostas",
+  "pc_wb_status_approved": "Aguardando publicação",
+  "pc_approved_title": "Revisão da plataforma aprovada — pronta para sua confirmação de publicação",
+  "pc_approved_hint": "Os fornecedores só poderão ver o anúncio e enviar propostas após sua confirmação.",
+  "pc_confirm_publish": "Confirmar publicação",
+  "pc_confirm_publish_error": "Não foi possível confirmar a publicação. Tente novamente mais tarde."
 }

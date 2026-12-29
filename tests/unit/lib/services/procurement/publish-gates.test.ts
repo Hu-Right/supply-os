@@ -173,13 +173,13 @@ describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
     expect(r).toEqual({ ok: false, reason: "publish_blocked", blockedBy: "override_reason" });
   });
 
-  it("显式推翻且说明充分 → 发布，并把 autoReview/override 写进核验证据", async () => {
+  it("显式推翻且说明充分 → 复核通过待发布，并把 autoReview/override 写进核验证据", async () => {
     const { pool, calls } = fakeDb(handlers({ autoResult: "need_info" }));
     const overrideReason = "已电话核实交付地与截止时间，风险项由人工复核通过";
     const r = await applyReviewDecision(pool, approve({ overrideAutoReview: true, overrideReason }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.status).toBe("published");
+    expect(r.status).toBe("approved");
 
     const insert = calls.find(([sql]) => sql.includes("INSERT INTO procurement_reviews"));
     expect(insert).toBeDefined();

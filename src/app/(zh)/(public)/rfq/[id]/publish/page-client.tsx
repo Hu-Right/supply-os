@@ -29,6 +29,7 @@ import {
   copyProject,
   extendDeadline,
   fetchProject,
+  confirmPublishProject,
   withdrawProject,
   type ProjectDetail,
 } from "@/features/procurement-demand/api";
@@ -48,6 +49,8 @@ function currentStep(d: ProjectDetail): number {
       return d.authorization?.status === "verified" ? 6 : 4;
     case "under_review":
       return 6;
+    case "approved":
+      return 7;
     case "published":
       return 7;
     case "closed":
@@ -115,6 +118,19 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
       await load();
     } catch (err) {
       setNotice((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onConfirmPublish = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await confirmPublishProject(projectId);
+      await load();
+    } catch (err) {
+      setNotice((err as Error).message || t("pc_confirm_publish_error"));
     } finally {
       setBusy(false);
     }
@@ -277,6 +293,25 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
         )}
 
         {/* 第 7 步：已发布 */}
+        {detail.status === "approved" && (
+          <div className="print:hidden space-y-5">
+            <ProjectSummary detail={detail} />
+            <section className="rounded-2xl border border-violet-200 bg-violet-50 p-5">
+              <h2 className="text-base font-extrabold text-violet-900">{t("pc_approved_title")}</h2>
+              <p className="mt-1 text-sm text-violet-800">{t("pc_approved_hint")}</p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onConfirmPublish()}
+                className="mt-3 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                {t("pc_confirm_publish")}
+              </button>
+            </section>
+          </div>
+        )}
+
+        {/* 第 7 步：已发布 */}
         {detail.status === "published" && (
           <div className="print:hidden space-y-5">
             <section className="rounded-2xl border border-teal-200 bg-teal-50 p-5">
@@ -353,7 +388,7 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
         )}
 
         {/* 已提交待核验时也允许撤回（授权未签署时） */}
-        {(detail.status === "submitted" || detail.status === "under_review") && (
+        {(detail.status === "submitted" || detail.status === "under_review" || detail.status === "approved") && (
           <div className="print:hidden">
             <button
               type="button"

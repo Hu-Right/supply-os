@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "合同履约已完成",
   "notifBProcurementContractCompleted": "采购需求 {reference} 的合同 {contractNo} 已完成履约。",
   "notifTProcurementContractCancelled": "合同已取消",
-  "notifBProcurementContractCancelled": "采购需求 {reference} 的合同 {contractNo} 已取消：{reason}。"
+  "notifBProcurementContractCancelled": "采购需求 {reference} 的合同 {contractNo} 已取消：{reason}。",
+  "notifTProcurementApproved": "采购需求已通过审核，待确认发布",
+  "notifBProcurementApproved": "需求 {reference} 已通过平台审核。请前往确认发布，确认后才会正式公告并接受供应商报价。"
 }

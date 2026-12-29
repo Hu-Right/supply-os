@@ -489,5 +489,7 @@
   "notifTProcurementContractCompleted": "Contract performance completed",
   "notifBProcurementContractCompleted": "Contract {contractNo} under requirement {reference} has been fully performed.",
   "notifTProcurementContractCancelled": "Contract cancelled",
-  "notifBProcurementContractCancelled": "Contract {contractNo} under requirement {reference} was cancelled: {reason}."
+  "notifBProcurementContractCancelled": "Contract {contractNo} under requirement {reference} was cancelled: {reason}.",
+  "notifTProcurementApproved": "Procurement request approved — awaiting release confirmation",
+  "notifBProcurementApproved": "Request {reference} passed platform review. Confirm publication before the notice goes live and quotes can be submitted."
 }

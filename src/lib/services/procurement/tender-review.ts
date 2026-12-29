@@ -239,7 +239,12 @@ export async function applyReviewDecision(
       }
     }
 
-    const target = approved ? PROJECT_STATUS.PUBLISHED : PROJECT_STATUS.NEED_INFO;
+    // RFQ 复核通过后先进入待发布，采购方确认后才正式投影；
+    // 其他方式暂时仍沿用复核通过即发布的旧链路。
+    const usesBuyerConfirm = approved && method === "rfq" && input.stage === "final";
+    const target = approved
+      ? (usesBuyerConfirm ? PROJECT_STATUS.APPROVED : PROJECT_STATUS.PUBLISHED)
+      : PROJECT_STATUS.NEED_INFO;
 
     // 退回必须给足理由（采购方要知道补什么）
     if (!approved && (input.reason ?? "").trim().length < 10) {
@@ -404,7 +409,7 @@ export async function applyReviewDecision(
       closeReason: null,
       reason: input.reason ?? null,
       at,
-      extraSets: approved ? { published_at: at } : {},
+      extraSets: approved && !usesBuyerConfirm ? { published_at: at } : {},
     });
     if (!transition.ok) {
       await conn.rollback();
@@ -428,6 +433,44 @@ export async function applyReviewDecision(
         at,
       ],
     );
+
+    if (usesBuyerConfirm) {
+      const [revRows] = await conn.query(
+        "SELECT confirmed_by FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+        [input.projectId, input.version],
+      );
+      const confirmedBy = (revRows as Array<{ confirmed_by: number | null }>)[0]?.confirmed_by ?? null;
+      const publishConfig = await consumeConfigForPublish(
+        conn as unknown as Pool,
+        input.projectId,
+        input.version,
+        "rfq",
+        confirmedBy == null ? null : Number(confirmedBy),
+        at,
+      );
+      if (publishConfig.publishMode !== TENDER_PUBLISH_MODE.PUBLIC) {
+        await conn.rollback();
+        return { ok: false, reason: "publish_blocked", blockedBy: "publish_mode_not_available" };
+      }
+      const qaDeadline = Number(publishConfig.qaDeadlineAt ?? 0);
+      if (qaDeadline > 0 && row.quote_deadline_at != null && qaDeadline >= Number(row.quote_deadline_at)) {
+        await conn.rollback();
+        return { ok: false, reason: "publish_blocked", blockedBy: "tender_config_invalid" };
+      }
+      await conn.query(
+        "UPDATE procurement_projects SET requirement_verify = 'pass', updated_at = ? WHERE id = ?",
+        [at, input.projectId],
+      );
+      await conn.commit();
+      await notifyBuyer(db, Number(row.buyer_id), {
+        type: "procurement.approved",
+        link: `/rfq/${input.projectId}/publish`,
+        refId: input.projectId,
+        payload: { reference: String(row.reference), projectId: input.projectId },
+        dedupeKey: `procurement.approved:${input.projectId}:v${input.version}`,
+      });
+      return { ok: true, status: PROJECT_STATUS.APPROVED, version: input.version };
+    }
 
     let tenderNo: string | null = null;
     if (approved) {
@@ -582,6 +625,218 @@ export async function applyReviewDecision(
     }
 
     return { ok: true, status: target, version: input.version, ...(tenderNo ? { tenderNo } : {}) };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export type ConfirmPublishResult =
+  | { ok: true; status: string; version: number; tenderNo?: string; duplicate?: boolean }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "forbidden"
+        | "state_invalid"
+        | "authorization_required"
+        | "buyer_not_verified"
+        | "deadline_passed"
+        | "publish_blocked"
+        | "version_conflict";
+      blockedBy?: PublishBlocker;
+    };
+
+/**
+ * RFQ 复核通过后，由采购方显式确认发布。
+ * 只允许 approved → published；幂等：已 published 时返回当前 tender 信息。
+ */
+export async function confirmPublishRfqProject(
+  db: Pool,
+  input: { projectId: number; buyerUserId: number; at?: number },
+): Promise<ConfirmPublishResult> {
+  const at = input.at ?? Math.floor(Date.now() / 1000);
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [pRows] = await conn.query(
+      "SELECT * FROM procurement_projects WHERE id = ? FOR UPDATE",
+      [input.projectId],
+    );
+    const row = (pRows as ProjectLockRow[])[0];
+    if (!row) {
+      await conn.rollback();
+      return { ok: false, reason: "not_found" };
+    }
+    const [buyerRows] = await conn.query(
+      "SELECT org_name, user_id, status FROM procurement_buyers WHERE id = ? LIMIT 1",
+      [row.buyer_id],
+    );
+    const buyer = (buyerRows as Array<{ org_name: string; user_id: number | null; status: string }>)[0];
+    if (!buyer || Number(buyer.user_id) !== input.buyerUserId) {
+      await conn.rollback();
+      return { ok: false, reason: "forbidden" };
+    }
+    if (row.status === PROJECT_STATUS.PUBLISHED) {
+      const [tRows] = await conn.query(
+        "SELECT tender_no FROM procurement_tenders WHERE project_id = ? AND version_no = ? ORDER BY id DESC LIMIT 1",
+        [input.projectId, Number(row.version_no)],
+      );
+      const tenderNo = (tRows as Array<{ tender_no?: string | null }>)[0]?.tender_no ?? null;
+      await conn.rollback();
+      return {
+        ok: true, status: PROJECT_STATUS.PUBLISHED, version: Number(row.version_no),
+        duplicate: true, ...(tenderNo && tenderNo !== "PENDING" ? { tenderNo } : {}),
+      };
+    }
+    if (row.status !== PROJECT_STATUS.APPROVED) {
+      await conn.rollback();
+      return { ok: false, reason: "state_invalid" };
+    }
+    if (String(row.method ?? "") !== "rfq") {
+      await conn.rollback();
+      return { ok: false, reason: "state_invalid" };
+    }
+    if (Number(row.authorize_publish) !== 1) {
+      await conn.rollback();
+      return { ok: false, reason: "publish_blocked", blockedBy: "authorize_publish" };
+    }
+    if (!row.quote_deadline_at || Number(row.quote_deadline_at) <= at) {
+      await conn.rollback();
+      return { ok: false, reason: "deadline_passed" };
+    }
+    if (!(await isAuthorizationVerified(conn as unknown as Pool, input.projectId, Number(row.version_no)))) {
+      await conn.rollback();
+      return { ok: false, reason: "authorization_required" };
+    }
+    if (!isBuyerPublishable({ status: String(buyer.status ?? "") })) {
+      await conn.rollback();
+      return { ok: false, reason: "buyer_not_verified" };
+    }
+
+    const [itemRows] = await conn.query(
+      "SELECT name_zh, spec, quantity, qty_unit FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no",
+      [input.projectId],
+    );
+    const [attachmentRows] = await conn.query(
+      "SELECT filename, file_key, file_hash, size_bytes FROM procurement_attachments WHERE project_id = ? AND version_no = ? ORDER BY id",
+      [input.projectId, Number(row.version_no)],
+    );
+    const description = buildPublicDescription(
+      row as unknown as Parameters<typeof buildPublicDescription>[0],
+      itemRows as Array<{ name_zh: string; spec: string | null; quantity: string | number | null; qty_unit: string }>,
+    );
+    const noticePk = await upsertProjection(
+      conn as unknown as Pool,
+      {
+        projectId: input.projectId,
+        noticePk: row.notice_pk == null ? null : Number(row.notice_pk),
+        reference: String(row.reference),
+        buyerOrgName: String(buyer.org_name ?? ""),
+        buyerUserId: buyer.user_id == null ? null : Number(buyer.user_id),
+        row: row as unknown as ProjectRow,
+        description,
+        attachments: attachmentRows as Array<{
+          filename: string;
+          file_key: string;
+          file_hash: string;
+          size_bytes: number;
+        }>,
+      },
+      at,
+    );
+    if (noticePk && noticePk !== Number(row.notice_pk ?? 0)) {
+      await conn.execute("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticePk, input.projectId]);
+    }
+    await conn.query(
+      `INSERT INTO platform_notice_guard (notice_id, reference, user_id, expected_notice_type)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE reference = VALUES(reference), user_id = VALUES(user_id),
+         expected_notice_type = VALUES(expected_notice_type)`,
+      [noticePk, String(row.reference), buyer.user_id == null ? null : Number(buyer.user_id), noticeTypeForMethod("rfq")],
+    );
+
+    const [revRows] = await conn.query(
+      "SELECT confirmed_by FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+      [input.projectId, Number(row.version_no)],
+    );
+    const confirmedBy = (revRows as Array<{ confirmed_by: number | null }>)[0]?.confirmed_by ?? null;
+    const publishConfig = await consumeConfigForPublish(
+      conn as unknown as Pool,
+      input.projectId,
+      Number(row.version_no),
+      "rfq",
+      confirmedBy == null ? null : Number(confirmedBy),
+      at,
+    );
+    if (publishConfig.publishMode !== TENDER_PUBLISH_MODE.PUBLIC) {
+      await conn.rollback();
+      return { ok: false, reason: "publish_blocked", blockedBy: "publish_mode_not_available" };
+    }
+    const qaDeadline = Number(publishConfig.qaDeadlineAt ?? 0);
+    if (qaDeadline > 0 && qaDeadline >= Number(row.quote_deadline_at)) {
+      await conn.rollback();
+      return { ok: false, reason: "publish_blocked", blockedBy: "tender_config_invalid" };
+    }
+
+    const [tIns] = await conn.query(
+      `INSERT INTO procurement_tenders
+         (project_id, version_no, tender_no, publish_mode, sealed, award_method, status,
+          published_at, deadline_at, deadline_tz, created_at)
+       VALUES (?, ?, 'PENDING', ?, ?, ?, 'published', ?, ?, 'Asia/Shanghai', ?)`,
+      [
+        input.projectId,
+        Number(row.version_no),
+        publishConfig.publishMode,
+        publishConfig.sealed ? 1 : 0,
+        publishConfig.awardMethod,
+        at,
+        row.quote_deadline_at,
+        at,
+      ],
+    );
+    const tenderId = Number((tIns as { insertId?: number }).insertId ?? 0);
+    const tenderNo = formatTenderNo(tenderId, at);
+    await conn.query("UPDATE procurement_tenders SET tender_no = ? WHERE id = ?", [tenderNo, tenderId]);
+    const transition = await transitionProjectWithin(conn as unknown as TxLike, {
+      projectId: input.projectId,
+      to: PROJECT_STATUS.PUBLISHED,
+      actor: "buyer",
+      actorId: input.buyerUserId,
+      expectVersion: Number(row.version_no),
+      at,
+      extraSets: { published_at: at },
+    });
+    if (!transition.ok) {
+      await conn.rollback();
+      return {
+        ok: false,
+        reason: transition.reason === "version_conflict" ? "version_conflict" : "state_invalid",
+      };
+    }
+    await conn.query(
+      `INSERT INTO procurement_events
+         (project_id, version_no, actor_type, actor_id, kind, payload, created_ts)
+       VALUES (?, ?, 'buyer', ?, 'publish_confirmed', ?, ?)`,
+      [
+        input.projectId,
+        Number(row.version_no),
+        input.buyerUserId,
+        JSON.stringify({ tenderNo, noticePk }),
+        at,
+      ],
+    );
+    await conn.commit();
+    await notifyBuyer(db, Number(row.buyer_id), {
+      type: "procurement.published",
+      link: `/rfq/${input.projectId}/publish`,
+      refId: input.projectId,
+      payload: { reference: String(row.reference), projectId: input.projectId, tenderNo },
+      dedupeKey: `procurement.published:${input.projectId}:v${row.version_no}`,
+    });
+    return { ok: true, status: PROJECT_STATUS.PUBLISHED, version: Number(row.version_no), tenderNo };
   } catch (err) {
     await conn.rollback();
     throw err;

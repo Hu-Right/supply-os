@@ -345,6 +345,11 @@ export async function withdrawProject(id: number, reason: string): Promise<{ sta
   return api(`/api/procurement/projects/${id}/withdraw`, { method: "POST", body: { reason } });
 }
 
+/** 平台复核通过后，采购方确认发布（approved → published） */
+export async function confirmPublishProject(id: number): Promise<{ status: string; tenderNo?: string }> {
+  return api(`/api/procurement/projects/${id}/confirm-publish`, { method: "POST", body: {} });
+}
+
 /**
  * 删除草稿 / 从我的列表移除已关闭项目。
  * 后端按状态分级：draft → 物理删除；closed → 软隐藏；其余 409（只能撤回）。

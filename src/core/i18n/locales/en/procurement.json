@@ -1533,5 +1533,10 @@
   "pc_otherNotes": "Other supplementary matters",
   "pc_otherNotes_hint": "Optional, e.g. bid security, samples, site visits or special quoting requirements. Details may also be placed in the procurement documents.",
   "pc_otherNotes_ph": "Add any other matters that should be stated in the announcement",
-  "pc_err_qa_deadline": "The question deadline cannot be later than the quote deadline"
+  "pc_err_qa_deadline": "The question deadline cannot be later than the quote deadline",
+  "pc_wb_status_approved": "Awaiting publication",
+  "pc_approved_title": "Platform review passed — ready for your release confirmation",
+  "pc_approved_hint": "Suppliers can see the notice and submit quotes only after you confirm release.",
+  "pc_confirm_publish": "Confirm publication",
+  "pc_confirm_publish_error": "Could not confirm publication. Please try again later."
 }
