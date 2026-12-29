@@ -34,7 +34,6 @@ export interface ProjectRow extends RowDataPacket {
   batch_delivery: number;
   batch_note: string | null;
   funding_source: string | null;
-  contracting_mode: string | null;
   qty_tolerance: string | null;
   budget_amount: string | number | null;
   budget_currency: string;
@@ -61,7 +60,6 @@ export interface ProjectRow extends RowDataPacket {
   compliance: string | null;
   authorize_publish: number;
   contact_disclosure: string;
-  allow_partial_bid: number;
   max_award_lots: number | null;
   primary_ugt_code: string | null;
   /** 同一采购主体/主品目/截止时间的已有需求；本需求不再重复审核投影 */
@@ -190,7 +188,6 @@ export const PROJECT_EDITABLE_COLUMNS = [
   "batch_delivery",
   "batch_note",
   "funding_source",
-  "contracting_mode",
   "qty_tolerance",
   "budget_amount",
   "budget_currency",
@@ -217,7 +214,6 @@ export const PROJECT_EDITABLE_COLUMNS = [
   "compliance",
   "authorize_publish",
   "contact_disclosure",
-  "allow_partial_bid",
   "max_award_lots",
 ] as const;
 

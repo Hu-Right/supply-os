@@ -150,6 +150,7 @@ import { migration as dropDuplicateDeliveryColumnsMigration } from "./migrations
 import { migration as dropDuplicatePrimaryUgtMigration } from "./migrations/138-drop-duplicate-primary-ugt";
 import { migration as dropDuplicateDeliveryCountryCodeMigration } from "./migrations/139-drop-duplicate-delivery-country-code";
 import { migration as procurementOriginalTitleContentMigration } from "./migrations/140-procurement-original-title-content";
+import { migration as dropUnusedProcurementColumnsMigration } from "./migrations/141-drop-unused-procurement-columns";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -286,6 +287,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   dropDuplicatePrimaryUgtMigration,
   dropDuplicateDeliveryCountryCodeMigration,
   procurementOriginalTitleContentMigration,
+  dropUnusedProcurementColumnsMigration,
 ];
 
 /**
