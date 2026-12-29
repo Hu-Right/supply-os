@@ -120,7 +120,7 @@ describe("F04 系统自动初审", () => {
   function projectDb(project: Record<string, unknown>, dup = false) {
     return fakeDb({
       "SELECT * FROM procurement_projects": () => [[project]],
-      "SELECT id, reference FROM procurement_projects": () => (dup ? [[{ id: 1, reference: "OSPR-2026-000001" }]] : [[]]),
+      "SELECT p.id, p.reference FROM procurement_projects p": () => (dup ? [[{ id: 1, reference: "OSPR-2026-000001" }]] : [[]]),
       "INSERT INTO procurement_reviews": () => [{ insertId: 12 }],
     });
   }

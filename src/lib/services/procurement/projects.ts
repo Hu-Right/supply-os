@@ -225,6 +225,7 @@ export async function submitProject(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
+    await overlayProjectNotice(conn as unknown as Pool, row);
     if (row.status !== PROJECT_STATUS.DRAFT && row.status !== PROJECT_STATUS.NEED_INFO) {
       await conn.rollback();
       return { ok: false, reason: "not_editable" };

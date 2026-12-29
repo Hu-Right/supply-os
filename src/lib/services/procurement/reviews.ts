@@ -110,8 +110,11 @@ export async function runAutoReview(
   }
   // 重复性粗查：同主体、同标题的历史项目
   const [dup] = await db.query(
-    `SELECT id, reference FROM procurement_projects
-      WHERE buyer_id = ? AND id <> ? AND title_zh = ? AND status <> 'draft' LIMIT 1`,
+    `SELECT p.id, p.reference FROM procurement_projects p
+       LEFT JOIN notice n ON n.id = p.notice_pk
+      WHERE p.buyer_id = ? AND p.id <> ?
+        AND COALESCE(NULLIF(n.title_zh, ''), p.title_zh) = ?
+        AND p.status <> 'draft' LIMIT 1`,
     [project.buyer_id, projectId, project.title_zh],
   );
   if ((dup as RowDataPacket[]).length > 0) {
