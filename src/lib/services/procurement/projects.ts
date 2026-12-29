@@ -580,7 +580,11 @@ export async function getProjectBundle(db: Pool, projectId: number): Promise<Pro
   let duplicateOf: ProjectDetailBundle["duplicateOf"] = null;
   if (duplicateOfProjectId > 0) {
     const [duplicateRows] = await db.query(
-      "SELECT id, reference, title_zh, status FROM procurement_projects WHERE id = ? LIMIT 1",
+      `SELECT p.id, p.reference,
+              COALESCE(NULLIF(n.title_zh, ''), p.title_zh) AS title_zh, p.status
+         FROM procurement_projects p
+         LEFT JOIN notice n ON n.id = p.notice_pk
+        WHERE p.id = ? LIMIT 1`,
       [duplicateOfProjectId],
     );
     const duplicate = (duplicateRows as RowDataPacket[])[0];
