@@ -56,20 +56,6 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
         <p className="text-xs text-secondary-500">{t("pc_category_level_hint")}</p>
       </section>
 
-      <section className="grid gap-2 border-t border-secondary-100 pt-5">
-        <h3 className="flex items-center gap-1.5 text-sm font-bold text-secondary-800">
-          {t("pc_usageEnv")}
-          <FieldHintTooltip label={t("pc_usageEnv")} content={t("pc_usageEnv_hint")} />
-        </h3>
-        <textarea
-          value={form.usageEnv}
-          onChange={(e) => field("usageEnv", e.target.value)}
-          rows={2}
-          placeholder={t("pc_usageEnv_ph")}
-          className="w-full rounded-lg border border-secondary-300 bg-white px-3 py-2 text-sm"
-        />
-      </section>
-
       <section className="grid gap-3 border-t border-secondary-100 pt-5">
         <div>
           <h3 className="text-sm font-bold text-secondary-800">{t("pc_cert_baseline_title")}</h3>

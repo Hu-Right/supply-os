@@ -71,6 +71,20 @@ export function Step0Basics({ scope }: { scope: WizardScope }) {
           />
         </label>
 
+        <label className={labelCls}>
+          <span className="flex items-center gap-1.5">
+            {t("pc_usageEnv")}
+            <FieldHintTooltip label={t("pc_usageEnv")} content={t("pc_usageEnv_hint")} />
+          </span>
+          <textarea
+            value={form.usageEnv}
+            onChange={(e) => field("usageEnv", e.target.value)}
+            rows={2}
+            placeholder={t("pc_usageEnv_ph")}
+            className={inputCls}
+          />
+        </label>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelCls}>
             <span className="flex items-center gap-1">
