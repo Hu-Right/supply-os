@@ -34,12 +34,14 @@ import {
 import { createPlatformNoticeDraft } from "./notice-drafts";
 import { syncProjectNoticeDraft } from "./projection";
 import { overlayProjectNotice } from "./notice-overlay";
+import { NOTICE_REQUIREMENT_FIELD_TITLES } from "./notice-fields";
 export { overlayProjectNotice } from "./notice-overlay";
 
 /** 这些字段的唯一事实源是 notice 主表，不再写入 procurement_projects。 */
 const NOTICE_MAIN_FIELDS = new Set([
   "title_zh", "title_en", "background", "incoterm", "payment_terms", "quote_deadline_at",
 ]);
+const NOTICE_REQUIREMENT_FIELDS = new Set(Object.keys(NOTICE_REQUIREMENT_FIELD_TITLES));
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -136,7 +138,7 @@ export async function updateProject(
   let changed = 0;
   for (const col of PROJECT_EDITABLE_COLUMNS) {
     if (fields[col] === undefined) continue;
-    if (NOTICE_MAIN_FIELDS.has(col)) {
+    if (NOTICE_MAIN_FIELDS.has(col) || NOTICE_REQUIREMENT_FIELDS.has(col)) {
       changed++;
       continue;
     }
@@ -431,7 +433,9 @@ export async function copyProjectAsDraft(
     const projectId = Number((ins as { insertId?: number }).insertId ?? 0);
     const reference = formatProjectReference(projectId, at);
 
-    const copyCols = [...PROJECT_EDITABLE_COLUMNS].filter((c) => !NOTICE_MAIN_FIELDS.has(c));
+    const copyCols = [...PROJECT_EDITABLE_COLUMNS].filter(
+      (c) => !NOTICE_MAIN_FIELDS.has(c) && !NOTICE_REQUIREMENT_FIELDS.has(c),
+    );
     const sets = copyCols.map((c) => `\`${c}\` = ?`).join(", ");
     // 驱动把 DATE 列读成 Date 对象、JSON 列读成对象：分别转 YYYY-MM-DD 与 JSON 文本后绑定
     const params = copyCols.map((c) => {
@@ -476,6 +480,10 @@ export async function copyProjectAsDraft(
     const noticeId = await createPlatformNoticeDraft(conn as unknown as Pool, { reference, at });
     if (noticeId > 0) {
       await conn.query("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticeId, projectId]);
+      const requirementOverrides: Record<string, unknown> = {};
+      for (const field of NOTICE_REQUIREMENT_FIELDS) {
+        requirementOverrides[field] = src[field as keyof ProjectRow] ?? null;
+      }
       await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at, {
         title_zh: src.title_zh,
         title_en: src.title_en,
@@ -483,6 +491,7 @@ export async function copyProjectAsDraft(
         incoterm: src.incoterm,
         payment_terms: src.payment_terms,
         quote_deadline_at: src.quote_deadline_at,
+        ...requirementOverrides,
       });
     }
 

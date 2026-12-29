@@ -13,6 +13,7 @@ import type { ProjectRow } from "./projects";
 import { purgeNoticeSearch } from "@/lib/services/search-visibility/purge";
 import { backboneNodeLevel } from "@/lib/services/commodity/backbone-path";
 import { overlayProjectNotice } from "./notice-overlay";
+import { NOTICE_REQUIREMENT_FIELD_TITLES as REQ_TITLES } from "./notice-fields";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
 
@@ -354,8 +355,8 @@ async function syncNoticeChildren(
     if (!body) return;
     requirements.push([type, 1, 1, title.slice(0, 255), body, 1, 2]);
   };
-  addRequirement(14, "供应商资格要求", textOf(row.supplier_quals));
-  addRequirement(7, "使用环境/工况", textOf(row.usage_env));
+  addRequirement(14, REQ_TITLES.supplier_quals, textOf(row.supplier_quals));
+  addRequirement(7, REQ_TITLES.usage_env, textOf(row.usage_env));
   addRequirement(8, "付款条件", textOf(row.payment_terms));
   addRequirement(8, "贸易术语", textOf(row.incoterm));
   const maxPrice = textOf(row.max_price_amount);
@@ -363,13 +364,13 @@ async function syncNoticeChildren(
   addRequirement(9, "交付地点", [
     textOf(row.delivery_country), textOf(row.delivery_city), textOf(row.delivery_address),
   ].filter(Boolean).join(" / "));
-  addRequirement(9, "安装/培训要求", textOf(row.install_needs));
-  addRequirement(9, "物流与清关要求", textOf(row.logistics_note));
-  addRequirement(9, "分批交付说明", textOf(row.batch_note));
-  addRequirement(11, "保证金要求", textOf(row.guarantees));
-  addRequirement(8, "资金来源", textOf(row.funding_source));
-  addRequirement(8, "质量公差", textOf(row.qty_tolerance));
-  addRequirement(14, "其他补充事宜", textOf(row.other_notes));
+  addRequirement(9, REQ_TITLES.install_needs, textOf(row.install_needs));
+  addRequirement(9, REQ_TITLES.logistics_note, textOf(row.logistics_note));
+  addRequirement(9, REQ_TITLES.batch_note, textOf(row.batch_note));
+  addRequirement(11, REQ_TITLES.guarantees, textOf(row.guarantees));
+  addRequirement(8, REQ_TITLES.funding_source, textOf(row.funding_source));
+  addRequirement(8, REQ_TITLES.qty_tolerance, textOf(row.qty_tolerance));
+  addRequirement(14, REQ_TITLES.other_notes, textOf(row.other_notes));
   for (const lot of lots) {
     const lotNo = textOf(lot.lot_no);
     const prefix = lotNo ? `标包 ${lotNo}：` : "";
@@ -512,7 +513,7 @@ export async function syncProjectNoticeDraft(
   overrides?: Record<string, unknown>,
 ): Promise<number | null> {
   const [projectResult] = await db.query(
-    "SELECT * FROM procurement_projects WHERE id = ? LIMIT 1",
+    "SELECT * FROM procurement_projects_effective WHERE id = ? LIMIT 1",
     [projectId],
   );
   const baseRow = (projectResult as ProjectRow[] | undefined)?.[0];
