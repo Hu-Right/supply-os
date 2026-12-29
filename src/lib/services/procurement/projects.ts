@@ -35,9 +35,11 @@ import { createPlatformNoticeDraft } from "./notice-drafts";
 import { syncProjectNoticeDraft } from "./projection";
 
 
-export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
-  const row = ((rows as ProjectRow[])[0] ?? null) || null;
+/**
+ * 公告内容读取覆盖：任何已取得的项目行，只要还有 notice_pk，就以 notice 为准。
+ * 供直接 SQL 取到项目行的审批/答复等链路复用，逐步替代对项目表公告列的直读。
+ */
+export async function overlayProjectNotice(db: Pool, row: ProjectRow | null): Promise<ProjectRow | null> {
   if (!row?.notice_pk) return row;
   // 公告内容读取以 notice 为准；采购项目表只兜底历史/尚未同步的草稿。
   try {
@@ -59,6 +61,11 @@ export async function getProjectById(db: Pool, projectId: number): Promise<Proje
     console.warn("[procurement] notice 内容读取失败，回退项目字段:", (err as Error).message);
   }
   return row;
+}
+
+export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
+  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
+  return overlayProjectNotice(db, ((rows as ProjectRow[])[0] ?? null) || null);
 }
 
 /** 归属校验：项目必须属于该账号的采购主体 */

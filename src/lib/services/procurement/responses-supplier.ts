@@ -29,7 +29,7 @@ import {
   isSupplierTypeDeclaration,
   supplierTypeSatisfies,
 } from "@/shared/constants/procurement-supplier-type";
-import type { ProjectRow } from "./projects";
+import { overlayProjectNotice, type ProjectRow } from "./projects";
 export * from "./responses-types";
 import type {
   ResponseDetail,
@@ -740,5 +740,5 @@ export async function isTenderOpened(db: Pool, projectId: number): Promise<boole
 /** 供定标/到期任务复用：项目行（含 method） */
 export async function loadProjectRow(db: Pool, projectId: number): Promise<ProjectRow | null> {
   const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
-  return ((rows as ProjectRow[])[0] ?? null) || null;
+  return overlayProjectNotice(db, ((rows as ProjectRow[])[0] ?? null) || null);
 }

@@ -27,7 +27,7 @@ import {
 } from "@/shared/constants/procurement";
 import { transitionProjectWithin, type TxLike } from "./lifecycle";
 import { buildPublicDescription, upsertProjection } from "./projection";
-import type { ProjectRow } from "./projects";
+import { overlayProjectNotice, type ProjectRow } from "./projects";
 import { PROJECT_EDITABLE_COLUMNS } from "./projects-types";
 import { isAuthorizationVerified } from "./authorization";
 import { isBuyerPublishable } from "./buyers";
@@ -137,6 +137,7 @@ export async function applyReviewDecision(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
+    await overlayProjectNotice(conn as unknown as Pool, row as unknown as ProjectRow);
 
     // 幂等：同一 (项目, 版本, 回调键) 已落库 → 回放首次结论
     const [dup] = await conn.query(
@@ -674,6 +675,7 @@ export async function confirmPublishRfqProject(
       await conn.rollback();
       return { ok: false, reason: "not_found" };
     }
+    await overlayProjectNotice(conn as unknown as Pool, row as unknown as ProjectRow);
     const [buyerRows] = await conn.query(
       "SELECT org_name, user_id, status FROM procurement_buyers WHERE id = ? LIMIT 1",
       [row.buyer_id],

@@ -15,6 +15,7 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import { AUTH_LETTER_TEMPLATE_VERSION, computeLetterHash } from "./authorization-letter";
 import { saveProcurementScan } from "@/lib/services/file-upload";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+import { getProjectById } from "./projects";
 
 const SCAN_MAX_SIZE = 10 * 1024 * 1024; // 10MB
 const SCAN_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -77,8 +78,7 @@ export async function signAuthorization(
     return { ok: false, reason: "bad_file" };
   }
 
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [input.projectId]);
-  const project = (rows as Array<{ id: number; status: string; version_no: number; reference: string; title_zh: string; buyer_user_id?: number }>)[0];
+  const project = await getProjectById(db, input.projectId);
   // 归属校验由路由层完成（JOIN buyers.user_id）；这里只挡不存在
   if (!project) return { ok: false, reason: "not_found" };
   if (project.status !== "submitted" && project.status !== "under_review") {
@@ -153,8 +153,7 @@ export async function getAuthorizationStatus(
   signedAt: number | null;
   rejectReason: string | null;
 } | null> {
-  const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
-  const project = (rows as Array<{ version_no: number; reference: string; title_zh: string; buyer_id: number }>)[0];
+  const project = await getProjectById(db, projectId);
   if (!project) return null;
   const [buyerRows] = await db.query("SELECT org_name FROM procurement_buyers WHERE id = ? LIMIT 1", [project.buyer_id]);
   const buyerOrgName = String((buyerRows as Array<{ org_name: string }>)[0]?.org_name ?? "");
@@ -302,4 +301,3 @@ export async function applyAuthorizationVerification(
     conn.release();
   }
 }
-

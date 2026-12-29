@@ -11,6 +11,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { REVIEW_RESULT, REVIEW_STAGE, AUTO_REVIEWER } from "@/shared/constants/procurement";
 import { pushNotificationSafe } from "@/lib/services/notifications";
+import { overlayProjectNotice, type ProjectRow } from "./projects";
 
 export interface ReviewRow extends RowDataPacket {
   id: number;
@@ -67,6 +68,7 @@ export async function runAutoReview(
 ): Promise<AutoReviewOutcome> {
   const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
   const project = (rows as Array<RowDataPacket>)[0];
+  await overlayProjectNotice(db, (project ?? null) as unknown as ProjectRow | null);
   const checks: AutoReviewChecks = {
     completeness: "pass",
     identity_clue: "risk", // 邮箱/官网一致性机判留人工核验
