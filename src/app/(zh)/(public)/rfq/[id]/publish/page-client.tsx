@@ -43,20 +43,20 @@ function currentStep(d: ProjectDetail): number {
   switch (d.status) {
     case "draft":
     case "need_info":
-      return 2;
+      return 1;
     case "submitted":
       // 授权书已核验 → 已过第 4/5 步，等核验（第 6 步）；否则停在签署（第 4 步）
-      return d.authorization?.status === "verified" ? 6 : 4;
+      return d.authorization?.status === "verified" ? 5 : 3;
     case "under_review":
-      return 6;
+      return 5;
     case "approved":
-      return 7;
+      return 6;
     case "published":
       return 7;
     case "closed":
       return 7;
     default:
-      return 2;
+      return 1;
   }
 }
 

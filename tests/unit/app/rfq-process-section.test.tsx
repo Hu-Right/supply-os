@@ -13,7 +13,7 @@ vi.mock("@/app/(zh)/(public)/rfq/page-client", () => ({ default: () => null }));
 
 import { RfqProcessSection } from "@/app/(zh)/(public)/rfq/process-section";
 
-const STEP_NAMES = ["主体认证", "填写需求", "确认版本", "生成授权书", "盖章签署", "平台审核", "审核通过后发布"];
+const STEP_NAMES = ["填写采购公告", "确认版本", "生成授权书", "盖章签署", "平台审核", "确认发布", "已发布"];
 
 describe("/rfq 服务端流程说明区", () => {
   it("七步全部进 HTML，顺序与 FlowStepper 口径一致", () => {
