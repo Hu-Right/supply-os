@@ -199,6 +199,8 @@ export default function RfqQuotePageClient() {
       return sum + (Number.isFinite(price) && Number.isFinite(qty) ? price * qty : 0);
     }, 0);
   }, [rows, items]);
+  const maxPrice = detail?.maxPriceAmount ?? null;
+  const exceedsMaxPrice = maxPrice != null && maxPrice > 0 && total > maxPrice;
 
   const draft = (it: ProjectDetail["items"][number]): ItemDraft => items[it.id] ?? {
     unitPrice: "",
@@ -604,14 +606,23 @@ export default function RfqQuotePageClient() {
       </section>
 
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-secondary-200 bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="text-sm font-bold text-secondary-800">
-          {t("quote_total")}: {total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+        <div className="grid gap-1">
+          <div className="text-sm font-bold text-secondary-800">
+            {t("quote_total")}: {total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+          </div>
+          {maxPrice != null && maxPrice > 0 && (
+            <div className={`text-xs ${exceedsMaxPrice ? "font-semibold text-rose-700" : "text-secondary-500"}`}>
+              {exceedsMaxPrice
+                ? t("quote_max_price_exceeded")
+                : t("quote_max_price_info", { amount: maxPrice.toLocaleString("en-US"), currency })}
+            </div>
+          )}
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save()}>
             {saving ? t("pc_submitting") : t("pc_save_draft")}
           </Button>
-          <Button type="button" disabled={saving || rows.length === 0} onClick={() => void submit()}>
+          <Button type="button" disabled={saving || rows.length === 0 || exceedsMaxPrice} onClick={() => void submit()}>
             {saving ? t("pc_submitting") : t("quote_submit")}
           </Button>
         </div>

@@ -1546,5 +1546,8 @@
   "pc_ann_submission": "Quote submission: sealed online submission",
   "pc_ann_opening": "Opening: online after the quote deadline",
   "pc_ann_qa_deadline": "Questions: through the platform, until {date}",
-  "pc_ann_contact": "Contact and Q&A: ask through the platform; the buyer’s answers are published to all suppliers."
+  "pc_ann_contact": "Contact and Q&A: ask through the platform; the buyer’s answers are published to all suppliers.",
+  "quote_max_price_info": "Maximum price: {amount} {currency}",
+  "quote_max_price_exceeded": "The total quote exceeds the maximum price. Adjust it before submitting.",
+  "pc_err_max_price_over_budget": "Maximum price cannot exceed the budget amount"
 }

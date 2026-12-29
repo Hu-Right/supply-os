@@ -1546,5 +1546,8 @@
   "pc_ann_submission": "Dépôt des offres : dépôt électronique scellé",
   "pc_ann_opening": "Ouverture : en ligne après le délai des offres",
   "pc_ann_qa_deadline": "Questions : via la plateforme, jusqu’au {date}",
-  "pc_ann_contact": "Contact et clarifications : posez vos questions sur la plateforme ; les réponses de l’acheteur sont publiées à tous les fournisseurs."
+  "pc_ann_contact": "Contact et clarifications : posez vos questions sur la plateforme ; les réponses de l’acheteur sont publiées à tous les fournisseurs.",
+  "quote_max_price_info": "Prix maximum : {amount} {currency}",
+  "quote_max_price_exceeded": "Le total de l’offre dépasse le prix maximum. Ajustez-le avant de soumettre.",
+  "pc_err_max_price_over_budget": "Le prix maximum ne peut pas dépasser le budget"
 }

@@ -36,6 +36,13 @@ export function validateWizardStep(
   if (index === 3 && form.maxPriceAmount.trim() && parseBudgetAmount(form.maxPriceAmount) === null) {
     return t("pc_err_max_price");
   }
+  if (index === 3 && form.budgetAmount.trim() && form.maxPriceAmount.trim()) {
+    const budget = parseBudgetAmount(form.budgetAmount);
+    const maxPrice = parseBudgetAmount(form.maxPriceAmount);
+    if (budget != null && maxPrice != null && maxPrice > budget) {
+      return t("pc_err_max_price_over_budget");
+    }
+  }
   // 多标包时，不允许一部分品目有标包、另一部分未分配；否则发布后供应商无法按包响应
   if (index === 3) {
     const filled = items.filter((it) => it.nameZh.trim());

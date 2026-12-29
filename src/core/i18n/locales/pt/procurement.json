@@ -1546,5 +1546,8 @@
   "pc_ann_submission": "Envio de propostas: envio eletrônico lacrado",
   "pc_ann_opening": "Abertura: online após o prazo de propostas",
   "pc_ann_qa_deadline": "Perguntas: pela plataforma, até {date}",
-  "pc_ann_contact": "Contato e esclarecimentos: pergunte pela plataforma; as respostas do comprador são publicadas para todos os fornecedores."
+  "pc_ann_contact": "Contato e esclarecimentos: pergunte pela plataforma; as respostas do comprador são publicadas para todos os fornecedores.",
+  "quote_max_price_info": "Preço máximo: {amount} {currency}",
+  "quote_max_price_exceeded": "O total da proposta excede o preço máximo. Ajuste antes de enviar.",
+  "pc_err_max_price_over_budget": "O preço máximo não pode exceder o valor do orçamento"
 }

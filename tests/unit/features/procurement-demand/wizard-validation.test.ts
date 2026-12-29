@@ -41,6 +41,8 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(3, ok, t)).toBe("");
     const badMax = { ...base, form: { ...base.form, maxPriceAmount: "abc" } };
     expect(validateWizardStep(3, badMax, t)).toBe("pc_err_max_price");
+    const overBudget = { ...base, form: { ...base.form, budgetAmount: "1000", maxPriceAmount: "2000" } };
+    expect(validateWizardStep(3, overBudget, t)).toBe("pc_err_max_price_over_budget");
   });
 
   it("步骤 3：多标包时不允许部分明细未分配标包", () => {
