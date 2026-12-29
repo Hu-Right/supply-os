@@ -43,6 +43,7 @@ const NOTICE_MAIN_FIELDS = new Set([
 ]);
 const NOTICE_REQUIREMENT_FIELDS = new Set(Object.keys(NOTICE_REQUIREMENT_FIELD_TITLES));
 const NOTICE_NUMERIC_REQUIREMENT_FIELDS = new Set(["max_price_amount"]);
+const NOTICE_LABEL_FIELDS = new Set(["primary_ugt_code"]);
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -139,7 +140,12 @@ export async function updateProject(
   let changed = 0;
   for (const col of PROJECT_EDITABLE_COLUMNS) {
     if (fields[col] === undefined) continue;
-    if (NOTICE_MAIN_FIELDS.has(col) || NOTICE_REQUIREMENT_FIELDS.has(col) || NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(col)) {
+    if (
+      NOTICE_MAIN_FIELDS.has(col)
+      || NOTICE_REQUIREMENT_FIELDS.has(col)
+      || NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(col)
+      || NOTICE_LABEL_FIELDS.has(col)
+    ) {
       changed++;
       continue;
     }
@@ -380,7 +386,6 @@ export async function submitProject(
       at,
       extraSets: {
         version_no: versionNo,
-        primary_ugt_code: firstUgt,
         submitted_at: at,
       },
     });
@@ -388,6 +393,9 @@ export async function submitProject(
       await conn.rollback();
       return { ok: false, reason: "not_editable" };
     }
+    await syncProjectNoticeDraft(conn as unknown as Pool, input.projectId, at, {
+      primary_ugt_code: firstUgt,
+    });
 
     await conn.commit();
     return {
@@ -436,7 +444,7 @@ export async function copyProjectAsDraft(
 
     const copyCols = [...PROJECT_EDITABLE_COLUMNS].filter(
       (c) => !NOTICE_MAIN_FIELDS.has(c) && !NOTICE_REQUIREMENT_FIELDS.has(c)
-        && !NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(c),
+        && !NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(c) && !NOTICE_LABEL_FIELDS.has(c),
     );
     const sets = copyCols.map((c) => `\`${c}\` = ?`).join(", ");
     // 驱动把 DATE 列读成 Date 对象、JSON 列读成对象：分别转 YYYY-MM-DD 与 JSON 文本后绑定
@@ -487,6 +495,7 @@ export async function copyProjectAsDraft(
         requirementOverrides[field] = src[field as keyof ProjectRow] ?? null;
       }
       requirementOverrides.max_price_amount = src.max_price_amount ?? null;
+      requirementOverrides.primary_ugt_code = src.primary_ugt_code ?? null;
       await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at, {
         title_zh: src.title_zh,
         title_en: src.title_en,

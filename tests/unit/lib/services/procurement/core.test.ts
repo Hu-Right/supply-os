@@ -267,7 +267,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     )).toBe(true);
   });
 
-  it("提交：冻结快照 + version_no+1 + 附件挂版本 + 主品类快照", async () => {
+  it("提交：冻结快照 + version_no+1 + 附件挂版本", async () => {
     const projectRow = {
       id: 7,
       reference: "OSPR-2026-000007",
@@ -317,7 +317,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
 
     const transition = calls.find(([sql]) => sql.includes("UPDATE procurement_projects") && sql.includes("status = ?"));
     expect(transition).toBeDefined();
-    expect(transition![1]).toContain("UGT-0301");
+    expect(transition![1]).not.toContain("UGT-0301");
     expect(conn.commit).toHaveBeenCalledOnce();
   });
 
