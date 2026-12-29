@@ -3,7 +3,7 @@
  * @module lib/services/procurement/projection
  *
  * @description 平台 RFQ 投影：只写新主表 `notice`，不再写 `bid_notices` / `notice_public`。
- *              平台单的标题/正文按中文整理写 title_zh/content_zh；标包、品目、
+ *              平台单的标题/正文写 title_orig/content_orig；标包、品目、
  *              资格要求和答疑时间直接写入对应 notice 子表，让平台公告与采集公告
  *              使用同一套阅读、检索和匹配结构。
  */
@@ -147,9 +147,7 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number, published =
     source_notice_id: String(src.reference).slice(0, 100),
     source_url: "",
     title_orig: String(row.title_zh ?? "").slice(0, 500),
-    title_zh: String(row.title_zh ?? "").slice(0, 500),
     content_orig: description,
-    content_zh: description,
     published_at: published ? publishedAtSec : null,
     published_precision: 0,
     deadline_at: deadline,
@@ -161,7 +159,6 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number, published =
     buyer_name_raw: src.buyerOrgName,
     buyer_name_zh: src.buyerOrgName,
     buyer_reference: textOf(row.internal_project_no) || src.reference,
-    title_en: textOf(row.title_en) || null,
     language: "zh",
     notice_kind: 2,
     procurement_type: NOTICE_TYPE_TO_NUM[noticeTypeForMethod(row.method)] ?? 0,
@@ -189,12 +186,12 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number, published =
 }
 
 const NOTICE_COLS = [
-  "source_notice_id", "source_url", "title_orig", "title_zh", "content_orig", "content_zh",
+  "source_notice_id", "source_url", "title_orig", "content_orig",
   "published_at", "published_precision", "deadline_at", "deadline_precision",
   "deadline_state", "deadline_type", "country_code", "buyer_id",
   "buyer_name_raw", "buyer_name_zh", "procurement_type", "platform_id",
   "amount_value", "amount_currency", "lifecycle", "visibility", "entry_source",
-  "buyer_reference", "title_en", "language", "notice_kind", "procurement_category",
+  "buyer_reference", "language", "notice_kind", "procurement_category",
   "amount_type", "amount_state", "amount_source", "timezone", "deadline_timezone",
   "timezone_source", "incoterm", "payment_terms", "rfq_status",
   "first_fetched_at", "last_fetched_at",

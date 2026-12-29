@@ -57,6 +57,11 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     };
     expect(valueOf("entry_source")).toBe(2);
     expect(valueOf("rfq_status")).toBe(2);
+    expect(valueOf("title_orig")).toBe("Test notice");
+    expect(valueOf("content_orig")).toBe("desc");
+    expect(cols).not.toContain("title_zh");
+    expect(cols).not.toContain("title_en");
+    expect(cols).not.toContain("content_zh");
   });
 
   it("发布时直接写入 notice 子表：标包、品目、要求、UGT 和答疑时间点", async () => {
@@ -172,8 +177,11 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     expect(valueOf("lifecycle")).toBe(0);
     expect(valueOf("rfq_status")).toBe(1);
     expect(valueOf("published_at")).toBeNull();
-    expect(valueOf("title_zh")).toBe("采购课桌椅");
-    expect(valueOf("content_zh")).toBe("学校教室采购");
+    expect(valueOf("title_orig")).toBe("采购课桌椅");
+    expect(valueOf("content_orig")).toBe("学校教室采购");
+    expect(cols).not.toContain("title_zh");
+    expect(cols).not.toContain("title_en");
+    expect(cols).not.toContain("content_zh");
     expect(valueOf("deadline_at")).toBe(1_799_500_000);
     expect(calls.some((c) => c.sql.includes("INSERT INTO notice_item"))).toBe(true);
     expect(calls.some((c) => c.sql.includes("INSERT INTO notice_requirement"))).toBe(true);

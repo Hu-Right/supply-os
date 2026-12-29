@@ -8,17 +8,18 @@ import type { Pool } from "mysql2/promise";
 import type { ProjectRow } from "./projects-types";
 
 const NOTICE_LIST_COLS = `
-  n.title_zh AS notice_title_zh, n.title_en AS notice_title_en,
-  n.content_zh AS notice_content_zh, n.content_orig AS notice_content_orig,
+  n.title_orig AS notice_title_orig, n.title_zh AS notice_title_zh, n.title_en AS notice_title_en,
+  n.content_orig AS notice_content_orig, n.content_zh AS notice_content_zh,
   n.deadline_at AS notice_deadline_at, n.incoterm AS notice_incoterm,
   n.payment_terms AS notice_payment_terms`;
 
 function withNoticeListFields(row: unknown): ProjectRow {
   const r = row as Record<string, unknown>;
-  const content = String(r.notice_content_zh ?? r.notice_content_orig ?? "").trim();
+  const title = String(r.notice_title_zh ?? "").trim() || String(r.notice_title_orig ?? "").trim();
+  const content = String(r.notice_content_zh ?? "").trim() || String(r.notice_content_orig ?? "").trim();
   return {
     ...r,
-    title_zh: String(r.notice_title_zh ?? "").trim() || r.title_zh,
+    title_zh: title || r.title_zh,
     title_en: r.notice_title_en ?? r.title_en,
     background: content || r.background,
     quote_deadline_at: r.notice_deadline_at ?? r.quote_deadline_at,
@@ -73,7 +74,7 @@ export async function listPlaza(
     params.push(`${opts.categoryL1}%`);
   }
   if (opts.keyword && String(opts.keyword).trim()) {
-    conds.push(`(COALESCE(NULLIF(n.title_zh, ''), p.title_zh) LIKE ?
+    conds.push(`(COALESCE(NULLIF(n.title_zh, ''), NULLIF(n.title_orig, ''), p.title_zh) LIKE ?
       OR COALESCE(NULLIF(n.title_en, ''), p.title_en) LIKE ?
       OR COALESCE(NULLIF(n.content_zh, ''), NULLIF(n.content_orig, ''), p.background) LIKE ?)`);
     const kw = `%${String(opts.keyword).trim()}%`;
