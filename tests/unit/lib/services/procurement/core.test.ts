@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import type { Pool } from "mysql2/promise";
-import { createProject, submitProject } from "@/lib/services/procurement/projects";
+import { createProject, getProjectById, submitProject } from "@/lib/services/procurement/projects";
 import { formatProjectReference, formatTenderNo, isProjectReference } from "@/lib/services/procurement/reference";
 import { isBuyerPublishable, upsertBuyer } from "@/lib/services/procurement/buyers";
 import { missingSubmitFields } from "@/lib/services/procurement/projects-types";
@@ -214,6 +214,33 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     const pool = { getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
     return { pool, conn, calls };
   }
+
+  it("公告字段读取优先取 notice，项目表只作历史兜底", async () => {
+    const db = {
+      query: async (sql: string) => {
+        if (sql.includes("SELECT * FROM procurement_projects")) {
+          return [[{
+            id: 7, notice_pk: 101, title_zh: "旧标题", title_en: null, background: "旧背景",
+            quote_deadline_at: 1, incoterm: "EXW", payment_terms: "旧付款条件",
+          }], []];
+        }
+        if (sql.includes("FROM notice WHERE id")) {
+          return [[{
+            title_zh: "公告标题", title_en: "Notice EN", content_zh: "公告背景",
+            content_orig: "公告背景", deadline_at: 222, incoterm: "CIF", payment_terms: "新付款条件",
+          }], []];
+        }
+        return [[], []];
+      },
+    };
+    const row = await getProjectById(db as never, 7);
+    expect(row?.title_zh).toBe("公告标题");
+    expect(row?.title_en).toBe("Notice EN");
+    expect(row?.background).toBe("公告背景");
+    expect(row?.quote_deadline_at).toBe(222);
+    expect(row?.incoterm).toBe("CIF");
+    expect(row?.payment_terms).toBe("新付款条件");
+  });
 
   it("创建：PENDING 占位 → OSPR 编号同事务回填", async () => {
     const { pool, calls } = fakeConn([]);

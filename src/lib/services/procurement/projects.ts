@@ -37,7 +37,28 @@ import { syncProjectNoticeDraft } from "./projection";
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
   const [rows] = await db.query("SELECT * FROM procurement_projects WHERE id = ? LIMIT 1", [projectId]);
-  return ((rows as ProjectRow[])[0] ?? null) || null;
+  const row = ((rows as ProjectRow[])[0] ?? null) || null;
+  if (!row?.notice_pk) return row;
+  // 公告内容读取以 notice 为准；采购项目表只兜底历史/尚未同步的草稿。
+  try {
+    const [noticeRows] = await db.query(
+      `SELECT title_zh, title_en, content_zh, content_orig, deadline_at, incoterm, payment_terms
+         FROM notice WHERE id = ? LIMIT 1`,
+      [Number(row.notice_pk)],
+    );
+    const notice = (noticeRows as Array<Record<string, unknown>> | undefined)?.[0];
+    if (!notice) return row;
+    if (String(notice.title_zh ?? "").trim()) row.title_zh = String(notice.title_zh);
+    if (notice.title_en != null) row.title_en = String(notice.title_en);
+    const content = String(notice.content_zh ?? notice.content_orig ?? "").trim();
+    if (content) row.background = content;
+    if (notice.deadline_at != null) row.quote_deadline_at = Number(notice.deadline_at);
+    if (notice.incoterm != null) row.incoterm = String(notice.incoterm);
+    if (notice.payment_terms != null) row.payment_terms = String(notice.payment_terms);
+  } catch (err) {
+    console.warn("[procurement] notice 内容读取失败，回退项目字段:", (err as Error).message);
+  }
+  return row;
 }
 
 /** 归属校验：项目必须属于该账号的采购主体 */
