@@ -46,13 +46,17 @@ export async function listSupplierResponses(
   const [rows] = await db.query(
     `SELECT r.id, r.project_id, r.version_no, r.status, r.currency, r.receipt_no,
             r.submitted_ts, r.updated_ts,
-            p.reference, p.title_zh, p.title_en, p.status AS project_status,
+            p.reference,
+            COALESCE(NULLIF(n.title_zh, ''), p.title_zh) AS title_zh,
+            COALESCE(NULLIF(n.title_en, ''), p.title_en) AS title_en,
+            p.status AS project_status,
             t.deadline_at,
             (SELECT COALESCE(SUM(ri.unit_price * ri.quantity), 0)
                FROM procurement_response_items ri
               WHERE ri.response_id = r.id) AS total
        FROM procurement_responses r
        JOIN procurement_projects p ON p.id = r.project_id
+       LEFT JOIN notice n ON n.id = p.notice_pk
        LEFT JOIN procurement_tenders t
          ON t.project_id = r.project_id AND t.version_no = r.version_no
       WHERE r.user_id = ?

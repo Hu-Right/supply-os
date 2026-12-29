@@ -491,6 +491,12 @@ export async function copyProjectAsDraft(
       [projectId, at, projectId, input.sourceProjectId],
     );
 
+    const noticeId = await createPlatformNoticeDraft(conn as unknown as Pool, { reference, at });
+    if (noticeId > 0) {
+      await conn.query("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticeId, projectId]);
+      await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at);
+    }
+
     await conn.commit();
     return { ok: true, projectId, reference };
   } catch (err) {
