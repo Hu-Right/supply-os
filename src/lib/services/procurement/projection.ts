@@ -211,6 +211,51 @@ async function resolveNoticeId(db: Pool, pk: number | null): Promise<number> {
 
 const PLATFORM_NOTICE_PROMPT = "platform-rfq-v1";
 
+const RFQ_EXTENSION_COLS = [
+  "purpose", "object_types", "method", "budget_amount", "budget_currency", "budget_public",
+  "delivery_country", "delivery_city", "delivery_address", "deadline_date",
+  "install_needs", "logistics_note", "guarantees", "supplier_quals",
+  "supplier_confirm_date", "contract_date", "compliance", "authorize_publish",
+  "contact_disclosure", "primary_ugt_code", "usage_env", "incoterm_version",
+  "batch_delivery", "batch_note", "funding_source", "contracting_mode", "qty_tolerance",
+  "cert_requirements", "delivery_country_code", "incoterm_place", "guarantee_config",
+  "supplier_type", "allow_partial_bid", "max_award_lots", "max_price_amount", "other_notes",
+] as const;
+
+const RFQ_EXTENSION_DEFAULTS: Partial<Record<(typeof RFQ_EXTENSION_COLS)[number], unknown>> = {
+  purpose: "real",
+  object_types: "goods",
+  method: "rfq",
+  budget_currency: "CNY",
+  budget_public: 0,
+  authorize_publish: 0,
+  contact_disclosure: "none",
+  batch_delivery: 0,
+  supplier_type: "any",
+  allow_partial_bid: 1,
+};
+
+/** 采购配置先落到 notice 的 1:1 扩展表；公告公开字段仍在 notice 主表/子表。 */
+async function syncNoticeRfqExtension(
+  db: Pool,
+  noticeId: number,
+  row: ProjectRow,
+  at: number,
+): Promise<void> {
+  const values = RFQ_EXTENSION_COLS.map((col) => {
+    const value = row[col as keyof ProjectRow];
+    if (value == null) return RFQ_EXTENSION_DEFAULTS[col] ?? null;
+    return value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+  });
+  const assignments = RFQ_EXTENSION_COLS.map((col) => `${col} = VALUES(${col})`).join(", ");
+  await db.query(
+    `INSERT INTO notice_rfq (notice_id, ${RFQ_EXTENSION_COLS.join(", ")}, created_at, updated_at)
+     VALUES (?, ${RFQ_EXTENSION_COLS.map(() => "?").join(", ")}, ?, ?)
+     ON DUPLICATE KEY UPDATE ${assignments}, updated_at = VALUES(updated_at)`,
+    [noticeId, ...values, at, at],
+  );
+}
+
 interface PlatformNoticeItem {
   lot_no?: string | null;
   name_zh?: string | null;
@@ -488,6 +533,7 @@ async function writeNoticeAggregate(
     );
   }
   await syncNoticeChildren(db, noticeId, src, publishedAtSec);
+  await syncNoticeRfqExtension(db, noticeId, src.row, publishedAtSec);
   return noticeId;
 }
 
