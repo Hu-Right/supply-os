@@ -117,7 +117,7 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     const requirements = requirementInsert?.params?.[0] as unknown[][];
     expect(requirements.map((r) => r[6])).toEqual([
       "供应商资格要求", "使用环境/工况", "付款条件", "贸易术语",
-      "最高限价", "交付地点", "其他补充事宜",
+      "最高限价", "交付国家", "交付城市", "其他补充事宜",
       "标包 LOT-01：技术要求", "资质要求：ISO 9001",
     ]);
     expect(call("INSERT INTO notice_ugt_label")?.params?.[0]).toEqual([

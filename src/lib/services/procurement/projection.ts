@@ -361,9 +361,9 @@ async function syncNoticeChildren(
   addRequirement(8, "贸易术语", textOf(row.incoterm));
   const maxPrice = textOf(row.max_price_amount);
   if (maxPrice) addRequirement(8, "最高限价", `${textOf(row.budget_currency)} ${maxPrice}`.trim());
-  addRequirement(9, "交付地点", [
-    textOf(row.delivery_country), textOf(row.delivery_city), textOf(row.delivery_address),
-  ].filter(Boolean).join(" / "));
+  addRequirement(9, REQ_TITLES.delivery_country, textOf(row.delivery_country));
+  addRequirement(9, REQ_TITLES.delivery_city, textOf(row.delivery_city));
+  addRequirement(9, REQ_TITLES.delivery_address, textOf(row.delivery_address));
   addRequirement(9, REQ_TITLES.install_needs, textOf(row.install_needs));
   addRequirement(9, REQ_TITLES.logistics_note, textOf(row.logistics_note));
   addRequirement(9, REQ_TITLES.batch_note, textOf(row.batch_note));

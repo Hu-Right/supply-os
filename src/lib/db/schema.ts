@@ -146,6 +146,7 @@ import { migration as effectiveViewNoticeAuthoritativeMigration } from "./migrat
 import { migration as dropDuplicateNoticeMainColumnsMigration } from "./migrations/134-drop-duplicate-notice-main-columns";
 import { migration as dropDuplicateNoticeRequirementColumnsMigration } from "./migrations/135-drop-duplicate-notice-requirement-columns";
 import { migration as dropDuplicateMaxPriceMigration } from "./migrations/136-drop-duplicate-max-price";
+import { migration as dropDuplicateDeliveryColumnsMigration } from "./migrations/137-drop-duplicate-delivery-columns";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -278,6 +279,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   dropDuplicateNoticeMainColumnsMigration,
   dropDuplicateNoticeRequirementColumnsMigration,
   dropDuplicateMaxPriceMigration,
+  dropDuplicateDeliveryColumnsMigration,
 ];
 
 /**
