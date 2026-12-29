@@ -39,6 +39,8 @@ describe("采购品类必填（L1-L3）", () => {
     payment_terms: "验收后 30 日内付款",
     supplier_quals: "无特殊要求",
     budget_currency: "USD",
+    budget_amount: null as string | null,
+    max_price_amount: null as string | null,
   };
   const categoryItems = [{
     name_zh: "锄头", spec: "标准款", quantity: 400, qty_unit: "台",
@@ -54,6 +56,12 @@ describe("采购品类必填（L1-L3）", () => {
     expect(missingSubmitFields({
       ...categoryFields, primary_ugt_code: "UGT-05",
     }, categoryItems, NOW)).toEqual([]);
+  });
+
+  it("最高限价不能高于预算金额", () => {
+    expect(missingSubmitFields({
+      ...categoryFields, primary_ugt_code: "UGT-05", budget_amount: "1000", max_price_amount: "2000",
+    }, categoryItems, NOW)).toContain("max_price_over_budget");
   });
 
   it("超过 L3 的品类不能通过必填校验", () => {

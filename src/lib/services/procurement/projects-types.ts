@@ -91,7 +91,8 @@ export type SubmitMissingField =
   | "item_spec"
   | "item_quantity"
   | "item_unit"
-  | "lots";
+  | "lots"
+  | "max_price_over_budget";
 
 /**
  * 提交前必填校验（与 F02 页面 `*` 同口径）
@@ -115,6 +116,8 @@ export function missingSubmitFields(
     | "payment_terms"
     | "supplier_quals"
     | "budget_currency"
+    | "budget_amount"
+    | "max_price_amount"
   >,
   items: Array<{
     name_zh?: string | null;
@@ -133,6 +136,15 @@ export function missingSubmitFields(
     || String(items.find((it) => String(it.ugt_code ?? "").trim())?.ugt_code ?? "").trim();
   const categoryLevel = backboneNodeLevel(selectedUgt);
   if (categoryLevel < 1 || categoryLevel > 3) missing.push("category");
+  const budgetAmount = row.budget_amount == null || row.budget_amount === "" ? null : Number(row.budget_amount);
+  const maxPriceAmount = row.max_price_amount == null || row.max_price_amount === "" ? null : Number(row.max_price_amount);
+  if (
+    budgetAmount != null && Number.isFinite(budgetAmount)
+    && maxPriceAmount != null && Number.isFinite(maxPriceAmount)
+    && maxPriceAmount > budgetAmount
+  ) {
+    missing.push("max_price_over_budget");
+  }
   if (!String(row.delivery_country ?? "").trim()) missing.push("delivery_country");
   if (!String(row.delivery_city ?? "").trim()) missing.push("delivery_city");
   if (!row.quote_deadline_at) missing.push("quote_deadline");

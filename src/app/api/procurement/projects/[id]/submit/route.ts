@@ -47,6 +47,7 @@ const SUBMIT_FIELD_LABELS: Record<string, string> = {
   item_quantity: "明细数量必须大于 0",
   item_unit: "明细单位",
   lots: "标包与明细归属不完整",
+  max_price_over_budget: "最高限价不能高于预算金额",
 };
 
 export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
