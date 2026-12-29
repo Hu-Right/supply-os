@@ -59,8 +59,11 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
           qty_unit: "套", ugt_code: "UGT-0301", attributes: { "材质": "钢木" },
           lot_no: "LOT-01",
         }], []];
-        if (sql.includes("SELECT lot_no, title FROM procurement_lots")) {
-          return [[{ lot_no: "LOT-01", title: "课桌椅" }], []];
+        if (sql.includes("SELECT lot_no, title, scope_note")) {
+          return [[{
+            lot_no: "LOT-01", title: "课桌椅",
+            technical_requirements: "钢架壁厚不低于 1.5mm",
+          }], []];
         }
         if (sql.includes("SELECT qa_deadline_at FROM procurement_tender_configs")) {
           return [[{ qa_deadline_at: 1_799_000_000 }], []];
@@ -100,11 +103,17 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     ]]);
     const requirementInsert = call("INSERT INTO notice_requirement");
     const requirements = requirementInsert?.params?.[0] as unknown[][];
-    expect(requirements.map((r) => r[6])).toEqual(["供应商资格要求", "使用环境/工况", "付款条件", "贸易术语", "资质要求：ISO 9001"]);
+    expect(requirements.map((r) => r[6])).toEqual([
+      "供应商资格要求", "使用环境/工况", "付款条件", "贸易术语",
+      "标包 LOT-01：技术要求", "资质要求：ISO 9001",
+    ]);
     expect(call("INSERT INTO notice_ugt_label")?.params?.[0]).toEqual([
       [101, "UGT-03", 1, 1, "platform", 1, "zh"],
       [101, "UGT-0301", 2, 1, "platform", 0, "zh"],
     ]);
-    expect(call("INSERT INTO notice_time_point")?.params).toEqual([101, 1_799_000_000, "答疑截止"]);
+    expect(call("INSERT INTO notice_time_point")?.params?.[0]).toEqual([
+      [101, 1, 1, 1_799_000_000, "Asia/Shanghai", 0, 2, "答疑截止"],
+      [101, 4, 1, 1_799_500_000, "Asia/Shanghai", 0, 2, "报价开启"],
+    ]);
   });
 });

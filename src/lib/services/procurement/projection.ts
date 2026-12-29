@@ -231,6 +231,15 @@ interface PlatformNoticeItem {
 interface PlatformNoticeLot {
   lot_no?: string | null;
   title?: string | null;
+  scope_note?: string | null;
+  qualification_requirements?: string | null;
+  technical_requirements?: string | null;
+  acceptance_method?: string | null;
+  warranty_terms?: string | null;
+  delivery_days?: number | null;
+  delivery_note?: string | null;
+  award_method?: string | null;
+  award_note?: string | null;
 }
 
 /**
@@ -257,7 +266,9 @@ async function syncNoticeChildren(
         ORDER BY l.lot_no, i.line_no`, [src.projectId],
     ),
     db.query(
-      "SELECT lot_no, title FROM procurement_lots WHERE project_id = ? ORDER BY lot_no",
+      `SELECT lot_no, title, scope_note, qualification_requirements, technical_requirements,
+              acceptance_method, warranty_terms, delivery_days, delivery_note, award_method, award_note
+         FROM procurement_lots WHERE project_id = ? ORDER BY lot_no`,
       [src.projectId],
     ),
     db.query(
@@ -352,6 +363,19 @@ async function syncNoticeChildren(
   addRequirement(7, "使用环境/工况", textOf(row.usage_env));
   addRequirement(8, "付款条件", textOf(row.payment_terms));
   addRequirement(8, "贸易术语", textOf(row.incoterm));
+  for (const lot of lots) {
+    const lotNo = textOf(lot.lot_no);
+    const prefix = lotNo ? `标包 ${lotNo}：` : "";
+    addRequirement(14, `${prefix}采购范围`, textOf(lot.scope_note));
+    addRequirement(1, `${prefix}资格要求`, textOf(lot.qualification_requirements));
+    addRequirement(7, `${prefix}技术要求`, textOf(lot.technical_requirements));
+    addRequirement(14, `${prefix}验收要求`, textOf(lot.acceptance_method));
+    addRequirement(12, `${prefix}质保要求`, textOf(lot.warranty_terms));
+    addRequirement(9, `${prefix}交付期限`, lot.delivery_days == null ? "" : `${lot.delivery_days} 天`);
+    addRequirement(9, `${prefix}交付要求`, textOf(lot.delivery_note));
+    addRequirement(8, `${prefix}评审规则`, textOf(lot.award_method));
+    addRequirement(8, `${prefix}评审说明`, textOf(lot.award_note));
+  }
   for (const cert of certificationTexts(row.cert_requirements)) {
     addRequirement(1, `资质要求：${cert}`, cert);
   }
@@ -392,12 +416,20 @@ async function syncNoticeChildren(
   }
 
   await db.query("DELETE FROM notice_time_point WHERE notice_id = ?", [noticeId]);
+  const timePoints: unknown[][] = [];
   if (qaDeadlineAt > 0) {
+    timePoints.push([noticeId, 1, 1, qaDeadlineAt, "Asia/Shanghai", 0, 2, "答疑截止"]);
+  }
+  const deadlineAt = Number(row.quote_deadline_at ?? 0);
+  if (deadlineAt > 0) {
+    timePoints.push([noticeId, 4, 1, deadlineAt, "Asia/Shanghai", 0, 2, "报价开启"]);
+  }
+  if (timePoints.length) {
     await db.query(
       `INSERT INTO notice_time_point
          (notice_id, kind, seq, at, timezone, \`precision\`, source, label)
-       VALUES (?, 1, 1, ?, 'Asia/Shanghai', 0, 2, ?)`,
-      [noticeId, qaDeadlineAt, "答疑截止"],
+       VALUES ?`,
+      [timePoints],
     );
   }
 }
