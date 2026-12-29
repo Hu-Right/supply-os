@@ -137,6 +137,7 @@ import { migration as contractMilestoneFilesMigration } from "./migrations/124-c
 import { migration as responseSupplierTypeMigration } from "./migrations/125-response-supplier-type-declaration";
 import { migration as procurementAnnouncementFieldsMigration } from "./migrations/126-procurement-announcement-fields";
 import { migration as duplicateViewApprovedMigration } from "./migrations/127-duplicate-view-approved";
+import { migration as backfillRfqNoticeDraftsMigration } from "./migrations/128-backfill-rfq-notice-drafts";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -260,6 +261,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   responseSupplierTypeMigration,
   procurementAnnouncementFieldsMigration,
   duplicateViewApprovedMigration,
+  backfillRfqNoticeDraftsMigration,
 ];
 
 /**
