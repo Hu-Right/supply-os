@@ -42,6 +42,7 @@ const NOTICE_MAIN_FIELDS = new Set([
   "title_zh", "title_en", "background", "incoterm", "payment_terms", "quote_deadline_at",
 ]);
 const NOTICE_REQUIREMENT_FIELDS = new Set(Object.keys(NOTICE_REQUIREMENT_FIELD_TITLES));
+const NOTICE_NUMERIC_REQUIREMENT_FIELDS = new Set(["max_price_amount"]);
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -138,7 +139,7 @@ export async function updateProject(
   let changed = 0;
   for (const col of PROJECT_EDITABLE_COLUMNS) {
     if (fields[col] === undefined) continue;
-    if (NOTICE_MAIN_FIELDS.has(col) || NOTICE_REQUIREMENT_FIELDS.has(col)) {
+    if (NOTICE_MAIN_FIELDS.has(col) || NOTICE_REQUIREMENT_FIELDS.has(col) || NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(col)) {
       changed++;
       continue;
     }
@@ -434,7 +435,8 @@ export async function copyProjectAsDraft(
     const reference = formatProjectReference(projectId, at);
 
     const copyCols = [...PROJECT_EDITABLE_COLUMNS].filter(
-      (c) => !NOTICE_MAIN_FIELDS.has(c) && !NOTICE_REQUIREMENT_FIELDS.has(c),
+      (c) => !NOTICE_MAIN_FIELDS.has(c) && !NOTICE_REQUIREMENT_FIELDS.has(c)
+        && !NOTICE_NUMERIC_REQUIREMENT_FIELDS.has(c),
     );
     const sets = copyCols.map((c) => `\`${c}\` = ?`).join(", ");
     // 驱动把 DATE 列读成 Date 对象、JSON 列读成对象：分别转 YYYY-MM-DD 与 JSON 文本后绑定
@@ -484,6 +486,7 @@ export async function copyProjectAsDraft(
       for (const field of NOTICE_REQUIREMENT_FIELDS) {
         requirementOverrides[field] = src[field as keyof ProjectRow] ?? null;
       }
+      requirementOverrides.max_price_amount = src.max_price_amount ?? null;
       await syncProjectNoticeDraft(conn as unknown as Pool, projectId, at, {
         title_zh: src.title_zh,
         title_en: src.title_en,

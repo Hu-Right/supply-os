@@ -145,6 +145,7 @@ import { migration as dropNoticeRfqExtensionMigration } from "./migrations/132-d
 import { migration as effectiveViewNoticeAuthoritativeMigration } from "./migrations/133-effective-view-notice-authoritative";
 import { migration as dropDuplicateNoticeMainColumnsMigration } from "./migrations/134-drop-duplicate-notice-main-columns";
 import { migration as dropDuplicateNoticeRequirementColumnsMigration } from "./migrations/135-drop-duplicate-notice-requirement-columns";
+import { migration as dropDuplicateMaxPriceMigration } from "./migrations/136-drop-duplicate-max-price";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -276,6 +277,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   effectiveViewNoticeAuthoritativeMigration,
   dropDuplicateNoticeMainColumnsMigration,
   dropDuplicateNoticeRequirementColumnsMigration,
+  dropDuplicateMaxPriceMigration,
 ];
 
 /**
