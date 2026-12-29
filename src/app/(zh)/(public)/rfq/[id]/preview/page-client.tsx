@@ -65,13 +65,6 @@ export default function RfqAnnouncementPreviewPage() {
     ? `${detail.budgetAmount.toLocaleString("en-US")} ${detail.budgetCurrency ?? ""}`
     : null;
   const compliance = detail.compliance as { flags?: string[]; note?: string } | null;
-  const guaranteeLines = (detail.guaranteeConfig ?? []).map((g) => {
-    const name = g.type === "other" ? g.otherName || t("pc_guar_other") : t(`pc_guar_${g.type}`);
-    const value = g.value == null ? "" : ` · ${g.value}${g.basis === "percent" ? "%" : ""}`;
-    const note = g.note ? ` · ${g.note}` : "";
-    return `${name} · ${t(`pc_gform_${g.form}`)}${value}${note}`;
-  });
-
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-6">
       <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
@@ -283,20 +276,7 @@ export default function RfqAnnouncementPreviewPage() {
       <section className="border border-slate-200 bg-white">
         <NoticeSectionHeader title={t2("资格条件", "Qualification")} />
         <div className="grid gap-2 px-4 py-3 text-sm text-slate-700 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <span className="font-semibold">{t2("资质要求", "Requirements")}：</span>
-            {detail.certRequirements.length > 0
-              ? detail.certRequirements.map((r) => `${r.name}${r.mandatory ? `（${t("pc_cert_mandatory")}）` : ""}`).join("；")
-              : "—"}
-          </div>
           <p><span className="font-semibold">{t("pc_supplierType")}：</span>{t(`pc_supplier_type_${detail.supplierType}`)}</p>
-          <p>
-            <span className="font-semibold">{t("pc_allow_partial_bid")}：</span>
-            {detail.allowPartialBid ? t("pc_yes") : t("pc_no")}
-            {detail.allowPartialBid && detail.maxAwardLots != null
-              ? ` · ${t("pc_max_award_lots")} ${detail.maxAwardLots}`
-              : ""}
-          </p>
           <div className="sm:col-span-2">
             <span className="font-semibold">{t("pc_compliance")}：</span>
             {compliance?.flags?.length
@@ -308,20 +288,12 @@ export default function RfqAnnouncementPreviewPage() {
       </section>
 
       <section className="border border-slate-200 bg-white">
-        <NoticeSectionHeader title={t2("商务条款", "Commercial terms")} />
+        <NoticeSectionHeader title={t2("采购方式与时间", "Method and timing")} />
         <div className="grid gap-2 px-4 py-3 text-sm text-slate-700 sm:grid-cols-2">
           <p><span className="font-semibold">{t2("采购方式", "Method")}：</span>{t(`pc_method_${detail.method}`)}</p>
           <p><span className="font-semibold">{t("pc_quoteDeadline")}：</span>{deadline}</p>
-          <p><span className="font-semibold">{t("pc_paymentTerms")}：</span>{detail.paymentTerms || "—"}</p>
-          <p><span className="font-semibold">{t("pc_incoterm")}：</span>{detail.incoterm || "—"} {detail.incotermPlace || ""}</p>
-          <p><span className="font-semibold">{t("pc_qty_tolerance")}：</span>{detail.qtyTolerance || "—"}</p>
-          <div className="sm:col-span-2">
-            <span className="font-semibold">{t("pc_guarantees")}：</span>
-            {guaranteeLines.length > 0 ? guaranteeLines.join("；") : "—"}
-          </div>
         </div>
       </section>
     </div>
   );
 }
-

@@ -82,10 +82,10 @@ export async function runAutoReview(
   };
   const notes: string[] = [];
 
-  // 完整性：明细可省略（采购清单附件为准）；交付地/截标时间缺失 → need_info
-  if (!project.delivery_country && !project.delivery_city) {
+  // 完整性：交付与商务细节以采购文件附件为准；只检查交付国家和截标时间。
+  if (!project.delivery_country) {
     checks.completeness = "fail";
-    notes.push("缺少交付国家/城市");
+    notes.push("缺少交付国家");
   }
   if (!project.quote_deadline_at) {
     checks.completeness = "fail";

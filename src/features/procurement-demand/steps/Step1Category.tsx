@@ -4,11 +4,10 @@
  * 采购标的与资格
  *
  * @module features/procurement-demand/steps/Step1Category
- * @description 先确定品类，再补使用环境和项目级资质基线；不再把资质编辑器放在品类前面。
+ * @description 只维护用于检索和匹配的采购品类；供应商资格及证书要求随采购文件附件提交。
  */
 import { FieldHintTooltip, Select } from "@/shared/ui";
 import { treeOptionLabel } from "@/shared/utils/tree-option-label";
-import { CertRequirementsEditor } from "../CertRequirementsEditor";
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step1Category({ scope }: { scope: WizardScope }) {
@@ -56,15 +55,6 @@ export function Step1Category({ scope }: { scope: WizardScope }) {
         <p className="text-xs text-secondary-500">{t("pc_category_level_hint")}</p>
       </section>
 
-      <section className="grid gap-3 border-t border-secondary-100 pt-5">
-        <div>
-          <h3 className="text-sm font-bold text-secondary-800">{t("pc_cert_baseline_title")}</h3>
-        </div>
-        <CertRequirementsEditor
-          value={form.certRequirements}
-          onChange={(next) => field("certRequirements", next)}
-        />
-      </section>
     </div>
   );
 }
