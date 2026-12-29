@@ -7,6 +7,7 @@
  */
 import type { Pool } from "mysql2/promise";
 import { PROJECT_STATUS } from "@/shared/constants/procurement";
+import { syncProjectNoticeDraft } from "./projection";
 export interface ItemInput {
   lotNo?: string | null;
   nameZh: string;
@@ -116,6 +117,7 @@ export async function replaceDraftItems(
     }
 
     await conn.query("UPDATE procurement_projects SET updated_at = ? WHERE id = ?", [at, input.projectId]);
+    await syncProjectNoticeDraft(conn as unknown as Pool, input.projectId, at);
     await conn.commit();
     return { ok: true, itemCount: line };
   } catch (err) {

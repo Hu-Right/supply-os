@@ -32,6 +32,7 @@ import {
   type DuplicateRequirement,
 } from "./duplicates";
 import { createPlatformNoticeDraft } from "./notice-drafts";
+import { syncProjectNoticeDraft } from "./projection";
 
 
 export async function getProjectById(db: Pool, projectId: number): Promise<ProjectRow | null> {
@@ -147,6 +148,12 @@ export async function updateProject(
   sets.push("updated_at = ?");
   params.push(at, input.projectId);
   await db.query(`UPDATE procurement_projects SET ${sets.join(", ")} WHERE id = ?`, params);
+  // 迁移期：表单改动同时落到同一 notice 草稿；发布仍以 notice 聚合为准。
+  try {
+    await syncProjectNoticeDraft(db, input.projectId, at);
+  } catch (err) {
+    console.warn("[procurement] notice 草稿同步失败:", (err as Error).message);
+  }
   return { ok: true, changed };
 }
 

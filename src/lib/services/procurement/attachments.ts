@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { saveProcurementFile } from "@/lib/services/file-upload";
+import { syncProjectNoticeDraft } from "./projection";
 
 export const MAX_ATTACHMENT_SIZE = 20 * 1024 * 1024; // 20MB（图纸/BOM 场景比执照宽松）
 
@@ -90,6 +91,11 @@ export async function addAttachment(
       input.lotNo?.trim() || null,
     ],
   );
+  try {
+    await syncProjectNoticeDraft(db, input.projectId, at);
+  } catch (err) {
+    console.warn("[procurement] 附件同步 notice 草稿失败:", (err as Error).message);
+  }
   return { ok: true, id: Number((ins as { insertId?: number }).insertId ?? 0), fileUrl: url };
 }
 
@@ -109,5 +115,13 @@ export async function deleteDraftAttachment(db: Pool, projectId: number, attachm
     "DELETE FROM procurement_attachments WHERE id = ? AND project_id = ? AND version_no = 0",
     [attachmentId, projectId],
   );
-  return Number((res as { affectedRows?: number }).affectedRows ?? 0) > 0;
+  const deleted = Number((res as { affectedRows?: number }).affectedRows ?? 0) > 0;
+  if (deleted) {
+    try {
+      await syncProjectNoticeDraft(db, projectId, Math.floor(Date.now() / 1000));
+    } catch (err) {
+      console.warn("[procurement] 删除附件同步 notice 草稿失败:", (err as Error).message);
+    }
+  }
+  return deleted;
 }

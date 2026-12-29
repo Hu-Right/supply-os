@@ -132,7 +132,7 @@ function certificationTexts(raw: unknown): string[] {
 }
 
 /** 平台投影行 → notice 字段（平台单没有外部原文，标题/正文都按中文整理写） */
-function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<string, unknown> {
+function noticeValues(src: ProjectionSource, publishedAtSec: number, published = true): Record<string, unknown> {
   const row = src.row;
   const budgetPublic = Number(row.budget_public) === 1 && row.budget_amount != null;
   const description = src.description;
@@ -148,7 +148,7 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     title_zh: String(row.title_zh ?? "").slice(0, 500),
     content_orig: description,
     content_zh: description,
-    published_at: publishedAtSec,
+    published_at: published ? publishedAtSec : null,
     published_precision: 0,
     deadline_at: deadline,
     deadline_precision: 0,
@@ -175,12 +175,12 @@ function noticeValues(src: ProjectionSource, publishedAtSec: number): Record<str
     timezone_source: 1,
     incoterm: textOf(row.incoterm) || null,
     payment_terms: textOf(row.payment_terms) || null,
-    lifecycle: 1,
+    lifecycle: published ? 1 : 0,
     visibility: 1,
     entry_source: 2,
     // 平台采购需求只有审核通过并进入发布链路才会调用本投影；此时平台公告状态=已发布(2)。
     // 后台有效公告口径要求 entry_source=2 的行必须是 rfq_status=2，漏写会被误判为未发布。
-    rfq_status: 2,
+    rfq_status: published ? 2 : 1,
     first_fetched_at: nowSec,
     last_fetched_at: nowSec,
   };
@@ -428,13 +428,14 @@ async function syncNoticeChildren(
   }
 }
 
-/** 写入/更新平台投影，返回 notice.id。调用方回写 procurement_projects.notice_pk。 */
-export async function upsertProjection(
+/** 写入/更新平台 notice 聚合，返回 notice.id。published=false 时只更新待发布草稿。 */
+async function writeNoticeAggregate(
   db: Pool,
   src: ProjectionSource,
   publishedAtSec: number,
+  published: boolean,
 ): Promise<number> {
-  const values = noticeValues(src, publishedAtSec);
+  const values = noticeValues(src, publishedAtSec, published);
   let noticeId = await resolveNoticeId(db, src.noticePk);
 
   if (noticeId > 0) {
@@ -476,6 +477,61 @@ export async function upsertProjection(
   }
   await syncNoticeChildren(db, noticeId, src, publishedAtSec);
   return noticeId;
+}
+
+/** 发布落库入口（确认发布 / 历史审核直发路径共用）。 */
+export async function upsertProjection(
+  db: Pool,
+  src: ProjectionSource,
+  publishedAtSec: number,
+): Promise<number> {
+  return writeNoticeAggregate(db, src, publishedAtSec, true);
+}
+
+/**
+ * 草稿编辑后，把当前 RFQ 内容直接写入同一 notice 聚合。
+ * 仍处于 lifecycle=0 / rfq_status=1，不会进入公开列表。
+ */
+export async function syncProjectNoticeDraft(
+  db: Pool,
+  projectId: number,
+  at: number,
+): Promise<number | null> {
+  const [projectResult] = await db.query(
+    "SELECT * FROM procurement_projects WHERE id = ? LIMIT 1",
+    [projectId],
+  );
+  const row = (projectResult as ProjectRow[] | undefined)?.[0];
+  const noticePk = Number(row?.notice_pk ?? 0);
+  if (!row || !noticePk) return null;
+  const [buyerResult] = await db.query(
+    "SELECT org_name, user_id FROM procurement_buyers WHERE id = ? LIMIT 1",
+    [row.buyer_id],
+  );
+  const buyer = (buyerResult as Array<{ org_name?: string; user_id?: number }> | undefined)?.[0];
+  const [attachmentResult] = await db.query(
+    `SELECT filename, file_key, file_hash, size_bytes
+       FROM procurement_attachments
+      WHERE project_id = ? AND version_no = ?
+      ORDER BY id`,
+    [projectId, Number(row.version_no ?? 0)],
+  );
+  const noticeId = await writeNoticeAggregate(db, {
+    projectId,
+    noticePk,
+    reference: String(row.reference),
+    buyerOrgName: String(buyer?.org_name ?? ""),
+    buyerUserId: buyer?.user_id == null ? null : Number(buyer.user_id),
+    row,
+    description: buildPublicDescription(row, []),
+    attachments: (attachmentResult as Array<{
+      filename: string; file_key: string; file_hash: string; size_bytes: number;
+    }> | undefined) ?? [],
+  }, at, false);
+  if (noticeId && noticeId !== noticePk) {
+    await db.query("UPDATE procurement_projects SET notice_pk = ? WHERE id = ?", [noticeId, projectId]);
+  }
+  return noticeId || null;
 }
 
 /** 截止收标：保留公告页，按截止时间自然下架 */
