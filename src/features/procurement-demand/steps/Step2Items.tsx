@@ -65,10 +65,23 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             <p className="mt-1 text-xs text-secondary-500">{t("pc_purchase_list_first")}</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!canGeneratePack || packBusy !== null}
+            onClick={() => void downloadPack("requirement_template")}
+            className="inline-flex items-center gap-1 rounded-lg border border-secondary-300 bg-white px-3 py-1.5 text-xs font-semibold text-secondary-700 hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {packBusy === "requirement_template" ? t("pc_file_pack_generating") : t("pc_requirement_template_download")}
+          </button>
+          {!canGeneratePack && (
+            <span className="text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</span>
+          )}
+        </div>
         <div className="grid gap-1">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-secondary-600">
+          <span className="text-xs font-semibold text-secondary-600">
             {t("pc_attach_kind_label")}
-            <FieldHintTooltip label={t("pc_attach_kind_label")} content={t("pc_attach_kind_tooltip")} />
           </span>
           <Select value={attachKind} onChange={(e) => setAttachKind(e.target.value)} className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64">
             {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
@@ -111,10 +124,7 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
           <p className="text-xs text-amber-700">{t("pc_procurement_file_required")}</p>
         )}
         <div className="rounded-lg border border-secondary-200 bg-secondary-50/40 p-3">
-          <h4 className="flex items-center gap-1.5 text-xs font-bold text-secondary-700">
-            {t("pc_file_pack_title")}
-            <FieldHintTooltip label={t("pc_file_pack_title")} content={t("pc_file_pack_tooltip")} />
-          </h4>
+          <h4 className="text-xs font-bold text-secondary-700">{t("pc_file_pack_title")}</h4>
           <p className="mt-1 text-xs leading-relaxed text-secondary-500">{t("pc_file_pack_hint")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -126,19 +136,7 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               {packBusy === "package" ? t("pc_file_pack_generating") : t("pc_file_pack_download")}
             </button>
-            <button
-              type="button"
-              disabled={!canGeneratePack || packBusy !== null}
-              onClick={() => void downloadPack("requirement_template")}
-              className="inline-flex items-center gap-1 rounded-lg border border-secondary-300 bg-white px-3 py-1.5 text-xs font-semibold text-secondary-700 hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              {packBusy === "requirement_template" ? t("pc_file_pack_generating") : t("pc_requirement_template_download")}
-            </button>
           </div>
-          {!canGeneratePack && (
-            <p className="mt-2 text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</p>
-          )}
         </div>
         <label className="flex items-start gap-2 rounded-lg border border-secondary-200 bg-secondary-50/50 p-3 text-xs text-secondary-700">
           <input
