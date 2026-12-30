@@ -5,7 +5,7 @@
  *
  * @module features/procurement-demand/WizardSteps
  * @description 对齐公告章节：顶部固定发布规则，左侧章节锚点，右侧所有字段同页展示。
- *              不再用上一步/下一步。提交前仍强制确认供应商视角预览。
+ *              不再用上一步/下一步。提交前确认公告内容与附件无误。
  */
 import { useEffect, useState } from "react";
 import { Modal } from "@/shared/ui";
@@ -31,34 +31,15 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
   const {
     step, setStep, t, error, setError, submitting, loadFailed, setReloadKey,
     onSaveDraft, onSubmit, saveState, saveError, lastSavedAt, notice, loading,
-    STEPS, form, projectId, qaDeadlineDate,
+    STEPS, form, qaDeadlineDate,
   } = scope;
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [previewChecked, setPreviewChecked] = useState(false);
-  const [previewBusy, setPreviewBusy] = useState(false);
+  const [submitChecked, setSubmitChecked] = useState(false);
 
   useEffect(() => {
     if (!error) return;
     document.getElementById(SECTION_IDS[step])?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [error, step]);
-
-  const openPreview = async () => {
-    // 先同步开空白页，避免 await 之后被浏览器弹窗拦截
-    const win = window.open("", "_blank");
-    setPreviewBusy(true);
-    const pid = await onSaveDraft();
-    setPreviewBusy(false);
-    if (pid) {
-      if (win) {
-        win.opener = null;
-        win.location.href = `/rfq/${pid}/preview`;
-      } else {
-        window.open(`/rfq/${pid}/preview`, "_blank", "noopener,noreferrer");
-      }
-    } else {
-      win?.close();
-    }
-  };
 
   if (loading) {
     return <div className="py-10 text-center text-sm text-secondary-400">{t("pc_loading")}</div>;
@@ -208,21 +189,11 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               >
                 {t("pc_save_draft")}
               </button>
-              {projectId && (
-                <button
-                  type="button"
-                  disabled={previewBusy || submitting}
-                  onClick={() => void openPreview()}
-                  className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
-                >
-                  {previewBusy ? t("pc_autosave_saving") : t("pc_preview_supplier")}
-                </button>
-              )}
             </div>
             <button
               type="button"
               disabled={submitting || !!loadFailed}
-              onClick={() => { setPreviewChecked(false); setConfirmOpen(true); }}
+              onClick={() => { setSubmitChecked(false); setConfirmOpen(true); }}
               className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
             >
               {submitting ? t("pc_submitting") : t("pc_submit_confirm")}
@@ -239,21 +210,11 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
       >
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-secondary-600">{t("pc_submit_review_body")}</p>
-          {projectId && (
-            <button
-              type="button"
-              disabled={previewBusy || submitting}
-              onClick={() => void openPreview()}
-              className="inline-block rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
-            >
-              {previewBusy ? t("pc_autosave_saving") : t("pc_submit_review_open")}
-            </button>
-          )}
           <label className="flex items-start gap-2 text-sm text-secondary-700">
             <input
               type="checkbox"
-              checked={previewChecked}
-              onChange={(e) => setPreviewChecked(e.target.checked)}
+              checked={submitChecked}
+              onChange={(e) => setSubmitChecked(e.target.checked)}
               className="mt-0.5"
             />
             {t("pc_submit_review_check")}
@@ -269,7 +230,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
             </button>
             <button
               type="button"
-              disabled={!previewChecked || submitting}
+              disabled={!submitChecked || submitting}
               onClick={() => { setConfirmOpen(false); void onSubmit(); }}
               className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
             >

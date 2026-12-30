@@ -95,6 +95,13 @@ export interface NoticeTimePointDto {
   label: string | null;
 }
 
+/** 平台 RFQ 的报价入口；外部采集公告不会下发 */
+export interface NoticePlatformQuote {
+  projectId: number;
+  canQuote: boolean;
+  deadlineAt: number | null;
+}
+
 export interface NoticeDetailDto {
   id: number;
   sourceNoticeId: string;
@@ -152,4 +159,6 @@ export interface NoticeDetailDto {
   alsoOn?: Array<{ noticeId: number; platformName: string | null; sourceUrl: string | null }>;
   /** 从行访问时的原始请求 id(响应体为主行数据) */
   mergedFromNoticeId?: number | null;
+  /** 平台 RFQ 公告的报价入口（采购项目 ID 与截止状态） */
+  platformQuote?: NoticePlatformQuote | null;
 }

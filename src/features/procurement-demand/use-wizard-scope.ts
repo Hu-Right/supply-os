@@ -189,7 +189,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   const { persist, syncUrl } = useWizardAutosave({
     form, locale, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
-    setProjectId, setSaveState, setSaveError, setLastSavedAt,
+    setSaveState, setSaveError, setLastSavedAt,
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({

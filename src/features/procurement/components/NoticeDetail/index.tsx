@@ -11,6 +11,7 @@
  *              - 锁态/会员态沿用现有 coreAccessible + gates 判定，子组件各自处理锁定面板。
  */
 import { Bookmark, Lock, Share2 } from "lucide-react";
+import Link from "next/link";
 import { NoticeDescriptionSection } from "../NoticeDescriptionSection";
 import { NoticeBasicInfoCard } from "../NoticeBasicInfoCard";
 import { AiSummarySection } from "../AiSummarySection";
@@ -68,6 +69,14 @@ export function NoticeDetail(props: NoticeDetailProps) {
               {displayTitle}
             </h1>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {notice.platformQuote?.canQuote ? (
+                <Link
+                  href={`/rfq/${notice.platformQuote.projectId}/quote`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded bg-teal-600 px-3 text-xs font-bold text-white transition-colors hover:bg-teal-700"
+                >
+                  {t("quote_cta")}
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={onToggleFavorite}
@@ -316,9 +325,6 @@ export function NoticeDetail(props: NoticeDetailProps) {
                 coreAccessible={coreAccessible}
                 filesAccessible={fileAccessible}
                 isVip={isVip}
-                userId={userId}
-                onAccess={onAccess}
-                gates={membership?.gates}
               />
             </section>
           )}

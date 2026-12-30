@@ -3,20 +3,14 @@
  * Bid Materials Tab Content
  *
  * @module features/procurement/components/NoticeDetail/FilesTab
- * @description 2026-10-29 信息架构拆分：原「原始文件」Tab 扩容为「投标材料」——
- *              上半部分 = 中文版订单拆解报告（下载 / 暂缺引导），下半部分 = 原始招标文件与外部链接。
- *              未解锁时展示会员专属引导（含报告预览 teaser）。
+ * @description 仅展示原始招标文件与外部链接；中文版订单拆解报告已下线。
+ *              未解锁时展示会员专属文件引导。
  */
-import { Crown, Download, ExternalLink, FileText, Link, FileArchive, FileSpreadsheet, File } from "lucide-react";
-import { useOptionalAuth } from "@/core/auth";
-import type { GateState } from "@/types";
+import { Download, ExternalLink, FileText, Link, FileArchive, FileSpreadsheet, File } from "lucide-react";
 import { useLocale } from "@/core/i18n";
 import { downloadFile } from "@/core/http";
-import type { NoticeAttachment, NoticeDetailItem, NoticeItem } from "../../types";
-import { downloadNoticeReport } from "../../api";
+import type { NoticeAttachment, NoticeDetailItem } from "../../types";
 import { LockedFeatureCard } from "./LockedFeatureCard";
-import { ReportUnavailableBanner } from "../ReportUnavailableBanner";
-import { ReportPreviewPanel } from "../ReportPreviewPanel";
 
 interface FilesTabProps {
   notice: NoticeDetailItem;
@@ -26,12 +20,6 @@ interface FilesTabProps {
   filesAccessible?: boolean;
   /** 是否 VIP */
   isVip?: boolean;
-  /** 当前登录用户（报告预览/下载需要） */
-  userId?: number | null;
-  /** 解锁回调（报告预览面板用） */
-  onAccess?: (notice: NoticeItem) => void;
-  /** 服务端下发的权益门控（中文拆解报告 = bid_feasibility_report，企业/人工档才可看） */
-  gates?: Record<string, GateState> | undefined;
 }
 
 type RawAttachment = NoticeAttachment | string;
@@ -56,31 +44,13 @@ function getFileIcon(name: string) {
   return { icon: File, color: "text-slate-400" };
 }
 
-export function FilesTab({ notice, coreAccessible, filesAccessible, isVip, userId, onAccess, gates }: FilesTabProps) {
+export function FilesTab({ notice, coreAccessible, filesAccessible, isVip }: FilesTabProps) {
   const { t } = useLocale();
-  const authContext = useOptionalAuth();
-  const authUser = authContext?.authUser ?? null;
   const filesUnlocked = filesAccessible ?? coreAccessible;
 
   const documents = ((notice.attachments as RawAttachment[] | undefined) || []);
   const externalLinks = ((notice.externalLinks as RawAttachment[] | undefined) || []);
   const hasFiles = documents.length > 0 || externalLinks.length > 0;
-
-  // ─ 报告可用性（与摘要页拆解指示器同口径）──
-  const hasReport = coreAccessible ? notice.reportAvailable === true : Number(notice.isOpportunity) === 1;
-  const reportKnown =
-    coreAccessible || typeof notice.reportAvailable === "boolean" || typeof notice.isOpportunity === "boolean";
-  const canDownloadReport = Boolean(notice.reportAvailable && notice.reportUrl && authUser);
-  // 中文拆解报告属企业级工具：个人档/免费档不渲染报告内容，改为升级企业版引导
-  const reportEntitled =
-    gates?.bid_feasibility_report === "included" || gates?.bid_feasibility_report === "free";
-
-  const handleDownloadReport = () => {
-    if (!notice.reportUrl) return;
-    void downloadNoticeReport(notice.reportUrl).catch((e) => {
-      console.warn("[NoticeDetails] 报告下载失败:", e);
-    });
-  };
 
   // ─ 未解锁：会员专属引导（含报告预览 teaser）──
   if (!filesUnlocked) {
@@ -104,10 +74,6 @@ export function FilesTab({ notice, coreAccessible, filesAccessible, isVip, userI
               <li className="flex items-center gap-2 text-xs text-amber-700">
                 <ExternalLink className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 {t("detail_filesExternalDesc") || "外部参考链接与采购平台直达地址"}
-              </li>
-              <li className="flex items-center gap-2 text-xs text-amber-700">
-                <FileText className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                {t("detail_filesReportDesc") || "中文版订单拆解报告（如已生成）"}
               </li>
             </>
           }
@@ -146,15 +112,6 @@ export function FilesTab({ notice, coreAccessible, filesAccessible, isVip, userI
 
     return (
       <div className="space-y-4">
-        {reportEntitled && userId && reportKnown && hasReport && (
-          <ReportPreviewPanel
-            noticeId={notice.noticePk}
-            userId={userId}
-            isVip={!!isVip}
-            onAccess={onAccess ?? (() => {})}
-            coreLocked
-          />
-        )}
         {lockedCard}
       </div>
     );
@@ -172,45 +129,7 @@ export function FilesTab({ notice, coreAccessible, filesAccessible, isVip, userI
         </span>
       </div>
 
-      {/* ① 中文版订单拆解报告 */}
-      <div className="rounded-2xl border border-teal-100 bg-white p-4 space-y-2">
-        <p className="text-sm font-black text-slate-900">{t("procurement_breakdownModuleTitle") || "中文版订单拆解报告"}</p>
-        {!reportEntitled ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2.5 space-y-2">
-            <p className="text-xs font-bold text-amber-800">
-              {t("detail_reportEnterpriseOnly") || "中文拆解报告为企业版权益"}
-            </p>
-            <a
-              href="/membership"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-black text-white hover:bg-amber-600"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              {t("detail_reportEnterpriseCta") || "升级企业版解锁"}
-            </a>
-          </div>
-        ) : canDownloadReport ? (
-          <button
-            type="button"
-            onClick={handleDownloadReport}
-            className="flex w-full items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-left hover:border-teal-400"
-          >
-            <span dir="auto" className="font-black text-teal-800 truncate">
-              {t("procurement_reportFileLabel") || "中文版订单拆解报告.docx"}
-            </span>
-            <Download className="w-4 h-4 shrink-0 text-teal-700" />
-          </button>
-        ) : !notice.reportAvailable && notice.noticePk != null ? (
-          <ReportUnavailableBanner
-            noticeId={notice.noticePk}
-            isVip={!!isVip}
-            isLoggedIn={!!authUser}
-          />
-        ) : (
-          <p className="text-xs text-slate-400">{t("procurement_reportPending") || "中文版拆解报告生成中，请稍后刷新。"}</p>
-        )}
-      </div>
-
-      {/* ② 原始招标文件 */}
+      {/* 原始招标文件 */}
       {documents.length > 0 && (
         <div>
           <p className="text-xs font-black text-slate-500 uppercase mb-2 flex items-center gap-1.5">

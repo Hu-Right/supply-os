@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/benefit-matrix";
 import { resolveNoticeDescriptionFields } from "@/lib/services/notice-v2/description-preview";
 import { buildRestrictedNoticeDetailDto } from "@/lib/services/notice-v2/public-free-view";
+import { getPublishedPlatformRfqQuote } from "@/lib/services/procurement/platform-notice";
 import { EC_OUT_OF_CATEGORY, EC_INVALID_PARAMS, EC_CONTENT_LOCKED, EC_NOT_FOUND } from "@/shared/constants/api";
 import type { NoticeDetailDto } from "@/types/notice-api";
 
@@ -49,6 +50,28 @@ export const GET = withRoute<{ params: Promise<{ id: string }> }>(
       routeError(403, EC_OUT_OF_CATEGORY, "该公告不在您订阅的行业范围内", { outOfCategory: true });
     }
     if (!detail) routeError(404, EC_NOT_FOUND, "公告不存在");
+
+    // 平台 RFQ 公告：不套用外部标讯的行业/会员锁定。
+    // 展示数据统一读取 notice 聚合：官方原文用 contentOrig，平台整理/标准字段用抽取结果。
+    if (detail.sourceNoticeId.startsWith("OSPR-")) {
+      const platformQuote = await getPublishedPlatformRfqQuote(ctx.dbPool, noticeId).catch(() => null);
+      if (platformQuote) {
+        const platform = platformInfoWithFallback(detail.sourceUrl, platformSnap, detail.platformName);
+        const now = Math.floor(Date.now() / 1000);
+        const platformDto: NoticeDetailDto = {
+          ...detail,
+          coreLocked: false,
+          platform,
+          deadlineTimezone: pickDeadlineZoneToken(detail.deadlineTimezone) || null,
+          platformQuote: {
+            projectId: platformQuote.projectId,
+            canQuote: platformQuote.deadlineAt != null && platformQuote.deadlineAt > now,
+            deadlineAt: platformQuote.deadlineAt,
+          },
+        };
+        return NextResponse.json(platformDto);
+      }
+    }
 
     if (!access.accessibleByPlan) {
       const [qualificationEntitled, filesEntitled] = await Promise.all([

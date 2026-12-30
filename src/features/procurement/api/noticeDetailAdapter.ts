@@ -91,6 +91,7 @@ export function toNoticeDetailView(d: NoticeDetailDto): NoticeItem {
     updatedAt: d.publishedAt,
     isOpportunity: d.isOpportunity ? 1 : 0,
     platform: d.platform ?? null,
+    platformQuote: d.platformQuote ?? null,
     requirements: d.requirements.map(toRequirement),
     qualificationAccess: d.qualificationAccess,
     fileAccess: d.fileAccess,

@@ -327,7 +327,7 @@ export async function openFinancialEnvelope(
           userId,
           type: "procurement.fin_opened",
           title: "",
-          link: `/rfq/${input.projectId}`,
+          link: `/rfq/${input.projectId}/quote`,
           refId: input.projectId,
           payload: { projectId: input.projectId, responseId: input.responseId },
           dedupeKey: `procurement.fin_opened:${input.responseId}`,

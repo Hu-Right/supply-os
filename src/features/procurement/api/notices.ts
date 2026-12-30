@@ -6,7 +6,7 @@ import type { NoticeResponse, NoticeItem, NoticeTranslation } from "../types";
 import type { NoticeListDto, NoticeDetailDto, NoticeCardDto } from "@/types/notice-api";
 import { toNoticeDetailView } from "./noticeDetailAdapter";
 import { toNoticeItemView } from "./noticeCardAdapter";
-import { api, apiCached, buildQuery, downloadFile } from "@/core/http";
+import { api, apiCached, buildQuery } from "@/core/http";
 import { CACHE_TTL_STANDARD_MS } from "@/shared/constants/time";
 
 /**
@@ -71,16 +71,6 @@ export const fetchNoticeTranslation = (noticeId: number, lang: string, source?: 
   api<NoticeTranslation>(
     `/api/notices/${noticeId}/translation?lang=${encodeURIComponent(lang)}${source ? `&source=${source}` : ""}`
   );
-
-/**
- * 下载中文版订单拆解报告（Word 文档）
- * B1 配套修复（2026-08-20）：下载端点 requireAuth 仅认 JWT，纯 <a> 链接无法携带
- * Authorization 头（退役前依赖已废弃的 query user_key），改为带 Token 拉取 Blob 后本地保存。
- */
-export async function downloadNoticeReport(reportUrl: string): Promise<void> {
-  // 统一走 api-client 的 downloadFile 通道（自动携带 Bearer + Content-Disposition 文件名解析）
-  await downloadFile(reportUrl, "report.docx");
-}
 
 /**
  * 统一搜索 API（重构方案 §4.1）：单一端点。

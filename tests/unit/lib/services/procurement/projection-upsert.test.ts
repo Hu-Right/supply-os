@@ -118,13 +118,8 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
       501, 101, "LOT-01", 1, "学生课桌", "Student desk", "2000", "套",
       JSON.stringify({ "材质": "钢木", "规格": "双人钢木" }), "UGT-0301", 1, 2, null,
     ]]);
-    const requirementInsert = call("INSERT INTO notice_requirement");
-    const requirements = requirementInsert?.params?.[0] as unknown[][];
-    expect(requirements.map((r) => r[6])).toEqual([
-      "供应商资格要求", "使用环境/工况", "付款条件", "贸易术语",
-      "最高限价", "交付国家", "交付城市", "其他补充事宜",
-      "标包 LOT-01：技术要求", "资质要求：ISO 9001",
-    ]);
+    // 平台投影只写用户原文/结构化快照；要求分类由商机抽取写入，不再手工塞进资格条件。
+    expect(call("INSERT INTO notice_requirement")).toBeUndefined();
     expect(call("INSERT INTO notice_ugt_label")?.params?.[0]).toEqual([
       [101, "UGT-03", 1, 1, "platform", 1, "zh"],
       [101, "UGT-0301", 2, 1, "platform", 0, "zh"],
@@ -184,7 +179,7 @@ describe("upsertProjection — 平台采购公告投影口径", () => {
     expect(cols).not.toContain("content_zh");
     expect(valueOf("deadline_at")).toBe(1_799_500_000);
     expect(calls.some((c) => c.sql.includes("INSERT INTO notice_item"))).toBe(true);
-    expect(calls.some((c) => c.sql.includes("INSERT INTO notice_requirement"))).toBe(true);
+    expect(calls.some((c) => c.sql.includes("INSERT INTO notice_requirement"))).toBe(false);
     expect(calls.some((c) => c.sql.includes("INSERT INTO notice_doc"))).toBe(true);
   });
 });

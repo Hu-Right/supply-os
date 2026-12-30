@@ -33,6 +33,8 @@ export interface BuyerInfo {
 
 export interface ProjectSummary {
   id: number;
+  /** 发布后生成的标准公告 notice.id；未发布时为 null */
+  noticeId: number | null;
   reference: string;
   versionNo: number;
   status: string;
@@ -249,12 +251,6 @@ export async function createProject(): Promise<{ id: number; reference: string }
 
 export async function fetchProject(id: number): Promise<ProjectDetail> {
   return api(`/api/procurement/projects/${id}`);
-}
-
-/** 发布前供应商视角预览（owner-only，草稿也可预览） */
-export async function fetchProjectPreview(id: number, version?: "submitted"): Promise<ProjectDetail> {
-  const query = version === "submitted" ? "?version=submitted" : "";
-  return api(`/api/procurement/projects/${id}/preview${query}`);
 }
 
 export async function patchProject(id: number, fields: Record<string, unknown>): Promise<{ changed: number }> {

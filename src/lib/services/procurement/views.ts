@@ -71,6 +71,7 @@ export function projectSummaryViewOf(row: ProjectRow) {
   const budgetPublic = Number(row.budget_public) === 1;
   return {
     id: Number(row.id),
+    noticeId: toNum((row as unknown as { notice_pk?: unknown }).notice_pk),
     reference: toStr(row.reference),
     versionNo: Number(row.version_no),
     status: toStr(row.status),
@@ -157,6 +158,7 @@ export function projectDetailViewOf(
 
   const base = {
     id: Number(row.id),
+    noticeId: toNum((row as unknown as { notice_pk?: unknown }).notice_pk),
     reference: toStr(row.reference),
     versionNo: Number(row.version_no),
     status: toStr(row.status),

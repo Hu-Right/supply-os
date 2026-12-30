@@ -432,7 +432,7 @@ export async function finalizeShortlist(
     await conn.commit();
 
     // 通知：入围 + 未入围（best-effort）
-    const link = `/rfq/${input.projectId}`;
+    const link = `/rfq/${input.projectId}/quote`;
     const reference = String(project.reference ?? "");
     const notified = new Set(supplierIds);
     for (const supplierId of supplierIds) {

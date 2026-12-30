@@ -13,7 +13,6 @@ import type { ProjectRow } from "./projects";
 import { purgeNoticeSearch } from "@/lib/services/search-visibility/purge";
 import { backboneNodeLevel } from "@/lib/services/commodity/backbone-path";
 import { overlayProjectNotice } from "./notice-overlay";
-import { NOTICE_REQUIREMENT_FIELD_TITLES as REQ_TITLES } from "./notice-fields";
 
 const SHANGHAI_OFFSET_SEC = 8 * 3600;
 
@@ -111,26 +110,6 @@ function jsonObject(raw: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
-}
-
-function certificationTexts(raw: unknown): string[] {
-  let value = raw;
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (typeof item === "string") return item.trim();
-      if (!item || typeof item !== "object") return "";
-      const record = item as Record<string, unknown>;
-      return textOf(record.name) || textOf(record.title) || textOf(record.label);
-    })
-    .filter(Boolean);
 }
 
 /** 平台投影行 → notice 字段（平台单没有外部原文，标题/正文都按中文整理写） */
@@ -343,53 +322,6 @@ async function syncNoticeChildren(
           ugt_code, confidence, source, raw_text)
        VALUES ?`,
       [itemRows],
-    );
-  }
-
-  const requirements: Array<[number, number, number, string, string, number, number]> = [];
-  const addRequirement = (type: number, title: string, raw: string) => {
-    const body = raw.trim();
-    if (!body) return;
-    requirements.push([type, 1, 1, title.slice(0, 255), body, 1, 2]);
-  };
-  addRequirement(14, REQ_TITLES.supplier_quals, textOf(row.supplier_quals));
-  addRequirement(7, REQ_TITLES.usage_env, textOf(row.usage_env));
-  addRequirement(8, "付款条件", textOf(row.payment_terms));
-  addRequirement(8, "贸易术语", textOf(row.incoterm));
-  const maxPrice = textOf(row.max_price_amount);
-  if (maxPrice) addRequirement(8, "最高限价", `${textOf(row.budget_currency)} ${maxPrice}`.trim());
-  addRequirement(9, REQ_TITLES.delivery_country, textOf(row.delivery_country));
-  addRequirement(9, REQ_TITLES.delivery_city, textOf(row.delivery_city));
-  addRequirement(9, REQ_TITLES.delivery_address, textOf(row.delivery_address));
-  addRequirement(9, REQ_TITLES.install_needs, textOf(row.install_needs));
-  addRequirement(9, REQ_TITLES.logistics_note, textOf(row.logistics_note));
-  addRequirement(9, REQ_TITLES.batch_note, textOf(row.batch_note));
-  addRequirement(11, REQ_TITLES.guarantees, textOf(row.guarantees));
-  addRequirement(8, REQ_TITLES.funding_source, textOf(row.funding_source));
-  addRequirement(8, REQ_TITLES.qty_tolerance, textOf(row.qty_tolerance));
-  addRequirement(14, REQ_TITLES.other_notes, textOf(row.other_notes));
-  for (const lot of lots) {
-    const lotNo = textOf(lot.lot_no);
-    const prefix = lotNo ? `标包 ${lotNo}：` : "";
-    addRequirement(14, `${prefix}采购范围`, textOf(lot.scope_note));
-    addRequirement(1, `${prefix}资格要求`, textOf(lot.qualification_requirements));
-    addRequirement(7, `${prefix}技术要求`, textOf(lot.technical_requirements));
-    addRequirement(14, `${prefix}验收要求`, textOf(lot.acceptance_method));
-    addRequirement(12, `${prefix}质保要求`, textOf(lot.warranty_terms));
-    addRequirement(9, `${prefix}交付期限`, lot.delivery_days == null ? "" : `${lot.delivery_days} 天`);
-    addRequirement(9, `${prefix}交付要求`, textOf(lot.delivery_note));
-    addRequirement(8, `${prefix}评审规则`, textOf(lot.award_method));
-    addRequirement(8, `${prefix}评审说明`, textOf(lot.award_note));
-  }
-  for (const cert of certificationTexts(row.cert_requirements)) {
-    addRequirement(1, `资质要求：${cert}`, cert);
-  }
-  if (requirements.length) {
-    await db.query(
-      `INSERT INTO notice_requirement
-         (extract_id, notice_id, seq, type, importance, is_gate, title, raw_text, confidence, source)
-       VALUES ?`,
-      [requirements.map((req, index) => [extractId, noticeId, index + 1, ...req])],
     );
   }
 

@@ -14,7 +14,6 @@ export {
   fetchNoticePreview,
   fetchNoticeContent,
   fetchNoticeTranslation,
-  downloadNoticeReport,
   fetchUnifiedSearch,
   fetchSimilarNotices,
   toggleNoticeFavorite,

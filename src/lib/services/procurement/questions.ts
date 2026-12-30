@@ -180,7 +180,7 @@ export async function answerProjectQuestion(
     await notifySupplier(db, {
       supplierId: Number(row.supplier_id),
       type: "procurement.question_answered",
-      link: `/rfq/${Number(row.project_id)}#qa`,
+      link: `/rfq/${Number(row.project_id)}/quote#qa`,
       projectId: Number(row.project_id),
       payload: {
         reference: String(row.reference ?? ""),

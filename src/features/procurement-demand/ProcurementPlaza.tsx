@@ -48,7 +48,7 @@ export function ProcurementPlaza() {
       ) : (
         <div className="grid gap-3">
           {items.map((p) => (
-            <Link key={p.id} href={`/rfq/${p.id}`} className="block rounded-xl border border-secondary-200 p-4 hover:border-teal-400">
+            <Link key={p.id} href={p.noticeId ? `/procurement/notice/${p.noticeId}/detail` : "/procurement"} className="block rounded-xl border border-secondary-200 p-4 hover:border-teal-400">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-secondary-900">{locale === "zh" ? p.titleZh : p.titleEn || p.titleZh}</div>

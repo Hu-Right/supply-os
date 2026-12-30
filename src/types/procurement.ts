@@ -5,7 +5,7 @@
  * 行→视图的改名集中在 lib/services/notice-public/view.ts 一处（命名红线②）。
  * 因此本文件里的名字就是响应 JSON 的键名，与 SQL 里的列名可以不同名。
  */
-import type { NoticeDescriptionPreview } from "./notice-api";
+import type { NoticeDescriptionPreview, NoticePlatformQuote } from "./notice-api";
 
 export interface NoticeListItem {
   noticePk: number;
@@ -63,6 +63,8 @@ export interface NoticeListItem {
 /** 解锁详情级补充字段（资格/报告仍由商机表补） */
 export interface NoticeDetailFields {
   platform?: { canonical: string; code: string | null; zh: string } | null;
+  /** 平台 RFQ 报价入口；外部采集公告为 null */
+  platformQuote?: NoticePlatformQuote | null;
   /**
  * 结构化资格要求（服务端取 `notice_requirement` 当前生效抽取批次）。
    * 空数组/缺省 = 该公告尚未抽取（不是"公告无要求"）。
@@ -151,6 +153,3 @@ export interface NoticeResponse {
   needsIndustrySelection?: boolean;
   matchRelaxed?: boolean;
 }
-
-
-

@@ -44,14 +44,14 @@ export async function publishAddendum(
   try {
     await conn.beginTransaction();
     const [projRows] = await conn.query(
-      `SELECT p.id, p.version_no, p.status, p.reference, p.method
+      `SELECT p.id, p.version_no, p.status, p.reference, p.method, p.notice_pk
          FROM procurement_projects_effective p
          JOIN procurement_buyers b ON b.id = p.buyer_id
         WHERE p.id = ? AND b.user_id = ? FOR UPDATE`,
       [input.projectId, input.buyerUserId],
     );
     const project = (projRows as Array<{
-      id: number; version_no: number; status: string; reference: string; method: string;
+      id: number; version_no: number; status: string; reference: string; method: string; notice_pk: number | null;
     }>)[0];
     if (!project) {
       await conn.rollback();
@@ -116,10 +116,11 @@ export async function publishAddendum(
       [input.projectId, Number(project.version_no)],
     );
     for (const participant of participants as Array<{ supplier_id: number }>) {
+      const noticePk = project.notice_pk == null ? null : Number(project.notice_pk);
       await notifySupplier(db, {
         supplierId: Number(participant.supplier_id),
         type: "procurement.amended",
-        link: `/rfq/${input.projectId}`,
+        link: noticePk ? `/procurement/notice/${noticePk}/detail` : "/procurement",
         projectId: input.projectId,
         payload: {
           reference: String(project.reference),

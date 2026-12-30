@@ -187,12 +187,15 @@ function PageClientInner() {
         <div className="grid gap-3">
           {items.map((p) => {
             const displayStatus = resolveProjectDisplayStatus(p);
+            const detailHref = p.status === "published" && p.noticeId
+              ? `/procurement/notice/${p.noticeId}/detail`
+              : `/rfq/${p.id}/publish`;
             return (
             <div key={p.id} className="rounded-xl border border-secondary-200 p-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <Link
-                    href={p.status === "draft" || p.status === "need_info" || p.status === "approved" ? `/rfq/${p.id}/publish` : `/rfq/${p.id}`}
+                    href={detailHref}
                     className="text-sm font-bold text-secondary-900 hover:text-teal-700"
                   >
                     {p.titleZh}

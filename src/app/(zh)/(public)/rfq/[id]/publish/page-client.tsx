@@ -236,14 +236,6 @@ export default function PublishFlowPageClient({ projectId }: { projectId: number
                   {t("quote_responses_title")}
                 </Link>
               )}
-              <Link
-                href={`/rfq/${projectId}/preview`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
-              >
-                {t("pc_preview_supplier")}
-              </Link>
             </div>
           </div>
           <div className="mt-3">
