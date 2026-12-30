@@ -65,7 +65,11 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             <p className="mt-1 text-xs text-secondary-500">{t("pc_purchase_list_first")}</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid gap-1">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-secondary-600">
+            {t("pc_attach_kind_label")}
+            <FieldHintTooltip label={t("pc_attach_kind_label")} content={t("pc_attach_kind_tooltip")} />
+          </span>
           <Select value={attachKind} onChange={(e) => setAttachKind(e.target.value)} className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64">
             {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
           </Select>
@@ -107,7 +111,10 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
           <p className="text-xs text-amber-700">{t("pc_procurement_file_required")}</p>
         )}
         <div className="rounded-lg border border-secondary-200 bg-secondary-50/40 p-3">
-          <h4 className="text-xs font-bold text-secondary-700">{t("pc_file_pack_title")}</h4>
+          <h4 className="flex items-center gap-1.5 text-xs font-bold text-secondary-700">
+            {t("pc_file_pack_title")}
+            <FieldHintTooltip label={t("pc_file_pack_title")} content={t("pc_file_pack_tooltip")} />
+          </h4>
           <p className="mt-1 text-xs leading-relaxed text-secondary-500">{t("pc_file_pack_hint")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
