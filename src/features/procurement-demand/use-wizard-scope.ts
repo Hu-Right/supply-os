@@ -195,7 +195,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
-    form, derivedUgt, files, attachKind, projectId, loadFailed,
+    form, derivedUgt, files, setFiles, attachKind, projectId, loadFailed,
     listConsistencyConfirmed, qaDeadlineDate, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,

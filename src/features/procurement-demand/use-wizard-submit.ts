@@ -17,6 +17,7 @@ export interface WizardSubmitParams {
   form: FormState;
   derivedUgt: string;
   files: File[];
+  setFiles: (files: File[]) => void;
   attachKind: string;
   listConsistencyConfirmed: boolean;
   qaDeadlineDate: string;
@@ -42,7 +43,7 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, derivedUgt, files, attachKind, listConsistencyConfirmed, qaDeadlineDate,
+    form, derivedUgt, files, setFiles, attachKind, listConsistencyConfirmed, qaDeadlineDate,
     projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
@@ -82,6 +83,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
         },
       ]);
     }
+    if (files.length > 0) setFiles([]);
     return pid;
   };
 

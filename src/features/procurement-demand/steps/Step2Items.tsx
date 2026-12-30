@@ -20,7 +20,7 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
   const {
     files, setFiles, attachKind, setAttachKind, attachments,
     setError, t, locale, listConsistencyConfirmed, setListConsistencyConfirmed,
-    form, projectId, onSaveDraft,
+    form, onSaveDraft,
   } = scope;
   const [packBusy, setPackBusy] = useState<string | null>(null);
   const userAttachments = attachments.filter((a) => !isGeneratedProcurementKind(a.kind));
@@ -40,10 +40,9 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
     setPackBusy(doc);
     setError("");
     try {
-      const wasNew = projectId == null;
-      const pid = projectId ?? await onSaveDraft();
+      // 先把当前表单和已选附件保存到草稿，再下载文件包：文件包永远以已保存的版本为准。
+      const pid = await onSaveDraft();
       if (!pid) return;
-      if (wasNew) setFiles([]);
       await downloadFile(
         `/api/procurement/projects/${pid}/file-pack?doc=${doc}`,
         doc === "package" ? `采购文件包_${pid}.zip` : "采购需求说明书（模板）.docx",
@@ -175,9 +174,6 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
           </div>
           {!canGeneratePack && (
             <p className="mt-2 text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</p>
-          )}
-          {projectId != null && files.length > 0 && (
-            <p className="mt-2 text-xs text-secondary-400">{t("pc_file_pack_saved_note")}</p>
           )}
         </div>
         <label className="flex items-start gap-2 rounded-lg border border-secondary-200 bg-secondary-50/50 p-3 text-xs text-secondary-700">
