@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 function portalBase(): string {
-  return (process.env.PARTNER_PORTAL_URL || process.env.NEXT_PUBLIC_PARTNER_PORTAL_URL || "http://localhost:3100").replace(/\/$/, "");
+  // 合作伙伴工作区已并入主站，不再依赖独立子站域名。
+  return "/partner";
 }
 
 function countryOptions(): { code: string; name: string }[] {

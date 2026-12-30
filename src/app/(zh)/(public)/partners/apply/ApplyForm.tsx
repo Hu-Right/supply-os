@@ -44,7 +44,7 @@ export default function ApplyForm({
 
   function goLogin() {
     const here = window.location.pathname + window.location.search;
-    window.location.assign(`${portalBase}/login?next=${encodeURIComponent(window.location.origin + here)}`);
+    window.location.assign(`${portalBase}/login?next=${encodeURIComponent(here)}`);
   }
 
   async function submit(e: FormEvent) {
@@ -84,7 +84,7 @@ export default function ApplyForm({
         | null;
       if (res.status === 401) {
         const next = window.location.pathname + window.location.search;
-        window.location.assign(`${portalBase}/login?next=${encodeURIComponent(window.location.origin + next)}`);
+        window.location.assign(`${portalBase}/login?next=${encodeURIComponent(next)}`);
         return;
       }
       if (!res.ok || !data?.ok) {

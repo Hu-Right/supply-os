@@ -1,0 +1,119 @@
+"use client";
+
+/**
+ * 向导自动保存（持久化副作用层）
+ *
+ * @module features/procurement-demand/use-wizard-autosave
+ * @description 从 ProcurementWizard 拆出：表单 → 项目 PATCH 映射、主表落库、
+ *              URL 绑定与 1.5s 防抖自动保存（只更新已有草稿；新建必须由显式保存/上传触发）。
+ */
+import { useCallback, useEffect, useRef } from "react";
+import type { MutableRefObject } from "react";
+import { api } from "@/partner/core/http";
+import { EVAL_TEMPLATE_PRESET_70_30 } from "@/partner/shared/constants/procurement";
+import { buildProjectPatch } from "./wizard-patch";
+import { patchProject } from "./api";
+import type { FormState } from "./wizard-model";
+
+export interface WizardAutosaveParams {
+  form: FormState;
+  locale: string;
+  recommendedMethod: string;
+  decisionNote: string;
+  advisorInputs: unknown;
+  publishMode: string;
+  qaDeadlineDate: string;
+  loading: boolean;
+  submitting: boolean;
+  t: (key: string) => string;
+  projectIdRef: MutableRefObject<number | null>;
+  hydratedRef: MutableRefObject<boolean>;
+  setSaveState: (state: "idle" | "saving" | "saved" | "error") => void;
+  setSaveError: (message: string) => void;
+  setLastSavedAt: (ts: number) => void;
+}
+
+export function useWizardAutosave(p: WizardAutosaveParams) {
+  const {
+    form, locale, recommendedMethod, decisionNote, advisorInputs,
+    publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
+    setSaveState, setSaveError, setLastSavedAt,
+  } = p;
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoBusy = useRef(false);
+  const buildPatch = useCallback(() => buildProjectPatch(form, locale), [form, locale]);
+  const persist = useCallback(async (pid: number) => {
+    await patchProject(pid, buildPatch());
+    // 方式判定与采购规则随存随落（fire-and-forget：失败不阻断草稿保存，
+    // 提交时会合成 passthrough 判定兜底；偏离推荐未填理由时判定暂缓、UI 有提示）
+    void api(`/api/partner/procurement/projects/${pid}/method-decision`, {
+      method: "POST",
+      body: {
+        buyerMethod: form.method,
+        buyerNote: form.method !== recommendedMethod ? decisionNote.trim() || null : null,
+        inputs: advisorInputs,
+      },
+    }).catch(() => undefined);
+    void api(`/api/partner/procurement/projects/${pid}/tender-config`, {
+      method: "PUT",
+      body: {
+        publishMode,
+        ...(form.method === "rfp" ? { evalTemplate: EVAL_TEMPLATE_PRESET_70_30 } : {}),
+        ...((form.method === "itb" || form.method === "rfq")
+          ? {
+              qaDeadlineAt: qaDeadlineDate
+                ? Math.floor(new Date(`${qaDeadlineDate}T23:59:59+08:00`).getTime() / 1000)
+                : null,
+            }
+          : {}),
+      },
+    }).catch(() => undefined);
+  }, [buildPatch, form.method, recommendedMethod, decisionNote, advisorInputs, publishMode, qaDeadlineDate]);
+
+  /**
+   * 把"新建草稿的 id"写进 URL（/rfq/{id}/publish），让刷新 / 换设备能续填。
+   * 用 history.replaceState 而不是 router.replace：后者会让 Next 重渲染路由、
+   * 卸载正在输入的表单（丢焦点、丢未落库的本地状态）。
+   */
+  const syncUrl = useCallback((pid: number) => {
+    if (typeof window === "undefined") return;
+    const target = `/rfq/${pid}/publish`;
+    if (window.location.pathname !== target) window.history.replaceState(null, "", target);
+  }, []);
+
+  // 自动保存：仅对已经存在的草稿做防抖保存。新项目不再因输入标题/背景而自动建单，
+  // 必须由用户主动点击保存草稿、上传附件、下载模板/文件包或提交时显式建单。
+  useEffect(() => {
+    if (loading || submitting) return;
+    if (!hydratedRef.current) return;
+    if (!projectIdRef.current) return;
+    const hasContent = form.titleZh.trim().length > 0 || form.background.trim().length > 0;
+    if (!hasContent) return;
+    if (autoTimer.current) clearTimeout(autoTimer.current);
+    autoTimer.current = setTimeout(() => {
+      void (async () => {
+        if (autoBusy.current) return;
+        autoBusy.current = true;
+        setSaveState("saving");
+        try {
+          const pid = projectIdRef.current;
+          if (!pid) return;
+          await persist(pid);
+          setLastSavedAt(Date.now());
+          setSaveState("saved");
+          setSaveError("");
+        } catch (err) {
+          // 失败不打断输入，但必须可见——尤其"未登记采购主体时建单必然 400"这类，旧实现静默吞掉
+          setSaveState("error");
+          setSaveError((err as Error).message || t("pc_err_generic"));
+        } finally {
+          autoBusy.current = false;
+        }
+      })();
+    }, 1500);
+    return () => {
+      if (autoTimer.current) clearTimeout(autoTimer.current);
+    };
+  }, [form, loading, submitting, persist, t, hydratedRef, projectIdRef, setLastSavedAt, setSaveError, setSaveState]);
+  return { buildPatch, persist, syncUrl };
+}

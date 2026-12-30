@@ -31,6 +31,7 @@ export const NAV_TABS: NavTab[] = [
   { path: "/award-intelligence", labelKey: "navAwardIntelligence", shortLabelKey: "navShortAwardIntelligence", icon: Trophy },
   { path: "/supplier", labelKey: "navSupplierLibrary", shortLabelKey: "navShortSuppliers", icon: Users },
   { path: "/partners/countries", labelKey: "navCountryAgents", icon: Handshake },
+  { path: "/partner", labelKey: "navPartnerWorkspace", icon: Handshake },
   // ── 2026-12-11 合并：产业集群不再独立挂导航，并入供应商库作为第二检索轴 ──
   // 2026-12-12：/industry-belt 路由已删除，集群入口只剩 /supplier 页内的地图下钻。
   { path: "/services", labelKey: "navBiddingServices", icon: LayoutGrid },
