@@ -39,4 +39,11 @@ describe("isLikelyNonOrgName", () => {
     expect(isLikelyNonOrgName("وزارة التعليم")).toBe(false);
     expect(isLikelyNonOrgName("中华人民共和国财政部")).toBe(false);
   });
+
+  it("非拉丁文字的真实机构名也不误杀", () => {
+    expect(isLikelyNonOrgName("ΔΗΜΟΣ ΠΕΙΡΑΙΑ")).toBe(false);
+    expect(isLikelyNonOrgName("ΓΕΝΙΚΟ ΝΟΣΟΚΟΜΕΙΟ ΛΑΡΙΣΑΣ")).toBe(false);
+    expect(isLikelyNonOrgName("საქართველოს ჯანდაცვის სამინისტრო")).toBe(false);
+    expect(isLikelyNonOrgName(" وزارة التعليم")).toBe(false);
+  });
 });

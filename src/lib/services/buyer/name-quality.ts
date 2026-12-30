@@ -46,8 +46,9 @@ export function isLikelyNonOrgName(raw: unknown): boolean {
   const s = String(raw ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
   if (!s) return true;
   // 无字母（纯数字/纯标点）
-  // eslint-disable-next-line no-misleading-character-class -- 按 Unicode 文字区段判定“有字母”，与 normalize.ts 同口径
-  if (!/[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af\u4e00-\u9fff]/.test(s)) return true;
+  // Unicode 的 Letter 类别覆盖希腊文、格鲁吉亚文等所有文字，避免把非拉丁
+  // 机构名误判为「没有字母」的噪声而跳过译名。
+  if (!/\p{L}/u.test(s)) return true;
   for (const re of JUNK_PATTERNS) if (re.test(s)) return true;
 
   const tokens = s.split(" ").filter(Boolean);
