@@ -152,6 +152,7 @@ import { migration as dropDuplicateDeliveryCountryCodeMigration } from "./migrat
 import { migration as procurementOriginalTitleContentMigration } from "./migrations/140-procurement-original-title-content";
 import { migration as dropUnusedProcurementColumnsMigration } from "./migrations/141-drop-unused-procurement-columns";
 import { migration as reviewViewsOriginalTitleMigration } from "./migrations/142-review-views-original-title";
+import { migration as procurementAttachmentKindLengthMigration } from "./migrations/143-procurement-attachment-kind-length";
 
 /**
  * 迁移清单：非必要不写。新增迁移 = 放进 migrations/ 并 push 到本数组。
@@ -290,6 +291,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   procurementOriginalTitleContentMigration,
   dropUnusedProcurementColumnsMigration,
   reviewViewsOriginalTitleMigration,
+  procurementAttachmentKindLengthMigration,
 ];
 
 /**
