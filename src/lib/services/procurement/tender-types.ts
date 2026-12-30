@@ -28,9 +28,7 @@ export interface ReviewDecisionInput {
   /** 退回时必填（≥10 字）：需补充什么 */
   reason?: string | null;
   reviewerRef?: string | null;
-  /** 平台两级审核：initial=初审，final=复核 */
-  stage: "initial" | "final";
-  /** 平台审核九项清单；stage 存在时，通过前必须全部为 true */
+  /** 平台审核九项清单；通过前必须全部为 true */
   checklist?: Record<string, unknown> | null;
   /** 回调幂等键（X-Review-Request-Id） */
   callbackId: string;
@@ -61,8 +59,6 @@ export type ReviewDecisionResult =
         | "authorization_required"
         | "buyer_not_verified"
         | "callback_dup_conflict"
-        | "same_reviewer"
-        | "initial_required"
         | "checklist_required"
         | "hash_mismatch"
         | "publish_blocked";

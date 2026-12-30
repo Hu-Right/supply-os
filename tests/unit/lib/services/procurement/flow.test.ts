@@ -167,7 +167,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("授权未核验 → authorization_required（工单不消耗）", async () => {
     const { pool, conn } = fakeDb(baseHandlers({ auth: "pending" }));
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-1", at: NOW,
+      projectId: PID, version: 2, decision: "approved", checklist: CHECKS, callbackId: "cb-1", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "authorization_required" });
     expect(conn.rollback).toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("采购主体未认证 → buyer_not_verified（F01 发布前置）", async () => {
     const { pool } = fakeDb(baseHandlers({ buyer: "pending" }));
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-2", at: NOW,
+      projectId: PID, version: 2, decision: "approved", checklist: CHECKS, callbackId: "cb-2", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "buyer_not_verified" });
   });
@@ -184,7 +184,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("RFQ 复核通过 → approved（待确认发布），不直接投影或建 tender", async () => {
     const { pool, calls, conn } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "approved", stage: "final", checklist: CHECKS, callbackId: "cb-3", reviewerRef: "RV-1", at: NOW,
+      projectId: PID, version: 2, decision: "approved", checklist: CHECKS, callbackId: "cb-3", reviewerRef: "RV-1", at: NOW,
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -198,7 +198,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("退回理由不足 10 字 → reason_required", async () => {
     const { pool } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "rejected", stage: "final", checklist: CHECKS, reason: "不行", callbackId: "cb-4", at: NOW,
+      projectId: PID, version: 2, decision: "rejected", checklist: CHECKS, reason: "不行", callbackId: "cb-4", at: NOW,
     });
     expect(r).toEqual({ ok: false, reason: "reason_required" });
   });
@@ -206,7 +206,7 @@ describe("applyReviewDecision — 发布闸", () => {
   it("退回合规 → need_info（可补充后重提）", async () => {
     const { pool } = fakeDb(baseHandlers());
     const r = await applyReviewDecision(pool, {
-      projectId: PID, version: 2, decision: "rejected", stage: "final", checklist: CHECKS,
+      projectId: PID, version: 2, decision: "rejected", checklist: CHECKS,
       reason: "缺少技术规格与验收标准，请补充完整后再提交", callbackId: "cb-5", at: NOW,
     });
     expect(r.ok).toBe(true);

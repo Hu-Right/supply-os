@@ -39,6 +39,22 @@ import { noticeTypeForMethod } from "./projection";
 import { pushNotificationSafe } from "@/lib/services/notifications";
 import { findActiveDuplicate, findActiveDuplicateById } from "./duplicates";
 
+/** 稳定 JSON：对象键按字典序排序，兼容 MySQL JSON 列回读后的键顺序变化。 */
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(source).sort()) out[key] = canonicalize(source[key]);
+    return out;
+  }
+  return value;
+}
+
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(canonicalize(value));
+}
+
 /**
  * 给采购方账号发站内通知（best-effort）：查收件人 → 写通知，任何失败只 warn。
  * `title` 留空 —— 文案由前端按 type + payload 渲染多语言；空值也避免后端拼中文。
@@ -164,10 +180,6 @@ export async function applyReviewDecision(
       await conn.rollback();
       return { ok: false, reason: "version_conflict" };
     }
-    if (input.stage !== "initial" && input.stage !== "final") {
-      await conn.rollback();
-      return { ok: false, reason: "illegal_transition" };
-    }
     if (row.status !== PROJECT_STATUS.SUBMITTED && row.status !== PROJECT_STATUS.UNDER_REVIEW) {
       await conn.rollback();
       return { ok: false, reason: "illegal_transition" };
@@ -204,10 +216,49 @@ export async function applyReviewDecision(
         const editable: Record<string, unknown> = {};
         const rowRecord = row as unknown as Record<string, unknown>;
         for (const col of PROJECT_EDITABLE_COLUMNS) editable[col] = rowRecord[col] ?? null;
+        const currentSnapshot = {
+          project: editable,
+          lots: lotsForHash,
+          items: itemsForHash,
+          attachments: attsForHash,
+        };
         const currentHash = createHash("sha256")
-          .update(JSON.stringify({ project: editable, lots: lotsForHash, items: itemsForHash, attachments: attsForHash }), "utf8")
+          .update(JSON.stringify(currentSnapshot), "utf8")
           .digest("hex");
-        if (currentHash !== frozenHash) {
+        let contentMatches = currentHash === frozenHash;
+        if (!contentMatches) {
+          // 兼容历史版本快照：旧快照可能包含已从 PROJECT_EDITABLE_COLUMNS 下线的列，
+          // 且 MySQL JSON 列回读后对象键顺序会变化。按当前字段集合做去重后的语义比较。
+          const [snapshotRows] = await conn.query(
+            "SELECT snapshot FROM procurement_revisions WHERE project_id = ? AND version_no = ? LIMIT 1",
+            [input.projectId, input.version],
+          );
+          const rawSnapshot = (snapshotRows as Array<{ snapshot?: unknown }>)[0]?.snapshot;
+          let frozenSnapshot: unknown = rawSnapshot;
+          if (typeof rawSnapshot === "string") {
+            try {
+              frozenSnapshot = JSON.parse(rawSnapshot);
+            } catch {
+              frozenSnapshot = null;
+            }
+          }
+          if (frozenSnapshot && typeof frozenSnapshot === "object") {
+            const frozenRecord = frozenSnapshot as Record<string, unknown>;
+            const frozenProject = frozenRecord.project;
+            const allowed = new Set<string>(PROJECT_EDITABLE_COLUMNS);
+            const comparableFrozen = {
+              ...frozenRecord,
+              project: frozenProject && typeof frozenProject === "object"
+                ? Object.fromEntries(
+                  Object.entries(frozenProject as Record<string, unknown>)
+                    .filter(([key]) => allowed.has(key)),
+                )
+                : frozenProject,
+            };
+            contentMatches = canonicalJson(currentSnapshot) === canonicalJson(comparableFrozen);
+          }
+        }
+        if (!contentMatches) {
           await conn.rollback();
           return { ok: false, reason: "hash_mismatch" };
         }
@@ -244,9 +295,9 @@ export async function applyReviewDecision(
       }
     }
 
-    // RFQ 复核通过后先进入待发布，采购方确认后才正式投影；
-    // 其他方式暂时仍沿用复核通过即发布的旧链路。
-    const usesBuyerConfirm = approved && method === "rfq" && input.stage === "final";
+    // RFQ 审核通过后先进入待发布，采购方确认后才正式投影；
+    // 其他方式审核通过后即发布。审核只有一次，不再区分初审/复核。
+    const usesBuyerConfirm = approved && method === "rfq";
     const target = approved
       ? (usesBuyerConfirm ? PROJECT_STATUS.APPROVED : PROJECT_STATUS.PUBLISHED)
       : PROJECT_STATUS.NEED_INFO;
@@ -270,10 +321,15 @@ export async function applyReviewDecision(
     if (approved) {
       // ①② 沿用既有契约：授权书 / 主体各返回专属 reason（403 + EC_RFQ_AUTHORIZATION_REQUIRED），
       // 评审后台与告警按这两个码分流，不并入 publish_blocked。
-      const authOk = await isAuthorizationVerified(conn as unknown as Pool, input.projectId, input.version);
-      if (!authOk) {
-        await conn.rollback();
-        return { ok: false, reason: "authorization_required" };
+      // 子站代理发布走板块授权（partner_authorization），没有主站采购方的授权书文件；
+      // 审核位置与主站统一后，对 partner_agent 跳过授权书核验闸。
+      const isPartnerAgent = String((row as unknown as { source_type?: unknown }).source_type ?? "") === "partner_agent";
+      if (!isPartnerAgent) {
+        const authOk = await isAuthorizationVerified(conn as unknown as Pool, input.projectId, input.version);
+        if (!authOk) {
+          await conn.rollback();
+          return { ok: false, reason: "authorization_required" };
+        }
       }
       const [buyerRows] = await conn.query("SELECT status FROM procurement_buyers WHERE id = ? LIMIT 1", [
         row.buyer_id,
@@ -291,8 +347,8 @@ export async function applyReviewDecision(
       }
 
       // 发布前最后一道防重：历史数据若已绕过提交查重，也不能把同一主体/主品目/截止时间的
-      // 两条 RFQ 同时投影到公告面。此刻复核通过才会真正发布，因此只在 final 阶段拦。
-      if (input.stage === "final" && method === "rfq") {
+      // 两条 RFQ 同时投影到公告面。RFQ 审核通过时拦一次。
+      if (approved && method === "rfq") {
         const duplicateKey = {
           buyerId: Number(row.buyer_id),
           ugtCode: String(row.primary_ugt_code ?? ""),
@@ -349,60 +405,10 @@ export async function applyReviewDecision(
       override: input.overrideAutoReview
         ? { reason: String(input.overrideReason ?? "").trim() }
         : null,
-      stage: input.stage,
       checklist: input.checklist ?? null,
     });
     let reviewStage = "requirement";
-
-    // 平台两级审核：初审只记录通过且保持核验中；复核必须由另一名审核员完成。
-    if (approved && input.stage === "initial") {
-      const [initialRows] = await conn.query(
-        "SELECT id FROM procurement_reviews WHERE project_id = ? AND version_no = ? AND stage = 'platform_initial' LIMIT 1",
-        [input.projectId, input.version],
-      );
-      if ((initialRows as RowDataPacket[]).length > 0) {
-        await conn.rollback();
-        return { ok: false, reason: "illegal_transition" };
-      }
-      await conn.execute(
-        `INSERT INTO procurement_reviews (project_id, version_no, stage, result, reviewer, evidence, note, callback_id, created_at)
-         VALUES (?, ?, 'platform_initial', 'pass', ?, ?, ?, ?, ?)`,
-        [input.projectId, input.version, reviewerName, reviewEvidence, input.reason ?? null, callbackId, at],
-      );
-      if (String(row.status) === PROJECT_STATUS.SUBMITTED) {
-        const moving = await transitionProjectWithin(conn as unknown as TxLike, {
-          projectId: input.projectId,
-          to: PROJECT_STATUS.UNDER_REVIEW,
-          actor: "system",
-          actorId: null,
-          expectVersion: input.version,
-          at,
-        });
-        if (!moving.ok) {
-          await conn.rollback();
-          if (moving.reason === "version_conflict") return { ok: false, reason: "version_conflict" };
-          return { ok: false, reason: "illegal_transition" };
-        }
-      }
-      await conn.commit();
-      return { ok: true, status: PROJECT_STATUS.UNDER_REVIEW, version: input.version };
-    }
-    if (approved && input.stage === "final") {
-      const [initialRows] = await conn.query(
-        "SELECT reviewer FROM procurement_reviews WHERE project_id = ? AND version_no = ? AND stage = 'platform_initial' ORDER BY id DESC LIMIT 1",
-        [input.projectId, input.version],
-      );
-      const initial = (initialRows as Array<{ reviewer?: string }>)[0];
-      if (!initial) {
-        await conn.rollback();
-        return { ok: false, reason: "initial_required" };
-      }
-      if (String(initial.reviewer ?? "") === reviewerName) {
-        await conn.rollback();
-        return { ok: false, reason: "same_reviewer" };
-      }
-      reviewStage = "platform_final";
-    }
+    if (approved) reviewStage = "platform_review";
 
     // 状态转移（同事务）
     const transition = await transitionProjectWithin(conn as unknown as TxLike, {

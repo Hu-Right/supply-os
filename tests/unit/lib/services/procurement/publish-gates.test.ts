@@ -136,7 +136,6 @@ const approve = (extra: Record<string, unknown> = {}) => ({
   version: 2,
   decision: "approved" as const,
   callbackId: "cb-1",
-  stage: "final" as const,
   checklist: Object.fromEntries(
     ["buyer_subject", "agent_authorization", "requirement_completeness", "category_scope", "budget_funding",
       "supplier_qualification", "evaluation_rule", "compliance", "attachments"].map((key) => [key, true]),
@@ -146,14 +145,6 @@ const approve = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("applyReviewDecision — 发布闸（2026-11 补齐三道）", () => {
-  it("缺少合法审核阶段 → 拒绝，防止绕过初审/复核链路", async () => {
-    const { pool, conn } = fakeDb(handlers());
-    const r = await applyReviewDecision(pool, approve({ stage: "" as never }));
-    expect(r).toEqual({ ok: false, reason: "illegal_transition" });
-    expect(conn.rollback).toHaveBeenCalled();
-    expect(conn.commit).not.toHaveBeenCalled();
-  });
-
   it("未勾选「授权云境OS发布给供应商」→ publish_blocked/authorize_publish，且不写投影", async () => {
     const { pool, conn, calls } = fakeDb(handlers({ authorizePublish: 0 }));
     const r = await applyReviewDecision(pool, approve());

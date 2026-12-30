@@ -83,10 +83,6 @@ export const POST = withRoute(async (req: NextRequest) => {
   const decision = rawDecision as "approved" | "rejected";
   const reason = body.reason == null ? null : String(body.reason);
   const reviewerRef = body.reviewerRef == null ? null : String(body.reviewerRef);
-  const stageRaw = String(body.stage ?? "");
-  if (stageRaw !== "initial" && stageRaw !== "final") {
-    routeError(400, EC_INVALID_PARAMS, "必须提供 stage：initial（初审）或 final（复核）");
-  }
   const checklist = body.checklist && typeof body.checklist === "object"
     ? body.checklist as Record<string, unknown>
     : null;
@@ -114,7 +110,6 @@ export const POST = withRoute(async (req: NextRequest) => {
       decision,
       reason,
       reviewerRef,
-      stage: stageRaw,
       checklist,
       callbackId,
       overrideAutoReview,
@@ -132,12 +127,6 @@ export const POST = withRoute(async (req: NextRequest) => {
           break;
         case "reason_required":
           routeError(400, EC_RFQ_REASON_REQUIRED, "退回必须填写不少于 10 字的理由");
-          break;
-        case "same_reviewer":
-          routeError(409, EC_RFQ_STATE_INVALID, "初审与复核不能为同一名审核员，请由另一名审核员复核");
-          break;
-        case "initial_required":
-          routeError(409, EC_RFQ_STATE_INVALID, "该版本尚未完成平台初审，不能直接复核发布");
           break;
         case "checklist_required":
           routeError(400, EC_INVALID_PARAMS, "审核通过前必须逐项确认九项审核清单");

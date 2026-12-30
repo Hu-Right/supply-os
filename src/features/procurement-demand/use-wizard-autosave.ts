@@ -5,14 +5,14 @@
  *
  * @module features/procurement-demand/use-wizard-autosave
  * @description 从 ProcurementWizard 拆出：表单 → 项目 PATCH 映射、主表落库、
- *              URL 绑定与 1.5s 防抖自动保存（首次保存顺带建单）。
+ *              URL 绑定与 1.5s 防抖自动保存（只更新已有草稿；新建必须由显式保存/上传触发）。
  */
 import { useCallback, useEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 import { api } from "@/core/http";
 import { EVAL_TEMPLATE_PRESET_70_30 } from "@/shared/constants/procurement";
 import { buildProjectPatch } from "./wizard-patch";
-import { createProject, patchProject } from "./api";
+import { patchProject } from "./api";
 import type { FormState } from "./wizard-model";
 
 export interface WizardAutosaveParams {
@@ -28,7 +28,6 @@ export interface WizardAutosaveParams {
   t: (key: string) => string;
   projectIdRef: MutableRefObject<number | null>;
   hydratedRef: MutableRefObject<boolean>;
-  setProjectId: (id: number) => void;
   setSaveState: (state: "idle" | "saving" | "saved" | "error") => void;
   setSaveError: (message: string) => void;
   setLastSavedAt: (ts: number) => void;
@@ -38,7 +37,7 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
   const {
     form, locale, recommendedMethod, decisionNote, advisorInputs,
     publishMode, qaDeadlineDate, loading, submitting, t, projectIdRef, hydratedRef,
-    setProjectId, setSaveState, setSaveError, setLastSavedAt,
+    setSaveState, setSaveError, setLastSavedAt,
   } = p;
   const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoBusy = useRef(false);
@@ -82,10 +81,12 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
     if (window.location.pathname !== target) window.history.replaceState(null, "", target);
   }, []);
 
-  // 自动保存：有内容即防抖保存；新建时首次保存顺带建单。失败必须可见（可手动保存重试）。
+  // 自动保存：仅对已经存在的草稿做防抖保存。新项目不再因输入标题/背景而自动建单，
+  // 必须由用户主动点击保存草稿、上传附件、下载模板/文件包或提交时显式建单。
   useEffect(() => {
     if (loading || submitting) return;
     if (!hydratedRef.current) return;
+    if (!projectIdRef.current) return;
     const hasContent = form.titleZh.trim().length > 0 || form.background.trim().length > 0;
     if (!hasContent) return;
     if (autoTimer.current) clearTimeout(autoTimer.current);
@@ -95,15 +96,8 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
         autoBusy.current = true;
         setSaveState("saving");
         try {
-          let pid = projectIdRef.current;
-          if (!pid) {
-            const created = await createProject();
-            pid = created.id;
-            projectIdRef.current = pid;
-            setProjectId(pid);
-            // 首次建单立刻绑定 URL：刷新/换设备回来能续填，不再每次都建新空草稿
-            syncUrl(pid);
-          }
+          const pid = projectIdRef.current;
+          if (!pid) return;
           await persist(pid);
           setLastSavedAt(Date.now());
           setSaveState("saved");
@@ -120,6 +114,6 @@ export function useWizardAutosave(p: WizardAutosaveParams) {
     return () => {
       if (autoTimer.current) clearTimeout(autoTimer.current);
     };
-  }, [form, loading, submitting, persist, syncUrl, t, hydratedRef, projectIdRef, setLastSavedAt, setProjectId, setSaveError, setSaveState]);
+  }, [form, loading, submitting, persist, t, hydratedRef, projectIdRef, setLastSavedAt, setSaveError, setSaveState]);
   return { buildPatch, persist, syncUrl };
 }
