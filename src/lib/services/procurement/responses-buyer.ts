@@ -57,6 +57,8 @@ export async function listResponsesForBuyer(
   const [rows] = await db.query(
     `SELECT r.id, r.supplier_id, r.status, r.currency, r.submitted_ts,
             r.supplier_type_declaration, s.company,
+            r.incoterm, r.incoterm_place, r.validity_days, r.lead_time_days,
+            r.tax_included, r.remark,
             r.compliance_status, r.compliance_note,
             (SELECT COALESCE(SUM(ri.unit_price * ri.quantity), 0)
                FROM procurement_response_items ri WHERE ri.response_id = r.id) AS total
@@ -75,6 +77,26 @@ export async function listResponsesForBuyer(
       [input.projectId],
     );
     for (const r of finRows as Array<{ response_id: number }>) finOpenedIds.add(Number(r.response_id));
+  }
+  const responseIds = (rows as Array<{ id: number }>).map((r) => Number(r.id));
+  const filesByResponse = new Map<number, Array<{ fileName: string; fileUrl: string }>>();
+  if (responseIds.length > 0) {
+    const [fileRows] = await db.query(
+      `SELECT response_id, file_name, file_key
+         FROM procurement_response_files
+        WHERE response_id IN (?)
+        ORDER BY id`,
+      [responseIds],
+    );
+    for (const f of fileRows as Array<{ response_id: number; file_name: string; file_key: string }>) {
+      const key = Number(f.response_id);
+      const list = filesByResponse.get(key) ?? [];
+      list.push({
+        fileName: String(f.file_name ?? ""),
+        fileUrl: `/api/procurement/response-files/${encodeURIComponent(String(f.file_key))}`,
+      });
+      filesByResponse.set(key, list);
+    }
   }
   return {
     ok: true,
@@ -96,6 +118,13 @@ export async function listResponsesForBuyer(
           : null,
         complianceStatus: String(r.compliance_status ?? "pending"),
         complianceNote: r.compliance_note == null ? null : String(r.compliance_note),
+        incoterm: r.incoterm == null ? null : String(r.incoterm),
+        incotermPlace: r.incoterm_place == null ? null : String(r.incoterm_place),
+        validityDays: r.validity_days == null ? null : Number(r.validity_days),
+        leadTimeDays: r.lead_time_days == null ? null : Number(r.lead_time_days),
+        taxIncluded: Number(r.tax_included) === 1,
+        remark: r.remark == null ? null : String(r.remark),
+        files: filesByResponse.get(responseId) ?? [],
       };
     }),
   };

@@ -56,6 +56,7 @@ export default function RfqQuotePageClient() {
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [response, setResponse] = useState<QuoteResponse | null>(null);
   const [items, setItems] = useState<Record<number, ItemDraft>>({});
+  const [totalPrice, setTotalPrice] = useState("");
   const [selectedLots, setSelectedLots] = useState<Set<string>>(new Set());
   const [currency, setCurrency] = useState("CNY");
   const [incoterm, setIncoterm] = useState("");
@@ -77,6 +78,7 @@ export default function RfqQuotePageClient() {
   const [missingCertNames, setMissingCertNames] = useState<string[]>([]);
   const startedRef = useRef(false);
   const displayStatus = detail ? resolveProjectDisplayStatus(detail) : null;
+  const noticeHref = detail?.noticeId ? `/procurement/notice/${detail.noticeId}/detail` : "/settings/quotes";
 
   useEffect(() => {
     if (!projectId) return;
@@ -141,7 +143,7 @@ export default function RfqQuotePageClient() {
 
   useEffect(() => {
     if (!authReady || !authUser || !detail || startedRef.current) return;
-    if (displayStatus !== "published" || detail.items.length === 0) return;
+    if (displayStatus !== "published") return;
     startedRef.current = true;
     createQuoteDraft(projectId)
       .then((d: QuoteDetail) => {
@@ -156,7 +158,10 @@ export default function RfqQuotePageClient() {
         setSupplierTypeDeclaration(d.response.supplierTypeDeclaration ?? "");
         const byItem: Record<number, ItemDraft> = {};
         for (const it of d.items) {
-          if (it.itemId == null) continue;
+          if (it.itemId == null) {
+            setTotalPrice(it.unitPrice == null ? "" : String(it.unitPrice));
+            continue;
+          }
           byItem[it.itemId] = {
             unitPrice: it.unitPrice == null ? "" : String(it.unitPrice),
             leadTimeDays: it.leadTimeDays == null ? "" : String(it.leadTimeDays),
@@ -192,13 +197,19 @@ export default function RfqQuotePageClient() {
     });
   }, [detail, selectedLots]);
 
+  const totalMode = Boolean(detail && detail.items.length === 0);
+
   const total = useMemo(() => {
+    if (totalMode) {
+      const price = Number(totalPrice);
+      return Number.isFinite(price) && price > 0 ? price : 0;
+    }
     return rows.reduce((sum, it) => {
       const price = Number(items[it.id]?.unitPrice);
       const qty = Number(it.quantity);
       return sum + (Number.isFinite(price) && Number.isFinite(qty) ? price * qty : 0);
     }, 0);
-  }, [rows, items]);
+  }, [rows, items, totalMode, totalPrice]);
   const maxPrice = detail?.maxPriceAmount ?? null;
   const exceedsMaxPrice = maxPrice != null && maxPrice > 0 && total > maxPrice;
 
@@ -217,18 +228,31 @@ export default function RfqQuotePageClient() {
     setSaving(true);
     setError("");
     try {
-      const payloadItems = rows
-        .filter((it) => draft(it).unitPrice.trim() !== "")
-        .map((it) => ({
-          itemId: it.id,
-          lotId: it.lotId,
-          unitPrice: draft(it).unitPrice.trim(),
-          quantity: it.quantity == null ? "" : String(it.quantity),
-          uom: it.qtyUnit,
-          leadTimeDays: draft(it).leadTimeDays ? Number(draft(it).leadTimeDays) : null,
-          brandModel: draft(it).brandModel.trim() || null,
-          remark: draft(it).remark.trim() || null,
-        }));
+      const payloadItems = totalMode
+        ? (totalPrice.trim()
+          ? [{
+              itemId: null,
+              lotId: null,
+              unitPrice: totalPrice.trim(),
+              quantity: "1",
+              uom: "项",
+              leadTimeDays: leadTimeDays ? Number(leadTimeDays) : null,
+              brandModel: null,
+              remark: null,
+            }]
+          : [])
+        : rows
+          .filter((it) => draft(it).unitPrice.trim() !== "")
+          .map((it) => ({
+            itemId: it.id,
+            lotId: it.lotId,
+            unitPrice: draft(it).unitPrice.trim(),
+            quantity: it.quantity == null ? "" : String(it.quantity),
+            uom: it.qtyUnit,
+            leadTimeDays: draft(it).leadTimeDays ? Number(draft(it).leadTimeDays) : null,
+            brandModel: draft(it).brandModel.trim() || null,
+            remark: draft(it).remark.trim() || null,
+          }));
       const result = await patchQuoteDraft(response.id, {
         currency,
         incoterm: incoterm.trim() || null,
@@ -259,11 +283,11 @@ export default function RfqQuotePageClient() {
 
   const submit = async () => {
     if (!detail) return;
-    if (selectedLots.size === 0) {
+    if (!totalMode && selectedLots.size === 0) {
       setError(t("quote_no_lots"));
       return;
     }
-    if (rows.every((it) => !draft(it).unitPrice.trim())) {
+    if (totalMode ? !totalPrice.trim() : rows.every((it) => !draft(it).unitPrice.trim())) {
       setError(t("quote_need_price"));
       return;
     }
@@ -345,7 +369,7 @@ export default function RfqQuotePageClient() {
               : r.status === "draft" ? "quote_my_draft" : "quote_my_submitted";
       return (
         <div className="mx-auto max-w-3xl px-4 py-8">
-          <Link href={`/rfq/${projectId}`} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_back")}</Link>
+          <Link href={noticeHref} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_back")}</Link>
           <h1 className="mt-1 text-xl font-extrabold text-secondary-900">{t("settingsMyQuotes")}</h1>
           <p className="mt-0.5 text-xs text-secondary-500">{detail.titleZh || detail.titleEn} · {detail.reference}</p>
           <div className="mt-4 rounded-xl border border-secondary-200 bg-white p-5">
@@ -409,7 +433,7 @@ export default function RfqQuotePageClient() {
             <Link href="/settings/quotes" className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800">
               {t("settingsMyQuotes")}
             </Link>
-            <Link href={`/rfq/${projectId}`} className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-semibold text-secondary-600">
+            <Link href={noticeHref} className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-semibold text-secondary-600">
               {t("quote_back")}
             </Link>
           </div>
@@ -419,7 +443,7 @@ export default function RfqQuotePageClient() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="text-lg font-bold text-secondary-900">{t("quote_closed")}</h1>
-        <Link href={`/rfq/${projectId}`} className="mt-4 inline-block text-sm font-semibold text-teal-700 underline">
+        <Link href={noticeHref} className="mt-4 inline-block text-sm font-semibold text-teal-700 underline">
           {t("quote_back")}
         </Link>
       </div>
@@ -437,7 +461,7 @@ export default function RfqQuotePageClient() {
           </dl>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void withdraw()} disabled={saving}>{t("quote_withdraw")}</Button>
-            <Link href={`/rfq/${projectId}`} className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800">
+            <Link href={noticeHref} className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800">
               {t("quote_back")}
             </Link>
           </div>
@@ -446,23 +470,11 @@ export default function RfqQuotePageClient() {
     );
   }
 
-  if (detail.items.length === 0) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="text-lg font-bold text-secondary-900">{t("quote_baseline_pending_title")}</h1>
-        <p className="mt-3 text-sm text-secondary-600">{t("quote_baseline_pending_body")}</p>
-        <Link href={`/rfq/${projectId}`} className="mt-5 inline-block text-sm font-semibold text-teal-700 underline">
-          {t("quote_back")}
-        </Link>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={`/rfq/${projectId}`} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_back")}</Link>
+          <Link href={noticeHref} className="text-xs font-semibold text-teal-700 hover:underline">{t("quote_back")}</Link>
           <h1 className="mt-1 text-xl font-extrabold text-secondary-900">{detail.titleZh || detail.titleEn}</h1>
           <p className="mt-0.5 text-xs text-secondary-500">
             {detail.reference} · {t(`pc_method_${detail.method}`)} · {t("pc_quoteDeadline")} {detail.quoteDeadlineAt ? new Date(detail.quoteDeadlineAt * 1000).toISOString().slice(0, 10) : "—"}
@@ -494,6 +506,7 @@ export default function RfqQuotePageClient() {
         />
       </div>
 
+      {!totalMode && (
       <section className="mb-4 rounded-xl border border-secondary-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -528,7 +541,24 @@ export default function RfqQuotePageClient() {
           })}
         </div>
       </section>
+      )}
 
+      {totalMode ? (
+        <section className="mb-4 rounded-xl border border-secondary-200 bg-white p-4">
+          <h2 className="text-sm font-bold text-secondary-800">{t("quote_total_mode_title")}</h2>
+          <p className="mt-1 text-xs text-secondary-500">{t("quote_total_mode_hint")}</p>
+          <label className="mt-4 grid max-w-sm gap-1 text-xs font-semibold text-secondary-600">
+            {t("quote_total_price")}
+            <input
+              value={totalPrice}
+              onChange={(e) => setTotalPrice(e.target.value)}
+              inputMode="decimal"
+              placeholder={t("quote_price_ph")}
+              className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none"
+            />
+          </label>
+        </section>
+      ) : (
       <section className="mb-4 rounded-xl border border-secondary-200 bg-white">
         <div className="border-b border-secondary-100 px-4 py-2.5 text-sm font-bold text-secondary-800">{t("quote_items")}</div>
         <div className="overflow-x-auto">
@@ -543,9 +573,9 @@ export default function RfqQuotePageClient() {
                   <span className="text-xs text-secondary-500">{it.spec || "—"}</span>
                   <span className="text-xs text-secondary-600">{it.quantity ?? "—"} {it.qtyUnit}</span>
                   <span className="text-xs text-secondary-400">{it.qtyUnit}</span>
-                  <input value={draft(it).unitPrice} onChange={(e) => patchItem(it.id, { unitPrice: e.target.value })} inputMode="decimal" placeholder={t("quote_price_ph")} className="rounded border border-secondary-300 px-2 py-1.5 text-sm" />
-                  <input value={draft(it).leadTimeDays} onChange={(e) => patchItem(it.id, { leadTimeDays: e.target.value })} inputMode="numeric" className="rounded border border-secondary-300 px-2 py-1.5 text-sm" />
-                  <input value={draft(it).brandModel} onChange={(e) => patchItem(it.id, { brandModel: e.target.value })} className="rounded border border-secondary-300 px-2 py-1.5 text-sm" />
+                  <input value={draft(it).unitPrice} onChange={(e) => patchItem(it.id, { unitPrice: e.target.value })} inputMode="decimal" placeholder={t("quote_price_ph")} className="rounded border border-secondary-300 px-2 py-1.5 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
+                  <input value={draft(it).leadTimeDays} onChange={(e) => patchItem(it.id, { leadTimeDays: e.target.value })} inputMode="numeric" className="rounded border border-secondary-300 px-2 py-1.5 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
+                  <input value={draft(it).brandModel} onChange={(e) => patchItem(it.id, { brandModel: e.target.value })} className="rounded border border-secondary-300 px-2 py-1.5 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
                 </div>
               ))}
             </div>
@@ -553,26 +583,27 @@ export default function RfqQuotePageClient() {
         </div>
         {rows.length === 0 && <div className="px-4 py-8 text-center text-sm text-secondary-400">{t("quote_no_lots")}</div>}
       </section>
+      )}
 
       <section className="mb-4 grid gap-3 rounded-xl border border-secondary-200 bg-white p-4">
         <h2 className="text-sm font-bold text-secondary-800">{t("quote_terms")}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("pc_currency")}
-            <Select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none">
               {PROCUREMENT_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </label>
           <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("pc_incoterm")}
-            <input value={incoterm} onChange={(e) => setIncoterm(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
+            <input value={incoterm} onChange={(e) => setIncoterm(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("pc_incotermPlace")}
-            <input value={incotermPlace} onChange={(e) => setIncotermPlace(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
+            <input value={incotermPlace} onChange={(e) => setIncotermPlace(e.target.value)} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("quote_validity")}
-            <input value={validityDays} onChange={(e) => setValidityDays(e.target.value)} inputMode="numeric" className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
+            <input value={validityDays} onChange={(e) => setValidityDays(e.target.value)} inputMode="numeric" className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("quote_lead_time")}
-            <input value={leadTimeDays} onChange={(e) => setLeadTimeDays(e.target.value)} inputMode="numeric" className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
+            <input value={leadTimeDays} onChange={(e) => setLeadTimeDays(e.target.value)} inputMode="numeric" className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
           </label>
           <label className="flex items-center gap-2 self-end text-sm text-secondary-700">
             <input type="checkbox" checked={taxIncluded} onChange={(e) => setTaxIncluded(e.target.checked)} /> {t("quote_tax_included")}
@@ -586,7 +617,7 @@ export default function RfqQuotePageClient() {
             <Select
               value={supplierTypeDeclaration}
               onChange={(e) => setSupplierTypeDeclaration(e.target.value)}
-              className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal"
+              className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none"
             >
               <option value="">{t("quote_supplier_type_select_ph")}</option>
               {SUPPLIER_TYPE_DECLARATIONS.map((code) => (
@@ -596,7 +627,7 @@ export default function RfqQuotePageClient() {
           </label>
         )}
         <label className="grid gap-1 text-xs font-semibold text-secondary-600">{t("quote_note")}
-          <textarea value={remark} onChange={(e) => setRemark(e.target.value)} rows={2} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal" />
+          <textarea value={remark} onChange={(e) => setRemark(e.target.value)} rows={2} className="rounded-lg border border-secondary-300 px-3 py-2 text-sm font-normal focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:outline-none" />
         </label>
       </section>
 
@@ -622,7 +653,7 @@ export default function RfqQuotePageClient() {
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save()}>
             {saving ? t("pc_submitting") : t("pc_save_draft")}
           </Button>
-          <Button type="button" disabled={saving || rows.length === 0 || exceedsMaxPrice} onClick={() => void submit()}>
+          <Button type="button" disabled={saving || (totalMode ? !totalPrice.trim() : rows.length === 0) || exceedsMaxPrice} onClick={() => void submit()}>
             {saving ? t("pc_submitting") : t("quote_submit")}
           </Button>
         </div>

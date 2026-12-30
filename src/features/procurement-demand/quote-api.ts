@@ -112,7 +112,7 @@ export async function fetchMyAwardResult(projectId: number): Promise<MyAwardResu
 }
 
 export interface QuoteDraftItemInput {
-  itemId: number;
+  itemId: number | null;
   lotId: number | null;
   unitPrice: string;
   quantity: string;

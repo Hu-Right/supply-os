@@ -243,7 +243,7 @@ export default function BuyerResponsesPageClient() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <p className="text-sm text-secondary-600">{t("quote_login")}</p>
-        <Link href={`/rfq/${projectId}`} className="mt-3 inline-block text-sm font-semibold text-teal-700 underline">{t("quote_back")}</Link>
+        <Link href={`/rfq/${projectId}/publish`} className="mt-3 inline-block text-sm font-semibold text-teal-700 underline">{t("quote_back")}</Link>
       </div>
     );
   }
@@ -313,6 +313,24 @@ export default function BuyerResponsesPageClient() {
                         : t("quote_supplier_type_undeclared")}
                     </div>
                     {r.complianceNote && <div className="mt-0.5 text-xs text-secondary-500">{r.complianceNote}</div>}
+                    {(r.incoterm || r.leadTimeDays != null || r.validityDays != null) && (
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-secondary-500">
+                        {r.incoterm && <span>{t("pc_incoterm")}: {r.incoterm}{r.incotermPlace ? ` ${r.incotermPlace}` : ""}</span>}
+                        {r.leadTimeDays != null && <span>{t("quote_lead_time")}: {r.leadTimeDays}</span>}
+                        {r.validityDays != null && <span>{t("quote_validity")}: {r.validityDays}</span>}
+                        {r.taxIncluded && <span>{t("quote_tax_included")}</span>}
+                      </div>
+                    )}
+                    {r.remark && <div className="mt-0.5 whitespace-pre-line text-xs text-secondary-500">{r.remark}</div>}
+                    {r.files.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                        {r.files.map((f) => (
+                          <a key={f.fileUrl} href={f.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-700 hover:underline">
+                            {f.fileName}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <span className="font-bold text-teal-700">{r.total ?? "—"} {r.currency ?? ""}</span>
                   {r.status === "submitted" && r.complianceStatus !== "pass" && (

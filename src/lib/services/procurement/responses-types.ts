@@ -157,6 +157,13 @@ export interface BuyerResponseSummary {
     supplierTypeDeclaration: SupplierTypeDeclaration | null;
     complianceStatus: string;
     complianceNote: string | null;
+    incoterm: string | null;
+    incotermPlace: string | null;
+    validityDays: number | null;
+    leadTimeDays: number | null;
+    taxIncluded: boolean;
+    remark: string | null;
+    files: Array<{ fileName: string; fileUrl: string }>;
   }>;
 }
 
