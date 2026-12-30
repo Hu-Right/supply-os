@@ -18,7 +18,10 @@ import {
   WidthType,
 } from "docx";
 import { SERVER_BUNDLES } from "@/core/i18n/bundles";
-import { PROCUREMENT_ATTACHMENT_CHECKLIST } from "@/shared/constants/procurement-attachment-checklist";
+import {
+  PROCUREMENT_ATTACHMENT_CHECKLIST,
+  PROCUREMENT_BIDDING_GLOSSARY,
+} from "@/shared/constants/procurement-attachment-checklist";
 import {
   GENERATED_BID_FORMAT_KIND,
   GENERATED_PROCUREMENT_FILE_KIND,
@@ -547,6 +550,20 @@ export async function buildRequirementSpecTemplate(data: FilePackData): Promise<
     heading("十二、说明"),
     p("填写完成后，请将本文件以 PDF 或 Word 格式上传至“采购需求说明书”附件类型；如使用本模板，请删除所有“【填写提示】”和未填写的占位内容。"),
   );
+  // 原“附件编写提醒”中的术语说明并入需求说明书模板附录，不再单独提供 Word 下载。
+  body.push(
+    heading(zh["pc_attach_checklist_terms_title"] || "附录：常用招投标术语提示"),
+    p(zh["pc_attach_checklist_terms_intro"] || "以下说明用于帮助理解并写明采购要求，不替代采购公告、采购文件和适用法律。", {
+      size: 19,
+      color: MUTED_COLOR,
+    }),
+  );
+  for (const term of PROCUREMENT_BIDDING_GLOSSARY) {
+    const titleText = zh[term.titleKey];
+    const desc = zh[term.descKey];
+    if (titleText) body.push(p(`【术语】${titleText}`, { size: 21, bold: true, before: 120, after: 20 }));
+    if (desc) body.push(p(desc, { size: 19, color: MUTED_COLOR }));
+  }
   return docxBuffer(baseDocument(body, "采购需求说明书 / 技术规格书（模板）", "云境OS采购需求编写模板"));
 }
 

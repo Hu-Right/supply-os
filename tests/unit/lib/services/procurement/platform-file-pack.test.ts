@@ -70,6 +70,8 @@ describe("采购文件包生成", () => {
     expect(xml).toContain("采购需求说明书 / 技术规格书（模板）");
     expect(xml).toContain("用于园区供电");
     expect(xml).toContain("采购需求说明书");
+    expect(xml).toContain("常用招投标术语提示");
+    expect(xml).toContain("标包与分包");
   });
 
   it("打包 ZIP 含平台文件、采购方附件和文件清单", async () => {

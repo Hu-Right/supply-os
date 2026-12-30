@@ -1,7 +1,8 @@
 /**
- * 采购文件附件编写提醒。
+ * 采购需求说明书编写提示与常用术语。
  *
- * 页面提示与 Word 下载共用这一份结构；具体文案在 procurement i18n 命名空间。
+ * 需求说明书模板（platform-file-pack）从本文件带入填写提示；不再单独提供
+ * 页面“附件编写提醒”或独立 Word 下载。具体文案在 procurement i18n 命名空间。
  */
 export const PROCUREMENT_ATTACHMENT_CHECKLIST = [
   { id: "technical", titleKey: "pc_attach_checklist_technical_title", detailKey: "pc_attach_checklist_technical_desc" },
@@ -15,7 +16,7 @@ export const PROCUREMENT_ATTACHMENT_CHECKLIST = [
   { id: "restrictions", titleKey: "pc_attach_checklist_restrictions_title", detailKey: "pc_attach_checklist_restrictions_desc" },
 ] as const;
 
-/** 招投标术语提示（仅并入 Word 清单，不增加页面常驻篇幅）。 */
+/** 招投标术语提示（并入需求说明书模板附录）。 */
 export const PROCUREMENT_BIDDING_GLOSSARY = [
   { id: "lots", titleKey: "pc_attach_glossary_lots_title", descKey: "pc_attach_glossary_lots_desc" },
   { id: "consortium", titleKey: "pc_attach_glossary_consortium_title", descKey: "pc_attach_glossary_consortium_desc" },
