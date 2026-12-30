@@ -27,8 +27,9 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   const rootRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
-  const [files, setFiles] = useState<File[]>([]);
-  const [attachKind, setAttachKind] = useState("purchase_list");
+  const [purchaseFiles, setPurchaseFiles] = useState<File[]>([]);
+  const [requirementFiles, setRequirementFiles] = useState<File[]>([]);
+  const [otherFiles, setOtherFiles] = useState<File[]>([]);
   const [attachments, setAttachments] = useState<ProjectDetail["attachments"]>([]);
   const [listConsistencyConfirmed, setListConsistencyConfirmed] = useState(false);
   const [l1Options, setL1Options] = useState<CommodityTreeOption[]>([]);
@@ -195,7 +196,8 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
-    form, derivedUgt, files, setFiles, attachKind, projectId, loadFailed,
+    form, derivedUgt, purchaseFiles, setPurchaseFiles, requirementFiles, setRequirementFiles,
+    otherFiles, setOtherFiles, projectId, loadFailed,
     listConsistencyConfirmed, qaDeadlineDate, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,
@@ -203,7 +205,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
 
   useEffect(() => {
     setListConsistencyConfirmed(false);
-  }, [files, attachments]);
+  }, [purchaseFiles, requirementFiles, otherFiles, attachments]);
 
   const STEPS = [t("pc_step1"), t("pc_step2"), t("pc_step3"), t("pc_step4"), t("pc_step5"), t("pc_step6"), t("pc_step7")];
   const inputCls = "mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm";
@@ -214,10 +216,12 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     setStep,
     form,
     setForm,
-    files,
-    setFiles,
-    attachKind,
-    setAttachKind,
+    purchaseFiles,
+    setPurchaseFiles,
+    requirementFiles,
+    setRequirementFiles,
+    otherFiles,
+    setOtherFiles,
     attachments,
     listConsistencyConfirmed,
     setListConsistencyConfirmed,

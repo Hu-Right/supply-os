@@ -16,9 +16,12 @@ import type { FormState } from "./wizard-model";
 export interface WizardSubmitParams {
   form: FormState;
   derivedUgt: string;
-  files: File[];
-  setFiles: (files: File[]) => void;
-  attachKind: string;
+  purchaseFiles: File[];
+  setPurchaseFiles: (files: File[]) => void;
+  requirementFiles: File[];
+  setRequirementFiles: (files: File[]) => void;
+  otherFiles: File[];
+  setOtherFiles: (files: File[]) => void;
   listConsistencyConfirmed: boolean;
   qaDeadlineDate: string;
   projectId: number | null;
@@ -43,7 +46,8 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, derivedUgt, files, setFiles, attachKind, listConsistencyConfirmed, qaDeadlineDate,
+    form, derivedUgt, purchaseFiles, setPurchaseFiles, requirementFiles, setRequirementFiles,
+    otherFiles, setOtherFiles, listConsistencyConfirmed, qaDeadlineDate,
     projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
@@ -60,30 +64,37 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       projectIdRef.current = pid;
     }
     await persist(pid);
-    for (const f of files) {
-      const fd = new FormData();
-      fd.append("file", f);
-      fd.append("kind", attachKind);
-      const uploaded = await api<{ id: number; fileUrl: string }>(`/api/procurement/projects/${pid}/attachments`, {
-        method: "POST",
-        body: fd,
-      });
-      setAttachments((prev) => [
-        ...prev,
-        {
-          id: uploaded.id,
-          versionNo: 0,
-          kind: attachKind,
-          filename: f.name,
-          fileUrl: uploaded.fileUrl,
-          fileHash: "",
-          sizeBytes: f.size,
-          uploadedAt: Math.floor(Date.now() / 1000),
-          lotNo: "",
-        },
-      ]);
+    const groups = [
+      { kind: "purchase_list", files: purchaseFiles, clear: setPurchaseFiles },
+      { kind: "requirement", files: requirementFiles, clear: setRequirementFiles },
+      { kind: "other", files: otherFiles, clear: setOtherFiles },
+    ] as const;
+    for (const group of groups) {
+      for (const f of group.files) {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("kind", group.kind);
+        const uploaded = await api<{ id: number; fileUrl: string }>(`/api/procurement/projects/${pid}/attachments`, {
+          method: "POST",
+          body: fd,
+        });
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id: uploaded.id,
+            versionNo: 0,
+            kind: group.kind,
+            filename: f.name,
+            fileUrl: uploaded.fileUrl,
+            fileHash: "",
+            sizeBytes: f.size,
+            uploadedAt: Math.floor(Date.now() / 1000),
+            lotNo: "",
+          },
+        ]);
+      }
+      if (group.files.length > 0) group.clear([]);
     }
-    if (files.length > 0) setFiles([]);
     return pid;
   };
 
