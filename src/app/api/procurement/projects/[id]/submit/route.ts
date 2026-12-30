@@ -19,8 +19,9 @@ import {
   EC_RFQ_NOT_FOUND,
   EC_RFQ_STATE_INVALID,
 } from "@/shared/constants/api";
-import { isProjectOwnedBy, submitProject } from "@/lib/services/procurement/projects";
+import { getProjectBundle, isProjectOwnedBy, submitProject } from "@/lib/services/procurement/projects";
 import { runAutoReview } from "@/lib/services/procurement/reviews";
+import { buildGeneratedPlatformDocs, filePackDataOf } from "@/lib/services/procurement/platform-file-pack";
 import {
   PROCUREMENT_BACKGROUND_MAX_LENGTH,
   PROCUREMENT_USAGE_ENV_MAX_LENGTH,
@@ -76,10 +77,23 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
   const listConsistencyConfirmed = body.listConsistencyConfirmed === true;
 
   try {
+    // 平台规则版/响应格式按当前项目数据和本次要提交的版本生成，随提交快照冻结。
+    const bundle = await getProjectBundle(pool, projectId);
+    if (!bundle) routeError(404, EC_RFQ_NOT_FOUND, "项目不存在");
+    const generatedDocs = await buildGeneratedPlatformDocs(filePackDataOf({
+      project: bundle.project,
+      buyerOrgName: bundle.buyerOrgName,
+      qaDeadlineAt: bundle.qaDeadlineAt,
+      attachments: bundle.attachments
+        .filter((a) => Number(a.version_no) === 0)
+        .map((a) => ({ kind: String(a.kind), filename: String(a.filename) })),
+      versionNo: Number(bundle.project.version_no) + 1,
+    }));
     const result = await submitProject(pool, {
       projectId,
       confirmedBy: auth.userId,
       listConsistencyConfirmed,
+      generatedDocs,
     });
     if (!result.ok) {
       switch (result.reason) {
@@ -91,6 +105,13 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           break;
         case "missing_purchase_list":
           routeError(400, EC_INVALID_PARAMS, "提交前必须至少上传一份“采购清单”附件");
+          break;
+        case "missing_procurement_file":
+          routeError(
+            400,
+            EC_INVALID_PARAMS,
+            "提交前必须至少上传一份“采购文件 / 需求说明书”或“技术规格书”附件",
+          );
           break;
         case "buyer_not_verified":
           // 与发布闸同一错误码（44005）：同一失败条件在提交/发布两处口径一致，前端归类不变。

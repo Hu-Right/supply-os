@@ -144,7 +144,6 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/procurement/buyer/auth-doc/:filename", auth: "member", status: 400, bodyType: "object", src: "/api/procurement/buyer/auth-doc/:filename" },
   { method: "POST", path: "/api/procurement/buyer/license-upload", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/buyer/license-upload" },
   { method: "POST", path: "/api/procurement/buyer/verify-callback", auth: "none", status: 403, bodyType: "object", src: "/api/procurement/buyer/verify-callback" },
-  { method: "POST", path: "/api/procurement/items/parse", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/items/parse" },
   { method: "GET", path: "/api/procurement/plaza", auth: "member", status: 200, bodyType: "object", src: "/api/procurement/plaza" },
   { method: "GET", path: "/api/procurement/projects", auth: "member", status: 200, bodyType: "object", src: "/api/procurement/projects" },
   { method: "POST", path: "/api/procurement/projects", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects" },
@@ -154,6 +153,7 @@ const CASES: ApiCase[] = [
   { method: "DELETE", path: "/api/procurement/projects/:id", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id" },
   { method: "GET", path: "/api/procurement/projects/:id/attachments", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/attachments" },
   { method: "POST", path: "/api/procurement/projects/:id/attachments", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/attachments" },
+  { method: "GET", path: "/api/procurement/projects/:id/file-pack", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/file-pack" },
   { method: "GET", path: "/api/procurement/projects/:id/authorization", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/authorization" },
   { method: "POST", path: "/api/procurement/projects/:id/authorization", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/authorization" },
   { method: "GET", path: "/api/procurement/projects/:id/award", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/award" },
@@ -165,7 +165,6 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/procurement/projects/:id/responses", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/responses" },
   { method: "POST", path: "/api/procurement/projects/:id/responses", auth: "member", status: 404, bodyType: "object", src: "/api/procurement/projects/:id/responses" },
   { method: "GET", path: "/api/procurement/projects/:id/result", auth: "none", status: 404, bodyType: "object", src: "/api/procurement/projects/:id/result" },
-  { method: "PUT", path: "/api/procurement/projects/:id/items", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/items" },
   { method: "POST", path: "/api/procurement/projects/:id/submit", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/submit" },
   { method: "POST", path: "/api/procurement/projects/:id/extend-deadline", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/extend-deadline" },
   { method: "POST", path: "/api/procurement/projects/:id/withdraw", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/withdraw" },
@@ -485,4 +484,3 @@ test.describe("核心业务断言（访问控制 / 数据契约）", () => {
     expectErrorEnvelope(await res.json(), "翻译缺 lang");
   });
 });
-

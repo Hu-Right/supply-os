@@ -36,6 +36,7 @@ import { createPlatformNoticeDraft } from "./notice-drafts";
 import { syncProjectNoticeDraft } from "./projection";
 import { overlayProjectNotice } from "./notice-overlay";
 import { NOTICE_REQUIREMENT_FIELD_TITLES } from "./notice-fields";
+import type { FilePackDoc } from "./platform-file-pack";
 export { overlayProjectNotice } from "./notice-overlay";
 
 /** 这些字段的唯一事实源是 notice 主表，不再写入 procurement_projects。 */
@@ -197,7 +198,13 @@ export async function updateProject(
  */
 export async function submitProject(
   db: Pool,
-  input: { projectId: number; confirmedBy: number; listConsistencyConfirmed?: boolean; at?: number },
+  input: {
+    projectId: number;
+    confirmedBy: number;
+    listConsistencyConfirmed?: boolean;
+    generatedDocs?: FilePackDoc[];
+    at?: number;
+  },
 ): Promise<
   | { ok: true; status: string; versionNo: number; reference: string }
   | {
@@ -210,6 +217,7 @@ export async function submitProject(
         | "text_too_long"
         | "duplicate_linked"
         | "missing_purchase_list"
+        | "missing_procurement_file"
         | "consistency_required";
       fields?: Array<SubmitMissingField | ProcurementNarrativeField>;
       duplicate?: DuplicateRequirement;
@@ -288,6 +296,16 @@ export async function submitProject(
       await conn.rollback();
       return { ok: false, reason: "missing_purchase_list" };
     }
+    const [procurementFileRows] = await conn.query(
+      `SELECT id FROM procurement_attachments
+        WHERE project_id = ? AND version_no = 0 AND kind IN ('requirement', 'tech_doc')
+        LIMIT 1`,
+      [input.projectId],
+    );
+    if ((procurementFileRows as RowDataPacket[]).length === 0) {
+      await conn.rollback();
+      return { ok: false, reason: "missing_procurement_file" };
+    }
     // 同一采购主体的提交串行化：否则两条相同需求可能同时查不到对方而都进入审核。
     await conn.query("SELECT id FROM procurement_buyers WHERE id = ? FOR UPDATE", [row.buyer_id]);
     const duplicateKey = {
@@ -338,6 +356,39 @@ export async function submitProject(
       await conn.query(
         "UPDATE procurement_projects SET duplicate_of_project_id = NULL, updated_at = ? WHERE id = ?",
         [at, input.projectId],
+      );
+    }
+    // 平台生成的采购规则版/响应格式随当前提交版本一起冻结。文件字节写 upload_files，
+    // 附件行写 procurement_attachments（version_no=0，随后统一挂到新版本）。
+    const generatedDocs = input.generatedDocs ?? [];
+    for (let i = 0; i < generatedDocs.length; i++) {
+      const doc = generatedDocs[i];
+      const ext = doc.filename.includes(".")
+        ? doc.filename.slice(doc.filename.lastIndexOf(".") + 1).toLowerCase()
+        : "docx";
+      const fileKey = `attach_${input.projectId}_system_${Date.now()}_${i}.${ext}`;
+      const fileHash = createHash("sha256").update(doc.buffer).digest("hex");
+      await conn.execute(
+        `INSERT INTO upload_files (filename, content, content_type, size_bytes, uploaded_by)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE content = VALUES(content), content_type = VALUES(content_type),
+                                 size_bytes = VALUES(size_bytes), uploaded_by = VALUES(uploaded_by)`,
+        [fileKey, doc.buffer, doc.contentType, doc.buffer.length, input.confirmedBy],
+      );
+      await conn.execute(
+        `INSERT INTO procurement_attachments
+           (project_id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_by, uploaded_at, lot_no)
+         VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [
+          input.projectId,
+          doc.kind,
+          doc.filename,
+          fileKey,
+          fileHash,
+          doc.buffer.length,
+          input.confirmedBy,
+          at,
+        ],
       );
     }
     const [atts] = await conn.query(

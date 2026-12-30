@@ -209,6 +209,7 @@ describe("buyers — 主体 upsert 与发布闸", () => {
 describe("projects — 创建与提交（确认最终版本）", () => {
   function fakeConn(handlers: Array<[string, (sql: string) => unknown]>) {
     const calls: Array<[string, unknown[] | undefined]> = [];
+    const execCalls: Array<[string, unknown[] | undefined]> = [];
     const conn = {
       beginTransaction: vi.fn().mockResolvedValue(undefined),
       commit: vi.fn().mockResolvedValue(undefined),
@@ -217,12 +218,20 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       query: vi.fn(async (sql: string, params?: unknown[]) => {
         calls.push([sql, params]);
         if (sql.includes("INSERT INTO procurement_projects")) return [{ insertId: 7 }];
+        if (sql.includes("kind IN ('requirement', 'tech_doc')")) {
+          const explicit = handlers.find(([needle]) => needle.includes("requirement"));
+          return explicit ? explicit[1](sql) : [[{ id: 8 }]];
+        }
         for (const [needle, ret] of handlers) if (sql.includes(needle)) return ret(sql);
+        return [{ affectedRows: 1 }];
+      }),
+      execute: vi.fn(async (sql: string, params?: unknown[]) => {
+        execCalls.push([sql, params]);
         return [{ affectedRows: 1 }];
       }),
     };
     const pool = { getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
-    return { pool, conn, calls };
+    return { pool, conn, calls, execCalls };
   }
 
   it("公告字段读取优先取 notice，项目表只作历史兜底", async () => {
@@ -355,6 +364,51 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(conn.commit).toHaveBeenCalledOnce();
   });
 
+  it("提交：平台生成文件写入上传字节并随当前版本进入快照", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft",
+      title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
+      primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚",
+      quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+      background: "采购光伏组件用于园区供电", method: "rfq", budget_currency: "USD",
+    };
+    const { pool, execCalls, calls } = fakeConn([
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
+      ["SELECT id, status, version_no, buyer_id FROM procurement_projects_effective", () => [[{
+        id: 7, status: "draft", version_no: 0, buyer_id: 1,
+      }]]],
+      ["FROM procurement_items", () => [[]]],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["FROM procurement_attachments", () => [[
+        { file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash-1", filename: "采购清单.pdf" },
+        { file_key: "attach_7_1_2.pdf", kind: "requirement", file_hash: "hash-2", filename: "采购文件.pdf" },
+        { file_key: "attach_7_system_1_0.docx", kind: "generated_procurement_file", file_hash: "hash-gen", filename: "01_采购文件（平台规则版）.docx" },
+      ]]],
+      ["FROM procurement_lots", () => [[]]],
+    ]);
+    const r = await submitProject(pool, {
+      projectId: 7,
+      confirmedBy: 42,
+      listConsistencyConfirmed: true,
+      generatedDocs: [{
+        kind: "generated_procurement_file",
+        filename: "01_采购文件（平台规则版）.docx",
+        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        buffer: Buffer.from("generated-doc"),
+      }],
+      at: NOW,
+    });
+    expect(r.ok).toBe(true);
+    const uploadInsert = execCalls.find(([sql]) => sql.includes("INSERT INTO upload_files"));
+    expect(uploadInsert?.[1]?.[1]).toEqual(Buffer.from("generated-doc"));
+    const attachmentInsert = execCalls.find(([sql]) => sql.includes("INSERT INTO procurement_attachments"));
+    expect(attachmentInsert?.[1]?.[1]).toBe("generated_procurement_file");
+    expect(attachmentInsert?.[0]).toContain("VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, NULL)");
+    const rev = calls.find(([sql]) => sql.includes("INSERT INTO procurement_revisions"));
+    const snapshot = JSON.parse(String(rev?.[1]?.[2]));
+    expect(snapshot.attachments.some((a: { kind: string }) => a.kind === "generated_procurement_file")).toBe(true);
+  });
+
   it("明细及附件中的交付、付款等细节不再作为结构化必填项", async () => {
     const projectRow = {
       id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 0, status: "draft",
@@ -425,6 +479,30 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     expect(await submitProject(pool, {
       projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW,
     })).toEqual({ ok: false, reason: "missing_purchase_list" });
+  });
+
+  it("提交必须同时上传采购文件/需求说明书或技术规格书", async () => {
+    const projectRow = {
+      id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 1, status: "draft",
+      title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",
+      primary_ugt_code: "UGT-0301", delivery_country: "肯尼亚",
+      quote_deadline_at: NOW + 86_400, authorize_publish: 1, created_at: NOW,
+      background: "采购光伏组件用于园区供电", method: "rfq", budget_currency: "USD",
+    };
+    const { pool, calls, conn } = fakeConn([
+      ["SELECT * FROM procurement_projects_effective", () => [[projectRow]]],
+      ["FROM procurement_items", () => [[{ id: 1, ugt_code: "UGT-0301", line_no: 1, name_zh: "组件" }]]],
+      ["SELECT status FROM procurement_buyers", () => [[{ status: "verified" }]]],
+      ["kind IN ('requirement', 'tech_doc')", () => [[]]],
+      ["FROM procurement_attachments", () => [[{
+        file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash",
+      }]]],
+    ]);
+    expect(await submitProject(pool, {
+      projectId: 7, confirmedBy: 42, listConsistencyConfirmed: true, at: NOW,
+    })).toEqual({ ok: false, reason: "missing_procurement_file" });
+    expect(calls.some(([sql]) => sql.includes("INSERT INTO procurement_revisions"))).toBe(false);
+    expect(conn.commit).not.toHaveBeenCalled();
   });
 
   it("同一采购主体/主品目/截止时间重复：自动关联已有需求，不生成新版本或重复提交", async () => {
