@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "Confirmar ampliación",
   "pc_extend_deadline_ok": "El plazo de ofertas ha sido ampliado.",
   "pc_attach_kind_label": "Tipo de los nuevos adjuntos",
+  "pc_attach_uploading": "Subiendo…",
   "pc_attach_requirement": "Especificaciones del pedido de compra",
   "pc_attach_tech_doc": "Especificación técnica",
   "pc_attach_drawing": "Plano",

@@ -154,6 +154,7 @@ const CASES: ApiCase[] = [
   { method: "GET", path: "/api/procurement/projects/:id/attachments", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/attachments" },
   { method: "POST", path: "/api/procurement/projects/:id/attachments", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/attachments" },
   { method: "GET", path: "/api/procurement/projects/:id/file-pack", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/file-pack" },
+  { method: "DELETE", path: "/api/procurement/projects/:id/attachments/:attachmentId", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/attachments/:attachmentId" },
   { method: "GET", path: "/api/procurement/projects/:id/authorization", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/authorization" },
   { method: "POST", path: "/api/procurement/projects/:id/authorization", auth: "none", status: 401, bodyType: "object", src: "/api/procurement/projects/:id/authorization" },
   { method: "GET", path: "/api/procurement/projects/:id/award", auth: "member", status: 403, bodyType: "object", src: "/api/procurement/projects/:id/award" },

@@ -1126,6 +1126,7 @@
   "pc_extend_deadline_apply": "确认延长",
   "pc_extend_deadline_ok": "报价截止时间已延长",
   "pc_attach_kind_label": "新添加文件的附件类型",
+  "pc_attach_uploading": "上传中…",
   "pc_attach_requirement": "采购需求说明书",
   "pc_attach_tech_doc": "技术规格书",
   "pc_attach_drawing": "图纸",

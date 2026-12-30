@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { downloadFile } from "@/core/http";
+import { api, downloadFile } from "@/core/http";
 import { FieldHintTooltip, Select } from "@/shared/ui";
 import { isGeneratedProcurementKind, isRequirementAttachmentKind } from "@/shared/constants/procurement-attachments";
 import { FileDropzone } from "../FileDropzone";
@@ -17,25 +17,44 @@ import type { WizardScope } from "../use-wizard-scope";
 
 export function Step2Items({ scope }: { scope: WizardScope }) {
   const {
-    pendingFiles, setPendingFiles, attachKind, setAttachKind, attachments,
+    attachments, projectId, setAttachments,
     setError, t, listConsistencyConfirmed, setListConsistencyConfirmed,
     form, onSaveDraft,
   } = scope;
   const [packBusy, setPackBusy] = useState<string | null>(null);
+  const [attachKind, setAttachKind] = useState("purchase_list");
+  const [uploading, setUploading] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
   const userAttachments = attachments.filter((a) => !isGeneratedProcurementKind(a.kind));
-  const purchaseListReady =
-    userAttachments.some((a) => a.kind === "purchase_list")
-    || pendingFiles.some((p) => p.kind === "purchase_list");
-  const procurementFileReady =
-    userAttachments.some((a) => isRequirementAttachmentKind(a.kind))
-    || pendingFiles.some((p) => isRequirementAttachmentKind(p.kind));
+  const purchaseListReady = userAttachments.some((a) => a.kind === "purchase_list");
+  const procurementFileReady = userAttachments.some((a) => isRequirementAttachmentKind(a.kind));
   const canGeneratePack = Boolean(form.titleZh.trim() && form.background.trim());
 
-  function handleFilesChange(nextFiles: File[]) {
-    setPendingFiles((prev) => {
-      const kinds = new Map(prev.map((p) => [p.file, p.kind]));
-      return nextFiles.map((file) => ({ file, kind: kinds.get(file) ?? attachKind }));
-    });
+  async function handleFilesChange(nextFiles: File[]) {
+    if (nextFiles.length === 0 || uploading) return;
+    setUploading(true);
+    try {
+      // 选择后立即保存并上传；上传成功后出现在“已上传附件”列表，不再显示独立的待上传行。
+      await onSaveDraft(nextFiles.map((file) => ({ file, kind: attachKind })));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removeAttachment(id: number) {
+    if (!projectId || removingId !== null) return;
+    setRemovingId(id);
+    setError("");
+    try {
+      await api<{ id: number; removed: boolean }>(`/api/procurement/projects/${projectId}/attachments/${id}`, {
+        method: "DELETE",
+      });
+      setAttachments((prev) => prev.filter((a) => a.id !== id));
+    } catch (err) {
+      setError((err as Error).message || t("pc_err_generic"));
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   async function downloadPack(doc: "package" | "requirement_template") {
@@ -86,28 +105,27 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             <span className="text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</span>
           )}
         </div>
-        <div className="grid gap-1">
-          <span className="text-xs font-semibold text-secondary-600">{t("pc_attach_kind_label")}</span>
-          <Select
-            value={attachKind}
-            onChange={(e) => setAttachKind(e.target.value)}
-            className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64"
-          >
-            {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
-          </Select>
+        <div className={uploading ? "pointer-events-none grid gap-3 opacity-60" : "grid gap-3"}>
+          <div className="grid gap-1">
+            <span className="text-xs font-semibold text-secondary-600">{t("pc_attach_kind_label")}</span>
+            <Select
+              value={attachKind}
+              onChange={(e) => setAttachKind(e.target.value)}
+              className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64"
+            >
+              {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
+            </Select>
+          </div>
+          <FileDropzone
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
+            maxSizeBytes={20 * 1024 * 1024}
+            multiple
+            files={[]}
+            onFilesChange={(nextFiles) => void handleFilesChange(nextFiles)}
+            onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
+          />
         </div>
-        <FileDropzone
-          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
-          maxSizeBytes={20 * 1024 * 1024}
-          multiple
-          files={pendingFiles.map((p) => p.file)}
-          onFilesChange={handleFilesChange}
-          fileTypeLabel={(_, i) => {
-            const pending = pendingFiles[i];
-            return pending ? t(`pc_attach_${pending.kind}`) : null;
-          }}
-          onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
-        />
+        {uploading && <p className="text-xs text-secondary-500">{t("pc_attach_uploading")}</p>}
         {userAttachments.length > 0 && (
           <div className="rounded-lg border border-secondary-200">
             <div className="border-b border-secondary-100 px-3 py-2 text-[11px] font-bold text-secondary-500">
@@ -124,6 +142,16 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
                     <span className="rounded bg-secondary-100 px-1.5 py-0.5 text-2xs font-semibold text-secondary-500">
                       {a.lotNo}
                     </span>
+                  )}
+                  {a.versionNo === 0 && (
+                    <button
+                      type="button"
+                      disabled={removingId === a.id}
+                      onClick={() => void removeAttachment(a.id)}
+                      className="ml-auto rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      {t("pc_fz_remove")}
+                    </button>
                   )}
                 </div>
               ))}

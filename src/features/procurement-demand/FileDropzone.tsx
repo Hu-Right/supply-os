@@ -52,8 +52,6 @@ export interface FileDropzoneProps {
   onReject?: (reason: "type" | "size") => void;
   /** 紧凑形态（授权页等窄容器） */
   compact?: boolean;
-  /** 待上传文件当前选定的附件类型（用于上传前展示） */
-  fileTypeLabel?: (file: File, index: number) => string | null | undefined;
 }
 
 export function FileDropzone(props: FileDropzoneProps) {
@@ -166,26 +164,20 @@ export function FileDropzone(props: FileDropzoneProps) {
       {/* 待上传清单 */}
       {files.length > 0 && (
         <div className="mt-3 grid gap-2">
-          {files.map((f, i) => {
-            const kindLabel = props.fileTypeLabel?.(f, i);
-            return (
-              <div key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-lg border border-teal-200 bg-teal-50/50 px-3 py-2">
-                <span className="text-lg">{typeIcon(f.name)}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-secondary-800">{f.name}</span>
-                {kindLabel && (
-                  <span className="shrink-0 rounded bg-teal-100 px-1.5 py-0.5 text-2xs font-semibold text-teal-700">{kindLabel}</span>
-                )}
-                <span className="text-xs text-secondary-400">{fmtSize(f.size)}</span>
-                <button
-                  type="button"
-                  onClick={() => onFilesChange(files.filter((_, idx) => idx !== i))}
-                  className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
-                >
-                  {t("pc_fz_remove")}
-                </button>
-              </div>
-            );
-          })}
+          {files.map((f, i) => (
+            <div key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-lg border border-teal-200 bg-teal-50/50 px-3 py-2">
+              <span className="text-lg">{typeIcon(f.name)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-secondary-800">{f.name}</span>
+              <span className="text-xs text-secondary-400">{fmtSize(f.size)}</span>
+              <button
+                type="button"
+                onClick={() => onFilesChange(files.filter((_, idx) => idx !== i))}
+                className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
+              >
+                {t("pc_fz_remove")}
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

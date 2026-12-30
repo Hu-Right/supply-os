@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "تأكيد التمديد",
   "pc_extend_deadline_ok": "تم تمديد موعد تقديم العروض.",
   "pc_attach_kind_label": "نوع المرفقات الجديدة",
+  "pc_attach_uploading": "جارٍ الرفع…",
   "pc_attach_requirement": "مواصفات متطلبات الشراء",
   "pc_attach_tech_doc": "المواصفات الفنية",
   "pc_attach_drawing": "مخطط",

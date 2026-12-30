@@ -203,7 +203,7 @@ export function WizardSteps({ scope }: { scope: WizardScope }) {
               <button
                 type="button"
                 disabled={submitting}
-                onClick={onSaveDraft}
+                onClick={() => void onSaveDraft()}
                 className="rounded-lg border border-secondary-300 px-3 py-2 text-xs font-semibold text-secondary-600 hover:bg-secondary-50 disabled:opacity-50"
               >
                 {t("pc_save_draft")}

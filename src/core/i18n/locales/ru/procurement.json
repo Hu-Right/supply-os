@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "Подтвердить продление",
   "pc_extend_deadline_ok": "Срок приёма предложений продлён.",
   "pc_attach_kind_label": "Тип новых вложений",
+  "pc_attach_uploading": "Загрузка…",
   "pc_attach_requirement": "Техническое задание на закупку",
   "pc_attach_tech_doc": "Техническое задание",
   "pc_attach_drawing": "Чертёж",

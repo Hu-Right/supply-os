@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "Confirmer la prolongation",
   "pc_extend_deadline_ok": "L'échéance des devis a été prolongée.",
   "pc_attach_kind_label": "Type des nouvelles pièces jointes",
+  "pc_attach_uploading": "Téléversement…",
   "pc_attach_requirement": "Cahier des charges d’achat",
   "pc_attach_tech_doc": "Spécification technique",
   "pc_attach_drawing": "Plan",

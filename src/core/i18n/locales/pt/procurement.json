@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "Confirmar prorrogação",
   "pc_extend_deadline_ok": "O prazo de propostas foi prorrogado.",
   "pc_attach_kind_label": "Tipo dos novos anexos",
+  "pc_attach_uploading": "Enviando…",
   "pc_attach_requirement": "Especificações do pedido de compra",
   "pc_attach_tech_doc": "Especificação técnica",
   "pc_attach_drawing": "Desenho",

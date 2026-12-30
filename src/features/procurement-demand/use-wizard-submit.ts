@@ -16,8 +16,6 @@ import type { FormState, PendingAttachmentFile } from "./wizard-model";
 export interface WizardSubmitParams {
   form: FormState;
   derivedUgt: string;
-  pendingFiles: PendingAttachmentFile[];
-  setPendingFiles: (files: PendingAttachmentFile[]) => void;
   listConsistencyConfirmed: boolean;
   qaDeadlineDate: string;
   projectId: number | null;
@@ -42,7 +40,7 @@ export interface WizardSubmitParams {
 export function useWizardSubmit(p: WizardSubmitParams) {
   const router = useRouter();
   const {
-    form, derivedUgt, pendingFiles, setPendingFiles, listConsistencyConfirmed, qaDeadlineDate,
+    form, derivedUgt, listConsistencyConfirmed, qaDeadlineDate,
     projectId, loadFailed, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted,
@@ -50,7 +48,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
   const validateStep = (index: number): string =>
     validateWizardStep(index, { form, derivedUgt, qaDeadlineDate }, t);
 
-  const saveDraft = async (): Promise<number | null> => {
+  const saveDraft = async (filesToUpload: PendingAttachmentFile[] = []): Promise<number | null> => {
     let pid = projectId;
     if (!pid) {
       const created = await createProject();
@@ -59,7 +57,7 @@ export function useWizardSubmit(p: WizardSubmitParams) {
       projectIdRef.current = pid;
     }
     await persist(pid);
-    for (const pending of pendingFiles) {
+    for (const pending of filesToUpload) {
       const fd = new FormData();
       fd.append("file", pending.file);
       fd.append("kind", pending.kind);
@@ -82,7 +80,6 @@ export function useWizardSubmit(p: WizardSubmitParams) {
         },
       ]);
     }
-    if (pendingFiles.length > 0) setPendingFiles([]);
     return pid;
   };
 
@@ -115,12 +112,12 @@ export function useWizardSubmit(p: WizardSubmitParams) {
     }
   };
 
-  const onSaveDraft = async (): Promise<number | null> => {
+  const onSaveDraft = async (filesToUpload: PendingAttachmentFile[] = []): Promise<number | null> => {
     setSubmitting(true);
     setError("");
     setNotice("");
     try {
-      const pid = await saveDraft();
+      const pid = await saveDraft(filesToUpload);
       if (!pid) throw new Error(t("pc_err_generic"));
       setLastSavedAt(Date.now());
       setSaveState("saved");

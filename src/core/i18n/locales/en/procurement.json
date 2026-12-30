@@ -1037,6 +1037,7 @@
   "pc_extend_deadline_apply": "Apply extension",
   "pc_extend_deadline_ok": "The quote deadline has been extended.",
   "pc_attach_kind_label": "Attachment type for newly added files",
+  "pc_attach_uploading": "Uploading…",
   "pc_attach_requirement": "Procurement requirement specification",
   "pc_attach_tech_doc": "Technical specification",
   "pc_attach_drawing": "Drawing",
