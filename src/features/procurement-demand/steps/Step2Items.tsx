@@ -9,15 +9,15 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { downloadFile } from "@/core/http";
-import { FieldHintTooltip } from "@/shared/ui";
+import { FieldHintTooltip, Select } from "@/shared/ui";
 import { isGeneratedProcurementKind, isRequirementAttachmentKind } from "@/shared/constants/procurement-attachments";
 import { FileDropzone } from "../FileDropzone";
+import { ATTACHMENT_KINDS } from "../wizard-model";
 import type { WizardScope } from "../use-wizard-scope";
 
 export function Step2Items({ scope }: { scope: WizardScope }) {
   const {
-    purchaseFiles, setPurchaseFiles, requirementFiles, setRequirementFiles,
-    otherFiles, setOtherFiles, attachments,
+    pendingFiles, setPendingFiles, attachKind, setAttachKind, attachments,
     setError, t, listConsistencyConfirmed, setListConsistencyConfirmed,
     form, onSaveDraft,
   } = scope;
@@ -25,11 +25,18 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
   const userAttachments = attachments.filter((a) => !isGeneratedProcurementKind(a.kind));
   const purchaseListReady =
     userAttachments.some((a) => a.kind === "purchase_list")
-    || purchaseFiles.length > 0;
+    || pendingFiles.some((p) => p.kind === "purchase_list");
   const procurementFileReady =
     userAttachments.some((a) => isRequirementAttachmentKind(a.kind))
-    || requirementFiles.length > 0;
+    || pendingFiles.some((p) => isRequirementAttachmentKind(p.kind));
   const canGeneratePack = Boolean(form.titleZh.trim() && form.background.trim());
+
+  function handleFilesChange(nextFiles: File[]) {
+    setPendingFiles((prev) => {
+      const kinds = new Map(prev.map((p) => [p.file, p.kind]));
+      return nextFiles.map((file) => ({ file, kind: kinds.get(file) ?? attachKind }));
+    });
+  }
 
   async function downloadPack(doc: "package" | "requirement_template") {
     if (!canGeneratePack) {
@@ -65,62 +72,42 @@ export function Step2Items({ scope }: { scope: WizardScope }) {
             <p className="mt-1 text-xs text-secondary-500">{t("pc_purchase_list_first")}</p>
           </div>
         </div>
-        <div className="rounded-lg border border-secondary-200 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-secondary-700">{t("pc_attach_requirement")} *</span>
-            <button
-              type="button"
-              disabled={!canGeneratePack || packBusy !== null}
-              onClick={() => void downloadPack("requirement_template")}
-              className="inline-flex items-center gap-1 rounded-lg border border-secondary-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-secondary-700 hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              {packBusy === "requirement_template" ? t("pc_file_pack_generating") : t("pc_requirement_template_download")}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!canGeneratePack || packBusy !== null}
+            onClick={() => void downloadPack("requirement_template")}
+            className="inline-flex items-center gap-1 rounded-lg border border-secondary-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-secondary-700 hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {packBusy === "requirement_template" ? t("pc_file_pack_generating") : t("pc_requirement_template_download")}
+          </button>
           {!canGeneratePack && (
-            <p className="mt-1 text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</p>
+            <span className="text-xs text-secondary-400">{t("pc_file_pack_need_basic")}</span>
           )}
-          <div className="mt-2">
-            <FileDropzone
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
-              maxSizeBytes={20 * 1024 * 1024}
-              multiple
-              compact
-              files={requirementFiles}
-              onFilesChange={setRequirementFiles}
-              onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
-            />
-          </div>
         </div>
-        <div className="rounded-lg border border-secondary-200 p-3">
-          <div className="text-xs font-bold text-secondary-700">{t("pc_attach_purchase_list")} *</div>
-          <div className="mt-2">
-            <FileDropzone
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
-              maxSizeBytes={20 * 1024 * 1024}
-              multiple
-              compact
-              files={purchaseFiles}
-              onFilesChange={setPurchaseFiles}
-              onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
-            />
-          </div>
+        <div className="grid gap-1">
+          <span className="text-xs font-semibold text-secondary-600">{t("pc_attach_kind_label")}</span>
+          <Select
+            value={attachKind}
+            onChange={(e) => setAttachKind(e.target.value)}
+            className="w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm sm:w-64"
+          >
+            {ATTACHMENT_KINDS.map((k) => <option key={k} value={k}>{t(`pc_attach_${k}`)}</option>)}
+          </Select>
         </div>
-        <div className="rounded-lg border border-secondary-200 p-3">
-          <div className="text-xs font-bold text-secondary-700">{t("pc_attach_other_optional")}</div>
-          <div className="mt-2">
-            <FileDropzone
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
-              maxSizeBytes={20 * 1024 * 1024}
-              multiple
-              compact
-              files={otherFiles}
-              onFilesChange={setOtherFiles}
-              onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
-            />
-          </div>
-        </div>
+        <FileDropzone
+          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ppt,.pptx"
+          maxSizeBytes={20 * 1024 * 1024}
+          multiple
+          files={pendingFiles.map((p) => p.file)}
+          onFilesChange={handleFilesChange}
+          fileTypeLabel={(_, i) => {
+            const pending = pendingFiles[i];
+            return pending ? t(`pc_attach_${pending.kind}`) : null;
+          }}
+          onReject={(r) => setError(r === "size" ? t("pc_fz_err_size") : t("pc_fz_err_type"))}
+        />
         {userAttachments.length > 0 && (
           <div className="rounded-lg border border-secondary-200">
             <div className="border-b border-secondary-100 px-3 py-2 text-[11px] font-bold text-secondary-500">

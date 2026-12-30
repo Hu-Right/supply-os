@@ -20,16 +20,15 @@ import {
   type MethodSpecClarity,
 } from "@/shared/utils/procurement-method";
 import { fetchProject, type ProjectDetail } from "./api";
-import { DEFAULT_FORM, type FormState } from "./wizard-model";
+import { DEFAULT_FORM, type FormState, type PendingAttachmentFile } from "./wizard-model";
 
 export function useWizardScope(props: { editId?: number; onSubmitted?: () => void }) {
   const { t, locale } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
-  const [purchaseFiles, setPurchaseFiles] = useState<File[]>([]);
-  const [requirementFiles, setRequirementFiles] = useState<File[]>([]);
-  const [otherFiles, setOtherFiles] = useState<File[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<PendingAttachmentFile[]>([]);
+  const [attachKind, setAttachKind] = useState("purchase_list");
   const [attachments, setAttachments] = useState<ProjectDetail["attachments"]>([]);
   const [listConsistencyConfirmed, setListConsistencyConfirmed] = useState(false);
   const [l1Options, setL1Options] = useState<CommodityTreeOption[]>([]);
@@ -196,8 +195,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
   });
 
   const { validateStep, onSubmit, onSaveDraft } = useWizardSubmit({
-    form, derivedUgt, purchaseFiles, setPurchaseFiles, requirementFiles, setRequirementFiles,
-    otherFiles, setOtherFiles, projectId, loadFailed,
+    form, derivedUgt, pendingFiles, setPendingFiles, projectId, loadFailed,
     listConsistencyConfirmed, qaDeadlineDate, t,
     setProjectId, projectIdRef, persist, syncUrl, setStep, setError, setSubmitting,
     setNotice, setLastSavedAt, setSaveState, setSaveError, setAttachments, onSubmitted: props.onSubmitted,
@@ -205,7 +203,7 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
 
   useEffect(() => {
     setListConsistencyConfirmed(false);
-  }, [purchaseFiles, requirementFiles, otherFiles, attachments]);
+  }, [pendingFiles, attachments]);
 
   const STEPS = [t("pc_step1"), t("pc_step2"), t("pc_step3"), t("pc_step4"), t("pc_step5"), t("pc_step6"), t("pc_step7")];
   const inputCls = "mt-1 w-full rounded-lg border border-secondary-300 px-3 py-2 text-sm";
@@ -216,12 +214,10 @@ export function useWizardScope(props: { editId?: number; onSubmitted?: () => voi
     setStep,
     form,
     setForm,
-    purchaseFiles,
-    setPurchaseFiles,
-    requirementFiles,
-    setRequirementFiles,
-    otherFiles,
-    setOtherFiles,
+    pendingFiles,
+    setPendingFiles,
+    attachKind,
+    setAttachKind,
     attachments,
     listConsistencyConfirmed,
     setListConsistencyConfirmed,

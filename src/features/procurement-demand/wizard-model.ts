@@ -66,3 +66,8 @@ export const METHOD_OPTIONS = ["rfq", "itb", "rfp", "eoi", "lta"] as const;
 export const COMPLIANCE_OPTIONS = ["export_control", "dangerous", "medical", "dual_use", "other"];
 export const CONTACT_DISCLOSURE = ["none", "org_only", "budget_all"];
 export const ATTACHMENT_KINDS = ["purchase_list", "requirement", "tech_doc", "drawing", "bom", "sample", "other"];
+/** 待上传附件：类型在“添加文件”时确定，之后切换下拉框不会改动已添加文件 */
+export interface PendingAttachmentFile {
+  file: File;
+  kind: string;
+}
