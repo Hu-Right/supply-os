@@ -9,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function PartnerLayout({ children }: { children: ReactNode }) {
-  return <ToastProvider>{children}</ToastProvider>;
+  return (
+    <ToastProvider>
+      <div id="partner-root">{children}</div>
+    </ToastProvider>
+  );
 }
