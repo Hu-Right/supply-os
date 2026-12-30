@@ -52,7 +52,7 @@ describe("采购文件包生成", () => {
     const docs = await buildGeneratedPlatformDocs(data());
     expect(docs.map((d) => d.kind)).toEqual([GENERATED_PROCUREMENT_FILE_KIND, GENERATED_BID_FORMAT_KIND]);
     expect(docs.map((d) => d.filename)).toEqual([
-      "01_采购文件（平台规则版）.docx",
+      "01_采购文件主体（平台规则版）.docx",
       "02_投标文件格式与声明模板.docx",
     ]);
     for (const doc of docs) {
@@ -69,7 +69,7 @@ describe("采购文件包生成", () => {
     const xml = await zip.file("word/document.xml")!.async("string");
     expect(xml).toContain("采购需求说明书 / 技术规格书（模板）");
     expect(xml).toContain("用于园区供电");
-    expect(xml).toContain("采购文件 / 需求说明书");
+    expect(xml).toContain("采购需求说明书");
   });
 
   it("打包 ZIP 含平台文件、采购方附件和文件清单", async () => {
@@ -90,7 +90,7 @@ describe("采购文件包生成", () => {
     const zip = await JSZip.loadAsync(zipBuffer);
     expect(Object.keys(zip.files)).toEqual(expect.arrayContaining([
       "00_文件清单.txt",
-      "01_采购文件（平台规则版）.docx",
+      "01_采购文件主体（平台规则版）.docx",
       "02_投标文件格式与声明模板.docx",
       "采购清单.pdf",
     ]));

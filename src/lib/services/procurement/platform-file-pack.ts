@@ -168,7 +168,7 @@ const COMPLIANCE_LABELS: Record<string, string> = {
 };
 const ATTACHMENT_KIND_LABELS: Record<string, string> = {
   purchase_list: "采购清单",
-  requirement: "采购文件 / 需求说明书",
+  requirement: "采购需求说明书",
   tech_doc: "技术规格书",
   drawing: "图纸",
   bom: "BOM 清单",
@@ -377,12 +377,12 @@ function commonMeta(data: FilePackData): Array<[string, string]> {
   ];
 }
 
-/** 生成《采购文件（平台规则版）》和《投标文件格式与声明模板》 */
+/** 生成《采购文件主体（平台规则版）》和《投标文件格式与声明模板》 */
 export async function buildGeneratedPlatformDocs(data: FilePackData): Promise<FilePackDoc[]> {
   return [
     {
       kind: GENERATED_PROCUREMENT_FILE_KIND,
-      filename: "01_采购文件（平台规则版）.docx",
+      filename: "01_采购文件主体（平台规则版）.docx",
       contentType: DOCX_MIME,
       buffer: await docxBuffer(await buildProcurementRulesDoc(data)),
     },
@@ -398,9 +398,9 @@ export async function buildGeneratedPlatformDocs(data: FilePackData): Promise<Fi
 async function buildProcurementRulesDoc(data: FilePackData): Promise<Document> {
   const attachments = userAttachments(data);
   const body: Array<Paragraph | Table> = [
-    title("采购文件（平台规则版）"),
+    title("采购文件主体（平台规则版）"),
     subtitle(`采购需求编号：${data.reference}　｜　版本：v${data.versionNo}　｜　生成日期：${dateTime(Math.floor(Date.now() / 1000))}`),
-    callout("本文件由云境OS根据采购方提交的采购需求自动生成，用于说明平台通用流程和响应规则。项目专属的技术规格、供货范围、交付、验收、供应商资格、商务报价及合同要求，以采购方上传的《采购清单》和采购文件/需求说明书、技术规格书为准。"),
+    callout("本文件是采购文件包中的平台规则主体，由云境OS根据采购方提交的采购需求自动生成，用于说明平台通用流程和响应规则。项目专属的技术规格、供货范围、交付、验收、供应商资格、商务报价及合同要求，以采购方上传的《采购清单》和采购需求说明书、技术规格书为准。"),
     heading("一、采购项目概况"),
     kvTable(commonMeta(data)),
     heading("二、采购方式与评审原则"),
@@ -442,7 +442,7 @@ async function buildProcurementRulesDoc(data: FilePackData): Promise<Document> {
     heading("七、说明"),
     p("本平台规则版不替代采购方根据法律法规和项目实际编制的采购文件。若本文件与采购方上传的采购文件不一致，以采购方上传的采购文件为准；公告与本文件不一致的，以平台最终发布的公告为准。"),
   );
-  return baseDocument(body, "采购文件（平台规则版）", "云境OS采购需求平台规则文件");
+  return baseDocument(body, "采购文件主体（平台规则版）", "云境OS采购文件主体（平台通用规则）");
 }
 
 async function buildBidFormatDoc(data: FilePackData): Promise<Document> {
@@ -517,7 +517,7 @@ export async function buildRequirementSpecTemplate(data: FilePackData): Promise<
   const body: Array<Paragraph | Table> = [
     title("采购需求说明书 / 技术规格书（模板）"),
     subtitle(`采购需求编号：${data.reference}　｜　版本：v${data.versionNo}　｜　采购方：${data.buyerOrgName}`),
-    callout("请采购方根据项目实际情况填写本模板，完成后作为“采购文件 / 需求说明书”或“技术规格书”附件上传。涉及图纸、BOM、检测报告要求等内容的，可另附相关文件。"),
+    callout("请采购方根据项目实际情况填写本模板，完成后作为“采购需求说明书”或“技术规格书”附件上传。涉及图纸、BOM、检测报告要求等内容的，可另附相关文件。"),
     heading("项目基本信息"),
     kvTable(commonMeta(data).filter(([k]) => ["项目名称", "采购方", "采购需求编号", "采购方式", "采购品类", "预算", "最高限价", "交货国家", "交付国家", "报价截止", "答疑截止", "供应商类型"].includes(k))),
     heading("一、项目背景和采购目的"),
@@ -545,7 +545,7 @@ export async function buildRequirementSpecTemplate(data: FilePackData): Promise<
     bullet("图纸、BOM、样品照片、检测报告要求或其他技术附件（如有）；"),
     bullet("其他需要随采购文件提交的资料。"),
     heading("十二、说明"),
-    p("填写完成后，请将本文件以 PDF 或 Word 格式上传至“采购文件 / 需求说明书”附件类型；如使用本模板，请删除所有“【填写提示】”和未填写的占位内容。"),
+    p("填写完成后，请将本文件以 PDF 或 Word 格式上传至“采购需求说明书”附件类型；如使用本模板，请删除所有“【填写提示】”和未填写的占位内容。"),
   );
   return docxBuffer(baseDocument(body, "采购需求说明书 / 技术规格书（模板）", "云境OS采购需求编写模板"));
 }

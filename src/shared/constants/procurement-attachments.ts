@@ -16,7 +16,7 @@ export function isGeneratedProcurementKind(kind: string): boolean {
   return (GENERATED_PROCUREMENT_KINDS as readonly string[]).includes(kind);
 }
 
-/** 采购文件/需求说明书、技术规格书均可作为项目专属采购文件 */
+/** 采购需求说明书、技术规格书均可作为项目专属采购需求文件 */
 export const REQUIREMENT_ATTACHMENT_KINDS = ["requirement", "tech_doc"] as const;
 
 export function isRequirementAttachmentKind(kind: string): boolean {

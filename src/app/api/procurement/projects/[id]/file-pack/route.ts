@@ -2,7 +2,7 @@
  * /api/procurement/projects/[id]/file-pack — 采购文件包下载（归属人）
  *
  * doc=package              采购文件包 ZIP（平台规则、响应格式、已保存附件）
- * doc=procurement_file     采购文件（平台规则版）.docx
+ * doc=procurement_file     采购文件主体（平台规则版）.docx
  * doc=bid_format           投标文件格式与声明模板.docx
  * doc=requirement_template 采购需求说明书 / 技术规格书（模板）.docx
  */

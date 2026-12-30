@@ -382,7 +382,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       ["FROM procurement_attachments", () => [[
         { file_key: "attach_7_1_1.pdf", kind: "purchase_list", file_hash: "hash-1", filename: "采购清单.pdf" },
         { file_key: "attach_7_1_2.pdf", kind: "requirement", file_hash: "hash-2", filename: "采购文件.pdf" },
-        { file_key: "attach_7_system_1_0.docx", kind: "generated_procurement_file", file_hash: "hash-gen", filename: "01_采购文件（平台规则版）.docx" },
+        { file_key: "attach_7_system_1_0.docx", kind: "generated_procurement_file", file_hash: "hash-gen", filename: "01_采购文件主体（平台规则版）.docx" },
       ]]],
       ["FROM procurement_lots", () => [[]]],
     ]);
@@ -392,7 +392,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
       listConsistencyConfirmed: true,
       generatedDocs: [{
         kind: "generated_procurement_file",
-        filename: "01_采购文件（平台规则版）.docx",
+        filename: "01_采购文件主体（平台规则版）.docx",
         contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         buffer: Buffer.from("generated-doc"),
       }],
@@ -481,7 +481,7 @@ describe("projects — 创建与提交（确认最终版本）", () => {
     })).toEqual({ ok: false, reason: "missing_purchase_list" });
   });
 
-  it("提交必须同时上传采购文件/需求说明书或技术规格书", async () => {
+  it("提交必须同时上传采购需求说明书或技术规格书", async () => {
     const projectRow = {
       id: 7, reference: "OSPR-2026-000007", buyer_id: 1, version_no: 1, status: "draft",
       title_zh: "采购光伏组件 10MW", purpose: "real", object_types: "goods",

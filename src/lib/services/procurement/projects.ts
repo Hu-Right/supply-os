@@ -358,7 +358,7 @@ export async function submitProject(
         [at, input.projectId],
       );
     }
-    // 平台生成的采购规则版/响应格式随当前提交版本一起冻结。文件字节写 upload_files，
+    // 平台生成的文件主体/响应格式随当前提交版本一起冻结。文件字节写 upload_files，
     // 附件行写 procurement_attachments（version_no=0，随后统一挂到新版本）。
     const generatedDocs = input.generatedDocs ?? [];
     for (let i = 0; i < generatedDocs.length; i++) {

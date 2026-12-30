@@ -110,7 +110,7 @@ export const POST = withRoute<Ctx>(async (req: NextRequest, { params }) => {
           routeError(
             400,
             EC_INVALID_PARAMS,
-            "提交前必须至少上传一份“采购文件 / 需求说明书”或“技术规格书”附件",
+            "提交前必须至少上传一份“采购需求说明书”或“技术规格书”附件",
           );
           break;
         case "buyer_not_verified":
