@@ -110,7 +110,7 @@ export default function ApplyForm({
         <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-600">
           你已申请「{country?.name} · {industry?.nameZh}」国家行业代理。
           {accountCreated
-            ? "已为你的手机号创建合作伙伴账号；后续在合作伙伴门户用手机号和验证码登录，即可查看审核进度，审核通过后还能发布采购需求。"
+            ? "已为你的手机号创建合作伙伴账号；后续在合作伙伴工作区用手机号和验证码登录，即可查看审核进度，审核通过后还能发布采购需求。"
             : "平台审核通过后会开放内容发布权限，审核结果和退回原因可在「我的申请」查看。"}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -147,7 +147,7 @@ export default function ApplyForm({
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <div className="text-sm font-bold text-slate-900">申请人信息</div>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                还没有合作伙伴账号也可以直接申请。提交后会为下面这个手机号创建合作伙伴账号，后续在合作伙伴门户用手机验证码登录即可查看审核进度。
+                还没有合作伙伴账号也可以直接申请。提交后会为下面这个手机号创建合作伙伴账号，后续在合作伙伴工作区用手机验证码登录即可查看审核进度。
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -228,7 +228,7 @@ export default function ApplyForm({
               {error}
               {needsLogin ? (
                 <button type="button" onClick={goLogin} className="ml-2 font-bold underline underline-offset-2 hover:text-red-900">
-                  去合作伙伴门户登录
+                  去合作伙伴工作区登录
                 </button>
               ) : null}
             </div>
@@ -250,7 +250,7 @@ export default function ApplyForm({
               <h2 className="text-sm font-bold text-slate-900">当前主站账号</h2>
               <p className="mt-2 text-sm font-semibold text-slate-800">{authUser?.nickname || account.name}</p>
               <p className="mt-0.5 text-xs text-slate-500">{authUser?.email || ""}</p>
-              <p className="mt-3 text-xs leading-5 text-slate-500">审核结果请在合作伙伴门户使用主站绑定的手机号验证码登录查看。</p>
+              <p className="mt-3 text-xs leading-5 text-slate-500">审核结果请在合作伙伴工作区使用主站绑定的手机号验证码登录查看。</p>
             </>
           ) : (
             <>
@@ -259,7 +259,7 @@ export default function ApplyForm({
                 不用重新注册，登录后会自动回到这里继续申请。
               </p>
               <button type="button" onClick={goLogin} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
-                去合作伙伴门户登录 <ArrowRight size={12} />
+                去合作伙伴工作区登录 <ArrowRight size={12} />
               </button>
             </>
           )}
@@ -277,7 +277,7 @@ export default function ApplyForm({
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900"><ShieldCheck size={15} /> 审核与权限</h2>
           <ul className="mt-3 space-y-2 text-xs leading-5 text-slate-600">
             <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 提交后为「待审核」，平台审核通过后生效。</li>
-            <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 通过后可在合作伙伴门户发布采购需求；退回会显示原因。</li>
+            <li className="flex gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-teal-600" /> 通过后可在合作伙伴工作区发布采购需求；退回会显示原因。</li>
           </ul>
         </section>
 

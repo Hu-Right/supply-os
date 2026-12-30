@@ -1,7 +1,7 @@
 /**
  * 主站 · 提交国家行业代理申请
  *
- * 归属以主站登录账号为准（Authorization Bearer JWT → users.id），不再读取合作伙伴门户的
+ * 归属以主站登录账号为准（Authorization Bearer JWT → users.id），不再读取合作伙伴工作区的
  * partner_session Cookie，避免浏览器里残留的渠道商登录态把申请挂到别人账号。
  *  - 主站已登录：主站账号绑定 / 自动创建 partner_accounts（main_user_id），申请挂到该账号；
  *  - 主站未登录：按填写的手机号创建新合作伙伴账号（已有手机号则让用户先登录门户）。
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
           ok: false,
           error: {
             code: "ACCOUNT_EXISTS",
-            message: "该手机号已有合作伙伴账号，请先到合作伙伴门户用验证码登录，再回到主站提交申请。",
+            message: "该手机号已有合作伙伴账号，请先到合作伙伴工作区用验证码登录，再回到主站提交申请。",
           },
         },
         { status: 409 }
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: { message: result.message, code: result.reason } }, { status: 409 });
     }
     const response = NextResponse.json({ ok: true, id: result.id, status: result.status, accountCreated }, { status: 201 });
-    // 清掉可能残留的其他合作伙伴门户登录态，避免用户再看到错误账号的申请列表。
+    // 清掉可能残留的其他合作伙伴工作区登录态，避免用户再看到错误账号的申请列表。
     response.cookies.set(PARTNER_SESSION_COOKIE, "", { path: "/", maxAge: 0 });
     return response;
   } catch (err) {

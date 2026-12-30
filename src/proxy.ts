@@ -54,6 +54,20 @@ function notFoundResponse(request: NextRequest): NextResponse {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // 合作伙伴工作区使用独立的 partner_session 手机号验证码登录态。
+  // 主站登录态不进入该工作区；未持有合作伙伴会话时在入口处直接拦截。
+  if (pathname === "/partner" || pathname.startsWith("/partner/")) {
+    const publicPartnerPath =
+      pathname === "/partner/login" || pathname.startsWith("/partner/login/")
+      || pathname === "/partner/join" || pathname.startsWith("/partner/join/");
+    if (!publicPartnerPath && !request.cookies.get("partner_session")?.value) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/partner/login";
+      loginUrl.search = "";
+      loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
+      return NextResponse.redirect(loginUrl);
+    }
+  }
 
   // ── AI 爬虫日志：只记 UA + 路径，落 pm2 日志，供后续分析引用页 ──
   const ua = request.headers.get("user-agent") ?? "";
