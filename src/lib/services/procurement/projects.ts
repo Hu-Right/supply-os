@@ -607,47 +607,60 @@ export async function copyProjectAsDraft(
 
 export async function getProjectBundle(db: Pool, projectId: number): Promise<ProjectDetailBundle | null> {  const project = await getProjectById(db, projectId);
   if (!project) return null;
-  const [buyerRows] = await db.query(
-    "SELECT org_name, status FROM procurement_buyers WHERE id = ? LIMIT 1",
-    [project.buyer_id],
-  );
-  const [lots] = await db.query("SELECT * FROM procurement_lots WHERE project_id = ? ORDER BY lot_no", [projectId]);
-  const [items] = await db.query("SELECT * FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no", [projectId]);
-  const [attachments] = await db.query(
-    "SELECT id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_at, lot_no FROM procurement_attachments WHERE project_id = ? ORDER BY id",
-    [projectId],
-  );
-  const [reviews] = await db.query(
-    "SELECT id, version_no, stage, result, reviewer, note, created_at FROM procurement_reviews WHERE project_id = ? ORDER BY id DESC LIMIT 50",
-    [projectId],
-  );
-  const [amendments] = await db.query(
-    `SELECT id, kind, payload, created_ts
-       FROM procurement_events
-      WHERE project_id = ? AND kind IN ('deadline_extended','addendum_published')
-      ORDER BY id`,
-    [projectId],
-  );
-  const [questions] = await db.query(
-    `SELECT id, user_id, question, status, answer, answered_at, created_at,
-            non_substantive_attestation
-       FROM procurement_questions
-      WHERE project_id = ? AND version_no = ?
-      ORDER BY id DESC`,
-    [projectId, project.version_no],
-  );
-  const [qaRows] = await db.query(
-    `SELECT qa_deadline_at
-       FROM procurement_tender_configs
-      WHERE project_id = ? AND version_no = ?
-      ORDER BY id DESC LIMIT 1`,
-    [projectId, project.version_no],
-  );
+  // 这些查询互不依赖，并发执行，避免每条 SQL 的隧道/网络往返串行累加。
+  const [
+    [buyerRows],
+    [lots],
+    [items],
+    [attachments],
+    [reviews],
+    [amendments],
+    [questions],
+    [qaRows],
+    [authRows],
+  ] = await Promise.all([
+    db.query(
+      "SELECT org_name, status FROM procurement_buyers WHERE id = ? LIMIT 1",
+      [project.buyer_id],
+    ),
+    db.query("SELECT * FROM procurement_lots WHERE project_id = ? ORDER BY lot_no", [projectId]),
+    db.query("SELECT * FROM procurement_items WHERE project_id = ? ORDER BY lot_id, line_no", [projectId]),
+    db.query(
+      "SELECT id, version_no, kind, filename, file_key, file_hash, size_bytes, uploaded_at, lot_no FROM procurement_attachments WHERE project_id = ? ORDER BY id",
+      [projectId],
+    ),
+    db.query(
+      "SELECT id, version_no, stage, result, reviewer, note, created_at FROM procurement_reviews WHERE project_id = ? ORDER BY id DESC LIMIT 50",
+      [projectId],
+    ),
+    db.query(
+      `SELECT id, kind, payload, created_ts
+         FROM procurement_events
+        WHERE project_id = ? AND kind IN ('deadline_extended','addendum_published')
+        ORDER BY id`,
+      [projectId],
+    ),
+    db.query(
+      `SELECT id, user_id, question, status, answer, answered_at, created_at,
+              non_substantive_attestation
+         FROM procurement_questions
+        WHERE project_id = ? AND version_no = ?
+        ORDER BY id DESC`,
+      [projectId, project.version_no],
+    ),
+    db.query(
+      `SELECT qa_deadline_at
+         FROM procurement_tender_configs
+        WHERE project_id = ? AND version_no = ?
+        ORDER BY id DESC LIMIT 1`,
+      [projectId, project.version_no],
+    ),
+    db.query(
+      "SELECT status, signer_name, signed_at FROM procurement_authorizations WHERE project_id = ? AND version_no = ? ORDER BY id DESC LIMIT 1",
+      [projectId, project.version_no],
+    ),
+  ] as const);
   const qaDeadlineAt = Number((qaRows as Array<{ qa_deadline_at?: unknown }>)[0]?.qa_deadline_at ?? 0) || null;
-  const [authRows] = await db.query(
-    "SELECT status, signer_name, signed_at FROM procurement_authorizations WHERE project_id = ? AND version_no = ? ORDER BY id DESC LIMIT 1",
-    [projectId, project.version_no],
-  );
   const authRec = (authRows as RowDataPacket[])[0];
   const duplicateOfProjectId = Number(project.duplicate_of_project_id ?? 0);
   let duplicateOf: ProjectDetailBundle["duplicateOf"] = null;
