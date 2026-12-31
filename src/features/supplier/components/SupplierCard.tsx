@@ -15,7 +15,6 @@ import type { Supplier } from "@/types";
 
 export interface SupplierCardProps {
   supplier: Supplier;
-  onAiMatch: (supplier: Supplier) => void;
   onContact: (supplier: Supplier) => void;
 }
 

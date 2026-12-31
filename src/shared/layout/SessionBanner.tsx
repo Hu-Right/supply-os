@@ -28,7 +28,6 @@ type BannerConfig = {
 const BANNER_BY_PATH: Record<string, BannerConfig> = {
   "/procurement": { titleKey: "procurementNoticePoolTitle" },
   "/supplier": { titleKey: "supplierMgmtTitle", descKey: "tabSupplierDesc" },
-  "/crm": { titleKey: "crmDashboard", descKey: "tabCrmDesc" },
 };
 
 export function SessionBanner() {

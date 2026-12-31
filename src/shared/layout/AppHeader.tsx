@@ -224,7 +224,6 @@ export function AppHeader({
 /** 构建主导航 tabs 配置（以 NAV_TABS 为单一数据源，路径作为 Tab 标识） */
 export function useNavTabs() {
   const { t } = useLocale();
-  const { authUser } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -235,10 +234,7 @@ export function useNavTabs() {
     setFromParam(new URLSearchParams(window.location.search).get("from") ?? "");
   }, [pathname]);
 
-  // CRM 仅登录后可见：未登录时从导航中移除（文档要求"CRM 退出公开导航"）
-  const visibleTabs = NAV_TABS.filter((tab) => tab.path !== "/crm" || !!authUser);
-
-  const tabs: AppTab[] = visibleTabs.map((tab) => ({
+  const tabs: AppTab[] = NAV_TABS.map((tab) => ({
     path: tab.path,
     label: t(tab.labelKey),
     icon: tab.icon,
@@ -263,5 +259,4 @@ export function useNavTabs() {
 
   return { tabs, activeTab, switchMainTab };
 }
-
 

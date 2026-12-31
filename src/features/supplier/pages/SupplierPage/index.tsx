@@ -120,13 +120,6 @@ export default function SupplierPage({
   useRenderTimer("SupplierPage", [loading, suppliers.length]);
 
   // ── 操作处理 ──
-  const handleAiMatch = (supplier: Supplier) => {
-    try {
-      sessionStorage.setItem("__route_state__", JSON.stringify({ aiMatchSupplier: supplier }));
-    } catch {}
-    router.push("/crm");
-  };
-
   const handleContact = async (supplier: Supplier) => {
     if (!userId || !isVip) {
       setContactModal({ supplier, status: "vipOnly", contact: null });
@@ -252,7 +245,6 @@ export default function SupplierPage({
             <SupplierCard
               key={sup.id}
               supplier={sup}
-              onAiMatch={handleAiMatch}
               onContact={handleContact}
             />
           ))}

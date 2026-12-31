@@ -21,7 +21,6 @@ const gatesOf = (overrides: Record<string, GateState> = {}): Record<string, Gate
   evidence_library: "included",
   original_file_access: "included",
   concierge_service: "upgrade",
-  order_crm: "included",
   ...overrides,
 });
 
@@ -30,19 +29,18 @@ describe("NextStepsPanel（动作区由权益矩阵驱动）", () => {
     pushMock.mockClear();
   });
 
-  it("渲染标题与 4 个动作（文案已对齐模块命名）", () => {
+  it("渲染标题与 3 个动作（文案已对齐模块命名）", () => {
     render(<NextStepsPanel notice={mockNotice} isLoggedIn gates={gatesOf()} />);
     expect(screen.getByText("detail_nextStepsTitle")).toBeInTheDocument();
     expect(screen.getByText("detail_stepUpload")).toBeInTheDocument();
     expect(screen.getByText("detail_stepAccess")).toBeInTheDocument();
     expect(screen.getByText("detail_stepConsultant")).toBeInTheDocument();
-    expect(screen.getByText("detail_stepCrm")).toBeInTheDocument();
   });
 
   it("角标由 gates 下发：已包含 / 需升级 取代硬编码档位标签", () => {
     render(<NextStepsPanel notice={mockNotice} isLoggedIn gates={gatesOf()} />);
-    // evidence_library / original_file_access / order_crm = included；concierge_service = upgrade
-    expect(screen.getAllByText("detail_gateIncluded")).toHaveLength(3);
+    // evidence_library / original_file_access = included；concierge_service = upgrade
+    expect(screen.getAllByText("detail_gateIncluded")).toHaveLength(2);
     expect(screen.getByText("detail_gateUpgrade")).toBeInTheDocument();
     // 旧档位标签彻底下线
     expect(screen.queryByText("detail_tierFree")).toBeNull();
@@ -50,9 +48,9 @@ describe("NextStepsPanel（动作区由权益矩阵驱动）", () => {
     expect(screen.queryByText("detail_tierPro")).toBeNull();
   });
 
-  it("缺 gates 数据时四个动作保守回退「需升级」", () => {
+  it("缺 gates 数据时三个动作保守回退「需升级」", () => {
     render(<NextStepsPanel notice={mockNotice} isLoggedIn gates={undefined} />);
-    expect(screen.getAllByText("detail_gateUpgrade")).toHaveLength(4);
+    expect(screen.getAllByText("detail_gateUpgrade")).toHaveLength(3);
   });
 
   it("「查看原始文件」：套餐已含且已解锁 → 切到原始文件 Tab；未解锁 → 发起解锁", () => {
@@ -92,19 +90,6 @@ describe("NextStepsPanel（动作区由权益矩阵驱动）", () => {
     fireEvent.click(screen.getByText("detail_stepAccess"));
     expect(pushMock).toHaveBeenCalledWith("/membership?notice_id=1");
     expect(onAccess).not.toHaveBeenCalled();
-  });
-
-  it("「履约台账」动作触发加入跟进回调，缺失时跳转 /crm", () => {
-    const onJoinCrm = vi.fn();
-    const { rerender } = render(
-      <NextStepsPanel notice={mockNotice} isLoggedIn gates={gatesOf()} onJoinCrm={onJoinCrm} />,
-    );
-    fireEvent.click(screen.getByText("detail_stepCrm"));
-    expect(onJoinCrm).toHaveBeenCalledTimes(1);
-
-    rerender(<NextStepsPanel notice={mockNotice} isLoggedIn gates={gatesOf()} />);
-    fireEvent.click(screen.getByText("detail_stepCrm"));
-    expect(pushMock).toHaveBeenCalledWith("/crm");
   });
 
   // 2026-10-29 操作条大一统：感兴趣/订阅/升级会员上移至 DetailHeader 操作条，

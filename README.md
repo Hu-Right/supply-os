@@ -36,7 +36,7 @@ npm run build            # 生产构建（standalone）
 | 目录 | 职责 |
 |---|---|
 | `src/app` | 路由（服务端壳 + page-client 客户端接管）与 API 路由 |
-| `src/features` | 特性模块（auth/crm/learning/membership/payment/procurement/services/showroom/supplier/training） |
+| `src/features` | 特性模块（auth/learning/membership/payment/procurement/services/showroom/supplier/training） |
 | `src/shared` | 跨特性 UI 组件与工具 |
 | `src/core` | 客户端框架（http/auth/i18n/events/perf） |
 | `src/lib` | 服务端树（db/repos/services/payment/middleware） |

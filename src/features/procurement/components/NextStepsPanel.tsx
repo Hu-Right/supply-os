@@ -5,7 +5,7 @@
  * @module features/procurement/components/NextStepsPanel
  * @description 详情页右侧动作区（2026-10-29 权益大一统）：
  *              每个动作标注它对应的套餐权益（evidence_library / original_file_access /
- *              concierge_service / order_crm），角标状态由服务端权益矩阵 gates 下发，
+ *              concierge_service），角标状态由服务端权益矩阵 gates 下发，
  *              与详情页 Tab 同源；不再硬编码「免费 / 会员 / 专业服务」档位标签。
  *              面板固定在首屏可视区域，无需滚动即可操作。
  */
@@ -13,7 +13,6 @@ import {
   Upload,
   FileText,
   UserCheck,
-  MessageSquareText,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { emitAppEvent } from "@/core/events";
@@ -48,8 +47,6 @@ export interface NextStepsPanelProps {
   onViewFiles?: () => void;
   /** 点击"预约顾问"的回调 */
   onBookConsultant?: () => void;
-  /** 点击"加入跟进"的回调 */
-  onJoinCrm?: () => void;
 }
 
 /** 下一步动作面板 */
@@ -62,7 +59,6 @@ export function NextStepsPanel({
   onAccess,
   onViewFiles,
   onBookConsultant,
-  onJoinCrm,
 }: NextStepsPanelProps) {
   const { t } = useLocale();
   const router = useRouter();
@@ -126,21 +122,6 @@ export function NextStepsPanel({
           onBookConsultant();
         } else {
           router.push(`/services?notice_id=${notice.noticePk}`);
-        }
-      },
-    },
-    {
-      icon: MessageSquareText,
-      titleKey: "detail_stepCrm",
-      titleDefault: "履约台账 · 加入跟进",
-      benefitCode: "order_crm",
-      onClick: () => {
-        if (onJoinCrm) {
-          onJoinCrm();
-        } else if (!isLoggedIn) {
-          emitAppEvent("supply-os:require-login");
-        } else {
-          router.push("/crm");
         }
       },
     },
