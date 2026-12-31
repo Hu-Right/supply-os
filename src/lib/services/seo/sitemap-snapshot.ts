@@ -9,12 +9,12 @@
  *                定时任务（默认 4 小时）→ 生成 XML 快照写入 runtime/seo/sitemap/
  *                路由（/sitemap/{id}.xml）→ 只读文件，秒回
  *
- *              提交集合 = 「按国家配额」：从 `SITEMAP_NOTICE_WHERE` 的候选里，
- *              每个国家按 `SITEMAP_RANK_ORDER` 取前 `SEO_SITEMAP_PER_COUNTRY` 条
- *              （默认 30）。实测 3,209 条 / 单分片 / 窗口查询约 6.6 s，
- *              只适合定时构建，绝不进请求路径。决策背景见 ADR-0027。
+ *              提交集合（2026-12-31 起）= 「抽取确认的商机」：
+ *              `SITEMAP_NOTICE_WHERE` 里的 `is_opportunity=1 AND active_extract_id IS NOT NULL`，
+ *              同时通过内容门槛；**不再按国家配额截取**（ADR-0088，取代 ADR-0027 配额）。
+ *              当前预计 270 条左右，单分片；只适合定时构建，绝不进请求路径。
  *
- *              生成用 ROW_NUMBER() 窗口函数（MySQL 8），一次取全量后按 5 万切片写盘；
+ *              直接查询候选集（无窗口函数/无配额）后按 5 万切片写盘；
  *              digest 由「条数 + 最大 id + 最大更新时间」算出，数据没变就不重写。
  */
 import { createHash } from "node:crypto";
@@ -23,10 +23,8 @@ import path from "node:path";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import {
   noticeLastmodExpr,
-  resolveSitemapPerCountryLimit,
   SITEMAP_MAX_SHARDS,
   SITEMAP_NOTICE_WHERE,
-  SITEMAP_RANK_ORDER,
   SITEMAP_SHARD_SIZE,
 } from "./indexable";
 import { renderUrlset, type SitemapEntry } from "./sitemap-xml";
@@ -39,8 +37,6 @@ export interface SitemapManifest {
   noticeShards: number;
   counts: number[];
   total: number;
-  /** 本次生成使用的「每国上限」，便于回溯口径变化 */
-  perCountryLimit?: number;
 }
 
 interface NoticeRow extends RowDataPacket {
@@ -122,33 +118,19 @@ async function writeAtomic(file: string, content: string): Promise<void> {
 let selectionInflight: Promise<NoticeRow[]> | null = null;
 
 /**
- * 选出本次要提交的公告：每个国家按完整度取前 N 条。
+ * 选出本次要提交的公告：抽取确认的商机 + 内容门槛 + 未过期，不做国家配额截取。
  *
- * 窗口函数一次扫完候选集（实测 ~6.6 s / 18 万行）。**只能由定时构建或
- * 快照缺失时的兜底调用，禁止放进正常请求路径。**
- *
- * @param perCountryLimit 每国上限，缺省读 `SEO_SITEMAP_PER_COUNTRY`（默认 30）
+ * **只能由定时构建或快照缺失时的兜底调用，禁止放进正常请求路径。**
  */
-export async function selectSitemapNoticeRows(
-  pool: Pool,
-  perCountryLimit = resolveSitemapPerCountryLimit()
-): Promise<NoticeRow[]> {
+export async function selectSitemapNoticeRows(pool: Pool): Promise<NoticeRow[]> {
   if (selectionInflight) return selectionInflight;
 
   selectionInflight = (async () => {
     const [rows] = await pool.query<NoticeRow[]>(
-      `SELECT t.id AS id, ${noticeLastmodExpr("t")} AS lastmod
-         FROM (
-           SELECT n.id AS id,
-                  n.first_fetched_at AS first_fetched_at,
-                  n.source_updated_at AS source_updated_at,
-                  ROW_NUMBER() OVER (PARTITION BY n.country_code ORDER BY ${SITEMAP_RANK_ORDER}) AS rn
-             FROM notice n
-            WHERE ${SITEMAP_NOTICE_WHERE}
-         ) t
-        WHERE t.rn <= ?
-        ORDER BY t.id DESC`,
-      [perCountryLimit]
+      `SELECT n.id AS id, ${noticeLastmodExpr("n")} AS lastmod
+         FROM notice n
+        WHERE ${SITEMAP_NOTICE_WHERE}
+        ORDER BY n.id DESC`
     );
     return rows;
   })();
@@ -198,11 +180,10 @@ export async function buildSitemapSnapshots(
   options: { force?: boolean; log?: (msg: string) => void } = {}
 ): Promise<{ skipped: boolean; manifest: SitemapManifest }> {
   const log = options.log ?? ((m: string) => console.log(`[sitemap-snapshot] ${m}`));
-  const perCountryLimit = resolveSitemapPerCountryLimit();
   await mkdir(sitemapDir(), { recursive: true });
 
   const startedAt = Date.now();
-  const rows = await selectSitemapNoticeRows(pool, perCountryLimit);
+  const rows = await selectSitemapNoticeRows(pool);
   const digest = digestOf(rows);
 
   const previous = await readSitemapManifest();
@@ -231,11 +212,10 @@ export async function buildSitemapSnapshots(
     noticeShards: counts.length,
     counts,
     total: counts.reduce((sum, n) => sum + n, 0),
-    perCountryLimit,
   };
   await writeAtomic(path.join(sitemapDir(), MANIFEST_FILE), JSON.stringify(manifest, null, 2));
   log(
-    `完成：${manifest.noticeShards} 片 / ${manifest.total} 条（每国上限 ${perCountryLimit}），耗时 ${Date.now() - startedAt}ms`
+    `完成：${manifest.noticeShards} 片 / ${manifest.total} 条（抽取确认的商机），耗时 ${Date.now() - startedAt}ms`
   );
   return { skipped: false, manifest };
 }

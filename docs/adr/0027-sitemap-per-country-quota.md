@@ -4,6 +4,10 @@
 - 关联：ADR-0026（sitemap 快照与可索引集合）
 - 涉及：`src/lib/services/seo/indexable.ts`、`src/lib/services/seo/sitemap-snapshot.ts`
 
+> 2026-12-31 更新：本 ADR 的「按国家配额」部分已被 **ADR-0088** 取代——sitemap 公告
+> 改为只提交抽取确认的商机（`is_opportunity=1 AND active_extract_id IS NOT NULL`），
+> 取消每国 30 条配额。
+
 ## 1. 背景
 
 ADR-0026 把可索引集合定位为「抓取层与内容门槛分离」，实测 151,802 条、4 个分片。

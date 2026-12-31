@@ -1,40 +1,46 @@
 /**
- * sitemap 按国家配额：可测部分的回归
+ * sitemap 公告选取口径回归
  *
- * 钉住三件事：
- * 1. `SEO_SITEMAP_PER_COUNTRY` 的解析（非法值回落、上限截断）；
- * 2. 切片数量与顺序（5 万/片，空集合不产生分片）；
- * 3. 排序口径字符串不含外层括号——MySQL 的
- *    `ROW_NUMBER() OVER (ORDER BY (a DESC, b DESC))` 是语法错误，
- *    曾经踩过一次。
+ * 2026-12-31 起：只提交「抽取确认的商机」（is_opportunity=1 AND active_extract_id IS NOT NULL），
+ * 而且不再按国家配额截取（取代 ADR-0027 的配额部分，见 ADR-0088）。
+ *
+ * 另外钉住切片的纯函数边界（5 万/片，空集合不产生分片）与 lastmod 口径。
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  resolveSitemapPerCountryLimit,
-  SITEMAP_PER_COUNTRY_LIMIT_DEFAULT,
-  SITEMAP_RANK_ORDER,
   NOTICE_LASTMOD_EXPR,
   noticeLastmodExpr,
+  SITEMAP_NOTICE_WHERE,
 } from "@/lib/services/seo/indexable";
 import { splitIntoShards } from "@/lib/services/seo/sitemap-snapshot";
 
-describe("resolveSitemapPerCountryLimit", () => {
-  it("未配置时用默认值", () => {
-    expect(resolveSitemapPerCountryLimit(undefined)).toBe(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT);
-    expect(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT).toBe(30);
+const snapshotSource = readFileSync(
+  path.resolve(process.cwd(), "src/lib/services/seo/sitemap-snapshot.ts"),
+  "utf8",
+);
+
+describe("sitemap 公告只提交抽取确认的商机", () => {
+  it("WHERE 同时要求商机标记、抽取确认与内容门槛", () => {
+    expect(SITEMAP_NOTICE_WHERE).toContain("n.is_opportunity = 1");
+    expect(SITEMAP_NOTICE_WHERE).toContain("n.active_extract_id IS NOT NULL");
+    expect(SITEMAP_NOTICE_WHERE).toContain("n.lifecycle = 1");
+    expect(SITEMAP_NOTICE_WHERE).toContain("n.country_code IS NOT NULL");
+    expect(SITEMAP_NOTICE_WHERE).toContain("CHAR_LENGTH");
   });
 
-  it("非法值回落默认，不抛错", () => {
-    expect(resolveSitemapPerCountryLimit("")).toBe(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT);
-    expect(resolveSitemapPerCountryLimit("abc")).toBe(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT);
-    expect(resolveSitemapPerCountryLimit("0")).toBe(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT);
-    expect(resolveSitemapPerCountryLimit("-5")).toBe(SITEMAP_PER_COUNTRY_LIMIT_DEFAULT);
+  it("不再有按国家配额的截取（无 ROW_NUMBER / 配额参数）", () => {
+    expect(snapshotSource).not.toContain("ROW_NUMBER()");
+    expect(snapshotSource).not.toContain("SEO_SITEMAP_PER_COUNTRY");
+    expect(snapshotSource).not.toContain("SITEMAP_RANK_ORDER");
+    expect(snapshotSource).not.toContain("perCountryLimit");
   });
 
-  it("正常值取整，超上限截断到 500", () => {
-    expect(resolveSitemapPerCountryLimit("50")).toBe(50);
-    expect(resolveSitemapPerCountryLimit("30.9")).toBe(30);
-    expect(resolveSitemapPerCountryLimit("9999")).toBe(500);
+  it("选出后直接按 id 倒序输出，不抛窗口函数语法风险", () => {
+    expect(snapshotSource).toContain("ORDER BY n.id DESC");
+    expect(SITEMAP_NOTICE_WHERE.startsWith("(")).toBe(true);
+    expect(SITEMAP_NOTICE_WHERE.endsWith(")")).toBe(true);
   });
 });
 
@@ -57,23 +63,6 @@ describe("splitIntoShards", () => {
     expect(shards).toHaveLength(3);
     expect(shards.map((s) => s.length)).toEqual([3, 3, 1]);
     expect(shards.flat()).toEqual(entries);
-  });
-});
-
-describe("SITEMAP_RANK_ORDER", () => {
-  it("不是整体包裹形态（`ORDER BY ((a DESC, b DESC))` 是 MySQL 语法错误）", () => {
-    expect(SITEMAP_RANK_ORDER.startsWith("((")).toBe(false);
-    expect(SITEMAP_RANK_ORDER.endsWith("))")).toBe(false);
-  });
-
-  it("三个排序项各自带 DESC", () => {
-    expect(SITEMAP_RANK_ORDER.match(/DESC/g)).toHaveLength(3);
-  });
-
-  it("含预算优先、正文长度、id 兜底三级排序", () => {
-    expect(SITEMAP_RANK_ORDER).toContain("amount_value");
-    expect(SITEMAP_RANK_ORDER).toContain("CHAR_LENGTH");
-    expect(SITEMAP_RANK_ORDER).toContain("n.id DESC");
   });
 });
 
