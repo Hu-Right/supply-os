@@ -44,3 +44,6 @@ sitemap 拆分、移出参数 URL。
 ## 4. 回滚
 
 恢复 `buildStaticEntries()` 里国别与供应商两段生成逻辑即可（git revert 本 ADR 对应提交）。
+
+> 2026-12-31 同日追加：本 ADR 的 `/sitemap/static.xml` 随后按类型改名为
+> `/sitemap/pages.xml`，旧地址 301；见 ADR-0087。

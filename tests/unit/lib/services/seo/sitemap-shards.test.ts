@@ -53,16 +53,17 @@ describe("countExistingNoticeShards", () => {
   });
 });
 
-/** 从索引 XML 里抽出公告分片序号（不含 static.xml） */
+/** 从索引 XML 里抽出公告分片序号（不含 pages.xml）：notices.xml = 0，notices-N.xml = N */
 function noticeShardIds(xml: string): string[] {
-  return [...xml.matchAll(/\/sitemap\/(\d+)\.xml/g)].map((m) => m[1]);
+  return [...xml.matchAll(/\/sitemap\/notices(?:-(\d+))?\.xml/g)].map((m) => m[1] ?? "0");
 }
 
 describe("/sitemap-index.xml 路由", () => {
-  it("没有快照时只提交 static.xml，不声明任何公告分片", async () => {
+  it("没有快照时只提交 pages.xml，不声明任何公告分片", async () => {
     const xml = await (await GET()).text();
     expect(xml).toContain(`<sitemap><loc>`);
-    expect(xml).toContain("/sitemap/static.xml");
+    expect(xml).toContain("/sitemap/pages.xml");
+    expect(xml).not.toContain("/sitemap/static.xml");
     expect(noticeShardIds(xml)).toEqual([]);
   });
 
@@ -72,7 +73,10 @@ describe("/sitemap-index.xml 路由", () => {
     }
     const xml = await (await GET()).text();
     expect(noticeShardIds(xml)).toEqual(["0", "1", "2", "3"]);
-    expect(xml).toContain("/sitemap/static.xml");
+    expect(xml).toContain("/sitemap/pages.xml");
+    // 分片 0 用裸 notices.xml；其余用 notices-N.xml
+    expect(xml).toContain("/sitemap/notices.xml");
+    expect(xml).toContain("/sitemap/notices-1.xml");
     // lastmod 来自 manifest.generatedAt；manifest 缺失时不臆造时间戳
     expect(xml).not.toContain("<lastmod>");
   });
@@ -96,5 +100,7 @@ describe("/sitemap-index.xml 路由", () => {
     const xml = await (await GET()).text();
     expect(noticeShardIds(xml)).toEqual(["0", "1", "2", "3"]);
     expect(xml).toContain("<lastmod>2026-12-01T00:00:00.000Z</lastmod>");
+    // pages.xml 没有可信文件更新时间，不套用公告 manifest 的时间
+    expect(xml).not.toMatch(/\/sitemap\/pages\.xml<\/loc><lastmod>/);
   });
 });

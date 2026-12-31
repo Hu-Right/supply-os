@@ -1,5 +1,5 @@
 /**
- * 静态 sitemap（/sitemap/static.xml）
+ * 页面 sitemap（/sitemap/pages.xml；2026-12-31 由 /sitemap/static.xml 改名）
  *
  * @module lib/services/seo/sitemap-static
  *
@@ -56,7 +56,7 @@ function isoOrNull(v: Date | string | number | null): string | undefined {
 }
 
 /**
- * 拼装 /sitemap/static.xml 的全部条目。
+ * 拼装 /sitemap/pages.xml 的全部条目。
  *
  * 只含固定页 + 指南（2026-12-31 起）：国别参数页与供应商页不再提交。
  * 本函数不查库，所以不存在“DB 异常降级为空”的路径。
@@ -72,4 +72,3 @@ export async function buildStaticEntries(): Promise<SitemapEntry[]> {
 
   return [...pages, ...scenarioPages];
 }
-
