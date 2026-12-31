@@ -3,9 +3,12 @@
  *
  * @module lib/services/seo/sitemap-static
  *
- * @description 固定页面 + 国别入口 + 供应商详情。与公告分片分开：
- *              公告分片由快照任务重建（5 万/片），静态片每次请求实时拼装
- *              （21 个固定页 + ≤200 国别 + ≤2000 供应商，实测 ~0.2 s）。
+ * @description 固定页面 + 指南。与公告分片分开：
+ *              公告分片由快照任务重建（5 万/片），静态片每次请求实时拼装。
+ *
+ *              2026-12-31 索引收敛（sitemap 去脏）：不再提交 `?country=` 参数页与
+ *              模板供应商页 —— 页面仍可访问、仍可被站内链接触达，只是不进 sitemap；
+ *              待国别静态路径迁移 / 供应商收录门槛落地后，再按新口径加回。
  *
  *              2026-12-04：移除 `/learning`。学习资料业务已于 2026-11-26 下线
  *              （见 training.repo.ts 注释），页面已删但路径仍留在本表，导致
@@ -16,7 +19,6 @@
  */
 import type { SitemapEntry } from "./sitemap-xml";
 import { SITE_URL } from "./site";
-import { fetchSitemapCountries, fetchSitemapSuppliers } from "./sitemap-sources";
 import { GUIDE_SCENARIOS } from "@/shared/data/guide-scenarios";
 
 const BASE_URL = SITE_URL;
@@ -53,7 +55,12 @@ function isoOrNull(v: Date | string | number | null): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
-/** 拼装 /sitemap/static.xml 的全部条目（DB 异常时降级为固定页） */
+/**
+ * 拼装 /sitemap/static.xml 的全部条目。
+ *
+ * 只含固定页 + 指南（2026-12-31 起）：国别参数页与供应商页不再提交。
+ * 本函数不查库，所以不存在“DB 异常降级为空”的路径。
+ */
 export async function buildStaticEntries(): Promise<SitemapEntry[]> {
   const pages: SitemapEntry[] = STATIC_PATHS.map((p) => ({ loc: `${BASE_URL}${p}` }));
 
@@ -63,30 +70,6 @@ export async function buildStaticEntries(): Promise<SitemapEntry[]> {
     lastmod: isoOrNull(s.updatedAt),
   }));
 
-  let countryPages: SitemapEntry[] = [];
-  try {
-    const countries = await fetchSitemapCountries();
-    countryPages = countries.map((c) => ({
-      loc: `${BASE_URL}/procurement?country=${encodeURIComponent(c.param)}`,
-    }));
-  } catch (err) {
-    console.error("[sitemap-static] 国别段生成失败，已降级为空:", (err as Error).message);
-  }
-
-  let supplierPages: SitemapEntry[] = [];
-  try {
-    const rows = await fetchSitemapSuppliers();
-    supplierPages = rows.map((row) => ({
-      loc: `${BASE_URL}/supplier/${row.id}`,
-      lastmod: isoOrNull(row.addtime),
-    }));
-  } catch (err) {
-    console.error("[sitemap-static] 供应商段生成失败，已降级为空:", (err as Error).message);
-  }
-
-  // 产业带详情（2026-12-11）：随 /industry-belt 页面下线一并移除，不再进 sitemap
-
-  return [...pages, ...scenarioPages, ...countryPages, ...supplierPages];
+  return [...pages, ...scenarioPages];
 }
-
 
